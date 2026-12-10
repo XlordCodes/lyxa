@@ -31,7 +31,7 @@ export function Contacts() {
             setEmail('');
             setPhone('');
             setSheetOpen(false);
-        } catch (error) {
+        } catch {
             // Handled globally
         }
     };

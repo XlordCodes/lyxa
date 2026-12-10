@@ -45,7 +45,7 @@ export function Inventory() {
             setDescription("")
             setPrice("")
             setReorderPoint("10")
-        } catch (error) {
+        } catch {
             // Handled globally by the hook's onError
         }
     }

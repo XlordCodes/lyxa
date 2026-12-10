@@ -17,6 +17,7 @@ from sqlalchemy import text
 from app.authentication.deps import get_current_user
 from app.authentication.router import create_access_token
 from app.core import context
+from app.core.config import settings
 from app.core.rls import apply_tenant_rls, tenant_scoped_tables
 from app.database import Base, set_tenant_context
 from app.models import Contact
@@ -148,3 +149,73 @@ def test_get_current_user_sets_the_tenant_from_the_database(db_session, test_use
 
     assert user.id == test_user.id
     assert seen["tenant"] == test_user.tenant_id
+
+
+def test_the_app_role_connection_is_isolated():
+    """
+    The deployment path: connect as a plain LOGIN role, the way
+    ops/init-app-role.sh sets the API up, and check the policies from there.
+
+    Uses its own engine because the rows have to be committed for a second
+    connection to see them, so it cleans up after itself.
+    """
+    from sqlalchemy import create_engine
+    from sqlalchemy.engine import make_url
+
+    url = make_url(settings.DATABASE_URL)
+    password = "ci_app_role_password"
+    admin = create_engine(settings.DATABASE_URL)
+
+    with admin.begin() as conn:
+        # DROP OWNED clears the grants too, or the role cannot be dropped.
+        conn.execute(text(
+            "DO $$ BEGIN "
+            "IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'crm_app_test') THEN "
+            "EXECUTE 'DROP OWNED BY crm_app_test'; "
+            "EXECUTE 'DROP ROLE crm_app_test'; "
+            "END IF; END $$;"
+        ))
+        conn.execute(text(f"CREATE ROLE crm_app_test LOGIN PASSWORD '{password}'"))
+        conn.execute(text("GRANT USAGE ON SCHEMA public TO crm_app_test"))
+        conn.execute(
+            text("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO crm_app_test")
+        )
+        conn.execute(text("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO crm_app_test"))
+        apply_tenant_rls(conn, Base.metadata)
+        owner_id = conn.execute(
+            text(
+                "INSERT INTO users (name, email, hashed_password, tenant_id) "
+                "VALUES ('RLS Role Test', 'rls-role-test@example.com', 'x', 1) RETURNING id"
+            )
+        ).scalar()
+
+    app_engine = create_engine(url.set(username="crm_app_test", password=password))
+    try:
+        with app_engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO contacts (tenant_id, name, owner_id) VALUES "
+                    "(1, 'App Role One', :owner), (2, 'App Role Two', :owner)"
+                ),
+                {"owner": owner_id},
+            )
+
+            conn.execute(text("SELECT set_config('app.current_tenant', '1', true)"))
+            names = {
+                row[0]
+                for row in conn.execute(text("SELECT name FROM contacts WHERE name LIKE 'App Role %'"))
+            }
+            assert names == {"App Role One"}
+    finally:
+        app_engine.dispose()
+        with admin.begin() as conn:
+            conn.execute(text("DELETE FROM contacts WHERE name LIKE 'App Role %'"))
+            conn.execute(text("DELETE FROM users WHERE email = 'rls-role-test@example.com'"))
+            conn.execute(text(
+                "DO $$ BEGIN "
+                "IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'crm_app_test') THEN "
+                "EXECUTE 'DROP OWNED BY crm_app_test'; "
+                "EXECUTE 'DROP ROLE crm_app_test'; "
+                "END IF; END $$;"
+            ))
+        admin.dispose()
