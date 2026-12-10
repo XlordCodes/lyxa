@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
+from app.models.bulk import EmailQueue
 from app.core.permissions import require_member
 from app.services.bulk_service import BulkService
 
@@ -60,3 +61,36 @@ def send_email_handler(
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to queue email: {str(e)}")
+
+
+@router.get("/queue/{job_id}")
+def get_email_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    The outcome of one queued email, for the screen that sent it.
+
+    Scoped to the caller's workspace: a job id from another workspace is a 404,
+    not somebody else's recipient and failure reason.
+    """
+    if not current_user.tenant_id:
+        raise HTTPException(status_code=400, detail="User not associated with a valid tenant.")
+
+    job = (
+        db.query(EmailQueue)
+        .filter(EmailQueue.id == job_id, EmailQueue.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="Email not found")
+
+    return {
+        "id": job.id,
+        "to_email": job.to_email,
+        "status": job.status,
+        "last_error": job.last_error,
+        "attempts": job.attempts,
+        "updated_at": job.updated_at.isoformat() if job.updated_at else None,
+    }

@@ -35,8 +35,8 @@ export function useSendInvoiceEmail() {
             toast.error(extractErrorMessage(error));
         },
 
-        onSuccess: () => {
-            toast.success('Invoice sent to customer');
-        },
+        // No success toast here. A 200 means the job was queued, not that
+        // anything was delivered; the screen reports the outcome once the
+        // worker has run.
     });
 }

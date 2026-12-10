@@ -44,4 +44,8 @@ export interface InvoiceResponse {
     /** Server-computed, so the client never does money arithmetic of its own. */
     amount_paid: number;
     balance: number;
+    /** Outcome of the last invoice email, once the worker has run. */
+    last_email_status?: string | null;
+    last_email_error?: string | null;
+    last_emailed_at?: string | null;
 }
