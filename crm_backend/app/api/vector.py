@@ -19,7 +19,7 @@ from app.database import get_db
 from app.services.embedding_service import EmbeddingService
 from app.services.summary_service import SummaryService
 from app.models import ChatMessage
-from app.authentication.router import get_current_user
+from app.core.permissions import require_member, require_viewer
 from app.models.auth import User
 
 router = APIRouter()
@@ -28,7 +28,7 @@ router = APIRouter()
 def embed_message(
     message_id: int, 
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ) -> Dict[str, Any]:
     """
     Trigger embedding generation for a specific message.
@@ -90,7 +90,7 @@ def find_similar(
     text: str, 
     limit: int = 5, 
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ) -> List[Dict[str, Any]]:
     """
     Find messages semantically similar to the input text.
@@ -135,7 +135,7 @@ def find_similar(
 def summarize_conversation(
     cid: int, 
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ) -> Dict[str, Any]:
     """
     Generate an AI summary for the given conversation ID.

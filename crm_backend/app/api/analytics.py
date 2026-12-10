@@ -12,7 +12,7 @@ from sqlalchemy import func
 from app.database import get_db
 from app.reports.service_report import ReportService
 from app.models import User, Contact, Deal
-from app.authentication.router import get_current_user
+from app.core.permissions import require_viewer
 from app.schemas.analytics import DashboardKPIs
 
 router = APIRouter()
@@ -21,7 +21,7 @@ router = APIRouter()
 @router.get("/dashboard/kpis", response_model=DashboardKPIs)
 def get_dashboard_kpis(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get tenant-scoped dashboard KPIs for the authenticated user's workspace.
@@ -59,7 +59,7 @@ def get_dashboard_kpis(
 @router.get("/kpis")
 def get_kpis(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get delivery KPIs (Sent/Delivered/Read/Failed counts) for this workspace.
@@ -71,7 +71,7 @@ def get_kpis(
 @router.get("/sentiment")
 def get_sentiment(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get the sentiment distribution across this workspace's messages.
@@ -84,7 +84,7 @@ def get_sentiment(
 @router.get("/avg-response")
 def get_response_time(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get average response time metrics per conversation for this workspace.

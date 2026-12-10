@@ -9,6 +9,7 @@ from .. import models
 from . import schemas
 from . import hashing
 from ..repos.role_repo import RoleRepo
+from ..core.roles import ROLE_ADMIN, seed_workspace_roles
 
 
 def get_user_by_email(db: Session, email: str) -> Optional[models.User]:
@@ -180,7 +181,8 @@ def register_workspace(
     """
     Atomic SaaS workspace provisioning:
     1. Creates a new Tenant (workspace)
-    2. Dynamically resolves the 'admin' role (case-insensitive, via RoleRepo)
+    2. Seeds the workspace's three roles (admin, member, viewer) from
+       app.core.roles and gives the owner the admin one
     3. Creates the User bound to the tenant with the admin role
 
     All operations are wrapped in a single transaction.
@@ -212,26 +214,12 @@ def register_workspace(
         db.add(tenant)
         db.flush()  # Generate tenant.id
 
-        # Step 2: Resolve the admin role - NEVER hardcode role_id values.
-        role_repo = RoleRepo(db)
-
-        # Lookup hierarchy: a shared global definition first, then this
-        # workspace's own. An unscoped lookup used to match any workspace's
-        # admin role, so a new workspace's owner was bound to the first
-        # workspace's role and the new workspace had nothing to invite with.
-        admin_role = role_repo.get_by_name("admin", tenant_id=None)
-        if not admin_role:
-            admin_role = role_repo.get_by_name("admin", tenant_id=tenant.id)
-
-        # No shared definition and nothing here: this workspace gets its own.
-        if not admin_role:
-            admin_role = models.Role(
-                name="admin",
-                tenant_id=tenant.id,
-                description="Workspace Administrator",
-            )
-            db.add(admin_role)
-            db.flush()  # Generate admin_role.id without committing
+        # Step 2: Give the workspace its roles, from the single definition in
+        # app.core.roles. All three are seeded, not just the admin the owner
+        # needs: without member and viewer, an invite can only grant admin,
+        # because there is no UI to create a role.
+        seeded_roles = seed_workspace_roles(db, tenant.id)
+        admin_role = seeded_roles[ROLE_ADMIN]
 
         # Step 3: Create the User bound to the new tenant with explicit admin role assignment
         # Use create_user utility for consistent validation and error handling

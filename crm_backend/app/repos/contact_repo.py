@@ -40,11 +40,11 @@ class ContactRepo:
             Contact.tenant_id == tenant_id
         ).first()
 
-    def list_all(self, tenant_id: int, owner_id: int, skip: int = 0, limit: int = 100) -> List[Contact]:
-        """Lists contacts for a tenant, scoped to owner."""
+    def list_all(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[Contact]:
+        """Lists every contact in a tenant. Owner is an assignment, not a filter."""
         return (
             self.db.query(Contact)
-            .filter(Contact.tenant_id == tenant_id, Contact.owner_id == owner_id)
+            .filter(Contact.tenant_id == tenant_id)
             .order_by(Contact.created_at.desc())
             .offset(skip)
             .limit(limit)

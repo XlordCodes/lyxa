@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.status_service import StatusService
-from app.authentication.router import get_current_user
+from app.core.permissions import require_viewer
 from app.models.auth import User
 
 router = APIRouter()
@@ -24,7 +24,7 @@ def get_service(db: Session = Depends(get_db)) -> StatusService:
 @router.get("/summary")
 def status_summary(
     service: StatusService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get aggregate counts of message statuses (sent, delivered, read, failed).
@@ -34,7 +34,7 @@ def status_summary(
 
 @router.get("/queues")
 def system_queues(
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Returns known Celery worker tasks and their schedules.
@@ -78,7 +78,7 @@ def system_queues(
 def message_status(
     msg_id: int, 
     service: StatusService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get the detailed delivery status for a specific message ID.

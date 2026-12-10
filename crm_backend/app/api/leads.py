@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 # --- Core Imports ---
 from app.database import get_db
-from app.authentication.router import get_current_user
+from app.core.permissions import require_member, require_viewer
 from app.models.auth import User
 
 # --- Domain Imports ---
@@ -54,7 +54,7 @@ def get_audit_service(db: Session = Depends(get_db)) -> AuditService:
 def create_lead(
     lead_in: LeadCreate,
     service: LeadService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Create a new Lead.
@@ -82,7 +82,7 @@ def list_leads(
     owner_id: Optional[int] = Query(default=None),
     created_after: Optional[datetime] = Query(default=None),
     service: LeadService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get a paginated list of leads for the current tenant.
@@ -106,7 +106,7 @@ def list_leads(
 def bulk_import_leads(
     payload: BulkLeadCreate,
     service: LeadService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Import a batch of pre-mapped leads into the system.
@@ -125,7 +125,7 @@ def bulk_import_leads(
 def bulk_delete_leads(
     payload: BulkLeadDelete,
     service: LeadService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Delete multiple leads at once.
@@ -140,7 +140,7 @@ def bulk_delete_leads(
 def bulk_update_leads(
     payload: BulkLeadUpdate,
     service: LeadService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Update multiple leads at once.
@@ -160,7 +160,7 @@ def update_lead(
     lead_id: int,
     lead_in: LeadUpdate,
     service: LeadService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Update a Lead's details (name, email).
@@ -200,7 +200,7 @@ def convert_lead_to_deal(
     lead_id: int,
     value_cents: int = Query(..., description="Estimated value of the deal in cents", ge=0),
     service: LeadService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Promote a Lead to a Deal.
@@ -236,7 +236,7 @@ def get_lead_timeline(
     lead_id: int,
     limit: int = Query(50, ge=1, le=200),
     audit_service: AuditService = Depends(get_audit_service),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_viewer()),
 ):
     """
     Get the audit log timeline for a specific Lead.

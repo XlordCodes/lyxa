@@ -100,8 +100,12 @@ class RoleChecker:
     check. Role names are compared case-insensitively.
     """
 
-    def __init__(self, allowed_roles: Union[str, List[str]]):
-        if isinstance(allowed_roles, str):
+    def __init__(self, allowed_roles: Union[str, List[str], None]):
+        if allowed_roles is None:
+            # Read access: any role may look. A role name outside the three
+            # (an older custom role) therefore reads and changes nothing.
+            self.allowed_roles = None
+        elif isinstance(allowed_roles, str):
             self.allowed_roles = [allowed_roles]
         else:
             self.allowed_roles = list(allowed_roles)
@@ -112,6 +116,9 @@ class RoleChecker:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="User has no assigned role.",
             )
+
+        if self.allowed_roles is None:
+            return user
 
         if user.role.name.lower() not in {role.lower() for role in self.allowed_roles}:
             raise HTTPException(

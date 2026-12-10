@@ -4,7 +4,7 @@ Module: Inventory API
 Context: Pod B - Module 5 (Public Interface).
 
 Exposes endpoints for Product Catalog and Stock Management.
-Integrated with RBAC (Module 4) to ensure only authorized staff can modify inventory.
+Reads are open to every role; writes need admin or member (a viewer reads and changes nothing).
 """
 
 from typing import List
@@ -12,11 +12,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.authentication.router import get_current_user
 from app.models.auth import User
 from app.schemas.inventory import ProductCreate, ProductResponse, StockAdjustment
 from app.services.inventory_service import InventoryService
-from app.core.permissions import require_role  # Module 4 Integration
+from app.core.permissions import require_member, require_viewer
 
 router = APIRouter()
 
@@ -33,19 +32,18 @@ def get_service(db: Session = Depends(get_db)) -> InventoryService:
 @router.post(
     "/products", 
     response_model=ProductResponse, 
-    status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_role(["admin", "manager"]))]
+    status_code=status.HTTP_201_CREATED
 )
 def create_product(
     data: ProductCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_member()),
     service: InventoryService = Depends(get_service)
 ):
     """
     Create a new product in the catalog.
     
     Permissions:
-    - Admin or Manager only.
+    - Admin or member only.
     """
     if not current_user.tenant_id:
         raise HTTPException(
@@ -64,7 +62,7 @@ def create_product(
 def list_products(
     skip: int = 0,
     limit: int = 100,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_viewer()),
     service: InventoryService = Depends(get_service)
 ):
     """
@@ -81,7 +79,7 @@ def list_products(
 @router.get("/products/{product_id}", response_model=ProductResponse)
 def get_product(
     product_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_viewer()),
     service: InventoryService = Depends(get_service)
 ):
     """
@@ -97,13 +95,12 @@ def get_product(
 
 @router.post(
     "/products/{product_id}/adjust", 
-    response_model=ProductResponse,
-    dependencies=[Depends(require_role(["admin", "manager"]))]
+    response_model=ProductResponse
 )
 def adjust_stock(
     product_id: int,
     data: StockAdjustment,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_member()),
     service: InventoryService = Depends(get_service)
 ):
     """
@@ -114,7 +111,7 @@ def adjust_stock(
     - {"qty": -2, "reason": "damage"}
     
     Permissions:
-    - Admin or Manager only.
+    - Admin or member only.
     """
     if not current_user.tenant_id:
         raise HTTPException(

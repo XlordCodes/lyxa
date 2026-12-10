@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
-from app.authentication.router import get_current_user 
+from app.core.permissions import require_member, require_viewer 
 from app.services.contact_service import ContactService
 from app.schemas.crm import ContactCreate, ContactUpdate, ContactOut
 
@@ -32,14 +32,14 @@ def get_service(db: Session = Depends(get_db)) -> ContactService:
 @router.post("/contacts", response_model=ContactOut, status_code=status.HTTP_201_CREATED)
 async def create_contact(
     contact: ContactCreate, 
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_member()),
     service: ContactService = Depends(get_service)
 ):
     """
-    Create a new contact.
-    
-    - Enforces tenant isolation.
-    - Invalidates the user's contact list cache.
+    Create a new contact in the caller's workspace.
+
+    The caller becomes the contact's owner (an assignment, not a permission),
+    and the workspace's cached contact list is invalidated.
     """
     if not current_user.tenant_id:
         raise HTTPException(
@@ -63,32 +63,33 @@ async def create_contact(
 async def get_contacts(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_viewer()),
     service: ContactService = Depends(get_service)
 ):
     """
-    Get all contacts for the current user.
-    
-    - Uses Read-Through Caching (Redis).
+    Get the workspace's contacts.
+
+    Workspace-wide: every role reads every contact in the workspace. The
+    contact's owner_id records who it is assigned to, not who may see it.
+    Uses Read-Through Caching (Redis), keyed per workspace.
     """
     return await service.list_contacts(
         tenant_id=current_user.tenant_id,
-        owner_id=current_user.id, 
-        skip=skip, 
+        skip=skip,
         limit=limit
     )
 
 @router.get("/contacts/{contact_id}", response_model=ContactOut)
 async def get_contact(
     contact_id: int, 
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_viewer()),
     service: ContactService = Depends(get_service)
 ):
     """
     Get a specific contact by ID.
     """
     try:
-        return await service.get_contact(contact_id, current_user.id, current_user.tenant_id)
+        return await service.get_contact(contact_id, current_user.tenant_id)
     except ValueError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
 
@@ -96,16 +97,17 @@ async def get_contact(
 async def update_contact(
     contact_id: int,
     contact_update: ContactUpdate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_member()),
     service: ContactService = Depends(get_service)
 ):
     """
-    Update a contact.
-    
-    - Clears the cache for this user.
+    Update a contact in the caller's workspace.
+
+    Any member may update any contact in the workspace; the cached list is
+    cleared for the whole workspace.
     """
     try:
-        return await service.update_contact(contact_id, current_user.id, current_user.tenant_id, contact_update)
+        return await service.update_contact(contact_id, current_user.tenant_id, contact_update)
     except ValueError as e:
         # Check if error message implies 'Not Found' or 'Conflict'
         if "not found" in str(e).lower():
@@ -115,14 +117,14 @@ async def update_contact(
 @router.delete("/contacts/{contact_id}")
 async def delete_contact(
     contact_id: int, 
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_member()),
     service: ContactService = Depends(get_service)
 ):
     """
     Delete a contact.
     """
     try:
-        await service.delete_contact(contact_id, current_user.id, current_user.tenant_id)
+        await service.delete_contact(contact_id, current_user.tenant_id)
         return {"status": "deleted"}
     except ValueError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")

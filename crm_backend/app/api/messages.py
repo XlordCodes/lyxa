@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.database import get_db
 from app.models.auth import User
-from app.authentication.router import get_current_user
+from app.core.permissions import require_member, require_viewer
 from app.services.chat_service import ChatService
 
 router = APIRouter()
@@ -67,7 +67,7 @@ def get_messages(
     message_type: Optional[str] = Query(None, description="Filter by message type (e.g., text, image)"),
     limit: int = Query(50, ge=1, le=500),
     service: ChatService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Fetch message history with optional filters.
@@ -85,7 +85,7 @@ def get_messages(
 def get_message(
     message_id: int, 
     service: ChatService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get a single message by ID.
@@ -99,7 +99,7 @@ def get_message(
 def create_message(
     message: MessageIn, 
     service: ChatService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Manually inject a message into the system.
@@ -127,7 +127,7 @@ def create_message(
 def delete_message(
     message_id: int, 
     service: ChatService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Hard delete a message.

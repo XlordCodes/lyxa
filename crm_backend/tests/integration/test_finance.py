@@ -431,7 +431,7 @@ async def test_record_payment_overpayment(client: AsyncClient, auth_headers, db_
 # TEST 5: Unauthorized Access (Tenant Isolation)
 # =============================================================================
 
-async def test_unauthorized_access(client: AsyncClient, db_session):
+async def test_unauthorized_access(client: AsyncClient, db_session, make_workspace_user, headers_for):
     """
     Verify User A cannot view User B's invoices.
     
@@ -444,44 +444,19 @@ async def test_unauthorized_access(client: AsyncClient, db_session):
     from app.authentication.router import create_access_token
     from datetime import timedelta
     
-    # 1. Create User A (Tenant 1)
-    user_a = User(
-        email="user_a@test.com",
-        hashed_password=hash_password("password_a"),
-        name="User A",
-        tenant_id=1
-    )
-    db_session.add(user_a)
-    
-    # 2. Create User B (Tenant 2)
-    user_b = User(
-        email="user_b@test.com",
-        hashed_password=hash_password("password_b"),
-        name="User B",
-        tenant_id=2
-    )
-    db_session.add(user_b)
-    
-    db_session.commit()
-    db_session.refresh(user_a)
-    db_session.refresh(user_b)
+    # 1. Two workspaces, each with a user who holds a role
+    user_a = make_workspace_user(name="User A")
+    user_b = make_workspace_user(name="User B")
+    tenant_a = user_a.tenant_id
+    tenant_b = user_b.tenant_id
     
     # 3. Create Auth Headers for Both Users
-    token_a = create_access_token(
-        data={"sub": user_a.email},
-        expires_delta=timedelta(minutes=30)
-    )
-    headers_a = {"Authorization": f"Bearer {token_a}"}
-    
-    token_b = create_access_token(
-        data={"sub": user_b.email},
-        expires_delta=timedelta(minutes=30)
-    )
-    headers_b = {"Authorization": f"Bearer {token_b}"}
+    headers_a = headers_for(user_a)
+    headers_b = headers_for(user_b)
     
     # 4. Create Contact for Tenant 1 (with owner_id = user_a.id)
     contact_a = Contact(
-        tenant_id=1,
+        tenant_id=tenant_a,
         name="Tenant 1 Customer",
         phone="+1111111111",
         owner_id=user_a.id  # CRITICAL: Required field!
@@ -490,7 +465,7 @@ async def test_unauthorized_access(client: AsyncClient, db_session):
     
     # 5. Create Contact for Tenant 2 (with owner_id = user_b.id)
     contact_b = Contact(
-        tenant_id=2,
+        tenant_id=tenant_b,
         name="Tenant 2 Customer",
         phone="+2222222222",
         owner_id=user_b.id  # CRITICAL: Required field!
@@ -597,7 +572,7 @@ async def test_unauthorized_access(client: AsyncClient, db_session):
     
     # All invoices should belong to tenant 1
     for inv in invoices_a:
-        assert inv["tenant_id"] == 1, (
+        assert inv["tenant_id"] == tenant_a, (
             f"User A sees invoice from wrong tenant: {inv['tenant_id']}"
         )
     
@@ -612,7 +587,7 @@ async def test_unauthorized_access(client: AsyncClient, db_session):
     
     # All invoices should belong to tenant 2
     for inv in invoices_b:
-        assert inv["tenant_id"] == 2, (
+        assert inv["tenant_id"] == tenant_b, (
             f"User B sees invoice from wrong tenant: {inv['tenant_id']}"
         )
     

@@ -50,19 +50,23 @@ class ContactService:
             self.db.refresh(db_contact)
             
             # Invalidate owner's contact list cache so the UI sees the new contact immediately
-            await invalidate_cache(f"contacts:{owner_id}:*")
+            await invalidate_cache(f"contacts:{tenant_id}:*")
             return db_contact
             
         except IntegrityError:
             self.db.rollback()
             raise ValueError("Contact with this phone or email already exists.")
 
-    async def list_contacts(self, tenant_id: int, owner_id: int, skip: int = 0, limit: int = 100) -> List[ContactOut]:
+    async def list_contacts(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[ContactOut]:
         """
-        Fetches contacts with Read-Through Caching.
-        Enforces tenant isolation via tenant_id filter.
+        Fetches the workspace's contacts with Read-Through Caching.
+
+        Workspace-wide: every member of the workspace sees every contact.
+        ``owner_id`` on a contact records who it is assigned to; it is not a
+        visibility boundary, so a shared pipeline is not split into private
+        lists. Tenant isolation is the boundary, via the tenant_id filter.
         """
-        cache_key = f"contacts:{owner_id}:{skip}:{limit}"
+        cache_key = f"contacts:{tenant_id}:{skip}:{limit}"
         
         # 1. Try Cache
         cached_data = await get_cache(cache_key)
@@ -77,7 +81,7 @@ class ContactService:
         # 2. Query DB
         contacts = (
             self.db.query(Contact)
-            .filter(Contact.owner_id == owner_id, Contact.tenant_id == tenant_id)
+            .filter(Contact.tenant_id == tenant_id)
             .order_by(Contact.created_at.desc())
             .offset(skip)
             .limit(limit)
@@ -97,15 +101,15 @@ class ContactService:
         # Return the ORM objects (FastAPI will serialize them to JSON automatically)
         return contacts 
 
-    async def get_contact(self, contact_id: int, owner_id: int, tenant_id: int) -> Contact:
+    async def get_contact(self, contact_id: int, tenant_id: int) -> Contact:
         """
-        Fetches a single contact.
-        Enforces tenant isolation via tenant_id filter.
-        Note: We generally don't cache individual item lookups unless high traffic.
+        Fetches a single contact in the workspace.
+
+        Scoped to the tenant, not to the contact's owner: any member of the
+        workspace can open any of its contacts.
         """
         contact = self.db.query(Contact).filter(
-            Contact.id == contact_id, 
-            Contact.owner_id == owner_id,
+            Contact.id == contact_id,
             Contact.tenant_id == tenant_id
         ).first()
         
@@ -114,13 +118,12 @@ class ContactService:
             
         return contact
 
-    async def update_contact(self, contact_id: int, owner_id: int, tenant_id: int, data: ContactUpdate) -> Contact:
+    async def update_contact(self, contact_id: int, tenant_id: int, data: ContactUpdate) -> Contact:
         """
-        Updates a contact and invalidates cache.
-        Enforces tenant isolation via tenant_id filter.
+        Updates a contact and invalidates the workspace's cached list.
         """
-        # Fetch first to ensure ownership and tenant
-        contact = await self.get_contact(contact_id, owner_id, tenant_id)
+        # Fetch first so a contact from another workspace is a 404
+        contact = await self.get_contact(contact_id, tenant_id)
         
         # Update fields dynamically
         update_data = data.model_dump(exclude_unset=True)
@@ -131,22 +134,21 @@ class ContactService:
             self.db.commit()
             self.db.refresh(contact)
             
-            # Invalidate cache so the list reflects the changes
-            await invalidate_cache(f"contacts:{owner_id}:*")
+            # Invalidate the workspace's cached list so the change shows up
+            await invalidate_cache(f"contacts:{tenant_id}:*")
             return contact
         except IntegrityError:
             self.db.rollback()
             raise ValueError("Update conflict: Email/Phone already in use.")
 
-    async def delete_contact(self, contact_id: int, owner_id: int, tenant_id: int):
+    async def delete_contact(self, contact_id: int, tenant_id: int):
         """
-        Deletes a contact and invalidates cache.
-        Enforces tenant isolation via tenant_id filter.
+        Deletes a contact and invalidates the workspace's cached list.
         """
-        contact = await self.get_contact(contact_id, owner_id, tenant_id)
+        contact = await self.get_contact(contact_id, tenant_id)
         
         self.db.delete(contact)
         self.db.commit()
         
         # Invalidate cache
-        await invalidate_cache(f"contacts:{owner_id}:*")
+        await invalidate_cache(f"contacts:{tenant_id}:*")

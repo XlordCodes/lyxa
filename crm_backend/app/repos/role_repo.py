@@ -37,7 +37,7 @@ class RoleRepo:
         role, so the new workspace had no role of its own to invite with.
 
         Args:
-            name (str): The name of the role (e.g., 'admin', 'manager').
+            name (str): The name of the role (e.g., 'admin', 'member', 'viewer').
             tenant_id (int | None): The tenant ID to scope the search, or None
                 for the global definitions only.
 

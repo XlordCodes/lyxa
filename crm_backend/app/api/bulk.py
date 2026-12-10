@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from app.database import get_db
 from app.models.auth import User
 from app.schemas.bulk import BulkJobCreate, BulkJobResponse, BulkJobStatus
-from app.authentication.router import get_current_user
+from app.core.permissions import require_member, require_viewer
 from app.services.bulk_service import BulkService
 
 # Import the Celery tasks
@@ -31,7 +31,7 @@ def get_service(db: Session = Depends(get_db)) -> BulkService:
 def create_bulk_job(
     job_request: BulkJobCreate, 
     service: BulkService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Creates a bulk messaging job record.
@@ -90,7 +90,7 @@ def list_bulk_jobs(
     skip: int = 0,
     limit: int = 50,
     service: BulkService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     List all bulk jobs for the current tenant.
@@ -106,7 +106,7 @@ def list_bulk_jobs(
 def get_job_status(
     job_id: int, 
     service: BulkService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get the status and message details of a bulk job.

@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 import openai
 from openai import OpenAI
-from app.authentication.router import get_current_user
+from app.core.permissions import require_member
 from app.models import User
 from app.core.config import settings
 from app.services.ai_quota import AIQuotaExceeded, consume
@@ -25,7 +25,7 @@ class PromptRequest(BaseModel):
 @router.post("/generate")
 def generate_text(
     request: PromptRequest,
-    current_user: User = Depends(get_current_user) # Security Check
+    current_user: User = Depends(require_member()) # Security Check
 ):
     """
     Direct interface to OpenAI GPT.

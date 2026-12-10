@@ -15,12 +15,12 @@ from app.database import get_db
 from app.services.sentiment_service import SentimentService
 from app.services.reply_service import ReplyService
 from app.models import ChatMessage, User
-from app.authentication.router import get_current_user
+from app.core.permissions import require_member
 
 router = APIRouter()
 
 @router.post("/sentiment/{message_id}")
-def tag_sentiment(message_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Dict[str, Any]:
+def tag_sentiment(message_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_member())) -> Dict[str, Any]:
     """
     Manually trigger sentiment analysis for a message.
     
@@ -56,7 +56,7 @@ def tag_sentiment(message_id: int, db: Session = Depends(get_db), current_user: 
     return {"message_id": message_id, "sentiment": result}
 
 @router.post("/replies/{convo_id}")
-def suggest_replies(convo_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> List[Dict[str, Any]]:
+def suggest_replies(convo_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_member())) -> List[Dict[str, Any]]:
     """
     Generate AI-suggested replies based on conversation history and similar past cases.
 

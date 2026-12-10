@@ -4,7 +4,7 @@ Module: Role API Router
 Context: Pod B - Module 4 (Security)
 
 Exposes endpoints for Role Management (RBAC).
-These operations are typically restricted to 'admin' users.
+All three endpoints require the admin role: they manage who may use the workspace.
 """
 
 from typing import List
@@ -38,8 +38,10 @@ def create_role(
     current_user: User = Depends(require_admin())
 ):
     """
-    Create a new system role (e.g., 'editor', 'auditor').
-    Restricted to Admins.
+    Create a role for this workspace.
+
+    Restricted to Admins. Note that only admin, member and viewer are checked by
+    the routes; a role created here reads the workspace and writes nothing.
     """
     if current_user.tenant_id is None:
         raise HTTPException(
@@ -61,7 +63,7 @@ def list_roles(
     current_user: User = Depends(require_admin())
 ):
     """
-    List all available roles in the system.
+    List this workspace's roles.
     Restricted to Admins.
     """
     return service.role_repo.list_roles(tenant_id=current_user.tenant_id, skip=skip, limit=limit)
@@ -75,7 +77,7 @@ def assign_role_to_user(
 ):
     """
     Assign a role to a specific user in the caller's own workspace.
-    Example: Make User #5 an 'manager'.
+    Example: Make User #5 a 'member'.
     Restricted to Admins.
 
     The target user must belong to the caller's workspace; an id from another

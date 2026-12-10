@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { ContactOut } from '@/types/crm';
 
-export function useContacts(skip = 0, limit = 50) {
+export function useContacts(skip = 0, limit = 500) {
     return useQuery({
         queryKey: ['contacts', skip, limit],
         queryFn: async (): Promise<ContactOut[]> => {

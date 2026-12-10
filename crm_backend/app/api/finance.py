@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 # --- Core Imports ---
 from app.database import get_db
 from app.models.auth import User
-from app.authentication.router import get_current_user
+from app.core.permissions import require_member, require_viewer
 
 # --- Domain Imports ---
 # FIX: Use InvoiceResponse to match your actual schema file
@@ -40,7 +40,7 @@ def get_service(db: Session = Depends(get_db)) -> FinanceService:
 def create_invoice(
     invoice_in: InvoiceCreate,
     service: FinanceService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Create an Invoice (and automatically create the Ledger Entry).
@@ -61,7 +61,7 @@ def list_invoices(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     service: FinanceService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     List all invoices for the authenticated user's tenant.
@@ -75,7 +75,7 @@ def list_invoices(
 def get_invoice(
     invoice_id: int,
     service: FinanceService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get a specific invoice with its line items and payment history.
@@ -89,7 +89,7 @@ def get_invoice(
 def record_payment(
     payment_in: PaymentCreate,
     service: FinanceService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Record a Payment against an Invoice.

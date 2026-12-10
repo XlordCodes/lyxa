@@ -199,14 +199,94 @@ def mock_celery_tasks(monkeypatch):
     return {"email": mock_email, "bulk": mock_bulk, "ai": mock_ai, "event": mock_event}
 
 @pytest.fixture(scope="function")
-def test_user(db_session):
+def make_workspace_user(db_session):
+    """
+    Create a user in a workspace, with a role.
+
+    Every route declares a role, so a user without one is refused everywhere.
+    Tests that need a second workspace (to prove cross-tenant isolation) use
+    this instead of hand-building a User row, which left it role-less and
+    therefore unable to reach the route under test at all.
+    """
+    from app.core.roles import ROLE_ADMIN, seed_workspace_roles
+    from app.models.tenant import Tenant
+
+    def _make(role: str = ROLE_ADMIN, tenant_id: int | None = None, name: str = "Test User"):
+        if tenant_id is None:
+            tenant = Tenant(name=f"Workspace {uuid.uuid4().hex[:6]}")
+            db_session.add(tenant)
+            db_session.commit()
+            db_session.refresh(tenant)
+            tenant_id = tenant.id
+
+        roles = seed_workspace_roles(db_session, tenant_id)
+        user = User(
+            email=f"user_{uuid.uuid4().hex[:8]}@example.com",
+            hashed_password=hash_password("SecurePass123!"),
+            name=name,
+            tenant_id=tenant_id,
+            role_id=roles[role].id,
+        )
+        db_session.add(user)
+        db_session.commit()
+        db_session.refresh(user)
+        return user
+
+    return _make
+
+
+@pytest.fixture(scope="function")
+def headers_for():
+    """A token shaped the way login mints one, for any user."""
+
+    def _headers(user):
+        token = create_access_token(
+            data={"sub": user.email, "id": user.id, "tenant_id": user.tenant_id},
+            expires_delta=timedelta(minutes=30),
+        )
+        return {"Authorization": f"Bearer {token}"}
+
+    return _headers
+
+
+@pytest.fixture(scope="function")
+def test_workspace(db_session):
+    """
+    The workspace the default test user belongs to, with its three roles.
+
+    Registration seeds these roles for a real workspace, so a test user without
+    one is a shape production never produces - and every route now declares a
+    role, so a role-less user is refused everywhere.
+    """
+    from app.core.roles import seed_workspace_roles
+    from app.models.tenant import Tenant
+
+    tenant = Tenant(name=f"Test Workspace {uuid.uuid4().hex[:6]}")
+    db_session.add(tenant)
+    db_session.commit()
+    db_session.refresh(tenant)
+    return tenant, seed_workspace_roles(db_session, tenant.id)
+
+
+@pytest.fixture(scope="function")
+def test_user(db_session, test_workspace):
+    """The workspace owner: an admin, the way registration creates one."""
+    from app.core.roles import ROLE_ADMIN
+
+    tenant, roles = test_workspace
     password = "SecurePass123!"
     hashed = hash_password(password)
     email = f"user_{uuid.uuid4().hex[:8]}@example.com"
-    
-    user = User(email=email, hashed_password=hashed, name="Test User", tenant_id=1, role_id=None)
+
+    user = User(
+        email=email,
+        hashed_password=hashed,
+        name="Test User",
+        tenant_id=tenant.id,
+        role_id=roles[ROLE_ADMIN].id,
+    )
     db_session.add(user)
-    db_session.commit() 
+    db_session.commit()
     db_session.refresh(user)
     return user
 

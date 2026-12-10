@@ -122,19 +122,23 @@ def bare_workspace(db_session):
 @pytest.fixture
 def headers_for(db_session):
     """Build a real login token for a member of the given workspace."""
+    from app.core.roles import ROLE_ADMIN, seed_workspace_roles
+
     def _make(tenant):
+        roles = seed_workspace_roles(db_session, tenant.id)
         user = User(
             email=f"owner_{uuid.uuid4().hex[:8]}@acme.test",
             hashed_password=hash_password("SecurePass123!"),
             name="Workspace Owner",
             tenant_id=tenant.id,
-            role_id=None,
+            role_id=roles[ROLE_ADMIN].id,
         )
         db_session.add(user)
         db_session.commit()
 
         token = create_access_token(
-            data={"sub": user.email}, expires_delta=timedelta(minutes=30)
+            data={"sub": user.email, "id": user.id, "tenant_id": user.tenant_id},
+            expires_delta=timedelta(minutes=30),
         )
         return {"Authorization": f"Bearer {token}"}
 

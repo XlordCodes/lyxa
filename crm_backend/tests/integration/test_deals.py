@@ -144,7 +144,7 @@ async def test_deals_pagination(client: AsyncClient, auth_headers, test_user):
 # TEST 3: Cross-Tenant Deal Isolation (BOLA)
 # =============================================================================
 
-async def test_cross_tenant_deal_isolation(client: AsyncClient, auth_headers, test_user, db_session):
+async def test_cross_tenant_deal_isolation(client: AsyncClient, auth_headers, test_user, db_session, make_workspace_user):
     """
     Verify User A (Tenant 1) cannot see User B's (Tenant 2) deals.
 
@@ -178,18 +178,10 @@ async def test_cross_tenant_deal_isolation(client: AsyncClient, auth_headers, te
     # 2. Create User B in Tenant 2
     from app.models.auth import User
 
-    user_b = User(
-        email=f"user_b_{uuid.uuid4().hex[:6]}@test.com",
-        hashed_password=hash_password("SecurePass123!"),
-        name="User B",
-        tenant_id=2
-    )
-    db_session.add(user_b)
-    db_session.commit()
-    db_session.refresh(user_b)
+    user_b = make_workspace_user(name="User B")
 
     token_b = create_access_token(
-        data={"sub": user_b.email},
+        data={"sub": user_b.email, "id": user_b.id, "tenant_id": user_b.tenant_id},
         expires_delta=timedelta(minutes=30)
     )
     headers_b = {"Authorization": f"Bearer {token_b}"}
@@ -255,7 +247,7 @@ async def test_deal_value_zero_rejected(client: AsyncClient, auth_headers):
 # TEST 5: Deal Creation via Cross-Tenant Lead Conversion
 # =============================================================================
 
-async def test_cross_tenant_lead_conversion_blocked(client: AsyncClient, auth_headers, test_user, db_session):
+async def test_cross_tenant_lead_conversion_blocked(client: AsyncClient, auth_headers, test_user, db_session, make_workspace_user):
     """
     Verify User B cannot convert User A's lead to a deal.
 
@@ -280,18 +272,10 @@ async def test_cross_tenant_lead_conversion_blocked(client: AsyncClient, auth_he
     lead_id = lead_res.json()["id"]
 
     # 2. Create User B in Tenant 2
-    user_b = User(
-        email=f"user_b_conv_{uuid.uuid4().hex[:6]}@test.com",
-        hashed_password=hash_password("SecurePass123!"),
-        name="User B Converter",
-        tenant_id=2
-    )
-    db_session.add(user_b)
-    db_session.commit()
-    db_session.refresh(user_b)
+    user_b = make_workspace_user(name="User B Converter")
 
     token_b = create_access_token(
-        data={"sub": user_b.email},
+        data={"sub": user_b.email, "id": user_b.id, "tenant_id": user_b.tenant_id},
         expires_delta=timedelta(minutes=30)
     )
     headers_b = {"Authorization": f"Bearer {token_b}"}
@@ -314,27 +298,12 @@ async def test_cross_tenant_lead_conversion_blocked(client: AsyncClient, auth_he
 # TEST 6: Empty Deals List for New User
 # =============================================================================
 
-async def test_empty_deals_list_for_new_user(client: AsyncClient, db_session):
+async def test_empty_deals_list_for_new_user(client: AsyncClient, db_session, make_workspace_user, headers_for):
     """
-    Verify a new user with no deals sees an empty list.
+    Verify a user in a workspace with no deals sees an empty list.
     """
-    from app.models.auth import User
-
-    new_user = User(
-        email=f"newuser_{uuid.uuid4().hex[:6]}@test.com",
-        hashed_password=hash_password("SecurePass123!"),
-        name="New User",
-        tenant_id=99
-    )
-    db_session.add(new_user)
-    db_session.commit()
-    db_session.refresh(new_user)
-
-    token = create_access_token(
-        data={"sub": new_user.email},
-        expires_delta=timedelta(minutes=30)
-    )
-    headers = {"Authorization": f"Bearer {token}"}
+    new_user = make_workspace_user(name="New User")
+    headers = headers_for(new_user)
 
     res = await client.get("/v1/api/deals/", headers=headers)
     assert res.status_code == 200

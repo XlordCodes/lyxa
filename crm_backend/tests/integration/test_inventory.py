@@ -102,25 +102,31 @@ async def test_inventory_lifecycle(client: AsyncClient, db_session: Session, aut
     assert prod is not None, "Product should still exist"
     assert prod.stock == 7  # Should remain 7
 
-async def test_unauthorized_access(client: AsyncClient, db_session: Session, auth_headers: dict):
+async def test_unauthorized_access(
+    client: AsyncClient, db_session: Session, test_user, make_workspace_user, headers_for
+):
     """
-    Verify that non-admin users cannot create products.
+    A viewer reads the catalog and changes nothing; a member may write.
     """
-    # --- SETUP: Demote User (Ensure no role) ---
-    user = db_session.query(User).first()
-    if user:
-        user.role_id = None # Remove role
-        db_session.add(user)
-        db_session.commit()
-
     payload = {
         "sku": "FAIL-SKU",
         "name": "Illegal Widget",
         "price": 100.00
     }
 
-    # Attempt to create product
-    res = await client.post("/v1/api/inventory/products", json=payload, headers=auth_headers)
-    
-    # Should be 403 Forbidden because of @require_role(["admin", "manager"])
-    assert res.status_code == 403
+    viewer = make_workspace_user(role="viewer", tenant_id=test_user.tenant_id)
+    res = await client.post(
+        "/v1/api/inventory/products", json=payload, headers=headers_for(viewer)
+    )
+    assert res.status_code == 403, res.text
+
+    listed = await client.get("/v1/api/inventory/products", headers=headers_for(viewer))
+    assert listed.status_code == 200, listed.text
+
+    member = make_workspace_user(role="member", tenant_id=test_user.tenant_id)
+    res = await client.post(
+        "/v1/api/inventory/products",
+        json={**payload, "sku": "MEMBER-SKU"},
+        headers=headers_for(member),
+    )
+    assert res.status_code == 201, res.text
