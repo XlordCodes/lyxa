@@ -45,9 +45,6 @@ def send_email_handler(
     Queues an email for reliable background delivery via Celery.
     Persists request to DB with tenant_id for audit trail.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(status_code=400, detail="User not associated with a valid tenant.")
-
     try:
         email_job = service.create_email_job(
             tenant_id=current_user.tenant_id,
@@ -82,9 +79,6 @@ def get_email_job(
     Scoped to the caller's workspace: a job id from another workspace is a 404,
     not somebody else's recipient and failure reason.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(status_code=400, detail="User not associated with a valid tenant.")
-
     job = (
         db.query(EmailQueue)
         .filter(EmailQueue.id == job_id, EmailQueue.tenant_id == current_user.tenant_id)

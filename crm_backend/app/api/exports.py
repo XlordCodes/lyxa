@@ -133,14 +133,6 @@ async def export_contacts(
     db: Session = Depends(get_db),
 ):
     """The contact list as CSV, with the same search filter as the screen."""
-    if not current_user.tenant_id:
-        return _csv_response(
-            f"contacts-{_stamp()}.csv",
-            ["id", "name", "email", "phone", "company", "owner_id", "created_at"],
-            [],
-            False,
-        )
-
     service = ContactService(db)
 
     async def fetch(skip: int, limit: int):
@@ -182,9 +174,6 @@ def export_leads(
 ):
     """The pipeline's leads as CSV, with the same filters as the pipeline."""
     header = ["id", "name", "email", "phone", "status", "owner_id", "created_at"]
-    if not current_user.tenant_id:
-        return _csv_response(f"leads-{_stamp()}.csv", header, [], False)
-
     service = LeadService(db)
     safe_statuses = statuses if statuses else None
 
@@ -228,9 +217,6 @@ def export_deals(
     a symbol on a number nobody checked.
     """
     header = ["id", "lead_id", "value_cents", "seller_id", "created_at"]
-    if not current_user.tenant_id:
-        return _csv_response(f"deals-{_stamp()}.csv", header, [], False)
-
     service = DealService(db)
 
     def fetch(skip: int, limit: int):
@@ -267,9 +253,6 @@ def export_invoices(
         "due_date",
         "created_at",
     ]
-    if not current_user.tenant_id:
-        return _csv_response(f"invoices-{_stamp()}.csv", header, [], False)
-
     service = FinanceService(db)
 
     def fetch(skip: int, limit: int):

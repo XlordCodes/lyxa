@@ -42,12 +42,6 @@ async def create_contact(
     The caller becomes the contact's owner (an assignment, not a permission),
     and the workspace's cached contact list is invalidated.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail="User must belong to a tenant to create contacts."
-        )
-
     try:
         return await service.create_contact(
             tenant_id=current_user.tenant_id,
