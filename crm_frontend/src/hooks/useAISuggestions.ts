@@ -1,24 +1,17 @@
 import { useMutation } from '@tanstack/react-query';
-import { AxiosError } from 'axios';
-import { toast } from 'sonner';
 import api from '@/lib/api';
 import { AISuggestion } from '@/types/chat';
 
 export function useAISuggestions() {
     return useMutation<AISuggestion[], Error, number>({
         mutationFn: async (conversationId: number): Promise<AISuggestion[]> => {
-            const response = await api.post<AISuggestion[]>(`/replies/${conversationId}`);
+            // The router is mounted at /ai, so /replies/{id} was a 404 dressed as
+            // an empty suggestion list.
+            const response = await api.post<AISuggestion[]>(`/ai/replies/${conversationId}`);
             return response.data || [];
         },
-        onError: (error) => {
-            if (error instanceof AxiosError && error.response?.data?.detail) {
-                toast.error(error.response.data.detail);
-            } else {
-                toast.error('Failed to generate AI suggestions');
-            }
-        },
-        onSuccess: () => {
-            toast.success('AI suggestions generated');
-        }
+        // The caller reports the outcome inline, next to the button that was
+        // pressed. A toast saying "AI suggestions generated" when the list came
+        // back empty was a claim the screen could not back up.
     });
 }

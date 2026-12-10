@@ -74,6 +74,11 @@ export function errorMessage(error: unknown): string {
     if (status && status >= 500) {
         return `The server failed with ${status}. Nothing was changed. Try again in a moment.`
     }
+    // The app's error envelope carries {error: {code, message}}; older routes
+    // carry {detail}. Read both so a real message is never replaced by
+    // "Request failed with status code 500".
+    const envelope = (err?.response?.data as { error?: { message?: unknown } } | undefined)?.error?.message
+    if (typeof envelope === 'string' && envelope.trim()) return envelope
     const detail = err?.response?.data?.detail
     if (typeof detail === 'string' && detail.trim()) return detail
     if (Array.isArray(detail) && detail.length > 0) {
