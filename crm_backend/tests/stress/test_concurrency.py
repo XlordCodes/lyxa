@@ -10,6 +10,7 @@ Target: InventoryService.adjust_stock()
 
 import pytest
 import threading
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from sqlalchemy.orm import Session
 from sqlalchemy import text 
@@ -35,39 +36,41 @@ def db_session():
 @pytest.fixture(scope="function")
 def setup_product(db_session):
     """
-    Creates a test product with exactly 10 items in stock.
-    Also ensures a dummy user exists for Audit Logging.
-    """
-    # 1. Clean up previous tests (Order matters for Foreign Keys)
-    db_session.execute(text("DELETE FROM stock_transactions"))
-    db_session.execute(text("DELETE FROM products"))
-    # Clean up the dummy user if it exists from a previous run. This test
-    # commits for real, so a previous run's audit rows outlive it and hold a
-    # foreign key on that user; they go first.
-    db_session.execute(text("DELETE FROM audit_logs WHERE actor_id = 999"))
-    db_session.execute(text("DELETE FROM users WHERE email = 'stress_test@example.com'"))
-    db_session.commit()
+    Creates a product with exactly 10 items in stock, in its own workspace.
 
-    # 2. Create Dummy User for Audit Logs using ORM (Fixes IntegrityErrors)
+    This test commits for real (the threads have to see each other's commits),
+    so everything it creates outlives the test unless the fixture removes it.
+    It used to hardcode user id 999 and tenant 1, and to delete every row in
+    products and stock_transactions before starting: a shared database slowly
+    filled up with its leftovers, and once the users sequence reached 999 an
+    ordinary insert collided with the hardcoded row - which showed up as an
+    unrelated test failing during setup. Nothing here touches another test's
+    data now, and the teardown removes what it created.
+    """
+    from app.models.tenant import Tenant
+
+    tenant = Tenant(name=f"Stress {uuid.uuid4().hex[:8]}")
+    db_session.add(tenant)
+    db_session.commit()
+    db_session.refresh(tenant)
+    tenant_id = tenant.id
+
     test_user = User(
-        id=999,
-        email='stress_test@example.com',
-        hashed_password='dummy_hash',
+        email=f"stress_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password="dummy_hash",
         role_id=None,
-        tenant_id=1
+        tenant_id=tenant_id,
     )
     db_session.add(test_user)
     db_session.commit()
+    db_session.refresh(test_user)
+    user_id = test_user.id
 
-    # 3. Create Service
     svc = InventoryService(db_session)
-    
-    # 4. Disable event publishing for setup (prevents async warnings)
     svc._publish_event_safe = lambda event: None
-    
-    # 5. Create Product
+
     product = svc.create_product(
-        tenant_id=1,
+        tenant_id=tenant_id,
         schema=ProductCreate(
             sku="RACE-TEST-001",
             name="Flash Sale Item",
@@ -75,26 +78,33 @@ def setup_product(db_session):
             price=100.00,
             reorder_point=0
         ),
-        user_id=999  # <--- Now valid because we created User 999 above
+        user_id=user_id
     )
-    
-    # 6. Set Initial Stock to 10
+
     svc.adjust_stock(
-        tenant_id=1,
+        tenant_id=tenant_id,
         product_id=product.id,
         adjustment=StockAdjustment(
-            qty=10, 
-            reason="Initial Stock", 
+            qty=10,
+            reason="Initial Stock",
             reference_id="SETUP"
         ),
-        user_id=999
+        user_id=user_id
     )
-    
-    return product.id
+
+    try:
+        yield product.id, tenant_id, user_id
+    finally:
+        db_session.execute(text("DELETE FROM stock_transactions WHERE tenant_id = :t"), {"t": tenant_id})
+        db_session.execute(text("DELETE FROM products WHERE tenant_id = :t"), {"t": tenant_id})
+        db_session.execute(text("DELETE FROM audit_logs WHERE actor_id = :u"), {"u": user_id})
+        db_session.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        db_session.execute(text("DELETE FROM tenants WHERE id = :t"), {"t": tenant_id})
+        db_session.commit()
 
 # --- HELPER FUNCTION (The "User") ---
 
-def attempt_purchase(product_id: int, tenant_id: int):
+def attempt_purchase(product_id: int, tenant_id: int, user_id: int):
     """
     Simulates a single user trying to buy 1 item.
     Each thread gets its OWN database session to simulate a real HTTP request.
@@ -118,7 +128,7 @@ def attempt_purchase(product_id: int, tenant_id: int):
                 reason="Flash Sale Purchase", 
                 reference_id=f"THREAD-{threading.get_ident()}"
             ),
-            user_id=999 # Use the valid dummy user ID
+            user_id=user_id
         )
         success = True
     except Exception as e:
@@ -142,8 +152,7 @@ def test_inventory_race_condition(setup_product):
     - 10 threads fail with "Insufficient stock".
     - Final stock is exactly 0.
     """
-    product_id = setup_product
-    tenant_id = 1
+    product_id, tenant_id, user_id = setup_product
     total_buyers = 20
     
     print(f"\n[RACE TEST] Starting Race: {total_buyers} buyers vs 10 items...")
@@ -153,7 +162,7 @@ def test_inventory_race_condition(setup_product):
     # Run 20 threads simultaneously
     with ThreadPoolExecutor(max_workers=total_buyers) as executor:
         futures = [
-            executor.submit(attempt_purchase, product_id, tenant_id) 
+            executor.submit(attempt_purchase, product_id, tenant_id, user_id)
             for _ in range(total_buyers)
         ]
         
