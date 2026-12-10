@@ -16,6 +16,7 @@ import { useUpdateUserRole } from '@/hooks/useUpdateUserRole'
 import { useUpdateTenantCredentials } from '@/hooks/useUpdateTenantCredentials'
 import { useTenant } from '@/hooks/useTenant'
 import { RoleGuard } from '@/components/auth/RoleGuard'
+import { ListState } from '@/components/ui/list-state'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -63,7 +64,21 @@ export default function Settings() {
   const { user, updateUser } = useAuth()
   const updateProfileMutation = useUpdateProfile()
   const updatePasswordMutation = useUpdatePassword()
-  const { data: tenantUsers, isLoading: usersLoading } = useTenantUsers()
+  const {
+    data: tenantUsers,
+    isLoading: usersLoading,
+    isError: usersError,
+    error: usersErrorObj,
+    isFetching: usersFetching,
+    refetch: refetchUsers,
+  } = useTenantUsers()
+  const teamStatus = usersLoading
+    ? 'loading'
+    : usersError
+      ? 'error'
+      : (tenantUsers?.length ?? 0) === 0
+        ? 'empty'
+        : 'ready'
   const { data: roles, isLoading: rolesLoading } = useRoles()
   const inviteUserMutation = useInviteUser()
   const deleteUserMutation = useDeleteUser()
@@ -374,11 +389,16 @@ export default function Settings() {
                 </Dialog>
               </CardHeader>
               <CardContent>
-                {usersLoading ? (
-                  <div className="h-64 flex items-center justify-center">
-                    <p className="text-ink-3">Loading team members...</p>
-                  </div>
-                ) : (
+                <ListState
+                  status={teamStatus}
+                  noun="team members"
+                  error={usersErrorObj}
+                  onRetry={() => refetchUsers()}
+                  retrying={usersFetching}
+                  rows={4}
+                  emptyTitle="Only you in this workspace"
+                  emptyBody="Invite a teammate with the button above. They get a temporary password and the role you pick."
+                >
                   <ScrollArea className="h-[400px]">
                     <Table>
                        <TableHeader>
@@ -442,7 +462,7 @@ export default function Settings() {
                        </TableBody>
                     </Table>
                   </ScrollArea>
-                )}
+                </ListState>
                </CardContent>
              </Card>
 

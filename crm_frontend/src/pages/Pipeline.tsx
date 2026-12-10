@@ -1,12 +1,15 @@
 import { useState, useMemo } from 'react';
 import { useLeads } from '@/hooks/useLeads';
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
+import { ListState } from '@/components/ui/list-state';
+import { Pagination } from '@/components/ui/pagination';
 import { useCreateLead } from '@/hooks/useCreateLead';
 import { LeadOut } from '@/types/crm';
 import { KanbanView } from '@/components/pipeline/KanbanView';
 import { ListView } from '@/components/pipeline/ListView';
 import { LeadDrawer } from '@/components/pipeline/LeadDrawer';
 import { CsvImportWizard } from '@/components/pipeline/CsvImportWizard';
-import { LayoutGrid, List, AlertCircle, Inbox, Plus } from 'lucide-react';
+import { LayoutGrid, List, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
@@ -22,13 +25,30 @@ export default function Pipeline() {
     const [dateFilter, setDateFilter] = useState<string>('all');
 
     const statuses = statusFilter === 'all' ? undefined : [statusFilter];
+    const changeFilter = (setter: (v: string) => void) => (value: string) => {
+        setter(value);
+        setPage(1);
+    };
+
     const createdAfter = useMemo(() => {
         if (dateFilter === '7days') return new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
         if (dateFilter === '30days') return new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
         return undefined;
     }, [dateFilter]);
 
-    const { data: leads, isLoading, isError } = useLeads(0, 100, statuses, undefined, createdAfter);
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+    const { data, isLoading, isError, error, isFetching, refetch } = useLeads(
+        page,
+        pageSize,
+        statuses,
+        undefined,
+        createdAfter
+    );
+    const leads = data?.items ?? [];
+    const total = data?.total ?? 0;
+    const status = isLoading ? 'loading' : isError ? 'error' : leads.length === 0 ? 'empty' : 'ready';
+    const hasFilters = statusFilter !== 'all' || dateFilter !== 'all';
     const createLead = useCreateLead();
 
     const [sheetOpen, setSheetOpen] = useState(false);
@@ -73,7 +93,7 @@ export default function Pipeline() {
 
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
-                        <Select value={statusFilter} onValueChange={setStatusFilter}>
+                        <Select value={statusFilter} onValueChange={changeFilter(setStatusFilter)}>
                             <SelectTrigger className="h-8 w-[130px] bg-panel border-line text-ink-2 text-xs shadow-e1">
                                 <SelectValue placeholder="All Statuses" />
                             </SelectTrigger>
@@ -85,7 +105,7 @@ export default function Pipeline() {
                                 <SelectItem value="converted">Converted</SelectItem>
                             </SelectContent>
                         </Select>
-                        <Select value={dateFilter} onValueChange={setDateFilter}>
+                        <Select value={dateFilter} onValueChange={changeFilter(setDateFilter)}>
                             <SelectTrigger className="h-8 w-[120px] bg-panel border-line text-ink-2 text-xs shadow-e1">
                                 <SelectValue placeholder="Any Time" />
                             </SelectTrigger>
@@ -179,39 +199,59 @@ export default function Pipeline() {
 
             {/* Content Area */}
             <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-                {isLoading && (
-                    <div className="flex-1 flex gap-6 overflow-hidden">
-                        {[1, 2, 3, 4].map(i => (
-                            <div key={i} className="flex-1 min-w-[280px] flex flex-col gap-4">
-                                <div className="h-5 w-24 bg-line/50 rounded animate-pulse"></div>
-                                <div className="h-28 w-full bg-panel rounded-md shadow-e1 animate-pulse"></div>
-                                <div className="h-28 w-full bg-panel rounded-md shadow-e1 animate-pulse delay-75"></div>
-                            </div>
-                        ))}
-                    </div>
-                )}
-
-                {isError && (
-                    <div className="flex-1 flex flex-col items-center justify-center text-ink-3 bg-panel/50 rounded-md border border-line border-dashed">
-                        <AlertCircle className="w-10 h-10 text-rose-400 mb-4" strokeWidth={1.5} />
-                        <h3 className="text-lg font-medium text-ink mb-1">Failed to load pipeline</h3>
-                        <p className="text-sm">We couldn't reach the server. Please try again later.</p>
-                    </div>
-                )}
-
-                {!isLoading && !isError && leads?.length === 0 && (
-                    <div className="flex-1 flex flex-col items-center justify-center text-ink-3 bg-panel/50 rounded-md border border-line border-dashed">
-                        <Inbox className="w-12 h-12 text-ink-4 mb-4" strokeWidth={1.5} />
-                        <h3 className="text-lg font-medium text-ink mb-1">No leads found</h3>
-                        <p className="text-sm">Time to prospect! Your new leads will appear here.</p>
-                    </div>
-                )}
-
-                {!isLoading && !isError && leads && leads.length > 0 && (
+                <ListState
+                    status={status}
+                    noun="leads"
+                    error={error}
+                    onRetry={() => refetch()}
+                    retrying={isFetching}
+                    rows={4}
+                    className="m-1"
+                    emptyTitle={hasFilters ? 'No leads match these filters' : 'No leads yet'}
+                    emptyBody={
+                        hasFilters
+                            ? 'Widen the stage or date filter to see more of the pipeline.'
+                            : 'Leads appear here when you add one, import a CSV, or a form fills.'
+                    }
+                    emptyAction={
+                        hasFilters ? (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setStatusFilter('all');
+                                    setDateFilter('all');
+                                    setPage(1);
+                                }}
+                            >
+                                Clear filters
+                            </Button>
+                        ) : (
+                            <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)}>
+                                <Plus className="mr-1.5 w-3.5 h-3.5" /> Add your first lead
+                            </Button>
+                        )
+                    }
+                >
                     <div className="flex-1 overflow-y-auto">
-                        {view === 'kanban' ? <KanbanView leads={leads} onLeadClick={handleLeadClick} /> : <ListView leads={leads} onLeadClick={handleLeadClick} />}
+                        {view === 'kanban' ? (
+                            <KanbanView leads={leads} onLeadClick={handleLeadClick} />
+                        ) : (
+                            <ListView leads={leads} onLeadClick={handleLeadClick} />
+                        )}
                     </div>
-                )}
+                </ListState>
+                {!isError && total > 0 ? (
+                    <Pagination
+                        page={page}
+                        pageSize={pageSize}
+                        total={total}
+                        noun="leads"
+                        onPageChange={setPage}
+                        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+                        isLoading={isFetching}
+                    />
+                ) : null}
             </div>
 
             <LeadDrawer

@@ -1,50 +1,54 @@
+import { useState } from 'react';
 import { useDeals } from '@/hooks/useDeals';
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
+import { ListState } from '@/components/ui/list-state';
+import { Pagination } from '@/components/ui/pagination';
 import { DealsKPI } from '@/components/finance/DealsKPI';
 import { DealsTable } from '@/components/finance/DealsTable';
-import { CircleDollarSign } from 'lucide-react';
 
 export function Deals() {
-    const { data: deals, isLoading, isError } = useDeals();
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+    const { data, isLoading, isError, error, isFetching, refetch } = useDeals(page, pageSize);
+
+    const deals = data?.items ?? [];
+    const total = data?.total ?? 0;
+    const status = isLoading ? 'loading' : isError ? 'error' : deals.length === 0 ? 'empty' : 'ready';
 
     return (
         <div className="flex-1 space-y-8 max-w-7xl mx-auto w-full px-8 py-8">
             <div className="flex items-center justify-between mb-2">
                 <div>
-                    <h1 className="text-2xl font-semibold text-ink tracking-tight">Finance & Deals</h1>
+                    <h1 className="text-2xl font-semibold text-ink tracking-tight">Finance &amp; Deals</h1>
                     <p className="text-sm text-ink-3 mt-1">Track your won pipeline revenue and closed deals.</p>
                 </div>
             </div>
 
-            {isLoading ? (
-                <div className="space-y-8">
-                    {/* KPI Skeleton */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {[...Array(3)].map((_, i) => (
-                            <div key={i} className="bg-panel rounded-md shadow-e1 p-6 h-32 border border-line animate-pulse" />
-                        ))}
-                    </div>
-                    {/* Table Skeleton */}
-                    <div className="bg-panel rounded-md shadow-e1 border border-line min-h-[400px] p-6 animate-pulse">
-                        <div className="h-10 w-full bg-canvas rounded-sm mb-4" />
-                        <div className="space-y-4 pt-4">
-                            {[...Array(5)].map((_, i) => (
-                                <div key={i} className="h-12 w-full bg-canvas rounded-sm" />
-                            ))}
-                        </div>
-                    </div>
+            <ListState
+                status={status}
+                noun="deals"
+                error={error}
+                onRetry={() => refetch()}
+                retrying={isFetching}
+                rows={6}
+                    className="flex-1 justify-center"
+                emptyTitle="No deals yet"
+                emptyBody="A deal appears here when you convert a lead from the pipeline."
+            >
+                <div className="space-y-0 rounded-md border border-line bg-panel shadow-e1">
+                    <DealsKPI deals={deals} total={total} />
+                    <DealsTable deals={deals} />
+                    <Pagination
+                        page={page}
+                        pageSize={pageSize}
+                        total={total}
+                        noun="deals"
+                        onPageChange={setPage}
+                        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+                        isLoading={isFetching}
+                    />
                 </div>
-            ) : isError ? (
-                <div className="h-full flex flex-col items-center justify-center p-12 text-center text-ink-3 min-h-[400px] bg-panel rounded-md shadow-e1 border border-line">
-                    <CircleDollarSign className="w-12 h-12 text-ink-4 mb-4" />
-                    <p className="font-medium text-ink">Failed to load deals data.</p>
-                    <p className="text-sm">Please check your network connection and CRM configurations.</p>
-                </div>
-            ) : (
-                <div className="space-y-0">
-                    <DealsKPI deals={deals || []} />
-                    <DealsTable deals={deals || []} />
-                </div>
-            )}
+            </ListState>
         </div>
     );
 }

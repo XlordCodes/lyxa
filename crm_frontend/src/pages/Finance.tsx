@@ -1,5 +1,8 @@
 import { useState } from "react"
 import { useInvoices } from "@/hooks/useInvoices"
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
+import { ListState } from "@/components/ui/list-state"
+import { Pagination } from "@/components/ui/pagination"
 import { useCreateInvoice } from "@/hooks/useCreateInvoice"
 import { useSendInvoiceEmail } from "@/hooks/useSendInvoiceEmail"
 import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
@@ -32,7 +35,12 @@ import {
 } from "@/components/ui/dialog"
 
 export function Finance() {
-    const { data: invoices = [], isLoading } = useInvoices()
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+    const { data, isLoading, isError, error, isFetching, refetch } = useInvoices(page, pageSize);
+    const invoices = data?.items ?? [];
+    const total = data?.total ?? 0;
+    const status = isLoading ? 'loading' : isError ? 'error' : invoices.length === 0 ? 'empty' : 'ready';
     const createInvoice = useCreateInvoice()
     const sendEmail = useSendInvoiceEmail()
 
@@ -219,7 +227,23 @@ export function Finance() {
                 </RoleGuard>
             </div>
 
-            <div className="bg-panel border border-line rounded-md shadow-e1 overflow-hidden">
+            <div className="flex flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
+                <ListState
+                    status={status}
+                    noun="invoices"
+                    error={error}
+                    onRetry={() => refetch()}
+                    retrying={isFetching}
+                    rows={6}
+                    className="flex-1 justify-center"
+                    emptyTitle="No invoices yet"
+                    emptyBody="An invoice appears here when you bill a contact from this workspace."
+                    emptyAction={
+                        <Button variant="outline" size="sm" onClick={() => setIsSheetOpen(true)}>
+                            Create your first invoice
+                        </Button>
+                    }
+                >
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
@@ -232,12 +256,7 @@ export function Finance() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
-                        {isLoading ? (
-                            <tr><td colSpan={6} className="px-6 py-8 text-center text-[13px] text-ink-3">Loading invoices...</td></tr>
-                        ) : invoices.length === 0 ? (
-                            <tr><td colSpan={6} className="px-6 py-8 text-center text-[13px] text-ink-3">No invoices found.</td></tr>
-                        ) : (
-                            invoices.map((inv) => (
+                        {invoices.map((inv) => (
                                 <tr key={inv.id} className="hover:bg-panel-alt transition-colors">
                                     <td className="px-6 py-4 text-[13px] font-medium text-ink">#{(inv.id > 0) ? inv.id : '---'}</td>
                                     <td className="px-6 py-4 text-[13px] text-ink-3">{inv.contact_id}</td>
@@ -273,10 +292,21 @@ export function Finance() {
                                         </DropdownMenu>
                                     </td>
                                 </tr>
-                            ))
-                        )}
+                            ))}
                     </tbody>
                 </table>
+                </ListState>
+                {!isError && total > 0 ? (
+                    <Pagination
+                        page={page}
+                        pageSize={pageSize}
+                        total={total}
+                        noun="invoices"
+                        onPageChange={setPage}
+                        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+                        isLoading={isFetching}
+                    />
+                ) : null}
             </div>
 
             {/* Email Recipient Dialog */}

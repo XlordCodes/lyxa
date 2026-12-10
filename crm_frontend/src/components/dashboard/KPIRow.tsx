@@ -1,6 +1,7 @@
 import { useDashboardKPIs } from '@/hooks/useDashboardKPIs';
 import { Users, User, TrendingUp, DollarSign, type LucideIcon } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ListState } from '@/components/ui/list-state';
 
 /*
   KPI row, per DESIGN.md section 7.
@@ -45,7 +46,7 @@ function KpiSkeleton() {
 }
 
 export function KPIRow() {
-    const { data, isLoading } = useDashboardKPIs();
+    const { data, isLoading, isError, error, isFetching, refetch } = useDashboardKPIs();
 
     const metrics = [
         { label: 'Total contacts', value: data?.total_contacts, icon: Users },
@@ -66,13 +67,28 @@ export function KPIRow() {
         );
     }
 
+    // A failed totals call used to render four zeroes, which reads as "this
+    // workspace has no contacts, no deals and no revenue" rather than "the
+    // request failed". Say which one happened.
+    if (isError) {
+        return (
+            <ListState
+                status="error"
+                noun="the workspace totals"
+                error={error}
+                onRetry={() => refetch()}
+                retrying={isFetching}
+            />
+        );
+    }
+
     return (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
             {metrics.map((metric) => (
                 <KpiCard
                     key={metric.label}
                     label={metric.label}
-                    value={metric.value?.toLocaleString() ?? '0'}
+                    value={metric.value?.toLocaleString() ?? '—'}
                     icon={metric.icon}
                 />
             ))}

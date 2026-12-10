@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { useContacts } from '@/hooks/useContacts';
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
+import { ListState } from '@/components/ui/list-state';
+import { Pagination } from '@/components/ui/pagination';
 import { useCreateContact } from '@/hooks/useCreateContact';
 import { ContactsTable } from '@/components/contacts/ContactsTable';
-import { Users, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
@@ -10,8 +13,14 @@ import { Label } from "@/components/ui/label";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 
 export function Contacts() {
-    const { data: contacts, isLoading, isError } = useContacts();
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+    const { data, isLoading, isError, error, isFetching, refetch } = useContacts(page, pageSize);
     const createContact = useCreateContact();
+
+    const contacts = data?.items ?? [];
+    const total = data?.total ?? 0;
+    const status = isLoading ? 'loading' : isError ? 'error' : contacts.length === 0 ? 'empty' : 'ready';
 
     const [sheetOpen, setSheetOpen] = useState(false);
     const [name, setName] = useState('');
@@ -103,27 +112,46 @@ export function Contacts() {
                 </RoleGuard>
             </div>
 
-            <div className="bg-panel rounded-md shadow-e1 border border-line overflow-hidden min-h-[500px]">
-                {isLoading ? (
-                    <div className="p-8 space-y-6">
-                        <div className="h-9 w-64 bg-sunken rounded-sm animate-pulse" />
-                        <div className="space-y-4">
-                            {[...Array(5)].map((_, i) => (
-                                <div key={i} className="flex gap-4">
-                                    <div className="h-12 flex-1 bg-canvas rounded-sm animate-pulse" />
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                ) : isError ? (
-                    <div className="h-full flex flex-col items-center justify-center p-12 text-center text-ink-3 min-h-[400px]">
-                        <Users className="w-12 h-12 text-ink-4 mb-4" />
-                        <p className="font-medium text-ink">Failed to load contacts.</p>
-                        <p className="text-sm">Please pull fresh dependencies and try again.</p>
-                    </div>
-                ) : (
-                    <ContactsTable contacts={contacts || []} />
-                )}
+            <div className="flex min-h-[500px] flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
+                <ListState
+                    status={status}
+                    noun="contacts"
+                    error={error}
+                    onRetry={() => refetch()}
+                    retrying={isFetching}
+                    rows={6}
+                    className="flex-1 justify-center"
+                    emptyTitle={total > 0 ? 'No contacts on this page' : 'No contacts yet'}
+                    emptyBody={
+                        total > 0
+                            ? 'This page is past the end of the list. Go back to the first page to see them.'
+                            : 'Contacts appear here when you add one, import a list, or a message arrives from someone new.'
+                    }
+                    emptyAction={
+                        total > 0 ? (
+                            <Button variant="outline" size="sm" onClick={() => setPage(1)}>
+                                Back to first page
+                            </Button>
+                        ) : (
+                            <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)}>
+                                <Plus className="mr-1.5 w-3.5 h-3.5" /> Add your first contact
+                            </Button>
+                        )
+                    }
+                >
+                    <ContactsTable contacts={contacts} />
+                </ListState>
+                {!isError && total > 0 ? (
+                    <Pagination
+                        page={page}
+                        pageSize={pageSize}
+                        total={total}
+                        noun="contacts"
+                        onPageChange={setPage}
+                        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+                        isLoading={isFetching}
+                    />
+                ) : null}
             </div>
         </div>
     );

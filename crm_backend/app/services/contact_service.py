@@ -11,6 +11,7 @@ Handles business logic for Contact management, including:
 
 import json
 from typing import List, Optional, Any
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -56,6 +57,15 @@ class ContactService:
         except IntegrityError:
             self.db.rollback()
             raise ValueError("Contact with this phone or email already exists.")
+
+    async def count_contacts(self, tenant_id: int) -> int:
+        """Number of contacts in the workspace, for the list's total."""
+        return (
+            self.db.query(func.count(Contact.id))
+            .filter(Contact.tenant_id == tenant_id)
+            .scalar()
+            or 0
+        )
 
     async def list_contacts(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[ContactOut]:
         """

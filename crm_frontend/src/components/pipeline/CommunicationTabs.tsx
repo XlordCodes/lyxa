@@ -1,3 +1,4 @@
+import { ListState } from '@/components/ui/list-state';
 import { useState } from 'react';
 import { useLeadMessages, useSendWhatsApp } from '@/hooks/useCommunications';
 import { LeadOut } from '@/types/crm';
@@ -46,7 +47,14 @@ export function CommunicationTabs({ lead }: CommunicationTabsProps) {
 }
 
 function WhatsAppChat({ lead }: { lead: LeadOut }) {
-  const { data: messages, isLoading } = useLeadMessages(lead.phone || null);
+  const {
+    data: messages,
+    isLoading,
+    isError: messagesError,
+    error: messagesErrorObj,
+    isFetching: messagesFetching,
+    refetch: refetchMessages,
+  } = useLeadMessages(lead.phone || null);
   const sendWhatsApp = useSendWhatsApp();
   const [text, setText] = useState('');
 
@@ -64,10 +72,17 @@ function WhatsAppChat({ lead }: { lead: LeadOut }) {
     );
   };
 
-  if (isLoading) {
+  if (isLoading || messagesError) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
+      <div className="flex-1 p-4">
+        <ListState
+          status={isLoading ? 'loading' : 'error'}
+          noun="this lead's messages"
+          error={messagesErrorObj}
+          onRetry={() => refetchMessages()}
+          retrying={messagesFetching}
+          rows={4}
+        />
       </div>
     );
   }

@@ -8,12 +8,13 @@ Delegates all business logic, validation, and caching to ContactService.
 """
 
 from typing import List
-from fastapi import APIRouter, HTTPException, Depends, Query, status
+from fastapi import APIRouter, HTTPException, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer 
+from app.api.pagination import set_total
 from app.services.contact_service import ContactService
 from app.schemas.crm import ContactCreate, ContactUpdate, ContactOut
 
@@ -61,6 +62,7 @@ async def create_contact(
 
 @router.get("/contacts", response_model=List[ContactOut])
 async def get_contacts(
+    response: Response,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(require_viewer()),
@@ -73,6 +75,7 @@ async def get_contacts(
     contact's owner_id records who it is assigned to, not who may see it.
     Uses Read-Through Caching (Redis), keyed per workspace.
     """
+    set_total(response, await service.count_contacts(tenant_id=current_user.tenant_id))
     return await service.list_contacts(
         tenant_id=current_user.tenant_id,
         skip=skip,

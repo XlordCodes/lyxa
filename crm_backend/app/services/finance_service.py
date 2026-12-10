@@ -84,6 +84,10 @@ class FinanceService:
     def list_invoices(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[Invoice]:
         return self.repo.list_invoices(tenant_id, skip, limit)
 
+    def count_invoices(self, tenant_id: int) -> int:
+        """Number of invoices in the workspace, for the list's total."""
+        return self.repo.count_invoices(tenant_id)
+
     def process_payment(self, tenant_id: int, schema: PaymentCreate) -> Invoice:
         """
         Records a payment, updates invoice status, and logs to ledger.

@@ -24,6 +24,7 @@ import {
 
 interface ContactsTableProps {
     contacts: ContactOut[];
+    /** Rows that match on the server, across every page. */
 }
 
 /*
@@ -109,9 +110,6 @@ export function ContactsTable({ contacts }: ContactsTableProps) {
                         className="h-8 pl-8"
                     />
                 </div>
-                <span className="text-micro font-normal text-ink-3">
-                    {table.getRowModel().rows.length} of {contacts.length}
-                </span>
             </div>
 
             {/* Table */}
@@ -159,8 +157,8 @@ export function ContactsTable({ contacts }: ContactsTableProps) {
                                     />
                                 ) : (
                                     <EmptyState
-                                        title="No contacts yet"
-                                        body="Contacts appear here when you add one, import a list, or a message arrives from someone new."
+                                        title="No contacts on this page"
+                                        body="Nothing matched here. Clear the search to see the whole list."
                                     />
                                 )}
                             </TableCell>

@@ -9,7 +9,7 @@ Enforces strict multi-tenancy and atomic stock updates.
 
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 
 from app.models.inventory import Product, StockTransaction
 from app.schemas.inventory import ProductCreate
@@ -118,6 +118,15 @@ class InventoryRepo:
             self.db.query(Product)
             .filter(Product.sku == sku, Product.tenant_id == tenant_id)
             .first()
+        )
+
+    def count_products(self, tenant_id: int) -> int:
+        """Counts products in a tenant."""
+        return (
+            self.db.query(func.count(Product.id))
+            .filter(Product.tenant_id == tenant_id)
+            .scalar()
+            or 0
         )
 
     def list_products(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[Product]:

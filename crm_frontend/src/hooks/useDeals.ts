@@ -1,15 +1,24 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { DealOut } from '@/types/crm';
+import { DEFAULT_PAGE_SIZE, readTotal } from '@/lib/pagination';
 
-export function useDeals(skip = 0, limit = 500) {
+export interface PagedDeals {
+    items: DealOut[];
+    total: number;
+}
+
+export function useDeals(page = 1, pageSize = DEFAULT_PAGE_SIZE) {
+    const skip = (page - 1) * pageSize;
     return useQuery({
-        queryKey: ['deals', skip, limit],
-        queryFn: async (): Promise<DealOut[]> => {
-            const response = await api.get(`/deals/?skip=${skip}&limit=${limit}`);
-            return response.data || [];
+        queryKey: ['deals', page, pageSize],
+        queryFn: async (): Promise<PagedDeals> => {
+            const response = await api.get<DealOut[]>(`/deals/?skip=${skip}&limit=${pageSize}`);
+            const items = response.data || [];
+            return { items, total: readTotal(response.headers, items.length) };
         },
-        staleTime: 1000 * 60 * 5, // 5 minutes cache
-        gcTime: 1000 * 60 * 15, // 15 minutes garbage collection
+        placeholderData: keepPreviousData,
+        staleTime: 1000 * 60 * 5,
+        gcTime: 1000 * 60 * 15,
     });
 }

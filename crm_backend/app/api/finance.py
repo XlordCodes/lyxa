@@ -9,7 +9,7 @@ Delegates logic to FinanceService (Double-Entry Bookkeeping).
 
 import logging
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 # --- Core Imports ---
@@ -20,6 +20,7 @@ from app.core.permissions import require_member, require_viewer
 # --- Domain Imports ---
 # FIX: Use InvoiceResponse to match your actual schema file
 from app.schemas.finance import InvoiceCreate, InvoiceResponse, PaymentCreate
+from app.api.pagination import set_total
 from app.services.finance_service import FinanceService
 
 # Initialize Router
@@ -58,6 +59,7 @@ def create_invoice(
 
 @router.get("/invoices", response_model=List[InvoiceResponse])
 def list_invoices(
+    response: Response,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     service: FinanceService = Depends(get_service),
@@ -69,6 +71,7 @@ def list_invoices(
     if not current_user.tenant_id:
         return []
         
+    set_total(response, service.count_invoices(current_user.tenant_id))
     return service.list_invoices(current_user.tenant_id, skip, limit)
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceResponse)

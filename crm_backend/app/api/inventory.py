@@ -8,12 +8,13 @@ Reads are open to every role; writes need admin or member (a viewer reads and ch
 """
 
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
 from app.schemas.inventory import ProductCreate, ProductResponse, StockAdjustment
+from app.api.pagination import set_total
 from app.services.inventory_service import InventoryService
 from app.core.permissions import require_member, require_viewer
 
@@ -60,8 +61,9 @@ def create_product(
 
 @router.get("/products", response_model=List[ProductResponse])
 def list_products(
-    skip: int = 0,
-    limit: int = 100,
+    response: Response,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(require_viewer()),
     service: InventoryService = Depends(get_service)
 ):
@@ -74,6 +76,7 @@ def list_products(
     if not current_user.tenant_id:
         return []
         
+    set_total(response, service.count_products(current_user.tenant_id))
     return service.list_products(current_user.tenant_id, skip, limit)
 
 @router.get("/products/{product_id}", response_model=ProductResponse)

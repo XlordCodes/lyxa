@@ -9,7 +9,7 @@ Enforces tenant isolation on all queries.
 
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from datetime import datetime
 
 from app.models.crm import Lead
@@ -72,6 +72,25 @@ class LeadRepo:
             .limit(limit)
             .all()
         )
+
+    def count_all(
+        self,
+        tenant_id: int,
+        statuses: Optional[List[str]] = None,
+        owner_id: Optional[int] = None,
+        created_after: Optional[datetime] = None,
+    ) -> int:
+        """Counts leads with the same filters as ``list_all``."""
+        query = self.db.query(func.count(Lead.id)).filter(Lead.tenant_id == tenant_id)
+
+        if statuses:
+            query = query.filter(Lead.status.in_(statuses))
+        if owner_id is not None:
+            query = query.filter(Lead.owner_id == owner_id)
+        if created_after:
+            query = query.filter(Lead.created_at >= created_after)
+
+        return query.scalar() or 0
 
     def update_status(self, lead: Lead, new_status: str) -> Lead:
         """

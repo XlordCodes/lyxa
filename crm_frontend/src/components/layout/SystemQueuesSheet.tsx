@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ListState } from '@/components/ui/list-state';
 import { useSystemQueues } from '@/hooks/useSystemQueues';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
@@ -47,7 +48,7 @@ const formatSchedule = (seconds: number | null) => {
 
 export function SystemQueuesSheet({ children }: SystemQueuesSheetProps) {
     const [open, setOpen] = useState(false);
-    const { data: tasks = [], isLoading, refetch, isFetching } = useSystemQueues();
+    const { data: tasks = [], isLoading, isError, error, refetch, isFetching } = useSystemQueues();
 
     return (
         <Sheet open={open} onOpenChange={setOpen}>
@@ -74,8 +75,15 @@ export function SystemQueuesSheet({ children }: SystemQueuesSheetProps) {
                 </SheetHeader>
 
                 <div className="space-y-3">
-                    {isLoading ? (
-                        <div className="py-8 text-center text-[13px] text-ink-3">Loading tasks...</div>
+                    {isLoading || isError ? (
+                        <ListState
+                            status={isLoading ? 'loading' : 'error'}
+                            noun="the worker tasks"
+                            error={error}
+                            onRetry={() => refetch()}
+                            retrying={isFetching}
+                            rows={3}
+                        />
                     ) : tasks.length === 0 ? (
                         <div className="py-8 text-center">
                             <Activity className="w-8 h-8 text-ink-4 mx-auto mb-3" strokeWidth={1.5} />
