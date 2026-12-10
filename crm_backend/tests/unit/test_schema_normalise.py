@@ -13,7 +13,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND / "scripts"))
 
-from schema_normalise import normalise_dump  # noqa: E402
+from schema_normalise import normalise_dump, server_major  # noqa: E402
 
 BODY = """--
 -- PostgreSQL database dump
@@ -52,3 +52,37 @@ def test_a_real_schema_difference_still_fails():
         "CREATE INDEX ix_widgets_name ON public.widgets USING btree (name);\n\n", ""
     )
     assert normalise_dump(without_index) != normalise_dump(BODY)
+
+
+def test_client_version_noise_is_ignored_but_the_body_is_not():
+    older_client = (
+        "--\n-- PostgreSQL database dump\n--\n\n"
+        "-- Dumped from database version 16.4\n"
+        "-- Dumped by pg_dump version 16.4\n\n"
+        "SET statement_timeout = 0;\n"
+        "SET client_encoding = 'UTF8';\n"
+        "SELECT pg_catalog.set_config('search_path', '', false);\n\n"
+        "CREATE TABLE public.widgets (\n    id integer NOT NULL\n);\n"
+    )
+    newer_client = (
+        "--\n-- PostgreSQL database dump\n--\n\n"
+        "-- Dumped from database version 16.4\n"
+        "-- Dumped by pg_dump version 17.2\n\n"
+        "SET statement_timeout = 0;\n"
+        "SET transaction_timeout = 0;\n"
+        "SET client_encoding = 'UTF8';\n"
+        "SELECT pg_catalog.set_config('search_path', '', false);\n\n"
+        "CREATE TABLE public.widgets (\n    id integer NOT NULL\n);\n"
+    )
+    assert older_client != newer_client
+    assert normalise_dump(older_client) == normalise_dump(newer_client)
+
+
+def test_a_changed_column_still_fails():
+    changed = BODY.replace("name character varying(50)", "name character varying(80)")
+    assert normalise_dump(changed) != normalise_dump(BODY)
+
+
+def test_server_major_reads_the_header():
+    assert server_major(BODY) == "17"
+    assert server_major("no header here") is None
