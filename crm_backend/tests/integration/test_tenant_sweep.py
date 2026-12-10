@@ -41,7 +41,7 @@ from app.main import app
 from app.models.auth import User
 from app.models.bulk import BulkJob, EmailQueue
 from app.models.chat import ChatMessage, Conversation
-from app.models.crm import Contact, Lead
+from app.models.crm import Contact, Deal, Lead
 from app.models.extensions import MessageStatus
 from app.models.finance import Invoice, Payment
 from app.models.inventory import Product
@@ -119,6 +119,7 @@ RESOURCE_FOR_PARAM = {
     "invoice_id": "invoice_id",
     "product_id": "product_id",
     "lead_id": "lead_id",
+    "deal_id": "deal_id",
     "job_id": "job_id",
     "user_id": "user_id",
     "convo_id": "conversation_id",
@@ -134,6 +135,7 @@ RESOURCE_FOR_PARAM = {
 BODY_FOR = {
     ("PUT", "/v1/api/contacts/{contact_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
+    ("PATCH", "/v1/api/deals/{deal_id}"): {"stage": "qualified"},
     ("PUT", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
     ("POST", "/v1/api/inventory/products/{product_id}/adjust"): {"qty": 1, "reason": "sweep"},
     ("POST", "/v1/api/roles/users/{user_id}/assign"): {"role_name": "member"},
@@ -274,6 +276,16 @@ def sweep(db_session, make_workspace_user, headers_for):
     for row in (invoice, product, lead, conversation, job, email_job):
         db_session.refresh(row)
 
+    # A deal in workspace A, so the sweep can prove the mutation routes refuse a
+    # caller from workspace B rather than 404-ing on a row that never existed.
+    # Built after the lead is flushed: a deal's lead_id is NOT NULL.
+    deal = Deal(
+        tenant_id=a.tenant.id, lead_id=lead.id, value_cents=1000, seller_id=a.user.id
+    )
+    db_session.add(deal)
+    db_session.commit()
+    db_session.refresh(deal)
+
     chat_message = ChatMessage(
         tenant_id=a.tenant.id,
         conversation_id=conversation.id,
@@ -296,6 +308,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "invoice_id": invoice.id,
         "product_id": product.id,
         "lead_id": lead.id,
+        "deal_id": deal.id,
         "conversation_id": conversation.id,
         "chat_message_id": chat_message.id,
         "job_id": job.id,
