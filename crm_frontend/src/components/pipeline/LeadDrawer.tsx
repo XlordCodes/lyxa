@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useLeadTimeline } from '@/hooks/useLeadTimeline';
+import { ListState } from '@/components/ui/list-state';
 import { AuditLogOut } from '@/types/audit';
 import {
     Select,
@@ -45,7 +46,14 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
     const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     // Phase 11: Fetch dynamic timeline data
-    const { data: timeline, isLoading: isTimelineLoading } = useLeadTimeline(lead?.id ?? null);
+    const {
+        data: timeline,
+        isLoading: isTimelineLoading,
+        isError: isTimelineError,
+        error: timelineError,
+        isFetching: isTimelineFetching,
+        refetch: refetchTimeline,
+    } = useLeadTimeline(lead?.id ?? null);
 
     // Update Status Mutation
     const updateStatusMutation = useMutation({
@@ -228,14 +236,17 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                             </TabsContent>
 
                             <TabsContent value="timeline" className="m-0 outline-none">
-                                {isTimelineLoading ? (
-                                    <div className="flex items-center justify-center py-12">
-                                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
-                                    </div>
-                                ) : !timeline || timeline.length === 0 ? (
-                                    <div className="text-center py-12">
-                                        <p className="text-sm text-ink-3">No activity recorded yet.</p>
-                                    </div>
+                                {isTimelineLoading || isTimelineError || !timeline || timeline.length === 0 ? (
+                                    <ListState
+                                        status={isTimelineLoading ? 'loading' : isTimelineError ? 'error' : 'empty'}
+                                        noun="this lead's activity"
+                                        error={timelineError}
+                                        onRetry={() => refetchTimeline()}
+                                        retrying={isTimelineFetching}
+                                        rows={4}
+                                        emptyTitle="No activity recorded yet"
+                                        emptyBody="Stage changes, edits and conversions on this lead land here."
+                                    />
                                 ) : (
                                     <div className="relative pl-4 border-l-2 border-line space-y-6">
                                         {timeline.map((log: AuditLogOut) => (
