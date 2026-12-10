@@ -98,17 +98,17 @@ async def test_tenant_credentials_reject_other_workspace(client: AsyncClient, db
     admin = _admin_in(db_session, tenant_id=own.id)
     headers = _headers_for(admin)
 
-    # Read another workspace
+    # Read another workspace: not found, the same answer an unused id gets.
     read_other = await client.get(f"/v1/api/tenants/{victim.id}", headers=headers)
-    assert read_other.status_code == 403, f"Cross-tenant read allowed: {read_other.text}"
+    assert read_other.status_code == 404, f"Cross-tenant read answered {read_other.status_code}: {read_other.text}"
 
     # Overwrite another workspace
     write_other = await client.patch(
-        "/v1/api/tenants/2/credentials",
+        f"/v1/api/tenants/{victim.id}/credentials",
         json={"resend_api_key": "re_attacker_key", "wa_access_token": "attacker_token"},
         headers=headers,
     )
-    assert write_other.status_code == 403, f"Cross-tenant write allowed: {write_other.text}"
+    assert write_other.status_code == 404, f"Cross-tenant write answered {write_other.status_code}: {write_other.text}"
 
     db_session.refresh(victim)
     assert victim.resend_api_key == "re_victim_key", "Victim workspace credentials were modified"

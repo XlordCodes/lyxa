@@ -41,4 +41,10 @@ def get_messages(
     Fetches message history for a specific conversation ID.
     Scoped to the authenticated user's tenant.
     """
-    return ChatService(db).list_conversation(current_user.tenant_id, cid, limit=limit)
+    service = ChatService(db)
+    try:
+        service.get_conversation(current_user.tenant_id, cid)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    return service.list_conversation(current_user.tenant_id, cid, limit=limit)

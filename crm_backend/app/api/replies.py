@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.sentiment_service import SentimentService
 from app.services.reply_service import ReplyService
+from app.services.chat_service import ChatService
 from app.models import ChatMessage, User
 from app.core.permissions import require_member
 
@@ -79,6 +80,15 @@ def suggest_replies(convo_id: int, db: Session = Depends(get_db), current_user: 
     Raises:
         HTTPException 500: If the AI service fails or configuration is missing.
     """
+    # Not this workspace's conversation means 404, before any AI work runs.
+    try:
+        ChatService(db).get_conversation(current_user.tenant_id, convo_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found",
+        )
+
     svc = ReplyService(db)
     
     try:
