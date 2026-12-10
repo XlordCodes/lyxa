@@ -29,7 +29,6 @@ export function AuditTimeline() {
                     emptyTitle="Nothing has happened today"
                     emptyBody="Changes to contacts, deals and invoices land here."
                 >
-                ) : (
                     <div className="flex flex-col">
                         {activities.map((item, index) => (
                             <div
