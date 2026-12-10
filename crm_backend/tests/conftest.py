@@ -37,7 +37,13 @@ else:
     print(f"INFO: Tests are running against PostgreSQL: {settings.DATABASE_URL}")
 
 # Pool size 1 is critical for tests
-engine = create_engine(settings.DATABASE_URL, pool_size=1, max_overflow=0)
+# pool_pre_ping: the pool holds exactly one connection, and a test that leaves it
+# broken (a background thread still inside a query when the fixture closes it, a
+# statement that killed the backend) hands that dead connection to the next test.
+# The next test then fails during *setup*, in begin_nested(), with a driver error
+# that has nothing to do with what it was testing. Pre-ping costs one round trip
+# per test and replaces a dead connection instead of reusing it.
+engine = create_engine(settings.DATABASE_URL, pool_size=1, max_overflow=0, pool_pre_ping=True)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 @pytest.fixture(scope="session", autouse=True)
