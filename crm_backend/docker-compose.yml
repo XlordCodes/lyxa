@@ -1,7 +1,7 @@
 services:
   # 1. Database (PostgreSQL with pgvector)
   db:
-    image: ankane/pgvector:latest
+    image: ankane/pgvector:v0.5.1
     container_name: crm_postgres_db
     restart: always
     ports:
@@ -20,7 +20,7 @@ services:
 
   # 2. Redis (Queue & Cache)
   redis:
-    image: redis/redis-stack-server:latest
+    image: redis/redis-stack-server:7.2.0-v20
     container_name: crm_redis
     restart: always
     ports:
