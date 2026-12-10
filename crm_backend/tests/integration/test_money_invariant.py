@@ -1,0 +1,324 @@
+# tests/integration/test_money_invariant.py
+"""
+The money invariant, asserted over a sequence of operations.
+
+An invoice has to balance after every mutation, not after the happy path: its
+total equals the sum of its line items, payments never exceed the total, the
+status agrees with what has been paid, and the ledger carries one debit for the
+invoice and one credit for each payment.
+
+The invariant as usually stated - "an invoice total always equals the sum of
+payments applied to it" - is false for every invoice nobody has paid yet, so it
+is written here as the relationship that is true at every status:
+
+    paid      -> payments == total, and the total is positive
+    partial   -> 0 < payments < total
+    draft/sent/overdue -> payments == 0
+    cancelled -> payments == 0
+    always    -> payments <= total, total == sum(items), ledger agrees
+
+The paths that can touch an invoice or its payments today are creating one and
+recording a payment. Deleting a payment, editing an amount and voiding an
+invoice do not exist yet; test_the_finance_mutations_are_all_covered fails when
+one appears, so a new path cannot land without being put through the same
+invariant. The four negative checks below show the checker catches exactly the
+mistakes those paths would make.
+"""
+
+import random
+import uuid
+from decimal import Decimal
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy.orm import Session
+
+from app.main import app
+from app.models.crm import Contact
+from app.models.finance import Invoice, LedgerEntry, Payment
+
+pytestmark = pytest.mark.asyncio
+
+ZERO = Decimal("0")
+
+# What a mutation of an invoice or its payments can do, as routes. The property
+# test below exercises every entry that changes money; an entry listed as
+# "no money" is a mutation that cannot move a total, a payment or the ledger.
+MONEY_MUTATIONS = {
+    ("POST", "/v1/api/finance/invoices"),
+    ("POST", "/v1/api/finance/payments"),
+}
+
+NO_MONEY_EFFECT: set[tuple[str, str]] = set()
+
+
+# =============================================================================
+# The invariant
+# =============================================================================
+
+def assert_books_balance(db: Session, invoice_id: int) -> None:
+    """Everything that must be true of one invoice, whatever was just done to it."""
+    db.expire_all()
+    invoice = db.get(Invoice, invoice_id)
+    assert invoice is not None, f"Invoice {invoice_id} disappeared"
+
+    total = Decimal(str(invoice.total_amount))
+    items_total = sum(
+        (Decimal(str(item.quantity)) * Decimal(str(item.unit_price)) for item in invoice.items),
+        ZERO,
+    )
+    payments_total = sum((Decimal(str(p.amount)) for p in invoice.payments), ZERO)
+
+    assert total == items_total, (
+        f"Invoice {invoice_id}: total {total} does not equal the sum of its line "
+        f"items {items_total}"
+    )
+    assert payments_total <= total, (
+        f"Invoice {invoice_id}: {payments_total} paid against a total of {total}"
+    )
+
+    if invoice.status == "paid":
+        assert payments_total == total and total > ZERO, (
+            f"Invoice {invoice_id}: status paid but {payments_total} of {total} is paid"
+        )
+    elif invoice.status == "partial":
+        assert ZERO < payments_total < total, (
+            f"Invoice {invoice_id}: status partial but {payments_total} of {total} is paid"
+        )
+    elif invoice.status in ("draft", "sent", "overdue"):
+        assert payments_total == ZERO, (
+            f"Invoice {invoice_id}: status {invoice.status} with {payments_total} paid"
+        )
+    elif invoice.status == "cancelled":
+        assert payments_total == ZERO, (
+            f"Invoice {invoice_id}: cancelled with {payments_total} paid"
+        )
+    else:
+        pytest.fail(f"Invoice {invoice_id}: unknown status {invoice.status!r}")
+
+    entries = db.query(LedgerEntry).filter(
+        LedgerEntry.tenant_id == invoice.tenant_id,
+        LedgerEntry.reference_entity.in_(("Invoice", "Payment")),
+    ).all()
+    debits = sum(
+        (Decimal(str(e.amount)) for e in entries
+         if e.reference_entity == "Invoice" and e.reference_id == invoice_id and e.transaction_type == "debit"),
+        ZERO,
+    )
+    payment_ids = {p.id for p in invoice.payments}
+    credits = sum(
+        (Decimal(str(e.amount)) for e in entries
+         if e.reference_entity == "Payment" and e.reference_id in payment_ids and e.transaction_type == "credit"),
+        ZERO,
+    )
+
+    assert debits == total, f"Invoice {invoice_id}: ledger debits {debits} against a total of {total}"
+    assert credits == payments_total, (
+        f"Invoice {invoice_id}: ledger credits {credits} against {payments_total} paid"
+    )
+
+
+# =============================================================================
+# Helpers
+# =============================================================================
+
+def _contact(db: Session, tenant_id: int, owner_id: int) -> Contact:
+    contact = Contact(
+        tenant_id=tenant_id,
+        name="Invariant Co",
+        phone=f"+1555{uuid.uuid4().int % 10**7:07d}",
+        owner_id=owner_id,
+    )
+    db.add(contact)
+    db.commit()
+    db.refresh(contact)
+    return contact
+
+
+async def _create_invoice(client: AsyncClient, headers: dict, contact_id: int, rng: random.Random) -> int:
+    items = [
+        {
+            "description": f"Item {n}",
+            "quantity": rng.randint(1, 4),
+            "unit_price": f"{rng.randint(1, 250)}.{rng.choice(['00', '25', '50', '99'])}",
+        }
+        for n in range(rng.randint(1, 3))
+    ]
+    response = await client.post(
+        "/v1/api/finance/invoices",
+        json={"contact_id": contact_id, "items": items},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+async def _pay(client: AsyncClient, headers: dict, invoice_id: int, amount: Decimal):
+    return await client.post(
+        "/v1/api/finance/payments",
+        json={"invoice_id": invoice_id, "amount": f"{amount:.2f}", "method": "bank_transfer"},
+        headers=headers,
+    )
+
+
+# =============================================================================
+# The property test
+# =============================================================================
+
+@pytest.mark.parametrize("seed", range(6))
+async def test_books_balance_after_every_operation(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session, seed: int
+):
+    rng = random.Random(seed)
+    contact = _contact(db_session, test_user.tenant_id, test_user.id)
+    outstanding: dict[int, Decimal] = {}
+
+    for _ in range(10):
+        choice = rng.choice(["new_invoice", "payment", "payment", "overpay", "payment"])
+
+        if not outstanding or choice == "new_invoice":
+            invoice_id = await _create_invoice(client, auth_headers, contact.id, rng)
+            invoice = db_session.get(Invoice, invoice_id)
+            db_session.refresh(invoice)
+            outstanding[invoice_id] = Decimal(str(invoice.total_amount))
+
+        elif choice == "overpay":
+            invoice_id = rng.choice(sorted(outstanding))
+            response = await _pay(client, auth_headers, invoice_id, outstanding[invoice_id] + Decimal("10.00"))
+            assert response.status_code == 400, (
+                f"Overpayment of invoice {invoice_id} was accepted: {response.status_code} {response.text}"
+            )
+
+        else:
+            invoice_id = rng.choice(sorted(outstanding))
+            remaining = outstanding[invoice_id]
+            if remaining == ZERO:
+                continue
+            # A partial payment most of the time, the remainder sometimes.
+            amount = remaining if rng.random() < 0.4 else Decimal(rng.randint(1, max(1, int(remaining * 100) - 1))) / 100
+            response = await _pay(client, auth_headers, invoice_id, amount)
+            assert response.status_code == 200, response.text
+            outstanding[invoice_id] = remaining - amount
+
+        for invoice_id in outstanding:
+            assert_books_balance(db_session, invoice_id)
+
+
+async def test_a_full_sequence_ends_with_a_paid_invoice(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """The sequence above must be able to reach the paid state, or it proves little."""
+    contact = _contact(db_session, test_user.tenant_id, test_user.id)
+    invoice_id = await _create_invoice(client, auth_headers, contact.id, random.Random(0))
+    invoice = db_session.get(Invoice, invoice_id)
+    db_session.refresh(invoice)
+
+    response = await _pay(client, auth_headers, invoice_id, Decimal(str(invoice.total_amount)))
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "paid"
+    assert_books_balance(db_session, invoice_id)
+
+
+# =============================================================================
+# The guard: every finance mutation is accounted for
+# =============================================================================
+
+def test_the_finance_mutations_are_all_covered():
+    """
+    A route that can move money has to be in MONEY_MUTATIONS and go through the
+    property test, or be listed in NO_MONEY_EFFECT with a reason. Deleting a
+    payment, editing an invoice amount and voiding an invoice do not exist yet;
+    the day one lands, this fails and names it.
+    """
+    from fastapi.routing import APIRoute
+
+    mutations = {
+        (method, route.path)
+        for route in app.routes
+        if isinstance(route, APIRoute) and route.path.startswith("/v1/api/finance")
+        for method in route.methods
+        if method in ("POST", "PUT", "PATCH", "DELETE")
+    }
+    uncovered = mutations - MONEY_MUTATIONS - NO_MONEY_EFFECT
+    assert not uncovered, (
+        "These finance mutations are not covered by the money invariant:\n"
+        + "\n".join(f"  {method} {path}" for method, path in sorted(uncovered))
+    )
+    stale = (MONEY_MUTATIONS | NO_MONEY_EFFECT) - mutations
+    assert not stale, f"MONEY_MUTATIONS lists routes that no longer exist: {sorted(stale)}"
+
+
+# =============================================================================
+# Negative checks: the invariant bites
+# =============================================================================
+
+async def _paid_invoice(client, auth_headers, test_user, db_session, amount="100.00"):
+    contact = _contact(db_session, test_user.tenant_id, test_user.id)
+    response = await client.post(
+        "/v1/api/finance/invoices",
+        json={
+            "contact_id": contact.id,
+            "items": [{"description": "Widget", "quantity": 1, "unit_price": amount}],
+        },
+        headers=auth_headers,
+    )
+    assert response.status_code == 201, response.text
+    invoice_id = response.json()["id"]
+    assert (await _pay(client, auth_headers, invoice_id, Decimal(amount))).status_code == 200
+    assert_books_balance(db_session, invoice_id)
+    return invoice_id
+
+
+async def test_a_deleted_payment_breaks_the_invariant(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """Deleting a payment without reversing its status and ledger entry."""
+    invoice_id = await _paid_invoice(client, auth_headers, test_user, db_session)
+    payment = db_session.query(Payment).filter(Payment.invoice_id == invoice_id).one()
+    db_session.delete(payment)
+    db_session.commit()
+
+    with pytest.raises(AssertionError):
+        assert_books_balance(db_session, invoice_id)
+
+
+async def test_an_edited_total_breaks_the_invariant(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """Editing an invoice amount without touching its items."""
+    invoice_id = await _paid_invoice(client, auth_headers, test_user, db_session)
+    invoice = db_session.get(Invoice, invoice_id)
+    invoice.total_amount = Decimal("250.00")
+    db_session.commit()
+
+    with pytest.raises(AssertionError):
+        assert_books_balance(db_session, invoice_id)
+
+
+async def test_a_voided_invoice_with_payments_breaks_the_invariant(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """Voiding an invoice that has been paid, leaving the payment in place."""
+    invoice_id = await _paid_invoice(client, auth_headers, test_user, db_session)
+    invoice = db_session.get(Invoice, invoice_id)
+    invoice.status = "cancelled"
+    db_session.commit()
+
+    with pytest.raises(AssertionError):
+        assert_books_balance(db_session, invoice_id)
+
+
+async def test_a_missing_ledger_entry_breaks_the_invariant(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """Recording a payment without its credit."""
+    invoice_id = await _paid_invoice(client, auth_headers, test_user, db_session)
+    payment = db_session.query(Payment).filter(Payment.invoice_id == invoice_id).one()
+    credit = db_session.query(LedgerEntry).filter(
+        LedgerEntry.reference_entity == "Payment", LedgerEntry.reference_id == payment.id
+    ).one()
+    db_session.delete(credit)
+    db_session.commit()
+
+    with pytest.raises(AssertionError):
+        assert_books_balance(db_session, invoice_id)
