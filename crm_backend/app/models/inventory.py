@@ -8,7 +8,7 @@ Defines:
 2. StockTransaction: Immutable ledger of stock history.
 """
 
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Numeric, func
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Numeric, func, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -18,7 +18,8 @@ class Product(Base):
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, index=True, nullable=False)
     
-    sku = Column(String, unique=True, index=True, nullable=False)
+    # Two workspaces may both sell SKU 'TSHIRT-M'. Uniqueness is per workspace.
+    sku = Column(String, index=True, nullable=False)
     name = Column(String, nullable=False)
     description = Column(String, nullable=True)
     
@@ -32,6 +33,10 @@ class Product(Base):
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     
+    __table_args__ = (
+        UniqueConstraint('tenant_id', 'sku', name='uq_product_tenant_sku'),
+    )
+
     # Relationships
     transactions = relationship(
         "StockTransaction", 
