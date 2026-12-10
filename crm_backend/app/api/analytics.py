@@ -105,8 +105,6 @@ def get_kpis(
     """
     Get delivery KPIs (Sent/Delivered/Read/Failed counts) for this workspace.
     """
-    if not current_user.tenant_id:
-        return {"sent": 0, "delivered": 0, "read": 0, "failed": 0}
     return ReportService(db).get_kpi_counts(current_user.tenant_id)
 
 @router.get("/sentiment")
@@ -118,8 +116,6 @@ def get_sentiment(
     Get the sentiment distribution across this workspace's messages.
     Useful for pie charts.
     """
-    if not current_user.tenant_id:
-        return []
     return ReportService(db).get_sentiment_mix(current_user.tenant_id)
 
 @router.get("/avg-response")
@@ -130,6 +126,4 @@ def get_response_time(
     """
     Get average response time metrics per conversation for this workspace.
     """
-    if not current_user.tenant_id:
-        return []
     return ReportService(db).get_avg_response_time(current_user.tenant_id)

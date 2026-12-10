@@ -37,9 +37,6 @@ def list_deals(
     """
     Get a paginated list of deals for the authenticated user's tenant.
     """
-    if not current_user.tenant_id:
-        return []
-
     set_total(response, service.count_deals(tenant_id=current_user.tenant_id, q=q))
     return service.list_deals(
         tenant_id=current_user.tenant_id,

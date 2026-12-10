@@ -74,9 +74,6 @@ def list_invoices(
     """
     List all invoices for the authenticated user's tenant.
     """
-    if not current_user.tenant_id:
-        return []
-        
     set_total(response, service.count_invoices(current_user.tenant_id))
     return service.list_invoices(current_user.tenant_id, skip, limit)
 

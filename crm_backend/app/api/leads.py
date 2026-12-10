@@ -92,9 +92,6 @@ def list_leads(
     """
     Get a paginated list of leads for the current tenant.
     """
-    if not current_user.tenant_id:
-        return []
-
     # Sanitize empty list to None so repo skips the filter
     safe_statuses = statuses if statuses else None
 
@@ -331,9 +328,6 @@ def get_lead_timeline(
     Phase 11: Returns chronological history of all actions (create, update, convert)
     performed on this lead, scoped by tenant isolation.
     """
-    if not current_user.tenant_id:
-        return []
-
     # A lead in another workspace answers 404, the same as one that does not
     # exist. The log query is already tenant-scoped, so without this the route
     # answered 200 with an empty list and told the caller their guess was wrong.
