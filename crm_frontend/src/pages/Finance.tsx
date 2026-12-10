@@ -160,11 +160,21 @@ export function Finance() {
     }
 
     const formatCurrency = (amount: number, curr: string) => {
+        // A currency is a fact about the invoice, not something to guess. When it
+        // is missing or unusable, print the amount with no symbol: a dollar sign
+        // on rupees is worse than no sign at all.
+        const code = typeof curr === 'string' ? curr.trim().toUpperCase() : ''
+        // Decimals arrive as strings from the API, so coerce before any
+        // arithmetic: "1200.00".toFixed is not a function, and that threw the
+        // whole Finance screen when a currency was missing.
+        const value = Number(amount)
+        if (code.length !== 3) {
+            return `${value.toFixed(2)}${code ? ` ${code}` : ''}`
+        }
         try {
-            const safeCurr = curr && curr.trim().length === 3 ? curr.trim().toUpperCase() : 'USD';
-            return new Intl.NumberFormat('en-US', { style: 'currency', currency: safeCurr }).format(amount)
+            return new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(value)
         } catch {
-            return `${curr} ${amount.toFixed(2)}`
+            return `${value.toFixed(2)} ${code}`
         }
     }
 
