@@ -1,0 +1,101 @@
+# app/authentication/deps.py
+"""
+Module: Authentication Dependencies
+Context: Core Identity
+
+The single home for the shared FastAPI auth dependencies:
+
+- oauth2_scheme: extracts the bearer token from the Authorization header
+- get_current_user: resolves the caller from the token
+- RoleChecker: role-based access control; returns the authenticated user
+
+app.authentication.router and app.core.permissions both import from this module,
+so there is exactly one implementation of each dependency and no circular import
+between them.
+"""
+
+from typing import List, Union
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
+
+from app import database, models
+from app.core.config import settings
+from app.core.context import set_user_id
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/v1/api/auth/token")
+
+
+async def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(database.get_db),
+) -> models.User:
+    """
+    Resolve the authenticated user from the bearer token.
+
+    The user is loaded in a worker thread so the event loop is not blocked, and
+    the role is eager-loaded by crud.get_user_by_email, so response models that
+    read role_name do not trigger a second query.
+    """
+    from app.authentication import crud, schemas
+
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        email: str = payload.get("sub")
+        if email is None:
+            raise credentials_exception
+        token_data = schemas.TokenData(email=email)
+    except JWTError:
+        raise credentials_exception
+
+    user = await run_in_threadpool(crud.get_user_by_email, db, email=token_data.email)
+    if user is None:
+        raise credentials_exception
+
+    # Set the context variable on the main event loop so audit logs and the RLS
+    # session hook see the caller.
+    set_user_id(user.id)
+
+    return user
+
+
+class RoleChecker:
+    """
+    Dependency that allows only the listed role names.
+
+    Usage:
+        current_user: models.User = Depends(RoleChecker(["admin"]))
+
+    Returns the authenticated User, so endpoints can use current_user after the
+    check. Role names are compared case-insensitively.
+    """
+
+    def __init__(self, allowed_roles: Union[str, List[str]]):
+        if isinstance(allowed_roles, str):
+            self.allowed_roles = [allowed_roles]
+        else:
+            self.allowed_roles = list(allowed_roles)
+
+    async def __call__(self, user: models.User = Depends(get_current_user)) -> models.User:
+        if not user.role or not user.role.name:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="User has no assigned role.",
+            )
+
+        if user.role.name.lower() not in {role.lower() for role in self.allowed_roles}:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Operation not permitted. Required roles: {self.allowed_roles}",
+            )
+
+        return user

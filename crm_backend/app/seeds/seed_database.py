@@ -1,5 +1,6 @@
 # seed_database.py
 import logging
+import os
 import sys
 from datetime import datetime, timezone, timedelta
 from app.database import SessionLocal
@@ -13,6 +14,27 @@ from app.models.chat import Conversation, ChatMessage
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+def seed_password() -> str:
+    """
+    Password for every seeded account.
+
+    Read from SEED_ADMIN_PASSWORD so a shared or production database never ends
+    up with a known default. The seeder refuses to run without it.
+
+    Raises:
+        RuntimeError: If the variable is missing or too short.
+    """
+    password = os.environ.get("SEED_ADMIN_PASSWORD")
+    if not password:
+        raise RuntimeError(
+            "SEED_ADMIN_PASSWORD is not set. Export it before seeding, for example: "
+            "SEED_ADMIN_PASSWORD='<a strong password>' python -m app.seeds.seed_database"
+        )
+    if len(password) < 12:
+        raise RuntimeError("SEED_ADMIN_PASSWORD must be at least 12 characters.")
+    return password
 
 def seed():
     """
@@ -74,7 +96,7 @@ def seed():
             {"email": "tenant2@ryze.com", "name": "Tenant 2 Admin", "role": "admin", "tenant": 2},
         ]
 
-        hashed_pass = hash_password("pass123") # Default password for all seed users
+        hashed_pass = hash_password(seed_password())  # From SEED_ADMIN_PASSWORD
 
         for u_data in users_data:
             user = models.User(
