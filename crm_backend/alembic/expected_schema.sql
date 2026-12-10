@@ -317,7 +317,9 @@ CREATE TABLE public.deals (
     lead_id integer NOT NULL,
     value_cents integer NOT NULL,
     seller_id integer,
-    created_at timestamp with time zone DEFAULT now()
+    created_at timestamp with time zone DEFAULT now(),
+    stage character varying(20) DEFAULT 'new'::character varying NOT NULL,
+    CONSTRAINT ck_deals_stage CHECK (((stage)::text = ANY ((ARRAY['new'::character varying, 'qualified'::character varying, 'proposal'::character varying, 'negotiation'::character varying, 'won'::character varying, 'lost'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY public.deals FORCE ROW LEVEL SECURITY;
@@ -1583,6 +1585,13 @@ CREATE INDEX ix_deals_seller_id ON public.deals USING btree (seller_id);
 --
 
 CREATE INDEX ix_deals_tenant_id ON public.deals USING btree (tenant_id);
+
+
+--
+-- Name: ix_deals_tenant_stage; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deals_tenant_stage ON public.deals USING btree (tenant_id, stage);
 
 
 --

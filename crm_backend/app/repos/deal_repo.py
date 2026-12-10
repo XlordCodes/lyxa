@@ -28,7 +28,7 @@ class DealRepo:
         """
         self.db = db
 
-    def create(self, tenant_id: int, lead_id: int, value_cents: int, seller_id: Optional[int] = None) -> Deal:
+    def create(self, tenant_id: int, lead_id: int, value_cents: int, seller_id: Optional[int] = None, stage: str = "new") -> Deal:
         """
         Creates a new Deal record linked to a specific Lead.
         Validates that the seller belongs to the correct tenant.
@@ -54,6 +54,7 @@ class DealRepo:
             tenant_id=tenant_id,
             lead_id=lead_id,
             value_cents=value_cents,
+            stage=stage,
             seller_id=seller_id
         )
         self.db.add(deal)
@@ -92,6 +93,19 @@ class DealRepo:
         query = self.db.query(func.count(Deal.id)).filter(Deal.tenant_id == tenant_id)
         query = self._apply_search(query, q)
         return query.scalar() or 0
+
+    def update(self, deal: Deal, **fields) -> Deal:
+        """Applies the fields that were given and commits. Read back by the caller."""
+        for name, value in fields.items():
+            if value is not None:
+                setattr(deal, name, value)
+        self.db.commit()
+        self.db.refresh(deal)
+        return deal
+
+    def delete(self, deal: Deal) -> None:
+        self.db.delete(deal)
+        self.db.commit()
 
     def list_all(self, tenant_id: int, limit: int = 100, skip: int = 0, q=None) -> List[Deal]:
         """

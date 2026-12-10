@@ -9,13 +9,13 @@ Uses DealService for proper layering.
 
 import logging
 from typing import List
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
-from app.core.permissions import require_viewer
-from app.schemas.crm import DealOut
+from app.core.permissions import require_member, require_viewer
+from app.schemas.crm import DealCreate, DealOut, DealUpdate
 from app.api.pagination import set_total
 from app.services.deal_service import DealService
 
@@ -44,3 +44,59 @@ def list_deals(
         skip=skip,
         q=q,
     )
+
+
+@router.post("/", response_model=DealOut, status_code=status.HTTP_201_CREATED)
+def create_deal(
+    payload: DealCreate,
+    service: DealService = Depends(get_service),
+    current_user: User = Depends(require_member())
+):
+    """
+    Opens a deal by hand.
+
+    A lead outside this workspace is a 400 that names it, not a 500 from the
+    foreign key: the workspace is asked first.
+    """
+    try:
+        return service.create_deal(
+            tenant_id=current_user.tenant_id,
+            schema=payload,
+            seller_id=current_user.id,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.patch("/{deal_id}", response_model=DealOut)
+def update_deal(
+    deal_id: int,
+    payload: DealUpdate,
+    service: DealService = Depends(get_service),
+    current_user: User = Depends(require_member())
+):
+    """
+    Changes a deal's value, stage or seller. Omitted fields are left alone.
+
+    A stage outside the fixed set is refused by the schema with the list of
+    what is allowed; a deal in another workspace is a 404.
+    """
+    deal = service.update_deal(current_user.tenant_id, deal_id, payload)
+    if deal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
+    return deal
+
+
+@router.delete("/{deal_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_deal(
+    deal_id: int,
+    service: DealService = Depends(get_service),
+    current_user: User = Depends(require_member())
+):
+    """
+    Deletes a deal. A second delete of the same id is a 404 that says so, which
+    is the honest answer: there is nothing there to delete.
+    """
+    if not service.delete_deal(current_user.tenant_id, deal_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

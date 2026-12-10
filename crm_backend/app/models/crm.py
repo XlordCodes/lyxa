@@ -14,7 +14,7 @@ Security Note:
 - Enforces strict Multi-Tenant isolation via UniqueConstraints.
 """
 
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, JSON, func, UniqueConstraint
+from sqlalchemy import Column, Index, Integer, String, DateTime, ForeignKey, JSON, func, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.database import Base
@@ -122,12 +122,21 @@ class Deal(Base):
     
     # Financials (Stored as integers to prevent floating point errors)
     value_cents = Column(Integer, nullable=False, default=0)
+
+    # Where the deal is in the pipeline. The migration adds a CHECK constraint
+    # with the same set, so a stage the board cannot show cannot be stored.
+    stage = Column(String(20), nullable=False, default="new", server_default="new")
     
     # Sales attribution
     seller_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    
+
+    __table_args__ = (
+        # The board groups by stage within one workspace.
+        Index("ix_deals_tenant_stage", "tenant_id", "stage"),
+    )
+
     # Relationships
     lead = relationship("Lead", back_populates="deals")
     seller = relationship("app.models.auth.User", foreign_keys=[seller_id])
