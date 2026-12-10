@@ -54,7 +54,19 @@ CODE_FOR_STATUS = {
     504: "upstream_timeout",
 }
 
-# What a 500 tells the caller. Deliberately says nothing about the cause.
+# A 500 body normally carries one fixed sentence, because a handler that
+# stringifies an exception into its detail is how driver and provider text
+# reached callers. A few failures can say something true and specific about the
+# *effect* rather than the cause - that a failed bulk write applied nothing -
+# and those sentences are listed here. Only an exact match gets through; the
+# cause still goes to the log against the request id.
+SAFE_500_MESSAGES = frozenset({
+    "The import failed and nothing was applied.",
+    "The delete failed and nothing was applied.",
+    "The update failed and nothing was applied.",
+})
+
+# What a 500 tells the caller when there is nothing specific and true to say.
 INTERNAL_MESSAGE = (
     "Something went wrong on our side. Nothing you did caused it. "
     "Quote the request id if you report it."
@@ -140,7 +152,9 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
 
     Except a 500. Whatever a handler put in its detail, a 500 body is built
     here from the fixed sentence and the cause is logged against the request
-    id, so a handler that stringifies an exception cannot leak it. A 503 keeps
+    id, so a handler that stringifies an exception cannot leak it. The one
+    exception is a sentence listed in SAFE_500_MESSAGES, which says what
+    happened to the request rather than why it broke. A 503 keeps
     its detail on purpose: "AI Service not configured" is a true and useful
     thing to tell someone, and it is not exception text.
     """
@@ -154,9 +168,14 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
                 detail,
                 extra={"request_id": get_request_id()},
             )
+        message = (
+            detail
+            if isinstance(detail, str) and detail in SAFE_500_MESSAGES
+            else INTERNAL_MESSAGE
+        )
         return JSONResponse(
             status_code=500,
-            content=error_body(500, INTERNAL_MESSAGE),
+            content=error_body(500, message),
             headers=_headers(getattr(exc, "headers", None)),
         )
     message = detail if isinstance(detail, str) and detail else (str(detail) or "Request failed")
