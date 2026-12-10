@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Enum, Numeric
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Enum, Numeric, Index, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from datetime import datetime, timezone
@@ -46,6 +46,20 @@ class InvoiceItem(Base):
 
 class Payment(Base):
     __tablename__ = "payments"
+
+    # A provider reference is one payment. Two rows with the same reference in
+    # one workspace are the same money counted twice, so the second delivery of
+    # a retried payment is refused by the database even if the service check is
+    # raced past. Rows without a reference are unaffected.
+    __table_args__ = (
+        Index(
+            "uq_payment_tenant_reference",
+            "tenant_id",
+            "reference_id",
+            unique=True,
+            postgresql_where=text("reference_id IS NOT NULL"),
+        ),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, index=True, nullable=False)

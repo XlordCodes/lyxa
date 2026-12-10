@@ -15,7 +15,7 @@ from decimal import Decimal
 from typing import List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.schemas.finance import InvoiceCreate, PaymentCreate
 from app.repos.finance_repo import FinanceRepo
@@ -108,6 +108,22 @@ class FinanceService:
             if invoice.status == "cancelled":
                 raise HTTPException(status_code=400, detail="Cannot pay a cancelled invoice")
 
+            # 1b. Idempotency. The invoice row is locked above, so a second
+            # delivery of the same payment waits here instead of racing. The
+            # provider's reference is the key, and a repeat is a no-op that
+            # returns the invoice: a client that never saw the first answer
+            # must not be told its payment failed, and must not be charged
+            # twice. This runs before the overpayment check, because a retry of
+            # an accepted payment is not an overpayment.
+            if schema.reference_id:
+                existing = self.repo.get_payment_by_reference(tenant_id, schema.reference_id)
+                if existing is not None:
+                    logger.info(
+                        f"Duplicate payment reference {schema.reference_id}; "
+                        f"keeping payment {existing.id} for invoice {existing.invoice_id}."
+                    )
+                    return self.repo.get_invoice(existing.invoice_id, tenant_id)
+
             # 2. Calculate Current Balance (BEFORE new payment)
             # CRITICAL: Use Decimal arithmetic to prevent float errors
             previous_paid = sum(
@@ -154,13 +170,35 @@ class FinanceService:
 
             # 6. Atomic Commit
             self.db.commit()
-            
+
             # Refresh invoice to return latest state (including the new payment status)
             self.db.refresh(invoice)
             
             logger.info(f"Processed Payment {payment.id} for Invoice {invoice.id}. Status: {new_status}")
             return invoice
 
+        except IntegrityError:
+            # The unique index on (tenant_id, reference_id) is the real guard:
+            # two deliveries raced past the lookup in step 1b, or the flush
+            # inside record_payment hit it first. Either way the winner is the
+            # payment that exists, and this delivery is a no-op.
+            self.db.rollback()
+            existing = (
+                self.repo.get_payment_by_reference(tenant_id, schema.reference_id)
+                if schema.reference_id
+                else None
+            )
+            if existing is None:
+                logger.error("Integrity error recording a payment with no duplicate reference", exc_info=True)
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Transaction failed",
+                )
+            logger.info(
+                f"Concurrent duplicate payment reference {schema.reference_id}; "
+                f"keeping payment {existing.id}."
+            )
+            return self.repo.get_invoice(existing.invoice_id, tenant_id)
         except SQLAlchemyError as e:
             self.db.rollback()
             logger.error(f"Database error processing payment: {e}", exc_info=True)
