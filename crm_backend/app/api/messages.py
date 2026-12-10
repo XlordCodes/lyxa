@@ -7,13 +7,14 @@ Exposes REST endpoints for browsing message history and manually sending/logging
 Delegates all business logic to ChatService to ensure AI processing (NLP/Embeddings) occurs.
 """
 
-from typing import List, Optional
+from typing import List, Literal, Optional
 from datetime import datetime
 from fastapi import APIRouter, HTTPException, Depends, Query, status
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.database import get_db
+from app.core.errors import internal_error
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer
 from app.services.chat_service import ChatService
@@ -22,13 +23,48 @@ router = APIRouter()
 
 # --- Pydantic Schemas ---
 
+# The types this endpoint accepts. It used to take any string, so
+# "message_type": "notarealtype" was stored and answered 201: a success for
+# something the rest of the system cannot interpret.
+MessageType = Literal[
+    "text",
+    "image",
+    "audio",
+    "video",
+    "document",
+    "sticker",
+    "location",
+    "template",
+    "outgoing_text",
+]
+
+
 class MessageIn(BaseModel):
     """
     Payload for creating a new message manually via API.
     """
-    from_number: str = Field(..., description="The sender's phone number (E.164 format)")
+    from_number: str = Field(
+        ...,
+        max_length=32,
+        description="The sender's phone number (E.164 format)",
+    )
     text: str = Field(..., description="The content of the message")
-    message_type: str = Field(default="text", description="Type of message: text, image, etc.")
+    message_type: MessageType = Field(
+        default="text",
+        description="One of the message types this system knows how to handle.",
+    )
+
+    @field_validator("from_number")
+    @classmethod
+    def _valid_number(cls, value: str) -> str:
+        """A phone number, not a paragraph. The column is free text."""
+        cleaned = value.strip()
+        digits = cleaned[1:] if cleaned.startswith("+") else cleaned
+        if not digits.isdigit() or not 6 <= len(digits) <= 20:
+            raise ValueError(
+                "Enter a phone number as 6 to 20 digits, optionally starting with +."
+            )
+        return cleaned
     
     # Note: We do not accept 'contact_id' directly anymore. 
     # The system automatically links messages to a Conversation based on 'from_number'.
@@ -117,10 +153,11 @@ def create_message(
             message_type=message.message_type
         )
     except Exception as e:
-        # Log the specific error in production logs
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-            detail=f"Failed to process message: {str(e)}"
+        # The cause goes to the log under the request id, not to the caller.
+        raise internal_error(
+            "save incoming message",
+            e,
+            message="We could not save that message. Nothing was changed.",
         )
 
 @router.delete("/messages/{message_id}")

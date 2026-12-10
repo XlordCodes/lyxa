@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 # --- Core Imports ---
 from app.database import get_db
+from app.core.errors import internal_error
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer
 
@@ -120,9 +121,11 @@ def record_payment(
         logger.info(f"Payment endpoint - HTTPException: {e.status_code} - {e.detail}")
         raise
     except Exception as e:
-        # Catch unexpected errors to prevent 500 crashes without context
-        logger.error(f"Payment endpoint - Unexpected error: {e}", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-            detail=f"Payment processing failed: {str(e)}"
+        # Catch unexpected errors to prevent 500 crashes without context.
+        # Deliberately does not claim the payment did not happen: the failure
+        # can land after the provider accepted it.
+        raise internal_error(
+            "process payment",
+            e,
+            message="We could not confirm that payment. Check the invoice before retrying.",
         )

@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.core.errors import internal_error
 from app.services.embedding_service import EmbeddingService
 from app.services.summary_service import SummaryService
 from app.services.chat_service import ChatService
@@ -81,9 +82,10 @@ def embed_message(
         )
     except Exception as e:
         # Catch unexpected failures to prevent server crash
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-            detail=f"AI Service unavailable: {str(e)}"
+        raise internal_error(
+            "embed message",
+            e,
+            message="The AI service could not complete this. Nothing was changed.",
         )
 
 @router.get("/similar")
@@ -127,9 +129,10 @@ def find_similar(
         ]
         
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-            detail=f"Vector search failed: {str(e)}"
+        raise internal_error(
+            "vector search",
+            e,
+            message="The AI service could not complete this. Nothing was changed.",
         )
 
 @router.get("/summarize/{cid}")
@@ -187,7 +190,8 @@ def summarize_conversation(
         # Already the honest answer; do not wrap it into a 500 about failing.
         raise
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-            detail=f"Summarization failed: {str(e)}"
+        raise internal_error(
+            "summarize conversation",
+            e,
+            message="The AI service could not complete this. Nothing was changed.",
         )

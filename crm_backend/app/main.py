@@ -18,6 +18,7 @@ from app.core.logging import configure_logging
 from app.metrics.prometheus import init_metrics
 from app.core.config import settings
 from app.core.middleware import RequestContextMiddleware
+from app.core.body_limit import BodySizeLimitMiddleware
 from app.core.errors import install_error_handlers
 
 # --- DATABASE IMPORTS (CRITICAL FIX) ---
@@ -110,6 +111,10 @@ app.add_middleware(
     # endpoint alone is replaced by this middleware.
     expose_headers=["X-Total-Count", "Content-Disposition", "X-Export-Truncated"],
 )
+# A body over the cap is refused before it is read, so an unauthenticated
+# request cannot decide how much memory the process spends. Inside the request
+# context middleware, so a refusal still carries its request id.
+app.add_middleware(BodySizeLimitMiddleware)
 app.add_middleware(RequestContextMiddleware)
 init_metrics(app)
 
