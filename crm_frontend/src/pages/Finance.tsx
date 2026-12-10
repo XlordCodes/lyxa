@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useInvoices } from "@/hooks/useInvoices"
+import { useContacts } from "@/hooks/useContacts"
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
 import { ListState } from "@/components/ui/list-state"
 import { Pagination } from "@/components/ui/pagination"
@@ -84,7 +85,15 @@ export function Finance() {
     const workspaceCurrency = useWorkspaceCurrency()
 
     const [isSheetOpen, setIsSheetOpen] = useState(false)
-    const [contactId, setContactId] = useState("")
+    // The invoice form used to ask for a raw "Contact ID": a number nobody can
+    // know, and on a workspace with no contacts a box that cannot be filled.
+    // It searches the workspace instead, the same way the palette does.
+    const [contactQuery, setContactQuery] = useState("")
+    const [selectedContact, setSelectedContact] = useState<{ id: number; name: string } | null>(null)
+    const contactSearch = useContacts(1, 6, contactQuery)
+    const contactMatches = contactSearch.data?.items ?? []
+    const workspaceHasNoContacts =
+        contactQuery.trim() === "" && !contactSearch.isLoading && (contactSearch.data?.total ?? 0) === 0
     const [currency, setCurrency] = useState(workspaceCurrency)
     const [dueDate, setDueDate] = useState("")
     
@@ -122,7 +131,7 @@ export function Finance() {
         if (items.length === 0) return;
 
         const data: InvoiceCreate = {
-            contact_id: Number(contactId),
+            contact_id: selectedContact?.id ?? 0,
             currency,
             due_date: dueDate ? new Date(dueDate).toISOString() : undefined,
             items: items.filter(i => i.description.trim() !== "")
@@ -131,7 +140,8 @@ export function Finance() {
         try {
             await createInvoice.mutateAsync(data)
             setIsSheetOpen(false)
-            setContactId("")
+            setSelectedContact(null)
+            setContactQuery("")
             setDueDate("")
             setItems([{ description: "", quantity: 1, unit_price: 0 }])
         } catch {
@@ -266,8 +276,58 @@ export function Finance() {
                         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
                             <div className="space-y-4">
                                 <div className="space-y-2">
-                                    <Label className="text-[13px] font-medium text-ink">Contact ID *</Label>
-                                    <Input required type="number" value={contactId} onChange={e => setContactId(e.target.value)} className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]" />
+                                    <Label className="text-[13px] font-medium text-ink">Contact *</Label>
+                                    {selectedContact ? (
+                                        <div className="flex items-center justify-between rounded-md border border-line-strong px-3 py-2">
+                                            <span className="text-[13px] text-ink">{selectedContact.name}</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedContact(null)}
+                                                className="text-[12px] text-ink-3 hover:text-ink"
+                                            >
+                                                Change
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <Input
+                                                placeholder="Search contacts by name, email or phone"
+                                                value={contactQuery}
+                                                onChange={e => setContactQuery(e.target.value)}
+                                                className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]"
+                                            />
+                                            {workspaceHasNoContacts ? (
+                                                <p className="text-[12px] text-ink-3">
+                                                    This workspace has no contacts yet.{" "}
+                                                    <a href="/contacts" className="underline hover:text-ink">
+                                                        Add one first
+                                                    </a>
+                                                    , then it will appear here.
+                                                </p>
+                                            ) : contactMatches.length > 0 ? (
+                                                <ul className="max-h-44 overflow-y-auto rounded-md border border-line">
+                                                    {contactMatches.map(c => (
+                                                        <li key={c.id}>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setSelectedContact({ id: c.id, name: c.name })
+                                                                    setContactQuery("")
+                                                                }}
+                                                                className="w-full px-3 py-2 text-left text-[13px] text-ink hover:bg-panel-alt"
+                                                            >
+                                                                {c.name}
+                                                                {c.email ? <span className="ml-2 text-ink-3">{c.email}</span> : null}
+                                                            </button>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            ) : contactQuery.trim() !== "" && !contactSearch.isLoading ? (
+                                                <p className="text-[12px] text-ink-3">No contact matches "{contactQuery}".</p>
+                                            ) : null}
+                                        </>
+                                    )}
+                                    <p className="text-[12px] text-ink-3">Required. An invoice is issued to one contact.</p>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
@@ -323,7 +383,7 @@ export function Finance() {
                                 </div>
                             </div>
                             
-                            <Button disabled={createInvoice.isPending} type="submit" className="w-full bg-ink hover:bg-ink/90 text-white shadow-e1 font-medium tracking-tight">
+                            <Button disabled={createInvoice.isPending || !selectedContact} type="submit" className="w-full bg-ink hover:bg-ink/90 text-white shadow-e1 font-medium tracking-tight">
                                 {createInvoice.isPending ? "Creating..." : "Save Invoice"}
                             </Button>
                         </form>

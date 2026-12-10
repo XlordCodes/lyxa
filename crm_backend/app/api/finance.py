@@ -53,10 +53,15 @@ def create_invoice(
              detail="User has no tenant."
          )
 
-    return service.create_invoice(
-        tenant_id=current_user.tenant_id, 
-        schema=invoice_in
-    )
+    try:
+        return service.create_invoice(
+            tenant_id=current_user.tenant_id,
+            schema=invoice_in
+        )
+    except ValueError as e:
+        # A contact id that is not ours is a request to fix, not a failure to
+        # report as ours.
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 @router.get("/invoices", response_model=List[InvoiceResponse])
 def list_invoices(

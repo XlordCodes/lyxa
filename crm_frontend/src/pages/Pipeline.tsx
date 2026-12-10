@@ -126,7 +126,7 @@ export default function Pipeline() {
     };
 
     return (
-        <div className="flex flex-col h-[calc(100vh-64px)] overflow-hidden animate-in fade-in duration-500">
+        <div className="flex flex-col h-[calc(100vh-64px)] overflow-hidden px-8 pt-8 animate-in fade-in duration-500">
 
             {/* A link that points at a lead this workspace does not have says so,
                 instead of opening a drawer with nothing in it. */}

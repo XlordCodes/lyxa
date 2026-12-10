@@ -29,6 +29,17 @@ class FinanceService:
         self.db = db
         self.repo = FinanceRepo(db)
 
+    def contact_in_workspace(self, tenant_id: int, contact_id: int) -> bool:
+        """Whether this workspace has that contact. Asked before we write."""
+        from app.models.crm import Contact
+
+        return (
+            self.db.query(Contact.id)
+            .filter(Contact.id == contact_id, Contact.tenant_id == tenant_id)
+            .first()
+            is not None
+        )
+
     def create_invoice(self, tenant_id: int, schema: InvoiceCreate) -> Invoice:
         """
         Calculates totals and persists the invoice + ledger entry atomically.
@@ -51,6 +62,14 @@ class FinanceService:
             start=Decimal("0")
         )
         
+        # 1a. A contact that is not in this workspace is the caller's mistake,
+        # and saying so is the honest answer. Left to the foreign key, it
+        # surfaced as a 500 about our own failure.
+        if not self.contact_in_workspace(tenant_id, schema.contact_id):
+            raise ValueError(
+                f"No contact with id {schema.contact_id} in this workspace."
+            )
+
         try:
             # 2. Persist Invoice (Flush only, ID generated)
             invoice = self.repo.create_invoice(tenant_id, schema, total)
