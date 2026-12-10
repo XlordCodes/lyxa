@@ -8,9 +8,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /code
 
-# 1. Install system dependencies
+# 1. Install the runtime system dependency. All pinned Python packages in
+# requirements.txt publish wheels for Python 3.11, so a compiler toolchain is
+# not needed in the runtime image.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
