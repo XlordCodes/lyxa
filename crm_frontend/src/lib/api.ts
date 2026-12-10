@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { notifySessionExpired } from './session';
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/v1/api',
@@ -17,6 +18,22 @@ api.interceptors.request.use(
         return config;
     },
     (error) => {
+        return Promise.reject(error);
+    }
+);
+
+// A 401 mid-session is not a dead end. The session gate asks for the password
+// again over the screen that still holds the work, instead of navigating to
+// /login and taking the form with it. The login request itself is exempt, or a
+// wrong password would open a second dialog about the wrong thing.
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const status = error?.response?.status;
+        const url: string = error?.config?.url ?? '';
+        if (status === 401 && !url.includes('/auth/token')) {
+            notifySessionExpired();
+        }
         return Promise.reject(error);
     }
 );

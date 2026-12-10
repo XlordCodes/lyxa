@@ -14,6 +14,7 @@ import { InboxPage } from "./pages/InboxPage"
 import { Campaigns } from "./pages/Campaigns"
 import Settings from "./pages/Settings"
 
+import { SessionExpiredGate } from "@/components/auth/SessionExpiredGate"
 import { Toaster } from "@/components/ui/sonner"
 
 function App() {
@@ -38,6 +39,8 @@ function App() {
               </Route>
             </Route>
           </Routes>
+          {/* Sits over the routes so a renewed session leaves the page intact. */}
+          <SessionExpiredGate />
         </BrowserRouter>
         <Toaster position="top-right" />
       </AuthProvider>
