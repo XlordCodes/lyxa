@@ -15,6 +15,7 @@ import { useDeleteUser } from '@/hooks/useDeleteUser'
 import { useUpdateUserRole } from '@/hooks/useUpdateUserRole'
 import { useUpdateTenantCredentials } from '@/hooks/useUpdateTenantCredentials'
 import { useTenant } from '@/hooks/useTenant'
+import { isUnauthorized } from '@/lib/failure'
 import { RoleGuard } from '@/components/auth/RoleGuard'
 import { ListState } from '@/components/ui/list-state'
 
@@ -137,7 +138,14 @@ export default function Settings() {
     }
   }, [roles, inviteForm])
 
+  // Form failures render next to the form that failed, not as a toast that
+  // vanishes: the user is looking at the form and the save is what broke.
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [integrationsError, setIntegrationsError] = useState<string | null>(null)
+
   const onProfileSubmit = async (values: ProfileFormValues) => {
+    setProfileError(null)
     try {
       // Strip email from payload per API contract - email is immutable
       const payload = {
@@ -149,14 +157,16 @@ export default function Settings() {
       updateUser(updatedUser)
       toast.success('Profile updated successfully')
     } catch (error) {
-      toast.error(apiErrorDetail(error) || 'Failed to update profile')
+      if (isUnauthorized(error)) return
+      setProfileError(apiErrorDetail(error) || 'Failed to update profile')
     }
   }
 
   const onPasswordSubmit = async (values: PasswordFormValues) => {
+    setPasswordError(null)
     // Client side validation for password confirmation
     if (values.new_password !== values.confirm_password) {
-      toast.error('Passwords do not match')
+      setPasswordError('Passwords do not match')
       return
     }
     
@@ -171,7 +181,8 @@ export default function Settings() {
       toast.success('Password updated successfully')
       passwordForm.reset()
     } catch (error) {
-      toast.error(apiErrorDetail(error) || 'Failed to update password')
+      if (isUnauthorized(error)) return
+      setPasswordError(apiErrorDetail(error) || 'Failed to update password')
     }
   }
 
@@ -187,6 +198,7 @@ export default function Settings() {
   }
 
   const onIntegrationsSubmit = async (values: z.infer<typeof integrationsSchema>) => {
+    setIntegrationsError(null)
     if (!user?.tenant_id) return
     try {
       // Filter out empty strings so we don't accidentally overwrite existing keys with blanks
@@ -198,7 +210,8 @@ export default function Settings() {
       toast.success('Integrations updated successfully')
       integrationsForm.reset()
     } catch (error) {
-      toast.error(apiErrorDetail(error) || 'Failed to update integrations')
+      if (isUnauthorized(error)) return
+      setIntegrationsError(apiErrorDetail(error) || 'Failed to update integrations')
     }
   }
 
@@ -250,7 +263,12 @@ export default function Settings() {
                   {profileForm.formState.errors.phone_number && <p className="text-sm text-red-500">{profileForm.formState.errors.phone_number.message}</p>}
                 </div>
               </CardContent>
-              <CardFooter className="flex justify-end">
+              <CardFooter className="flex flex-col items-end gap-2">
+                {profileError ? (
+                  <p role="alert" className="w-full rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-left text-body text-ink">
+                    {profileError}
+                  </p>
+                ) : null}
                 <Button 
                   type="submit" 
                   disabled={updateProfileMutation.isPending}
@@ -289,7 +307,12 @@ export default function Settings() {
                   {passwordForm.formState.errors.confirm_password && <p className="text-sm text-red-500">{passwordForm.formState.errors.confirm_password.message}</p>}
                 </div>
               </CardContent>
-              <CardFooter className="flex justify-end">
+              <CardFooter className="flex flex-col items-end gap-2">
+                {passwordError ? (
+                  <p role="alert" className="w-full rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-left text-body text-ink">
+                    {passwordError}
+                  </p>
+                ) : null}
                 <Button 
                   type="submit" 
                   disabled={updatePasswordMutation.isPending}
@@ -563,7 +586,12 @@ export default function Settings() {
                      </div>
                    </div>
                  </CardContent>
-                 <CardFooter className="flex justify-end bg-panel-alt py-4 mt-6 border-t rounded-b-lg">
+                 <CardFooter className="flex flex-col items-end gap-2 bg-panel-alt py-4 mt-6 border-t rounded-b-lg">
+                   {integrationsError ? (
+                     <p role="alert" className="w-full rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-left text-body text-ink">
+                       {integrationsError}
+                     </p>
+                   ) : null}
                    <Button 
                      type="submit" 
                      disabled={updateTenantCredentialsMutation.isPending}
