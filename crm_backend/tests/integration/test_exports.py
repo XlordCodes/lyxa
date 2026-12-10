@@ -105,3 +105,35 @@ async def test_export_needs_a_session(client: AsyncClient):
     for path in ("/v1/api/contacts/export", "/v1/api/leads/export", "/v1/api/deals/export", "/v1/api/finance/invoices/export"):
         res = await client.get(path)
         assert res.status_code == 401, (path, res.status_code)
+
+
+async def test_a_name_that_looks_like_a_formula_is_exported_as_text(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    A contact named "=HYPERLINK(...)" used to export verbatim, and a spreadsheet
+    evaluates it on open. Anyone who can create a contact could plant a formula
+    for the person who exports the list.
+    """
+    from app.models.crm import Contact
+
+    me = make_workspace_user()
+    db_session.add(
+        Contact(
+            tenant_id=me.tenant_id,
+            name='=HYPERLINK("http://evil.example/x","Click me")',
+            email="formula@export.example",
+            owner_id=me.id,
+        )
+    )
+    db_session.add(
+        Contact(tenant_id=me.tenant_id, name="-1+1", email="minus@export.example", owner_id=me.id)
+    )
+    db_session.commit()
+
+    res = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    body = res.text
+    assert "'=HYPERLINK" in body, body
+    assert "\n=HYPERLINK" not in body, "the formula must not start a cell unquoted"
+    assert "'-1+1" in body, body

@@ -40,6 +40,13 @@ MAX_ROWS = 50000
 TRUNCATED_HEADER = "X-Export-Truncated"
 
 
+# A spreadsheet evaluates a cell that begins with one of these, so a contact
+# named "=HYPERLINK(...)" becomes a live formula in the reviewer's sheet. The
+# leading apostrophe is the spreadsheet convention for "this is text" and is
+# not displayed.
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
 def _cell(value: Any) -> Any:
     """One CSV cell: enums unwrapped, dates in ISO, money as a plain decimal."""
     if value is None:
@@ -50,6 +57,8 @@ def _cell(value: Any) -> Any:
         return value.isoformat()
     if hasattr(value, "value"):  # str-backed enums such as LeadStatus
         return value.value
+    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
+        return f"'{value}"
     return value
 
 
