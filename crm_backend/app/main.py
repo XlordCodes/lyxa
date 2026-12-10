@@ -105,7 +105,10 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     # The list endpoints report their total in a header; without this the
     # browser cannot read it across origins and pagination silently breaks.
-    expose_headers=["X-Total-Count"],
+    # Exports carry their filename and their truncation flag the same way, and
+    # this list is what the browser is allowed to read: a header set by the
+    # endpoint alone is replaced by this middleware.
+    expose_headers=["X-Total-Count", "Content-Disposition", "X-Export-Truncated"],
 )
 app.add_middleware(RequestContextMiddleware)
 init_metrics(app)

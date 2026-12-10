@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Plus, X, MoreHorizontal, Mail, Wallet } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
+import { ExportButton } from "@/components/export/ExportButton"
 import {
     Sheet,
     SheetContent,
@@ -191,6 +192,8 @@ export function Finance() {
                     <h1 className="text-2xl font-bold text-ink tracking-tight mb-2">Finance</h1>
                     <p className="text-ink-3 text-[13px] font-medium tracking-tight">Manage invoices and payments.</p>
                 </div>
+                <div className="flex items-center gap-2">
+                    <ExportButton path="/finance/invoices/export" />
                 <RoleGuard allowedRoles={['admin', 'manager']}>
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                         <SheetTrigger asChild>
@@ -273,6 +276,7 @@ export function Finance() {
                     </SheetContent>
                 </Sheet>
                 </RoleGuard>
+                </div>
             </div>
 
             <div className="flex flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
