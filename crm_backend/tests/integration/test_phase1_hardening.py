@@ -33,12 +33,32 @@ def _headers_for(user: User) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _unique_tenant_id() -> int:
+    """An id no other test or fixture is using."""
+    return 1_000_000 + (uuid.uuid4().int % 1_000_000_000)
+
+
+def _new_workspace(db_session) -> int:
+    """A workspace of this test's own, not a hardcoded tenant 1."""
+    tenant = Tenant(name=f"WS {uuid.uuid4().hex[:8]}")
+    db_session.add(tenant)
+    db_session.commit()
+    db_session.refresh(tenant)
+    return tenant.id
+
+
 def _admin_in(db_session, tenant_id: int) -> User:
     """An admin user inside the given tenant."""
-    role = Role(tenant_id=tenant_id, name="admin")
-    db_session.add(role)
-    db_session.commit()
-    db_session.refresh(role)
+    role = (
+        db_session.query(Role)
+        .filter(Role.tenant_id == tenant_id, Role.name == "admin")
+        .first()
+    )
+    if role is None:
+        role = Role(tenant_id=tenant_id, name="admin")
+        db_session.add(role)
+        db_session.commit()
+        db_session.refresh(role)
 
     user = User(
         email=f"admin_{uuid.uuid4().hex[:8]}@example.com",
@@ -72,14 +92,14 @@ async def test_tenant_credentials_reject_other_workspace(client: AsyncClient, db
     An admin of workspace 1 must not be able to read or overwrite the
     credentials of workspace 2, and must still be able to manage their own.
     """
-    _workspace(db_session, 1)
-    victim = _workspace(db_session, 2, resend_key="re_victim_key")
+    own = _workspace(db_session, _unique_tenant_id())
+    victim = _workspace(db_session, _unique_tenant_id(), resend_key="re_victim_key")
 
-    admin = _admin_in(db_session, tenant_id=1)
+    admin = _admin_in(db_session, tenant_id=own.id)
     headers = _headers_for(admin)
 
     # Read another workspace
-    read_other = await client.get("/v1/api/tenants/2", headers=headers)
+    read_other = await client.get(f"/v1/api/tenants/{victim.id}", headers=headers)
     assert read_other.status_code == 403, f"Cross-tenant read allowed: {read_other.text}"
 
     # Overwrite another workspace
@@ -95,11 +115,11 @@ async def test_tenant_credentials_reject_other_workspace(client: AsyncClient, db
     assert victim.wa_access_token is None, "Victim workspace WhatsApp token was modified"
 
     # The admin can still manage their own workspace
-    read_own = await client.get("/v1/api/tenants/1", headers=headers)
+    read_own = await client.get(f"/v1/api/tenants/{own.id}", headers=headers)
     assert read_own.status_code == 200, read_own.text
 
     write_own = await client.patch(
-        "/v1/api/tenants/1/credentials",
+        f"/v1/api/tenants/{own.id}/credentials",
         json={"resend_api_key": "re_own_key"},
         headers=headers,
     )
@@ -114,10 +134,12 @@ async def test_tenant_credentials_reject_other_workspace(client: AsyncClient, db
 @pytest.mark.asyncio
 async def test_delivery_kpis_are_tenant_scoped(client: AsyncClient, db_session):
     """
-    Workspace 1 sent one message; workspace 2 delivered one. The KPI endpoint
-    must report the first and not the second.
+    One workspace sent a message; another delivered one. The KPI endpoint must
+    report the first and not the second.
     """
-    for tenant_id, status in ((1, "sent"), (2, "delivered")):
+    own_id = _unique_tenant_id()
+    other_id = _unique_tenant_id()
+    for tenant_id, status in ((own_id, "sent"), (other_id, "delivered")):
         job = BulkJob(tenant_id=tenant_id, template_name="phase1", status="completed")
         db_session.add(job)
         db_session.commit()
@@ -127,7 +149,7 @@ async def test_delivery_kpis_are_tenant_scoped(client: AsyncClient, db_session):
         )
         db_session.commit()
 
-    admin = _admin_in(db_session, tenant_id=1)
+    admin = _admin_in(db_session, tenant_id=own_id)
     res = await client.get("/v1/api/analytics/kpis", headers=_headers_for(admin))
 
     assert res.status_code == 200, res.text
@@ -143,10 +165,12 @@ async def test_delivery_kpis_are_tenant_scoped(client: AsyncClient, db_session):
 @pytest.mark.asyncio
 async def test_sentiment_mix_is_tenant_scoped(client: AsyncClient, db_session):
     """
-    Workspace 1 has one positive message; workspace 2 one negative. The
-    endpoint must return only the positive row.
+    One workspace has a positive message; another a negative one. The endpoint
+    must return only the positive row.
     """
-    for tenant_id, sentiment in ((1, "positive"), (2, "negative")):
+    own_id = _unique_tenant_id()
+    other_id = _unique_tenant_id()
+    for tenant_id, sentiment in ((own_id, "positive"), (other_id, "negative")):
         conversation = Conversation(
             tenant_id=tenant_id,
             customer_number=f"+9190000000{tenant_id}",
@@ -166,7 +190,7 @@ async def test_sentiment_mix_is_tenant_scoped(client: AsyncClient, db_session):
         )
         db_session.commit()
 
-    admin = _admin_in(db_session, tenant_id=1)
+    admin = _admin_in(db_session, tenant_id=own_id)
     res = await client.get("/v1/api/analytics/sentiment", headers=_headers_for(admin))
 
     assert res.status_code == 200, res.text
@@ -207,7 +231,7 @@ async def test_role_endpoint_receives_the_authenticated_user(client: AsyncClient
     require_admin() used to return True, so every role endpoint raised
     AttributeError on current_user.tenant_id and answered 500.
     """
-    admin = _admin_in(db_session, tenant_id=1)
+    admin = _admin_in(db_session, tenant_id=_new_workspace(db_session))
 
     # The endpoint still resolves the caller from require_admin(), which is what
     # this test is about: it used to return True and every role route raised
