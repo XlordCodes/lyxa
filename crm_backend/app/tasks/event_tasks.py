@@ -39,7 +39,8 @@ def process_domain_event(self, event_name: str, payload: dict) -> dict:
         try:
             asyncio.run(handler(event))
         except Exception as exc:
-            logger.error(f"❌ Handler '{handler.__name__}' failed for '{event_name}': {exc}", exc_info=True)
+            handler_name = getattr(handler, "__name__", repr(handler))
+            logger.error(f"❌ Handler '{handler_name}' failed for '{event_name}': {exc}", exc_info=True)
             raise self.retry(exc=exc)
 
     logger.info(f"✅ Handled event '{event_name}' with {len(handlers)} handler(s)")

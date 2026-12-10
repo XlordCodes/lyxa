@@ -57,7 +57,8 @@ class EventBus:
         name = event_type.__name__
         self._event_types[name] = event_type
         self._subscribers.setdefault(name, []).append(handler)
-        logger.info(f"📡 Subscribed '{handler.__name__}' to '{name}'")
+        # Not every callable carries __name__ (functools.partial, mocks).
+        logger.info(f"📡 Subscribed '{getattr(handler, '__name__', repr(handler))}' to '{name}'")
 
     def publish(self, event: BaseEvent) -> Optional[str]:
         """
