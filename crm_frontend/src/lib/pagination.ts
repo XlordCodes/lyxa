@@ -68,16 +68,19 @@ export function errorMessage(error: unknown): string {
     if (err?.code === 'ERR_NETWORK' || err?.message === 'Network Error') {
         return "Couldn't reach the server. Check the connection, then try again."
     }
+    const status = err?.response?.status
+    // A 500 body can carry a stack trace or a query. The status is the honest
+    // part; the detail is the server's insides and stays in the server's logs.
+    if (status && status >= 500) {
+        return `The server failed with ${status}. Nothing was changed. Try again in a moment.`
+    }
     const detail = err?.response?.data?.detail
     if (typeof detail === 'string' && detail.trim()) return detail
     if (Array.isArray(detail) && detail.length > 0) {
         const first = detail[0] as { msg?: string }
         if (first?.msg) return first.msg
     }
-    const status = err?.response?.status
     if (status === 401) return 'Your session expired. Sign in again to keep working.'
     if (status === 403) return "Your role doesn't allow this. Ask a workspace admin."
-    if (status && status >= 500) return `The server failed with ${status}. Nothing was changed.`
-    if (err?.message === 'Network Error') return "Couldn't reach the server. Check your connection."
     return err?.message || 'Something went wrong.'
 }
