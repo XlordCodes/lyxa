@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { toast } from 'sonner';
+import { errorMessage } from '@/lib/pagination';
+import { isUnauthorized } from '@/lib/failure';
 
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
@@ -20,6 +21,10 @@ interface ChatMessage {
   Answers are text, not bubbles: a micro speaker label above each turn.
   Nothing here auto-sends anything to a customer, and the failure copy names
   what did not happen.
+
+  The copy says what this is: POST /generate is a plain model call with no
+  retrieval behind it. It cannot query the CRM, summarise leads from records, or
+  draft from them, so the panel must not claim it can. Honest now, capable later.
 */
 interface CommandChatProps {
     /** Told when the panel goes from a greeting to a conversation, and back. */
@@ -31,7 +36,8 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
         {
             id: 'init-msg',
             role: 'assistant',
-            content: 'Hello. I am the Northstar AI. I can query your CRM data, summarize leads, or draft emails. How can I help you today?',
+            content:
+                "Hello. I am the Northstar AI, and I want to be straight about what I am: a general assistant, not a CRM one. I cannot read your contacts, deals or revenue, and I cannot send anything. Ask me something else and I will answer from what I know.",
         }
     ]);
     const [inputVal, setInputVal] = useState('');
@@ -54,7 +60,9 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
 
     const sendMessageMutation = useMutation({
         mutationFn: async (messageText: string) => {
-            const response = await api.post('/generate', { prompt: messageText });
+            // A model answer takes longer than a page load; give it room, but
+            // not forever.
+            const response = await api.post('/generate', { prompt: messageText }, { timeout: 45000 });
             return response.data;
         },
         onMutate: async (messageText) => {
@@ -77,14 +85,17 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
             };
             setMessages((prev) => [...prev, aiMsg]);
         },
-        onError: () => {
+        // Inline only. This panel is where the request lived, so the failure
+        // belongs here, in the conversation, where it stays until the next try.
+        // A toast repeating it was a second copy of the same fact.
+        onError: (error) => {
+            if (isUnauthorized(error)) return;
             const errorMsg: ChatMessage = {
                 id: (Date.now() + 1).toString(),
                 role: 'assistant',
-                content: "I could not reach the knowledge base, so nothing was drafted. Try again.",
+                content: `Nothing came back from the assistant, so no answer was produced. ${errorMessage(error)}`,
             };
             setMessages((prev) => [...prev, errorMsg]);
-            toast.error("The assistant could not be reached.");
         }
     });
 
@@ -101,18 +112,19 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                     <h3 className="text-body font-semibold text-ink">Northstar AI</h3>
                     <AiTag />
                     <span className="ml-auto text-micro font-normal text-ink-3">
-                        Email · WhatsApp · Deals · Inventory
+                        General model · no CRM access
                     </span>
                 </div>
                 <div className="px-3.5 pb-2.5 pt-1">
                     <p className="text-micro text-ink-3">
-                        Ask about contacts, deals or revenue. It reads your CRM and drafts; it never sends on its own.
+                        Answers come from a general model, not from your records. It cannot read your CRM or
+                        send anything yet.
                     </p>
                     <form onSubmit={handleSend} className="mt-2 flex items-center gap-2">
                         <Input
                             value={inputVal}
                             onChange={(e) => setInputVal(e.target.value)}
-                            placeholder="Ask about contacts, deals, or revenue"
+                            placeholder="Ask anything. It has no CRM access yet"
                             disabled={sendMessageMutation.isPending}
                             className="h-8 flex-1"
                         />
@@ -138,7 +150,7 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                 <h3 className="text-body font-semibold text-ink">Northstar AI</h3>
                 <AiTag />
                 <span className="ml-auto text-micro font-normal text-ink-3">
-                    Email · WhatsApp · Deals · Inventory
+                    General model · no CRM access
                 </span>
             </div>
 
@@ -160,7 +172,7 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                         <div className="flex flex-col gap-0.5">
                             <span className="text-micro font-medium text-ink-3">Northstar AI</span>
                             <span className="flex items-center gap-1.5 text-body text-ink-3">
-                                Reading your CRM
+                                Thinking
                                 <span aria-hidden className="inline-flex gap-0.5">
                                     <span className="size-1 animate-pulse rounded-full bg-ink-4" />
                                     <span className="size-1 animate-pulse rounded-full bg-ink-4 [animation-delay:200ms]" />
@@ -180,7 +192,7 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                     <Input
                         value={inputVal}
                         onChange={(e) => setInputVal(e.target.value)}
-                        placeholder="Ask about contacts, deals, or revenue"
+                        placeholder="Ask anything. It has no CRM access yet"
                         disabled={sendMessageMutation.isPending}
                         className="h-8 flex-1"
                     />

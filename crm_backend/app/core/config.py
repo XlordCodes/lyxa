@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     WHATSAPP_PHONE_NUMBER_ID: str
     # SECURITY: Required token for webhook verification. No default allowed.
     WHATSAPP_VERIFY_TOKEN: str
+    # Where the Cloud API lives. Left at Meta's host in production; a test or a
+    # local harness points it at a stub so the send path can be exercised
+    # without a real number.
+    WHATSAPP_GRAPH_BASE_URL: str = "https://graph.facebook.com"
 
     # --- Email Integration (Resend) ---
     # Optional: If not provided, email features will be disabled or log-only.

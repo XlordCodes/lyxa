@@ -3,34 +3,25 @@
 Module: Role Backfill Migration Test
 Context: Pod B - Module 4 (RBAC & Security)
 
-Revision 0003 gives every existing workspace the three roles and moves users off
-the retired names. Without it, a workspace created before the role checks landed
-would deploy read-only: its users could sign in and look, and every write would
-403.
+A workspace created before the role checks landed would deploy read-only: its
+users could sign in and look, and every write answered 403. The backfill gives
+every existing workspace the three roles and moves users off the retired names.
 
-These tests build a workspace the way the old code left it and run the migration
-body against it, twice.
+It used to be revision 0003. The squashed baseline builds a fresh schema, which
+has no workspaces to backfill, so the backfill is now a one-off in
+app/core/roles.py for a legacy database - and it still has to be correct and
+safe to run twice, which is what these tests check.
 """
 
-import importlib.util
 import uuid
-from pathlib import Path
 
 import pytest
 from sqlalchemy import text
 
-from app.core.roles import ALL_ROLES, ROLE_ADMIN, ROLE_MEMBER
+from app.core.roles import ALL_ROLES, ROLE_ADMIN, ROLE_MEMBER, backfill_legacy_roles
 from app.authentication.hashing import hash_password
 from app.models.auth import Role, User
 from app.models.tenant import Tenant
-
-
-def _load_migration():
-    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "0003_roles_backfill.py"
-    spec = importlib.util.spec_from_file_location("migration_0003", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 @pytest.fixture
@@ -73,10 +64,9 @@ def legacy_workspace(db_session):
 
 
 def test_backfill_seeds_roles_and_maps_retired_names(db_session, legacy_workspace):
-    migration = _load_migration()
     tenant = legacy_workspace["tenant"]
 
-    migration.backfill(db_session.connection())
+    backfill_legacy_roles(db_session.connection())
 
     roles = {
         role.name: role
@@ -95,8 +85,7 @@ def test_backfill_seeds_roles_and_maps_retired_names(db_session, legacy_workspac
 
 
 def test_backfill_removes_the_retired_role_rows(db_session, legacy_workspace):
-    migration = _load_migration()
-    migration.backfill(db_session.connection())
+    backfill_legacy_roles(db_session.connection())
 
     names = {
         role.name
@@ -109,15 +98,14 @@ def test_backfill_removes_the_retired_role_rows(db_session, legacy_workspace):
 
 
 def test_backfill_is_safe_to_run_twice(db_session, legacy_workspace):
-    migration = _load_migration()
     tenant = legacy_workspace["tenant"]
 
-    migration.backfill(db_session.connection())
+    backfill_legacy_roles(db_session.connection())
     first = {
         role.name: role.id
         for role in db_session.query(Role).filter(Role.tenant_id == tenant.id).all()
     }
-    second_summary = migration.backfill(db_session.connection())
+    second_summary = backfill_legacy_roles(db_session.connection())
 
     second = {
         role.name: role.id
@@ -130,7 +118,6 @@ def test_backfill_is_safe_to_run_twice(db_session, legacy_workspace):
 
 
 def test_backfill_leaves_a_workspace_that_already_has_the_three_alone(db_session):
-    migration = _load_migration()
     tenant = Tenant(name=f"Current {uuid.uuid4().hex[:6]}")
     db_session.add(tenant)
     db_session.commit()
@@ -144,7 +131,7 @@ def test_backfill_leaves_a_workspace_that_already_has_the_three_alone(db_session
         db_session.refresh(role)
         existing[name] = role.id
 
-    summary = migration.backfill(db_session.connection())
+    summary = backfill_legacy_roles(db_session.connection())
 
     after = {
         role.name: role.id

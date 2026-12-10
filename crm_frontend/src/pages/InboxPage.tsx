@@ -1,17 +1,28 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useConversations } from "@/hooks/useConversations"
 import { useMessages } from "@/hooks/useMessages"
 import { useAISuggestions } from "@/hooks/useAISuggestions"
 import { useAiSummary } from "@/hooks/useAiSummary"
 import { useSentiment } from "@/hooks/useSentiment"
+import { useSendWhatsApp } from "@/hooks/useCommunications"
+import { useWhatsAppStatus } from "@/hooks/useWhatsAppStatus"
 import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
-import { Loader2, SendHorizontal } from "lucide-react"
+import { Info, Loader2, SendHorizontal } from "lucide-react"
 import { AiTag } from "@/components/ui/ai-tag"
 import { StatusPill } from "@/components/ui/status-pill"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ListState } from "@/components/ui/list-state"
 import { toast } from "sonner"
+
+/** What the server said, in the words the person at the keyboard needs. */
+function describeSendFailure(error: unknown): string {
+    const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+    if (typeof detail === "string" && detail.trim()) {
+        return `Not sent. ${detail}`
+    }
+    return "Not sent. WhatsApp refused the message, so nothing left this workspace."
+}
 
 export function InboxPage() {
     const {
@@ -40,14 +51,37 @@ export function InboxPage() {
     const aiSuggestions = useAISuggestions()
     const summarize = useAiSummary()
     const sentimentMut = useSentiment()
+    const whatsapp = useWhatsAppStatus()
+    const sendMessage = useSendWhatsApp()
+    // A workspace with no number of its own cannot send. Until that answer is
+    // in, the box stays closed rather than taking a reply it may not be able to
+    // deliver; an empty box with a reason beats a message that vanishes.
+    const canSend = whatsapp.data?.configured === true
     
     // Message input state
     const [messageInput, setMessageInput] = useState("")
+    const inputRef = useRef<HTMLInputElement>(null)
+
+    // A suggestion is a draft, not a send. It goes into the box where it can be
+    // edited, and the person decides whether it leaves.
+    const useSuggestion = (text: string) => {
+        setMessageInput(text)
+        inputRef.current?.focus()
+    }
 
     const handleSendMessage = () => {
-        if (!messageInput.trim() || !selectedConvoId) return
-        toast.info("Message sent (API endpoint pending)")
-        setMessageInput("")
+        const text = messageInput.trim()
+        const convo = conversations.find(c => c.id === selectedConvoId)
+        if (!text || !convo || !canSend || sendMessage.isPending) return
+        sendMessage.mutate(
+            { to_number: convo.customer_number, message: text, conversationId: convo.id },
+            {
+                onSuccess: () => setMessageInput(""),
+                // A failed send keeps the text where it is: losing the reply
+                // would be worse than the failure.
+                onError: (error) => toast.error(describeSendFailure(error)),
+            }
+        )
     }
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -216,6 +250,9 @@ export function InboxPage() {
                                         {aiSuggestions.data.map(suggestion => (
                                             <button 
                                                 key={suggestion.id}
+                                                onClick={() => useSuggestion(suggestion.suggestion)}
+                                                title="Put this draft in the reply box"
+                                                aria-label="Use this suggested reply as a draft"
                                                 className="rounded-sm border border-line bg-panel px-2.5 py-1.5 text-left text-body text-ink-2 shadow-e1 transition-colors duration-1 ease-standard hover:border-line-strong hover:text-ink"
                                             >
                                                 {suggestion.suggestion}
@@ -223,6 +260,26 @@ export function InboxPage() {
                                         ))}
                                     </div>
                                 </div>
+                            )}
+
+                            {/* Why the box is closed, when it is */}
+                            {whatsapp.data && !whatsapp.data.configured && (
+                                <p className="flex items-start gap-1.5 text-micro text-ink-3">
+                                    <Info className="mt-px size-3.5 shrink-0" strokeWidth={1.5} />
+                                    <span>
+                                        Replies are off. This workspace has no WhatsApp number connected, so
+                                        nothing can be sent from here. Add one in Settings, WhatsApp Cloud API.
+                                    </span>
+                                </p>
+                            )}
+                            {whatsapp.isError && (
+                                <p className="flex items-start gap-1.5 text-micro text-ink-3">
+                                    <Info className="mt-px size-3.5 shrink-0" strokeWidth={1.5} />
+                                    <span>
+                                        Replies are off. The workspace's WhatsApp connection could not be
+                                        checked, so sending is paused.
+                                    </span>
+                                </p>
                             )}
 
                             <div className="flex items-center gap-2">
@@ -239,21 +296,29 @@ export function InboxPage() {
                                 
                                 <div className="relative flex-1">
                                     <input 
+                                        ref={inputRef}
                                         type="text" 
                                         value={messageInput}
                                         onChange={(e) => setMessageInput(e.target.value)}
                                         onKeyDown={handleKeyDown}
-                                        placeholder="Type a message"
-                                        className="h-8 w-full rounded-sm border border-line-strong bg-panel px-2.5 pr-10 text-body text-ink placeholder:text-ink-3 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/15"
+                                        disabled={!canSend || sendMessage.isPending}
+                                        placeholder={canSend ? "Type a message" : "Replies are off for this workspace"}
+                                        aria-label="Reply to this contact"
+                                        className="h-8 w-full rounded-sm border border-line-strong bg-panel px-2.5 pr-10 text-body text-ink placeholder:text-ink-3 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/15 disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3"
                                     />
                                     <Button 
                                         size="icon" 
                                         aria-label="Send message"
                                         onClick={handleSendMessage}
-                                        disabled={!messageInput.trim()}
+                                        disabled={!messageInput.trim() || !canSend || sendMessage.isPending}
+                                        title={canSend ? "Send on WhatsApp" : "This workspace has no WhatsApp number connected"}
                                         className="absolute right-0.5 top-1/2 size-7 -translate-y-1/2"
                                     >
-                                        <SendHorizontal className="size-4" strokeWidth={1.5} />
+                                        {sendMessage.isPending ? (
+                                            <Loader2 className="size-4 animate-spin" strokeWidth={1.5} />
+                                        ) : (
+                                            <SendHorizontal className="size-4" strokeWidth={1.5} />
+                                        )}
                                     </Button>
                                 </div>
                             </div>

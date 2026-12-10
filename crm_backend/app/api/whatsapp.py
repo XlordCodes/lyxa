@@ -28,6 +28,32 @@ from app.services.channel_credentials import (
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
+
+class WhatsAppStatusOut(BaseModel):
+    """Whether this workspace can send at all, and why not when it cannot."""
+
+    configured: bool
+    reason: Optional[str] = None
+
+
+@router.get("/whatsapp/status", response_model=WhatsAppStatusOut)
+def whatsapp_status(
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
+):
+    """
+    Can this workspace send from a number of its own?
+
+    The reply box needs the answer before someone types: a send that the server
+    is going to refuse should be a disabled box with a reason, not a message
+    that vanishes. Members can read this; only admins can change credentials.
+    """
+    try:
+        whatsapp_credentials(db, current_user.tenant_id)
+    except CredentialsNotConfigured as e:
+        return WhatsAppStatusOut(configured=False, reason=str(e))
+    return WhatsAppStatusOut(configured=True)
+
 class WhatsAppTemplateSendIn(BaseModel):
     """
     Request schema for sending a template message.

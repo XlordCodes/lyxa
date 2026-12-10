@@ -1,0 +1,2314 @@
+--
+-- PostgreSQL database dump
+--
+
+-- Dumped from database version 16.2
+-- Dumped by pg_dump version 16.2
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+--
+-- Name: vector; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
+
+
+--
+-- Name: EXTENSION vector; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON EXTENSION vector IS 'vector data type and ivfflat and hnsw access methods';
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: activity_feed; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.activity_feed (
+    id integer NOT NULL,
+    user_id integer,
+    message character varying NOT NULL,
+    category character varying,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: activity_feed_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.activity_feed_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: activity_feed_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.activity_feed_id_seq OWNED BY public.activity_feed.id;
+
+
+--
+-- Name: alembic_version; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.alembic_version (
+    version_num character varying(32) NOT NULL
+);
+
+
+--
+-- Name: audit_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.audit_logs (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    actor_id integer,
+    entity character varying NOT NULL,
+    entity_id integer,
+    action character varying NOT NULL,
+    changes json,
+    meta json,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY public.audit_logs FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: audit_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.audit_logs_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: audit_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.audit_logs_id_seq OWNED BY public.audit_logs.id;
+
+
+--
+-- Name: bulk_jobs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bulk_jobs (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    template_name character varying NOT NULL,
+    language_code character varying,
+    channel character varying,
+    email_subject character varying,
+    email_body text,
+    status character varying,
+    scheduled_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now(),
+    completed_at timestamp with time zone,
+    components json
+);
+
+ALTER TABLE ONLY public.bulk_jobs FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: bulk_jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.bulk_jobs_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: bulk_jobs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.bulk_jobs_id_seq OWNED BY public.bulk_jobs.id;
+
+
+--
+-- Name: bulk_messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bulk_messages (
+    id integer NOT NULL,
+    job_id integer NOT NULL,
+    to_number character varying NOT NULL,
+    status character varying,
+    whatsapp_message_id character varying,
+    attempts integer,
+    last_error text
+);
+
+
+--
+-- Name: bulk_messages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.bulk_messages_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: bulk_messages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.bulk_messages_id_seq OWNED BY public.bulk_messages.id;
+
+
+--
+-- Name: chat_messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.chat_messages (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    conversation_id integer,
+    message_id character varying,
+    from_number character varying,
+    text text,
+    message_type character varying,
+    language character varying,
+    intent character varying,
+    sentiment character varying,
+    created_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.chat_messages FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: chat_messages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.chat_messages_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: chat_messages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.chat_messages_id_seq OWNED BY public.chat_messages.id;
+
+
+--
+-- Name: contacts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.contacts (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying NOT NULL,
+    email character varying,
+    phone character varying,
+    custom_fields json,
+    national_id character varying,
+    created_at timestamp with time zone DEFAULT now(),
+    owner_id integer NOT NULL
+);
+
+ALTER TABLE ONLY public.contacts FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: contacts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.contacts_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: contacts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.contacts_id_seq OWNED BY public.contacts.id;
+
+
+--
+-- Name: conversations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conversations (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    customer_number character varying,
+    created_at timestamp with time zone DEFAULT now(),
+    last_message_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.conversations FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: conversations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.conversations_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: conversations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.conversations_id_seq OWNED BY public.conversations.id;
+
+
+--
+-- Name: deals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.deals (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    lead_id integer NOT NULL,
+    value_cents integer NOT NULL,
+    seller_id integer,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY public.deals FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: deals_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.deals_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: deals_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.deals_id_seq OWNED BY public.deals.id;
+
+
+--
+-- Name: email_queue; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.email_queue (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    to_email character varying NOT NULL,
+    subject character varying NOT NULL,
+    template_name character varying NOT NULL,
+    context json,
+    status character varying,
+    attempts integer,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.email_queue FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: email_queue_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.email_queue_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: email_queue_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.email_queue_id_seq OWNED BY public.email_queue.id;
+
+
+--
+-- Name: email_templates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.email_templates (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying NOT NULL,
+    subject character varying NOT NULL,
+    body_html text NOT NULL,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY public.email_templates FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: email_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.email_templates_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: email_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.email_templates_id_seq OWNED BY public.email_templates.id;
+
+
+--
+-- Name: invoice_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.invoice_items (
+    id integer NOT NULL,
+    invoice_id integer NOT NULL,
+    description character varying NOT NULL,
+    quantity integer,
+    unit_price numeric(10,2) NOT NULL
+);
+
+
+--
+-- Name: invoice_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.invoice_items_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: invoice_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.invoice_items_id_seq OWNED BY public.invoice_items.id;
+
+
+--
+-- Name: invoices; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.invoices (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    contact_id integer NOT NULL,
+    total_amount numeric(10,2) NOT NULL,
+    currency character varying(3),
+    status character varying,
+    due_date timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.invoices FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: invoices_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.invoices_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: invoices_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.invoices_id_seq OWNED BY public.invoices.id;
+
+
+--
+-- Name: leads; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.leads (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying NOT NULL,
+    email character varying,
+    phone character varying,
+    status character varying,
+    created_at timestamp with time zone DEFAULT now(),
+    owner_id integer NOT NULL
+);
+
+ALTER TABLE ONLY public.leads FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: leads_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.leads_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: leads_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.leads_id_seq OWNED BY public.leads.id;
+
+
+--
+-- Name: ledger_entries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ledger_entries (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    transaction_type character varying NOT NULL,
+    amount numeric(10,2) NOT NULL,
+    description character varying NOT NULL,
+    reference_entity character varying,
+    reference_id integer,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY public.ledger_entries FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: ledger_entries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ledger_entries_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ledger_entries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.ledger_entries_id_seq OWNED BY public.ledger_entries.id;
+
+
+--
+-- Name: message_embeddings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.message_embeddings (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    message_id integer NOT NULL,
+    embedding public.vector(1536),
+    created_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.message_embeddings FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: message_embeddings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.message_embeddings_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: message_embeddings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.message_embeddings_id_seq OWNED BY public.message_embeddings.id;
+
+
+--
+-- Name: message_status; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.message_status (
+    id integer NOT NULL,
+    message_id integer NOT NULL,
+    wa_status character varying NOT NULL,
+    updated_at timestamp with time zone DEFAULT now(),
+    last_error character varying
+);
+
+
+--
+-- Name: message_status_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.message_status_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: message_status_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.message_status_id_seq OWNED BY public.message_status.id;
+
+
+--
+-- Name: messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.messages (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    message_id character varying,
+    from_number character varying,
+    to_number character varying,
+    text text,
+    message_type character varying,
+    payload json,
+    created_at timestamp with time zone DEFAULT now(),
+    contact_id integer
+);
+
+ALTER TABLE ONLY public.messages FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: messages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.messages_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: messages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.messages_id_seq OWNED BY public.messages.id;
+
+
+--
+-- Name: payments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.payments (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    invoice_id integer NOT NULL,
+    amount numeric(10,2) NOT NULL,
+    method character varying,
+    reference_id character varying,
+    payment_date timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY public.payments FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: payments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.payments_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: payments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
+
+
+--
+-- Name: products; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.products (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    sku character varying NOT NULL,
+    name character varying NOT NULL,
+    description character varying,
+    price numeric(10,2) NOT NULL,
+    stock integer NOT NULL,
+    reorder_point integer,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY public.products FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: products_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.products_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: products_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.products_id_seq OWNED BY public.products.id;
+
+
+--
+-- Name: reply_suggestions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reply_suggestions (
+    id integer NOT NULL,
+    message_id integer,
+    suggestion text,
+    rank integer,
+    created_at timestamp with time zone
+);
+
+
+--
+-- Name: reply_suggestions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.reply_suggestions_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: reply_suggestions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.reply_suggestions_id_seq OWNED BY public.reply_suggestions.id;
+
+
+--
+-- Name: roles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.roles (
+    id integer NOT NULL,
+    tenant_id integer,
+    name character varying NOT NULL,
+    description character varying
+);
+
+ALTER TABLE ONLY public.roles FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: roles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.roles_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: roles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.roles_id_seq OWNED BY public.roles.id;
+
+
+--
+-- Name: stock_transactions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.stock_transactions (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    product_id integer NOT NULL,
+    qty_change integer NOT NULL,
+    reason character varying NOT NULL,
+    reference_id character varying,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY public.stock_transactions FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: stock_transactions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.stock_transactions_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: stock_transactions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.stock_transactions_id_seq OWNED BY public.stock_transactions.id;
+
+
+--
+-- Name: tenants; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tenants (
+    id integer NOT NULL,
+    name character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    resend_api_key character varying,
+    wa_access_token character varying,
+    wa_phone_number_id character varying,
+    wa_business_account_id character varying
+);
+
+ALTER TABLE ONLY public.tenants FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: tenants_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tenants_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: tenants_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tenants_id_seq OWNED BY public.tenants.id;
+
+
+--
+-- Name: users; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.users (
+    id integer NOT NULL,
+    name character varying,
+    phone_number character varying,
+    email character varying NOT NULL,
+    hashed_password character varying NOT NULL,
+    role_id integer,
+    tenant_id integer NOT NULL,
+    created_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.users_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
+
+
+--
+-- Name: v_avg_response; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.v_avg_response AS
+ SELECT conversation_id,
+    (EXTRACT(epoch FROM (max(created_at) - min(created_at))) / (GREATEST((count(*) - 1), (1)::bigint))::numeric) AS avg_response_seconds
+   FROM public.chat_messages
+  GROUP BY conversation_id;
+
+
+--
+-- Name: activity_feed id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_feed ALTER COLUMN id SET DEFAULT nextval('public.activity_feed_id_seq'::regclass);
+
+
+--
+-- Name: audit_logs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_logs ALTER COLUMN id SET DEFAULT nextval('public.audit_logs_id_seq'::regclass);
+
+
+--
+-- Name: bulk_jobs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bulk_jobs ALTER COLUMN id SET DEFAULT nextval('public.bulk_jobs_id_seq'::regclass);
+
+
+--
+-- Name: bulk_messages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bulk_messages ALTER COLUMN id SET DEFAULT nextval('public.bulk_messages_id_seq'::regclass);
+
+
+--
+-- Name: chat_messages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_messages ALTER COLUMN id SET DEFAULT nextval('public.chat_messages_id_seq'::regclass);
+
+
+--
+-- Name: contacts id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contacts ALTER COLUMN id SET DEFAULT nextval('public.contacts_id_seq'::regclass);
+
+
+--
+-- Name: conversations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversations ALTER COLUMN id SET DEFAULT nextval('public.conversations_id_seq'::regclass);
+
+
+--
+-- Name: deals id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deals ALTER COLUMN id SET DEFAULT nextval('public.deals_id_seq'::regclass);
+
+
+--
+-- Name: email_queue id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_queue ALTER COLUMN id SET DEFAULT nextval('public.email_queue_id_seq'::regclass);
+
+
+--
+-- Name: email_templates id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_templates ALTER COLUMN id SET DEFAULT nextval('public.email_templates_id_seq'::regclass);
+
+
+--
+-- Name: invoice_items id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_items ALTER COLUMN id SET DEFAULT nextval('public.invoice_items_id_seq'::regclass);
+
+
+--
+-- Name: invoices id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoices ALTER COLUMN id SET DEFAULT nextval('public.invoices_id_seq'::regclass);
+
+
+--
+-- Name: leads id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads ALTER COLUMN id SET DEFAULT nextval('public.leads_id_seq'::regclass);
+
+
+--
+-- Name: ledger_entries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ledger_entries ALTER COLUMN id SET DEFAULT nextval('public.ledger_entries_id_seq'::regclass);
+
+
+--
+-- Name: message_embeddings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_embeddings ALTER COLUMN id SET DEFAULT nextval('public.message_embeddings_id_seq'::regclass);
+
+
+--
+-- Name: message_status id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_status ALTER COLUMN id SET DEFAULT nextval('public.message_status_id_seq'::regclass);
+
+
+--
+-- Name: messages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages ALTER COLUMN id SET DEFAULT nextval('public.messages_id_seq'::regclass);
+
+
+--
+-- Name: payments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.payments_id_seq'::regclass);
+
+
+--
+-- Name: products id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.products ALTER COLUMN id SET DEFAULT nextval('public.products_id_seq'::regclass);
+
+
+--
+-- Name: reply_suggestions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reply_suggestions ALTER COLUMN id SET DEFAULT nextval('public.reply_suggestions_id_seq'::regclass);
+
+
+--
+-- Name: roles id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_id_seq'::regclass);
+
+
+--
+-- Name: stock_transactions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_transactions ALTER COLUMN id SET DEFAULT nextval('public.stock_transactions_id_seq'::regclass);
+
+
+--
+-- Name: tenants id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tenants ALTER COLUMN id SET DEFAULT nextval('public.tenants_id_seq'::regclass);
+
+
+--
+-- Name: users id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
+
+
+--
+-- Name: activity_feed activity_feed_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_feed
+    ADD CONSTRAINT activity_feed_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: alembic_version alembic_version_pkc; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alembic_version
+    ADD CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num);
+
+
+--
+-- Name: audit_logs audit_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_logs
+    ADD CONSTRAINT audit_logs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bulk_jobs bulk_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bulk_jobs
+    ADD CONSTRAINT bulk_jobs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bulk_messages bulk_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bulk_messages
+    ADD CONSTRAINT bulk_messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: chat_messages chat_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_messages
+    ADD CONSTRAINT chat_messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: contacts contacts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contacts
+    ADD CONSTRAINT contacts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conversations conversations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: deals deals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deals
+    ADD CONSTRAINT deals_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: email_queue email_queue_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_queue
+    ADD CONSTRAINT email_queue_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: email_templates email_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_templates
+    ADD CONSTRAINT email_templates_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: invoice_items invoice_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_items
+    ADD CONSTRAINT invoice_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: invoices invoices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoices
+    ADD CONSTRAINT invoices_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: leads leads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT leads_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ledger_entries ledger_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ledger_entries
+    ADD CONSTRAINT ledger_entries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: message_embeddings message_embeddings_message_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_embeddings
+    ADD CONSTRAINT message_embeddings_message_id_key UNIQUE (message_id);
+
+
+--
+-- Name: message_embeddings message_embeddings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_embeddings
+    ADD CONSTRAINT message_embeddings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: message_status message_status_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_status
+    ADD CONSTRAINT message_status_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: messages messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: payments payments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: products products_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.products
+    ADD CONSTRAINT products_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: reply_suggestions reply_suggestions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reply_suggestions
+    ADD CONSTRAINT reply_suggestions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: roles roles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT roles_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: stock_transactions stock_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_transactions
+    ADD CONSTRAINT stock_transactions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tenants tenants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tenants
+    ADD CONSTRAINT tenants_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: contacts uq_contact_tenant_email; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contacts
+    ADD CONSTRAINT uq_contact_tenant_email UNIQUE (tenant_id, email);
+
+
+--
+-- Name: contacts uq_contact_tenant_phone; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contacts
+    ADD CONSTRAINT uq_contact_tenant_phone UNIQUE (tenant_id, phone);
+
+
+--
+-- Name: products uq_product_tenant_sku; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.products
+    ADD CONSTRAINT uq_product_tenant_sku UNIQUE (tenant_id, sku);
+
+
+--
+-- Name: roles uq_role_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT uq_role_tenant_name UNIQUE (tenant_id, name);
+
+
+--
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ix_activity_feed_category; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_activity_feed_category ON public.activity_feed USING btree (category);
+
+
+--
+-- Name: ix_activity_feed_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_activity_feed_id ON public.activity_feed USING btree (id);
+
+
+--
+-- Name: ix_activity_feed_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_activity_feed_user_id ON public.activity_feed USING btree (user_id);
+
+
+--
+-- Name: ix_audit_logs_action; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_audit_logs_action ON public.audit_logs USING btree (action);
+
+
+--
+-- Name: ix_audit_logs_actor_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_audit_logs_actor_id ON public.audit_logs USING btree (actor_id);
+
+
+--
+-- Name: ix_audit_logs_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_audit_logs_created_at ON public.audit_logs USING btree (created_at);
+
+
+--
+-- Name: ix_audit_logs_entity; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_audit_logs_entity ON public.audit_logs USING btree (entity);
+
+
+--
+-- Name: ix_audit_logs_entity_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_audit_logs_entity_id ON public.audit_logs USING btree (entity_id);
+
+
+--
+-- Name: ix_audit_logs_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_audit_logs_id ON public.audit_logs USING btree (id);
+
+
+--
+-- Name: ix_audit_logs_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_audit_logs_tenant_id ON public.audit_logs USING btree (tenant_id);
+
+
+--
+-- Name: ix_bulk_jobs_channel; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_jobs_channel ON public.bulk_jobs USING btree (channel);
+
+
+--
+-- Name: ix_bulk_jobs_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_jobs_id ON public.bulk_jobs USING btree (id);
+
+
+--
+-- Name: ix_bulk_jobs_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_jobs_status ON public.bulk_jobs USING btree (status);
+
+
+--
+-- Name: ix_bulk_jobs_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_jobs_tenant_id ON public.bulk_jobs USING btree (tenant_id);
+
+
+--
+-- Name: ix_bulk_messages_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_messages_id ON public.bulk_messages USING btree (id);
+
+
+--
+-- Name: ix_bulk_messages_job_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_messages_job_id ON public.bulk_messages USING btree (job_id);
+
+
+--
+-- Name: ix_bulk_messages_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_messages_status ON public.bulk_messages USING btree (status);
+
+
+--
+-- Name: ix_bulk_messages_to_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_messages_to_number ON public.bulk_messages USING btree (to_number);
+
+
+--
+-- Name: ix_bulk_messages_whatsapp_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_messages_whatsapp_message_id ON public.bulk_messages USING btree (whatsapp_message_id);
+
+
+--
+-- Name: ix_chat_messages_conversation_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_chat_messages_conversation_id ON public.chat_messages USING btree (conversation_id);
+
+
+--
+-- Name: ix_chat_messages_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_chat_messages_message_id ON public.chat_messages USING btree (message_id);
+
+
+--
+-- Name: ix_chat_messages_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_chat_messages_tenant_id ON public.chat_messages USING btree (tenant_id);
+
+
+--
+-- Name: ix_contacts_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_email ON public.contacts USING btree (email);
+
+
+--
+-- Name: ix_contacts_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_id ON public.contacts USING btree (id);
+
+
+--
+-- Name: ix_contacts_owner_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_owner_id ON public.contacts USING btree (owner_id);
+
+
+--
+-- Name: ix_contacts_phone; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_phone ON public.contacts USING btree (phone);
+
+
+--
+-- Name: ix_contacts_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_tenant_id ON public.contacts USING btree (tenant_id);
+
+
+--
+-- Name: ix_conversations_customer_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_conversations_customer_number ON public.conversations USING btree (customer_number);
+
+
+--
+-- Name: ix_conversations_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_conversations_tenant_id ON public.conversations USING btree (tenant_id);
+
+
+--
+-- Name: ix_deals_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deals_id ON public.deals USING btree (id);
+
+
+--
+-- Name: ix_deals_lead_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deals_lead_id ON public.deals USING btree (lead_id);
+
+
+--
+-- Name: ix_deals_seller_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deals_seller_id ON public.deals USING btree (seller_id);
+
+
+--
+-- Name: ix_deals_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deals_tenant_id ON public.deals USING btree (tenant_id);
+
+
+--
+-- Name: ix_email_queue_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_email_queue_id ON public.email_queue USING btree (id);
+
+
+--
+-- Name: ix_email_queue_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_email_queue_status ON public.email_queue USING btree (status);
+
+
+--
+-- Name: ix_email_queue_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_email_queue_tenant_id ON public.email_queue USING btree (tenant_id);
+
+
+--
+-- Name: ix_email_templates_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_email_templates_id ON public.email_templates USING btree (id);
+
+
+--
+-- Name: ix_email_templates_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_email_templates_name ON public.email_templates USING btree (name);
+
+
+--
+-- Name: ix_email_templates_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_email_templates_tenant_id ON public.email_templates USING btree (tenant_id);
+
+
+--
+-- Name: ix_invoice_items_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_items_id ON public.invoice_items USING btree (id);
+
+
+--
+-- Name: ix_invoice_items_invoice_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_items_invoice_id ON public.invoice_items USING btree (invoice_id);
+
+
+--
+-- Name: ix_invoices_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoices_contact_id ON public.invoices USING btree (contact_id);
+
+
+--
+-- Name: ix_invoices_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoices_id ON public.invoices USING btree (id);
+
+
+--
+-- Name: ix_invoices_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoices_status ON public.invoices USING btree (status);
+
+
+--
+-- Name: ix_invoices_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoices_tenant_id ON public.invoices USING btree (tenant_id);
+
+
+--
+-- Name: ix_leads_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_leads_email ON public.leads USING btree (email);
+
+
+--
+-- Name: ix_leads_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_leads_id ON public.leads USING btree (id);
+
+
+--
+-- Name: ix_leads_owner_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_leads_owner_id ON public.leads USING btree (owner_id);
+
+
+--
+-- Name: ix_leads_phone; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_leads_phone ON public.leads USING btree (phone);
+
+
+--
+-- Name: ix_leads_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_leads_status ON public.leads USING btree (status);
+
+
+--
+-- Name: ix_leads_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_leads_tenant_id ON public.leads USING btree (tenant_id);
+
+
+--
+-- Name: ix_ledger_entries_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ledger_entries_id ON public.ledger_entries USING btree (id);
+
+
+--
+-- Name: ix_ledger_entries_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ledger_entries_tenant_id ON public.ledger_entries USING btree (tenant_id);
+
+
+--
+-- Name: ix_message_embeddings_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_message_embeddings_id ON public.message_embeddings USING btree (id);
+
+
+--
+-- Name: ix_message_embeddings_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_message_embeddings_tenant_id ON public.message_embeddings USING btree (tenant_id);
+
+
+--
+-- Name: ix_message_status_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_message_status_id ON public.message_status USING btree (id);
+
+
+--
+-- Name: ix_message_status_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_message_status_message_id ON public.message_status USING btree (message_id);
+
+
+--
+-- Name: ix_message_status_wa_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_message_status_wa_status ON public.message_status USING btree (wa_status);
+
+
+--
+-- Name: ix_messages_from_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_messages_from_number ON public.messages USING btree (from_number);
+
+
+--
+-- Name: ix_messages_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_messages_id ON public.messages USING btree (id);
+
+
+--
+-- Name: ix_messages_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_messages_message_id ON public.messages USING btree (message_id);
+
+
+--
+-- Name: ix_messages_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_messages_tenant_id ON public.messages USING btree (tenant_id);
+
+
+--
+-- Name: ix_messages_to_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_messages_to_number ON public.messages USING btree (to_number);
+
+
+--
+-- Name: ix_payments_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_payments_id ON public.payments USING btree (id);
+
+
+--
+-- Name: ix_payments_invoice_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_payments_invoice_id ON public.payments USING btree (invoice_id);
+
+
+--
+-- Name: ix_payments_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_payments_tenant_id ON public.payments USING btree (tenant_id);
+
+
+--
+-- Name: ix_products_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_products_id ON public.products USING btree (id);
+
+
+--
+-- Name: ix_products_sku; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_products_sku ON public.products USING btree (sku);
+
+
+--
+-- Name: ix_products_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_products_tenant_id ON public.products USING btree (tenant_id);
+
+
+--
+-- Name: ix_reply_suggestions_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_reply_suggestions_id ON public.reply_suggestions USING btree (id);
+
+
+--
+-- Name: ix_roles_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_roles_id ON public.roles USING btree (id);
+
+
+--
+-- Name: ix_roles_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_roles_tenant_id ON public.roles USING btree (tenant_id);
+
+
+--
+-- Name: ix_stock_transactions_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_stock_transactions_id ON public.stock_transactions USING btree (id);
+
+
+--
+-- Name: ix_stock_transactions_product_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_stock_transactions_product_id ON public.stock_transactions USING btree (product_id);
+
+
+--
+-- Name: ix_stock_transactions_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_stock_transactions_tenant_id ON public.stock_transactions USING btree (tenant_id);
+
+
+--
+-- Name: ix_tenants_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tenants_id ON public.tenants USING btree (id);
+
+
+--
+-- Name: ix_tenants_wa_phone_number_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tenants_wa_phone_number_id ON public.tenants USING btree (wa_phone_number_id);
+
+
+--
+-- Name: ix_users_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_users_email ON public.users USING btree (email);
+
+
+--
+-- Name: ix_users_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_users_id ON public.users USING btree (id);
+
+
+--
+-- Name: ix_users_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_users_tenant_id ON public.users USING btree (tenant_id);
+
+
+--
+-- Name: uq_payment_tenant_reference; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_payment_tenant_reference ON public.payments USING btree (tenant_id, reference_id) WHERE (reference_id IS NOT NULL);
+
+
+--
+-- Name: activity_feed activity_feed_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_feed
+    ADD CONSTRAINT activity_feed_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: audit_logs audit_logs_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_logs
+    ADD CONSTRAINT audit_logs_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id);
+
+
+--
+-- Name: bulk_messages bulk_messages_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bulk_messages
+    ADD CONSTRAINT bulk_messages_job_id_fkey FOREIGN KEY (job_id) REFERENCES public.bulk_jobs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: chat_messages chat_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_messages
+    ADD CONSTRAINT chat_messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id);
+
+
+--
+-- Name: contacts contacts_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contacts
+    ADD CONSTRAINT contacts_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: deals deals_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deals
+    ADD CONSTRAINT deals_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id);
+
+
+--
+-- Name: deals deals_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deals
+    ADD CONSTRAINT deals_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.users(id);
+
+
+--
+-- Name: email_templates email_templates_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_templates
+    ADD CONSTRAINT email_templates_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: invoice_items invoice_items_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_items
+    ADD CONSTRAINT invoice_items_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
+
+
+--
+-- Name: invoices invoices_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoices
+    ADD CONSTRAINT invoices_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id);
+
+
+--
+-- Name: leads leads_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT leads_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id);
+
+
+--
+-- Name: message_embeddings message_embeddings_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_embeddings
+    ADD CONSTRAINT message_embeddings_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
+
+
+--
+-- Name: message_status message_status_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_status
+    ADD CONSTRAINT message_status_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
+
+
+--
+-- Name: messages messages_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: payments payments_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
+
+
+--
+-- Name: reply_suggestions reply_suggestions_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reply_suggestions
+    ADD CONSTRAINT reply_suggestions_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
+
+
+--
+-- Name: stock_transactions stock_transactions_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_transactions
+    ADD CONSTRAINT stock_transactions_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+
+--
+-- Name: users users_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id);
+
+
+--
+-- Name: audit_logs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: bulk_jobs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bulk_jobs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: chat_messages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: contacts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.contacts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conversations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: deals; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.deals ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: email_queue; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.email_queue ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: email_templates; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.email_templates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: invoices; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: leads; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.leads ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ledger_entries; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: message_embeddings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.message_embeddings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: messages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: payments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: products; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: roles; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: stock_transactions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.stock_transactions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: audit_logs tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.audit_logs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: bulk_jobs tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.bulk_jobs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: chat_messages tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.chat_messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: contacts tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.contacts USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: conversations tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.conversations USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: deals tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.deals USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: email_queue tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.email_queue USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: email_templates tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.email_templates USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: invoices tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.invoices USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: leads tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.leads USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: ledger_entries tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.ledger_entries USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: message_embeddings tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.message_embeddings USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: messages tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: payments tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.payments USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: products tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.products USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: roles tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.roles USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: stock_transactions tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.stock_transactions USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: tenants tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.tenants USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: users tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.users USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: tenants; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: users; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+
+--
+-- PostgreSQL database dump complete
+--
+

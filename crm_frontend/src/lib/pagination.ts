@@ -7,6 +7,8 @@
   never sees NaN and never silently believes the first page is everything.
 */
 
+import { REQUEST_TIMEOUT_MS } from './api'
+
 export const DEFAULT_PAGE_SIZE = 25
 export const PAGE_SIZES = [25, 50, 100] as const
 
@@ -48,7 +50,29 @@ function singular(noun: string): string {
 export function errorMessage(error: unknown): string {
     const err = error as {
         response?: { status?: number; data?: { detail?: unknown } }
+        code?: string
         message?: string
+    }
+    // A request that ran out of time is not the same thing as a server that
+    // refused. Say which one it was, so the retry is a decision rather than a
+    // reflex.
+    const timedOut =
+        err?.code === 'ECONNABORTED' ||
+        err?.code === 'ETIMEDOUT' ||
+        (typeof err?.message === 'string' && /timeout/i.test(err.message))
+    if (timedOut && !err?.response) {
+        return `This took too long. The server did not answer within ${Math.round(
+            REQUEST_TIMEOUT_MS / 1000
+        )} seconds, so the request was stopped. Nothing was changed.`
+    }
+    if (err?.code === 'ERR_NETWORK' || err?.message === 'Network Error') {
+        return "Couldn't reach the server. Check the connection, then try again."
+    }
+    const status = err?.response?.status
+    // A 500 body can carry a stack trace or a query. The status is the honest
+    // part; the detail is the server's insides and stays in the server's logs.
+    if (status && status >= 500) {
+        return `The server failed with ${status}. Nothing was changed. Try again in a moment.`
     }
     const detail = err?.response?.data?.detail
     if (typeof detail === 'string' && detail.trim()) return detail
@@ -56,10 +80,7 @@ export function errorMessage(error: unknown): string {
         const first = detail[0] as { msg?: string }
         if (first?.msg) return first.msg
     }
-    const status = err?.response?.status
     if (status === 401) return 'Your session expired. Sign in again to keep working.'
     if (status === 403) return "Your role doesn't allow this. Ask a workspace admin."
-    if (status && status >= 500) return `The server failed with ${status}. Nothing was changed.`
-    if (err?.message === 'Network Error') return "Couldn't reach the server. Check your connection."
     return err?.message || 'Something went wrong.'
 }

@@ -17,7 +17,15 @@ export function useSendWhatsApp() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ to_number, message }: { to_number: string; message: string }) => {
+    mutationFn: async ({
+      to_number,
+      message,
+    }: {
+      to_number: string;
+      message: string;
+      /** The thread the message belongs to, so that thread refetches. */
+      conversationId?: number;
+    }) => {
       const { data } = await api.post('/whatsapp/send-text', {
         to_number,
         message,
@@ -25,8 +33,12 @@ export function useSendWhatsApp() {
       return data;
     },
     onSuccess: (_, variables) => {
-      // Invalidate the specific conversation
+      // The send wrote a row, so the thread that shows it is now stale.
       queryClient.invalidateQueries({ queryKey: ['messages', variables.to_number] });
+      if (variables.conversationId) {
+        queryClient.invalidateQueries({ queryKey: ['messages', variables.conversationId] });
+      }
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
     },
   });
 }

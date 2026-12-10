@@ -61,7 +61,7 @@ export function useBulkUpdateLeads() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (data: { leadIds: number[], updates: Partial<LeadOut> }) => {
-            const response = await api.patch('/leads/bulk-update', { lead_ids: data.leadIds, updates: data.updates });
+            const response = await api.patch('/leads/bulk-update', { lead_ids: data.leadIds, updates: data.updates }, { timeout: 60000 });
             return response.data;
         },
         onSuccess: () => {
