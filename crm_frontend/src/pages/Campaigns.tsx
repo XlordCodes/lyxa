@@ -284,6 +284,10 @@ export function Campaigns() {
                 return 'bg-sky-50 text-sky-600';
             case 'failed':
                 return 'bg-risk-quiet text-risk';
+            case 'partial':
+                // Some sends landed and some did not. That is not success and
+                // it is not a total failure, so it gets its own colour.
+                return 'bg-attention-quiet text-attention';
             default:
                 return 'bg-sunken text-ink-2';
         }
