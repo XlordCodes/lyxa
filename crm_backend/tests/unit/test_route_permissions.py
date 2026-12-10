@@ -1,0 +1,101 @@
+# tests/unit/test_route_permissions.py
+"""
+Module: Route Permission Gate
+Context: Pod B - Module 4 (RBAC & Security)
+
+Every authenticated route has to declare a role. This test walks the app's own
+route table and fails the build when one does not.
+
+It exists because the alternative is noticing: before it, four routes checked a
+role and fifty did not, and nothing in the suite could tell you that. The public
+routes are listed here by hand, so adding a public route is a deliberate edit
+rather than something that slips in.
+"""
+
+import pytest
+from fastapi.routing import APIRoute
+
+from app.main import app
+
+# Routes that are public on purpose. (method, path) exactly as FastAPI records
+# them. Adding one should be a decision someone makes in a review.
+PUBLIC_ROUTES = {
+    ("GET", "/"),
+    ("GET", "/metrics"),
+    ("GET", "/ops/health"),
+    ("GET", "/ops/ready"),
+    ("POST", "/v1/api/auth/register"),
+    ("POST", "/v1/api/auth/token"),
+    # The webhook is authenticated by its HMAC signature, not by a token.
+    ("GET", "/v1/api/webhooks/whatsapp"),
+    ("POST", "/v1/api/webhooks/whatsapp"),
+}
+
+ROLE_DEPENDENCIES = ("RoleChecker",)
+
+
+def _dependency_names(route: APIRoute) -> set[str]:
+    """Every dependency callable under the route, including nested ones."""
+    names: set[str] = set()
+    stack = list(route.dependant.dependencies)
+    while stack:
+        dep = stack.pop()
+        call = getattr(dep, "call", None)
+        if call is not None:
+            names.add(getattr(call, "__qualname__", getattr(call, "__name__", str(call))))
+        stack.extend(getattr(dep, "dependencies", []) or [])
+    return names
+
+
+def _authenticated_routes():
+    for route in app.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        for method in sorted(route.methods):
+            yield method, route
+
+
+def test_every_authenticated_route_declares_a_role():
+    unprotected = []
+
+    for method, route in _authenticated_routes():
+        if (method, route.path) in PUBLIC_ROUTES:
+            continue
+
+        names = _dependency_names(route)
+        if not any(role in name for name in names for role in ROLE_DEPENDENCIES):
+            unprotected.append((method, route.path, sorted(names)))
+
+    assert not unprotected, (
+        "These routes are reachable without a role check. Give each one "
+        "require_admin(), require_member() or require_viewer(), or add it to "
+        "PUBLIC_ROUTES if it is genuinely public:\n"
+        + "\n".join(f"  {method} {path} (dependencies: {names})" for method, path, names in unprotected)
+    )
+
+
+def test_the_public_allowlist_has_no_stale_entries():
+    """
+    A route that was removed or renamed should not leave its allowlist entry
+    behind, or the next route to take that path would inherit its exemption.
+    """
+    live = {(method, route.path) for method, route in _authenticated_routes()}
+    stale = PUBLIC_ROUTES - live
+    assert not stale, f"PUBLIC_ROUTES lists routes that no longer exist: {sorted(stale)}"
+
+
+def test_no_route_falls_back_to_bare_authentication():
+    """
+    get_current_user() without a role is authentication without authorization,
+    which is how a viewer ended up able to write.
+    """
+    offenders = []
+    for method, route in _authenticated_routes():
+        names = _dependency_names(route)
+        if "get_current_user" in names and not any("RoleChecker" in n for n in names):
+            offenders.append((method, route.path))
+
+    assert not offenders, (
+        "These routes authenticate the caller and never check their role: "
+        f"{offenders}"
+    )
