@@ -1,11 +1,18 @@
 import axios from 'axios';
 import { notifySessionExpired } from './session';
 
+// Every request gets a deadline. Without one a slow server leaves the screen on
+// a skeleton forever, which reads as "still loading" when the truth is "never
+// going to answer". 20 seconds is long enough for a normal page and short enough
+// that nobody sits on a spinner wondering.
+export const REQUEST_TIMEOUT_MS = 20000;
+
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/v1/api',
     headers: {
         'Content-Type': 'application/json',
     },
+    timeout: REQUEST_TIMEOUT_MS,
 });
 
 // Request interceptor to add token if it exists
