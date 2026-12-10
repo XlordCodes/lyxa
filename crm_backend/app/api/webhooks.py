@@ -327,8 +327,17 @@ async def whatsapp_webhook(
                 
             tenant = db.query(Tenant).filter(Tenant.wa_phone_number_id == phone_number_id).first()
             if not tenant:
-                logger.warning(f"Unlinked phone number ID {phone_number_id}. Ignoring webhook.")
-                continue
+                # A 200 here told the sender everything was fine while the
+                # message went nowhere: silent data loss under a success code.
+                # 404 is the truth, and Meta retries a non-2xx, which is what we
+                # want until somebody links the number to a workspace.
+                logger.warning(
+                    f"Unlinked phone number ID {phone_number_id}. Refusing webhook with 404."
+                )
+                raise HTTPException(
+                    status_code=404,
+                    detail="No workspace is linked to this WhatsApp phone number id.",
+                )
                 
             webhook_tenant_id = tenant.id
             
