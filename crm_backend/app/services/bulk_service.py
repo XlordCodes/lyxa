@@ -23,6 +23,25 @@ from app.services.channel_credentials import whatsapp_credentials
 
 logger = logging.getLogger(__name__)
 
+def failure_reason(exc: Exception) -> str:
+    """
+    A sentence for the person reading the campaign row, the exception for the log.
+
+    A provider exception's text carries SDK internals, request URLs and
+    sometimes credentials. That belongs in the log against the job id, not in a
+    table someone scans at the end of the day. Development keeps the raw text,
+    because there it is the only reader who can use it.
+    """
+    from app.core.config import settings
+
+    if settings.ENVIRONMENT == "development":
+        return str(exc)
+    return (
+        "The provider rejected this message. Check the workspace's sending "
+        "credentials, then resend."
+    )
+
+
 class BulkService:
     """
     Service for handling high-volume messaging campaigns.
@@ -226,7 +245,7 @@ class BulkService:
                 except Exception as e:
                     # Capture the failure but DO NOT stop the job.
                     # Individual failure should not block the campaign.
-                    error_msg = str(e)
+                    error_msg = failure_reason(e)
                     logger.warning(f"Job {job_id}: Failed to send to {m.to_number}. Error: {error_msg}")
                     
                     m.attempts += 1

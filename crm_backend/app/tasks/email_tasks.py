@@ -10,6 +10,7 @@ Decouples the API (fast response) from the SMTP/Resend layer (slow/flaky).
 import logging
 from app.core.celery_app import celery_app
 from app.database import worker_session
+from app.services.bulk_service import failure_reason
 from app.models.bulk import EmailQueue, BulkJob, BulkMessage
 from app.services.email_service import Emailer, EmailSuppressed
 import time
@@ -152,7 +153,7 @@ def process_bulk_email_job(self, job_id: int):
                     logger.warning(f"Job {job_id}: Failed to send email to {m.to_number}. Error: {inner_e}")
                     m.attempts += 1
                     m.status = "failed"
-                    m.last_error = str(inner_e)
+                    m.last_error = failure_reason(inner_e)
                     
             try:
                 db.commit()
