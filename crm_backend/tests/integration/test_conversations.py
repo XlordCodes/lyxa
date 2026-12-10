@@ -54,12 +54,22 @@ async def test_create_and_list_message(client: AsyncClient, auth_headers):
     assert messages[0]["text"] == payload["text"]
     assert messages[0]["id"] == msg_id
 
-async def test_webhook_flow_creates_conversation(client: AsyncClient, auth_headers):
+async def test_webhook_flow_creates_conversation(client: AsyncClient, auth_headers, db_session):
     """
     Integration: 
     1. Simulate an incoming WhatsApp Webhook.
     2. Verify data via the Chat API.
     """
+    # 0. The webhook routes by phone_number_id, so the tenant has to be linked
+    # to the one the payload carries, or the message is ignored as unlinked.
+    from app.models.tenant import Tenant
+    tenant = db_session.query(Tenant).filter(Tenant.id == 1).first()
+    if tenant is None:
+        tenant = Tenant(id=1, name="Webhook Test Workspace")
+        db_session.add(tenant)
+    tenant.wa_phone_number_id = "1234567890"
+    db_session.commit()
+
     # 1. Simulate Webhook
     customer_number = f"91{uuid.uuid4().int}"[:12]
     

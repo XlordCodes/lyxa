@@ -16,6 +16,7 @@ SECURITY HARDENING:
 """
 
 from fastapi import APIRouter, Request, Header, HTTPException, Depends, Query
+from fastapi.responses import PlainTextResponse
 import hmac
 import hashlib
 import json
@@ -421,7 +422,7 @@ def verify_webhook(
         # Meta compares the echoed challenge byte for byte, so it goes back as the
         # exact string it sent. Casting it to an int would drop leading zeros and
         # fail the handshake.
-        return hub_challenge
+        return PlainTextResponse(hub_challenge)
     
     logger.warning("⚠️ Webhook verification failed.")
     raise HTTPException(status_code=403, detail="Verification failed")

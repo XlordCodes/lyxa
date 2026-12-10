@@ -83,6 +83,7 @@ def test_emailer_sends_via_resend(mocker):
     
     # 5. Call send_mail
     emailer.send_mail(
+        api_key="fake_key",
         to_email="customer@example.com",
         subject="Hello",
         template_name="test.html"
@@ -106,7 +107,7 @@ def test_whatsapp_send_success(mocker):
     mock_resp.raise_for_status.return_value = None
     
     mocker.patch("app.integrations.whatsapp_client.requests.post", return_value=mock_resp)    
-    result = whatsapp_client.send_template_sync("9199999999", "hello_world_template")
+    result = whatsapp_client.send_template_sync("123456789", "test_token", "9199999999", "hello_world_template")
     
     # 4. Verify response
     assert result["messages"][0]["id"] == "wamid.123"
