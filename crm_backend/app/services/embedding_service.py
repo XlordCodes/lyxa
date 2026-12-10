@@ -14,7 +14,7 @@ ARCHITECTURAL NOTE:
 
 import requests
 import logging
-from typing import List
+from typing import List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
@@ -22,6 +22,8 @@ from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_excep
 from app.models.extensions import MessageEmbedding
 from app.models import ChatMessage
 from app.core.config import settings
+from app.core.context import get_tenant_id
+from app.services.ai_quota import consume
 
 logger = logging.getLogger(__name__)
 
@@ -36,13 +38,17 @@ class EmbeddingService:
         wait=wait_exponential(multiplier=1, min=2, max=10),
         retry=retry_if_exception_type(requests.exceptions.RequestException)
     )
-    def embed_text(self, text: str) -> List[float]:
+    def embed_text(self, text: str, tenant_id: Optional[int] = None) -> List[float]:
         """
         Generates a vector embedding (1536 dims) for the given text using OpenAI.
         """
         if not settings.OPENAI_API_KEY:
             logger.error("OPENAI_API_KEY is not configured.")
             raise ValueError("OPENAI_API_KEY is not configured.")
+
+        # The platform key pays for this call. Callers that know the workspace
+        # pass it; the request context covers the rest.
+        consume(tenant_id if tenant_id is not None else get_tenant_id())
 
         safe_text = text[:20000] 
 

@@ -14,6 +14,7 @@ from openai import OpenAI, APIConnectionError, RateLimitError
 
 from app.models import ChatMessage
 from app.core.config import settings
+from app.services.ai_quota import consume
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,9 @@ class SummaryService:
         # 2. Format History (Chronological Order for LLM)
         history_text = "\n".join([f"{m.from_number}: {m.text}" for m in reversed(messages)])
         
-        # 3. Call OpenAI
+        # 3. Call OpenAI. Charged here, not at the top: the early returns above
+        # cost nothing.
+        consume(tenant_id)
         try:
             response = self.client.chat.completions.create(
                 model="gpt-4o-mini",

@@ -51,7 +51,7 @@ def process_message_ai(self, message_id: int):
             embed_svc = EmbeddingService(db)
 
             # Generate Vector (1536 dims for text-embedding-3-small)
-            vector = embed_svc.embed_text(msg.text)
+            vector = embed_svc.embed_text(msg.text, tenant_id=msg.tenant_id)
 
             # Store in pgvector column
             embed_svc.store_embedding(msg.tenant_id, msg.id, vector)

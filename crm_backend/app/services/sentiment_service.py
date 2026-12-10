@@ -15,6 +15,7 @@ from openai import OpenAI, APIConnectionError, RateLimitError
 
 from app.models import ChatMessage
 from app.core.config import settings
+from app.services.ai_quota import consume
 
 logger = logging.getLogger(__name__)
 
@@ -78,8 +79,10 @@ class SentimentService:
         if not message.text or not message.text.strip():
             return "neutral"
 
-        # 3. Inference via OpenAI
+        # 3. Inference via OpenAI. The key is the platform's, so the
+        # workspace's daily share is spent before the call, not after.
         try:
+            consume(message.tenant_id)
             # Truncate to 512 chars to limit token cost
             text_sample = message.text[:512]
             label = self._classify_sentiment(text_sample)

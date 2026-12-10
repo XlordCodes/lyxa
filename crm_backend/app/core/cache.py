@@ -45,3 +45,51 @@ async def invalidate_cache(pattern: str):
             await redis_client.delete(*keys)
     except Exception as e:
         logger.error(f"Redis DELETE error: {e}")
+
+
+async def increment_counter(key: str, expire_seconds: int) -> Optional[int]:
+    """
+    Increment a counter and return its new value, starting the expiry on the
+    first increment.
+
+    Returns None when Redis is unavailable, so the caller decides what a missing
+    counter means. The expiry is set only when the key is created, so a busy
+    counter does not keep pushing its own window forward.
+    """
+    try:
+        value = await redis_client.incr(key)
+        if value == 1:
+            await redis_client.expire(key, expire_seconds)
+        return int(value)
+    except Exception as e:
+        logger.error(f"Redis INCR error: {e}")
+        return None
+
+
+_sync_client = None
+
+
+def increment_counter_sync(key: str, expire_seconds: int) -> Optional[int]:
+    """
+    The same counter for Celery workers and other synchronous callers.
+
+    A separate client because the async one above cannot be used from a sync
+    stack. Same contract: the new value, or None when Redis is unavailable.
+    """
+    global _sync_client
+    try:
+        if _sync_client is None:
+            import redis as sync_redis
+            _sync_client = sync_redis.Redis(
+                host=settings.REDIS_HOST,
+                port=settings.REDIS_PORT,
+                db=0,
+                decode_responses=True,
+            )
+        value = _sync_client.incr(key)
+        if value == 1:
+            _sync_client.expire(key, expire_seconds)
+        return int(value)
+    except Exception as e:
+        logger.error(f"Redis INCR error (sync): {e}")
+        return None

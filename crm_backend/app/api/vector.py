@@ -65,7 +65,7 @@ def embed_message(
     svc = EmbeddingService(db)
     try:
         # Generate Vector (Blocking I/O with Retries handled by Service)
-        vector = svc.embed_text(msg.text)
+        vector = svc.embed_text(msg.text, tenant_id=current_user.tenant_id)
         
         # Store with explicit commit to ensure data durability immediately
         svc.store_embedding(current_user.tenant_id, message_id, vector, commit=True)
@@ -114,7 +114,7 @@ def find_similar(
     svc = EmbeddingService(db)
     try:
         # Convert query text to vector
-        vector = svc.embed_text(text)
+        vector = svc.embed_text(text, tenant_id=current_user.tenant_id)
         
         # Perform similarity search in DB
         results = svc.search_similar(current_user.tenant_id, vector, limit=limit)

@@ -14,6 +14,7 @@ from openai import OpenAI
 from app.authentication.router import get_current_user
 from app.models import User
 from app.core.config import settings
+from app.services.ai_quota import AIQuotaExceeded, consume
 
 router = APIRouter()
 
@@ -32,6 +33,17 @@ def generate_text(
     """
     if not settings.OPENAI_API_KEY:
         raise HTTPException(status_code=503, detail="AI Service not configured (Missing API Key).")
+
+    # The key is the platform's, so this workspace's daily share is checked
+    # before a single token is spent.
+    try:
+        consume(current_user.tenant_id)
+    except AIQuotaExceeded as e:
+        raise HTTPException(
+            status_code=429,
+            detail=str(e),
+            headers={"Retry-After": str(e.retry_after)},
+        )
 
     try:
         client = OpenAI(api_key=settings.OPENAI_API_KEY)
