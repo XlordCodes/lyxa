@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { ExportButton } from '@/components/export/ExportButton';
 import { useLeads } from '@/hooks/useLeads';
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
@@ -188,6 +189,13 @@ export default function Pipeline() {
                             List
                         </Button>
                     </div>
+                    <ExportButton
+                        path="/leads/export"
+                        params={{
+                            statuses: statusFilter === 'all' ? undefined : statusFilter,
+                            created_after: createdAfter,
+                        }}
+                    />
                     <CsvImportWizard />
                     <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                         <SheetTrigger asChild>

@@ -9,6 +9,7 @@ import { useCreateContact } from '@/hooks/useCreateContact';
 import { ContactsTable } from '@/components/contacts/ContactsTable';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ExportButton } from '@/components/export/ExportButton';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,6 +77,8 @@ export function Contacts() {
                     <h1 className="text-2xl font-semibold text-ink tracking-tight">Contacts Directory</h1>
                     <p className="text-sm text-ink-3 mt-1">Manage all your external customers and partners.</p>
                 </div>
+                <div className="flex items-center gap-2">
+                    <ExportButton path="/contacts/export" />
                 <RoleGuard allowedRoles={['admin', 'manager', 'staff']}>
                     <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                         <SheetTrigger asChild>
@@ -134,6 +137,7 @@ export function Contacts() {
                     </SheetContent>
                 </Sheet>
                 </RoleGuard>
+                </div>
             </div>
 
             <div className="flex min-h-[500px] flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">

@@ -21,6 +21,7 @@ from app.api.emailer import router as emailer_router
 from app.api.whatsapp import router as whatsapp_router
 from app.api.webhooks import router as webhooks_router
 from app.api.bulk import router as bulk_router
+from app.api.exports import router as exports_router
 
 # 3. CRM Data (Pod A/B)
 from app.api.contacts import router as contacts_router
@@ -60,6 +61,11 @@ api_router.include_router(emailer_router, prefix="/email", tags=["Emailer"])
 api_router.include_router(whatsapp_router, tags=["WhatsApp"]) 
 api_router.include_router(webhooks_router, tags=["Webhooks"]) 
 api_router.include_router(bulk_router, prefix="/bulk", tags=["Bulk Messaging"])
+
+# Exports. Registered before the list routers they mirror: each export path
+# (/contacts/export, /leads/export, /finance/invoices/export) would otherwise be
+# read as a record id by the neighbouring detail route.
+api_router.include_router(exports_router, tags=["Exports"])
 
 # CRM
 api_router.include_router(contacts_router, tags=["Contacts"]) 
