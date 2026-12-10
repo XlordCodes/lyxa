@@ -97,12 +97,12 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
         {
             accessorKey: 'name',
             header: 'Name',
-            cell: ({ row }) => <span className="font-medium text-slate-900">{row.original.name}</span>,
+            cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span>,
         },
         {
             accessorKey: 'email',
             header: 'Email',
-            cell: ({ row }) => <span className="text-slate-500">{row.original.email || '-'}</span>,
+            cell: ({ row }) => <span className="text-ink-3">{row.original.email || '-'}</span>,
         },
         {
             accessorKey: 'status',
@@ -110,7 +110,7 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
             cell: ({ row }) => {
                 const lead = row.original;
                 return lead.status === 'converted' ? (
-                    <span className="inline-flex items-center px-2 py-1 rounded-md text-[10px] font-semibold tracking-wider uppercase bg-slate-100 text-slate-700">
+                    <span className="inline-flex items-center px-2 py-1 rounded-md text-[10px] font-semibold bg-sunken text-ink-2">
                         CONVERTED
                     </span>
                 ) : (
@@ -120,10 +120,10 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
                             onValueChange={(val: LeadStatus) => updateStatusMutation.mutate({ id: lead.id, newStatus: val })}
                             disabled={updateStatusMutation.isPending}
                         >
-                            <SelectTrigger className="w-[120px] h-7 text-[10px] font-semibold tracking-wider uppercase bg-slate-100 text-slate-700 border-none shadow-none focus:ring-0 cursor-pointer">
+                            <SelectTrigger className="w-[120px] h-7 text-[10px] font-semibold bg-sunken text-ink-2 border-none shadow-none focus:ring-0 cursor-pointer">
                                 <SelectValue placeholder="Status" />
                             </SelectTrigger>
-                            <SelectContent className="border-none shadow-lg py-1">
+                            <SelectContent className="border-none shadow-e2 py-1">
                                 <SelectItem value="new" className="text-xs cursor-pointer">NEW</SelectItem>
                                 <SelectItem value="contacted" className="text-xs cursor-pointer">CONTACTED</SelectItem>
                                 <SelectItem value="qualified" className="text-xs cursor-pointer">QUALIFIED</SelectItem>
@@ -137,7 +137,7 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
             accessorKey: 'created_at',
             header: () => <div className="text-right">Date Added</div>,
             cell: ({ row }) => (
-                <div className="text-right text-slate-400 tabular-nums">
+                <div className="text-right text-ink-3 tabular-nums">
                     {new Date(row.original.created_at).toLocaleDateString()}
                 </div>
             ),
@@ -169,17 +169,17 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
     };
 
     return (
-        <div className="bg-white rounded-2xl shadow-[0_2px_15px_rgba(0,0,0,0.02)] overflow-hidden border border-slate-100/50 flex flex-col relative">
+        <div className="bg-panel rounded-md shadow-e1 overflow-hidden border border-line flex flex-col relative">
             
             {/* Bulk Action Bar */}
             {isSelected && (
-                <div className="absolute top-0 left-0 right-0 z-10 bg-indigo-50 border-b border-indigo-100 px-4 py-3 flex items-center justify-between animate-in slide-in-from-top-4 fade-in duration-200">
+                <div className="absolute top-0 left-0 right-0 z-10 bg-accent-quiet border-b border-accent/25 px-4 py-3 flex items-center justify-between animate-in slide-in-from-top-4 fade-in duration-200">
                     <span className="text-sm font-medium text-indigo-900">
                         {selectedRows.length} lead{selectedRows.length > 1 ? 's' : ''} selected
                     </span>
                     <div className="flex items-center gap-2">
                         <Select onValueChange={(val: LeadStatus) => handleBulkStatusChange(val)}>
-                            <SelectTrigger className="h-8 w-[140px] bg-white border-indigo-200 text-indigo-700 text-xs shadow-sm">
+                            <SelectTrigger className="h-8 w-[140px] bg-panel border-indigo-200 text-accent-ink text-xs shadow-e1">
                                 <SelectValue placeholder="Update Status" />
                             </SelectTrigger>
                             <SelectContent>
@@ -192,7 +192,7 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
                         <Button
                             variant="destructive"
                             size="sm"
-                            className="h-8 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 shadow-none px-3"
+                            className="h-8 bg-risk-quiet text-risk hover:bg-red-100 border border-red-200 shadow-none px-3"
                             onClick={handleBulkDelete}
                             disabled={bulkDelete.isPending}
                         >
@@ -207,9 +207,9 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
                 <Table>
                     <TableHeader>
                         {table.getHeaderGroups().map((headerGroup) => (
-                            <TableRow key={headerGroup.id} className="bg-slate-50/50 border-b border-slate-100 hover:bg-slate-50/50">
+                            <TableRow key={headerGroup.id} className="bg-canvas border-b border-line hover:bg-canvas">
                                 {headerGroup.headers.map((header) => (
-                                    <TableHead key={header.id} className="px-6 py-4 font-medium text-slate-500 tracking-tight">
+                                    <TableHead key={header.id} className="px-6 py-4 font-medium text-ink-3 tracking-tight">
                                         {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                                     </TableHead>
                                 ))}
@@ -221,7 +221,7 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
                             <TableRow
                                 key={row.id}
                                 onClick={() => onLeadClick(row.original)}
-                                className={`transition-colors group cursor-pointer border-b border-slate-100/80 last:border-0 ${row.getIsSelected() ? 'bg-indigo-50/30 hover:bg-indigo-50/50' : 'bg-white hover:bg-slate-50/50'}`}
+                                className={`transition-colors group cursor-pointer border-b border-line/80 last:border-0 ${row.getIsSelected() ? 'bg-accent-quiet/30 hover:bg-accent-quiet/50' : 'bg-panel hover:bg-canvas'}`}
                             >
                                 {row.getVisibleCells().map((cell) => (
                                     <TableCell key={cell.id} className="px-6 py-4">

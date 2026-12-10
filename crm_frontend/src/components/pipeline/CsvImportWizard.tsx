@@ -64,7 +64,7 @@ export function CsvImportWizard() {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" className="bg-white border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm mr-2 h-9 px-4 rounded-lg">
+                <Button variant="outline" className="bg-panel border-line text-ink-2 hover:bg-canvas shadow-e1 mr-2 h-9 px-4 rounded-sm">
                     <Upload className="w-4 h-4 mr-2" /> Import CSV
                 </Button>
             </DialogTrigger>
@@ -82,7 +82,7 @@ export function CsvImportWizard() {
                             type="file" 
                             accept=".csv" 
                             onChange={handleFileUpload} 
-                            className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                            className="block w-full text-sm text-ink-3 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-sunken file:text-ink-2 hover:file:bg-line cursor-pointer"
                         />
                     </div>
                 )}
@@ -90,7 +90,7 @@ export function CsvImportWizard() {
                 {step === 2 && (
                     <div className="grid gap-4 py-4">
                         <div className="grid grid-cols-4 items-center gap-4">
-                            <label className="text-right text-sm font-medium text-slate-700">Name *</label>
+                            <label className="text-right text-sm font-medium text-ink-2">Name *</label>
                             <div className="col-span-3">
                                 <Select value={mapping.name} onValueChange={(v) => setMapping(m => ({ ...m, name: v }))}>
                                     <SelectTrigger><SelectValue placeholder="Select CSV Column" /></SelectTrigger>
@@ -102,7 +102,7 @@ export function CsvImportWizard() {
                             </div>
                         </div>
                         <div className="grid grid-cols-4 items-center gap-4">
-                            <label className="text-right text-sm font-medium text-slate-700">Email</label>
+                            <label className="text-right text-sm font-medium text-ink-2">Email</label>
                             <div className="col-span-3">
                                 <Select value={mapping.email} onValueChange={(v) => setMapping(m => ({ ...m, email: v }))}>
                                     <SelectTrigger><SelectValue placeholder="Select CSV Column" /></SelectTrigger>
@@ -114,7 +114,7 @@ export function CsvImportWizard() {
                             </div>
                         </div>
                         <div className="grid grid-cols-4 items-center gap-4">
-                            <label className="text-right text-sm font-medium text-slate-700">Phone</label>
+                            <label className="text-right text-sm font-medium text-ink-2">Phone</label>
                             <div className="col-span-3">
                                 <Select value={mapping.phone} onValueChange={(v) => setMapping(m => ({ ...m, phone: v }))}>
                                     <SelectTrigger><SelectValue placeholder="Select CSV Column" /></SelectTrigger>

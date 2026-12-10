@@ -36,14 +36,14 @@ export function DealsTable({ deals }: DealsTableProps) {
             accessorKey: 'id',
             header: 'Deal ID',
             cell: ({ row }) => (
-                <span className="font-medium text-slate-900">#{row.original.id}</span>
+                <span className="font-medium text-ink">#{row.original.id}</span>
             ),
         },
         {
             accessorKey: 'value_cents',
             header: ({ column }) => (
                 <button
-                    className="flex items-center gap-1 cursor-pointer hover:text-slate-700 transition-colors"
+                    className="flex items-center gap-1 cursor-pointer hover:text-ink-2 transition-colors"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Value
@@ -51,14 +51,14 @@ export function DealsTable({ deals }: DealsTableProps) {
                 </button>
             ),
             cell: ({ row }) => (
-                <span className="font-medium text-slate-900">{formatMoney(row.original.value_cents)}</span>
+                <span className="font-medium text-ink">{formatMoney(row.original.value_cents)}</span>
             ),
         },
         {
             accessorKey: 'created_at',
             header: ({ column }) => (
                 <button
-                    className="flex items-center gap-1 cursor-pointer hover:text-slate-700 transition-colors"
+                    className="flex items-center gap-1 cursor-pointer hover:text-ink-2 transition-colors"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Date Closed
@@ -66,14 +66,14 @@ export function DealsTable({ deals }: DealsTableProps) {
                 </button>
             ),
             cell: ({ row }) => (
-                <span className="text-slate-500">{format(new Date(row.original.created_at), 'MMM d, yyyy')}</span>
+                <span className="text-ink-3">{format(new Date(row.original.created_at), 'MMM d, yyyy')}</span>
             ),
         },
         {
             accessorKey: 'seller_id',
             header: 'Seller ID',
             cell: ({ row }) => (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-medium">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sunken text-ink-2 text-xs font-medium">
                     User {row.original.seller_id || row.original.tenant_id}
                 </span>
             ),
@@ -82,7 +82,7 @@ export function DealsTable({ deals }: DealsTableProps) {
             accessorKey: 'lead_id',
             header: 'Lead ID',
             cell: ({ row }) => (
-                <span className="text-slate-500">#{row.original.lead_id}</span>
+                <span className="text-ink-3">#{row.original.lead_id}</span>
             ),
         },
     ], []);
@@ -97,13 +97,13 @@ export function DealsTable({ deals }: DealsTableProps) {
     });
 
     return (
-        <div className="w-full bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+        <div className="w-full bg-panel rounded-md shadow-e1 border border-line overflow-hidden">
             <Table>
                 <TableHeader>
                     {table.getHeaderGroups().map((headerGroup) => (
-                        <TableRow key={headerGroup.id} className="bg-slate-50/50 border-b border-slate-100 hover:bg-slate-50/50">
+                        <TableRow key={headerGroup.id} className="bg-canvas border-b border-line hover:bg-canvas">
                             {headerGroup.headers.map((header) => (
-                                <TableHead key={header.id} className="px-6 py-4 text-xs text-slate-500 uppercase font-medium">
+                                <TableHead key={header.id} className="px-6 py-4 text-xs text-ink-3 uppercase font-medium">
                                     {header.isPlaceholder
                                         ? null
                                         : flexRender(header.column.columnDef.header, header.getContext())}
@@ -117,7 +117,7 @@ export function DealsTable({ deals }: DealsTableProps) {
                         table.getRowModel().rows.map((row) => (
                             <TableRow
                                 key={row.id}
-                                className="border-b border-slate-50/80 last:border-0 hover:bg-slate-50/50 transition-colors"
+                                className="border-b border-slate-50/80 last:border-0 hover:bg-canvas transition-colors"
                             >
                                 {row.getVisibleCells().map((cell) => (
                                     <TableCell key={cell.id} className="px-6 py-4">
@@ -128,7 +128,7 @@ export function DealsTable({ deals }: DealsTableProps) {
                         ))
                     ) : (
                         <TableRow>
-                            <TableCell colSpan={columns.length} className="px-6 py-12 text-center text-slate-500">
+                            <TableCell colSpan={columns.length} className="px-6 py-12 text-center text-ink-3">
                                 No deals found. Start converting leads to build your pipeline!
                             </TableCell>
                         </TableRow>

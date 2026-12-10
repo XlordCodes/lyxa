@@ -6,8 +6,8 @@ import { toast } from 'sonner';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Compass, SendHorizontal } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { AiTag } from '@/components/ui/ai-tag';
+import { SendHorizontal } from 'lucide-react';
 
 interface ChatMessage {
     id: string;
@@ -15,6 +15,12 @@ interface ChatMessage {
     content: string;
 }
 
+/*
+  Assistant panel, per DESIGN.md section 8.
+  Answers are text, not bubbles: a micro speaker label above each turn.
+  Nothing here auto-sends anything to a customer, and the failure copy names
+  what did not happen.
+*/
 export function CommandChat() {
     const [messages, setMessages] = useState<ChatMessage[]>([
         {
@@ -61,10 +67,10 @@ export function CommandChat() {
             const errorMsg: ChatMessage = {
                 id: (Date.now() + 1).toString(),
                 role: 'assistant',
-                content: "I encountered an error connecting to the knowledge base."
+                content: "I could not reach the knowledge base, so nothing was drafted. Try again.",
             };
             setMessages((prev) => [...prev, errorMsg]);
-            toast.error("Failed to connect to the Assistant.");
+            toast.error("The assistant could not be reached.");
         }
     });
 
@@ -75,78 +81,66 @@ export function CommandChat() {
     };
 
     return (
-        <div className="flex flex-col h-[600px] bg-white rounded-2xl shadow-[0_2px_15px_rgba(0,0,0,0.02)] overflow-hidden max-w-5xl mx-auto w-full border border-slate-100/50">
-
-            {/* Header Area */}
-            <div className="h-14 border-b border-slate-100 flex items-center px-6 shrink-0 bg-white/50 backdrop-blur-sm z-10">
-                <div className="flex items-center gap-2">
-                    <Compass className="w-4 h-4 text-indigo-600" />
-                    <span className="text-sm font-medium text-slate-900">Northstar Assistant</span>
-                </div>
+        <div className="mx-auto flex h-full min-h-0 w-full flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
+            {/* Header: the model's plain name, its tag, and what it can read */}
+            <div className="flex h-[42px] shrink-0 items-center gap-2 border-b border-line px-3.5">
+                <h3 className="text-body font-semibold text-ink">Northstar AI</h3>
+                <AiTag />
+                <span className="ml-auto text-micro font-normal text-ink-3">
+                    Email · WhatsApp · Deals · Inventory
+                </span>
             </div>
 
-            {/* Messages Area */}
-            <ScrollArea className="flex-1 overflow-y-auto px-6 py-6">
-                <div className="space-y-6 flex flex-col">
+            {/* Answers */}
+            <ScrollArea className="min-h-0 flex-1">
+                <div className="flex flex-col gap-3.5 px-3.5 py-3.5">
                     {messages.map((msg) => (
-                        <div
-                            key={msg.id}
-                            className={`flex gap-4 max-w-[85%] ${msg.role === 'user' ? 'ml-auto flex-row-reverse' : ''}`}
-                        >
-                            {msg.role === 'assistant' && (
-                                <div className="h-8 w-8 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0 mt-1">
-                                    <Compass className="w-4 h-4 text-indigo-600" strokeWidth={1.5} />
-                                </div>
-                            )}
-                            {msg.role === 'user' && (
-                                <Avatar className="h-8 w-8 shrink-0 border border-slate-100 mt-1">
-                                    <AvatarImage src="https://github.com/shadcn.png" alt="@user" />
-                                    <AvatarFallback className="bg-slate-100 text-slate-600 text-xs">SM</AvatarFallback>
-                                </Avatar>
-                            )}
-                            <div className={`p-4 rounded-2xl text-[15px] leading-relaxed ${msg.role === 'user'
-                                ? 'bg-slate-100 text-slate-900 rounded-tr-sm'
-                                : 'bg-transparent text-slate-900 rounded-tl-sm'
-                                }`}>
+                        <div key={msg.id} className="flex flex-col gap-0.5">
+                            <span className="text-micro font-medium text-ink-3">
+                                {msg.role === 'user' ? 'You' : 'Northstar AI'}
+                            </span>
+                            <p className={`text-body leading-5 whitespace-pre-wrap ${msg.role === 'user' ? 'text-ink-2' : 'text-ink'}`}>
                                 {msg.content}
-                            </div>
+                            </p>
                         </div>
                     ))}
 
-                    {/* Loading Indicator */}
                     {sendMessageMutation.isPending && (
-                        <div className="flex gap-4 max-w-[85%]">
-                            <div className="h-8 w-8 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0 mt-1">
-                                <Compass className="w-4 h-4 text-indigo-600" strokeWidth={1.5} />
-                            </div>
-                            <div className="p-4 bg-transparent text-slate-400 text-sm animate-pulse">
-                                Thinking...
-                            </div>
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-micro font-medium text-ink-3">Northstar AI</span>
+                            <span className="flex items-center gap-1.5 text-body text-ink-3">
+                                Reading your CRM
+                                <span aria-hidden className="inline-flex gap-0.5">
+                                    <span className="size-1 animate-pulse rounded-full bg-ink-4" />
+                                    <span className="size-1 animate-pulse rounded-full bg-ink-4 [animation-delay:200ms]" />
+                                    <span className="size-1 animate-pulse rounded-full bg-ink-4 [animation-delay:400ms]" />
+                                </span>
+                            </span>
                         </div>
                     )}
 
-                    {/* Auto-scroll target */}
                     <div ref={scrollRef} />
                 </div>
             </ScrollArea>
 
-            {/* Input Area */}
-            <div className="p-4 bg-white shrink-0 border-t border-slate-50">
-                <form onSubmit={handleSend} className="relative flex items-center">
+            {/* Composer */}
+            <div className="shrink-0 border-t border-line px-3.5 py-2.5">
+                <form onSubmit={handleSend} className="flex items-center gap-2">
                     <Input
                         value={inputVal}
                         onChange={(e) => setInputVal(e.target.value)}
-                        placeholder="Ask Northstar to draft an email, lookup a lead, or summarize activity..."
+                        placeholder="Ask about contacts, deals, or revenue"
                         disabled={sendMessageMutation.isPending}
-                        className="w-full bg-slate-50 border-transparent rounded-full h-12 pl-6 pr-14 text-[15px] focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:bg-slate-100/80 transition-colors shadow-none placeholder:text-slate-400 disabled:opacity-50"
+                        className="h-8 flex-1"
                     />
                     <Button
                         type="submit"
                         size="icon"
+                        aria-label="Send"
                         disabled={!inputVal.trim() || sendMessageMutation.isPending}
-                        className="absolute right-1.5 h-9 w-9 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-none transition-transform active:scale-95 disabled:opacity-50"
+                        className="size-8"
                     >
-                        <SendHorizontal className="w-[18px] h-[18px]" strokeWidth={2} />
+                        <SendHorizontal className="size-4" strokeWidth={1.5} />
                     </Button>
                 </form>
             </div>

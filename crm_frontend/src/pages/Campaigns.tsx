@@ -265,17 +265,17 @@ export function Campaigns() {
     const getStatusStyle = (status: string) => {
         switch (status) {
             case 'completed':
-                return 'bg-emerald-50 text-emerald-600';
+                return 'bg-positive-quiet text-positive';
             case 'running':
-                return 'bg-indigo-50 text-indigo-600';
+                return 'bg-accent-quiet text-accent-ink';
             case 'queued':
-                return 'bg-amber-50 text-amber-600';
+                return 'bg-attention-quiet text-attention';
             case 'scheduled':
                 return 'bg-sky-50 text-sky-600';
             case 'failed':
-                return 'bg-red-50 text-red-600';
+                return 'bg-risk-quiet text-risk';
             default:
-                return 'bg-zinc-100 text-zinc-600';
+                return 'bg-sunken text-ink-2';
         }
     };
 
@@ -283,7 +283,7 @@ export function Campaigns() {
         if (filter.field === 'type') {
             return (
                 <Select value={filter.value} onValueChange={(v) => updateFilter(filter.id, { value: v })}>
-                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-zinc-900">
+                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink">
                         <SelectValue placeholder="Select type..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -298,7 +298,7 @@ export function Campaigns() {
         if (filter.field === 'status') {
             return (
                 <Select value={filter.value} onValueChange={(v) => updateFilter(filter.id, { value: v })}>
-                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-zinc-900">
+                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink">
                         <SelectValue placeholder="Select status..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -316,7 +316,7 @@ export function Campaigns() {
                     type="date"
                     value={filter.value}
                     onChange={(e) => updateFilter(filter.id, { value: e.target.value })}
-                    className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-zinc-900"
+                    className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink"
                 />
             );
         }
@@ -327,7 +327,7 @@ export function Campaigns() {
                 value={filter.value}
                 onChange={(e) => updateFilter(filter.id, { value: e.target.value })}
                 placeholder="Enter value..."
-                className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-zinc-900"
+                className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink"
             />
         );
     };
@@ -340,39 +340,39 @@ export function Campaigns() {
         <div className="flex-1 space-y-8 max-w-7xl mx-auto w-full px-8 py-8">
             <div className="flex items-center justify-between mb-8">
                 <div>
-                    <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">Campaigns</h1>
-                    <p className="text-sm text-slate-500 mt-1">Manage omnichannel broadcast campaigns.</p>
+                    <h1 className="text-2xl font-semibold text-ink tracking-tight">Campaigns</h1>
+                    <p className="text-sm text-ink-3 mt-1">Manage omnichannel broadcast campaigns.</p>
                 </div>
                 <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                     <SheetTrigger asChild>
-                        <Button className="bg-slate-900 text-white hover:bg-slate-800 rounded-lg shadow-none cursor-pointer">
+                        <Button className="bg-ink text-white hover:bg-slate-800 rounded-sm shadow-none cursor-pointer">
                             <Plus className="w-4 h-4 mr-2" /> New Campaign
                         </Button>
                     </SheetTrigger>
-                    <SheetContent side="right" className="w-[480px] sm:max-w-lg bg-white border-l border-zinc-100 p-8 overflow-y-auto">
+                    <SheetContent side="right" className="w-[480px] sm:max-w-lg bg-panel border-l border-line p-8 overflow-y-auto">
                         <SheetHeader className="mb-6">
-                            <SheetTitle className="text-xl font-bold tracking-tight text-zinc-900">New Campaign</SheetTitle>
-                            <SheetDescription className="text-zinc-500 text-sm">
+                            <SheetTitle className="text-xl font-bold tracking-tight text-ink">New Campaign</SheetTitle>
+                            <SheetDescription className="text-ink-3 text-sm">
                                 Select a channel and build your audience.
                             </SheetDescription>
                         </SheetHeader>
                         <form onSubmit={handleSubmit} className="space-y-6">
                             {/* Channel Toggle */}
                             <div className="space-y-2">
-                                <Label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                                <Label className="text-[10px] font-bold text-ink-3 block">
                                     Channel
                                 </Label>
                                 <Tabs value={channel} onValueChange={(v) => setChannel(v as Channel)}>
-                                    <TabsList className="grid grid-cols-2 w-full bg-zinc-100 rounded-none p-0.5 h-10">
+                                    <TabsList className="grid grid-cols-2 w-full bg-sunken rounded-none p-0.5 h-10">
                                         <TabsTrigger
                                             value="whatsapp"
-                                            className="rounded-none text-[13px] font-medium tracking-tight data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm text-zinc-500"
+                                            className="rounded-none text-[13px] font-medium tracking-tight data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-e1 text-ink-3"
                                         >
                                             WhatsApp
                                         </TabsTrigger>
                                         <TabsTrigger
                                             value="email"
-                                            className="rounded-none text-[13px] font-medium tracking-tight data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm text-zinc-500"
+                                            className="rounded-none text-[13px] font-medium tracking-tight data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-e1 text-ink-3"
                                         >
                                             Email
                                         </TabsTrigger>
@@ -384,11 +384,11 @@ export function Campaigns() {
                             {channel === 'whatsapp' ? (
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <Label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                                        <Label className="text-[10px] font-bold text-ink-3 block">
                                             Template *
                                         </Label>
                                         <Select value={templateName} onValueChange={setTemplateName}>
-                                            <SelectTrigger className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 h-11 px-4 text-sm font-medium rounded-none shadow-none text-zinc-900">
+                                            <SelectTrigger className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 h-11 px-4 text-sm font-medium rounded-none shadow-none text-ink">
                                                 <SelectValue placeholder="Select template..." />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -399,32 +399,32 @@ export function Campaigns() {
                                         </Select>
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                                        <Label className="text-[10px] font-bold text-ink-3 block">
                                             Language
                                         </Label>
                                         <Input
                                             placeholder="en_US"
                                             value={languageCode}
                                             onChange={(e) => setLanguageCode(e.target.value)}
-                                            className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 h-11 text-sm font-medium rounded-none shadow-none text-zinc-900"
+                                            className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 h-11 text-sm font-medium rounded-none shadow-none text-ink"
                                         />
                                     </div>
                                 </div>
                             ) : (
                                 <div className="space-y-4">
                                     <div className="space-y-2">
-                                        <Label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                                        <Label className="text-[10px] font-bold text-ink-3 block">
                                             Email Subject *
                                         </Label>
                                         <Input
                                             placeholder="Your monthly invoice is ready"
                                             value={emailSubject}
                                             onChange={(e) => setEmailSubject(e.target.value)}
-                                            className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 h-11 text-sm font-medium rounded-none shadow-none text-zinc-900"
+                                            className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 h-11 text-sm font-medium rounded-none shadow-none text-ink"
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                                        <Label className="text-[10px] font-bold text-ink-3 block">
                                             Email Body *
                                         </Label>
                                         <textarea
@@ -432,7 +432,7 @@ export function Campaigns() {
                                             value={emailBody}
                                             onChange={(e) => setEmailBody(e.target.value)}
                                             rows={5}
-                                            className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 py-3 text-sm font-medium rounded-none shadow-none text-zinc-900 resize-none"
+                                            className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 py-3 text-sm font-medium rounded-none shadow-none text-ink resize-none"
                                         />
                                     </div>
                                 </div>
@@ -441,14 +441,14 @@ export function Campaigns() {
                             {/* Query Builder */}
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between">
-                                    <Label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest flex items-center gap-1.5">
+                                    <Label className="text-[10px] font-bold text-ink-3 flex items-center gap-1.5">
                                         <Filter className="w-3 h-3" />
                                         Targeting Rules
                                     </Label>
                                     <button
                                         type="button"
                                         onClick={() => setFilterLogic(prev => prev === 'and' ? 'or' : 'and')}
-                                        className="text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 border border-zinc-200 rounded text-zinc-500 hover:text-zinc-900 hover:border-zinc-400 transition-colors cursor-pointer"
+                                        className="text-[10px] font-bold px-2.5 py-1 border border-line-strong rounded text-ink-3 hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
                                     >
                                         {filterLogic === 'and' ? 'Match ALL' : 'Match ANY'}
                                     </button>
@@ -458,7 +458,7 @@ export function Campaigns() {
                                     {filters.map((filter, index) => (
                                         <div key={filter.id} className="flex items-start gap-2">
                                             {index > 0 && (
-                                                <span className="text-[9px] font-bold text-zinc-300 uppercase tracking-wider pt-2.5 w-8 shrink-0 text-center">
+                                                <span className="text-[9px] font-bold text-ink-4 pt-2.5 w-8 shrink-0 text-center">
                                                     {filterLogic}
                                                 </span>
                                             )}
@@ -469,7 +469,7 @@ export function Campaigns() {
                                                     value={filter.field}
                                                     onValueChange={(v) => updateFilter(filter.id, { field: v as FilterField })}
                                                 >
-                                                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-zinc-900">
+                                                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -483,7 +483,7 @@ export function Campaigns() {
                                                     value={filter.operator}
                                                     onValueChange={(v) => updateFilter(filter.id, { operator: v as FilterOperator })}
                                                 >
-                                                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-zinc-900">
+                                                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -499,7 +499,7 @@ export function Campaigns() {
                                             <button
                                                 type="button"
                                                 onClick={() => removeFilter(filter.id)}
-                                                className="mt-1.5 p-1 text-zinc-300 hover:text-zinc-600 transition-colors"
+                                                className="mt-1.5 p-1 text-ink-4 hover:text-ink-2 transition-colors"
                                             >
                                                 <X className="w-3.5 h-3.5" />
                                             </button>
@@ -510,31 +510,31 @@ export function Campaigns() {
                                 <button
                                     type="button"
                                     onClick={addFilter}
-                                    className="text-[12px] font-medium text-zinc-400 hover:text-zinc-900 transition-colors cursor-pointer"
+                                    className="text-[12px] font-medium text-ink-3 hover:text-ink transition-colors cursor-pointer"
                                 >
                                     + Add Filter
                                 </button>
                             </div>
 
                             {/* 1px separator */}
-                            <div className="border-t border-zinc-200" />
+                            <div className="border-t border-line-strong" />
 
                             {/* Audience Preview */}
                             <div className="space-y-2">
-                                <Label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                                <Label className="text-[10px] font-bold text-ink-3 block">
                                     Audience Preview
                                 </Label>
                                 <div className="bg-[#f3f3f3] rounded-none p-4">
                                     <div className="flex items-baseline justify-between">
-                                        <span className="text-[13px] text-zinc-500">
+                                        <span className="text-[13px] text-ink-3">
                                             {channel === 'whatsapp' ? 'WhatsApp' : 'Email'} Recipients
                                         </span>
-                                        <span className="text-[15px] font-semibold text-zinc-900 tracking-tight">
+                                        <span className="text-[15px] font-semibold text-ink tracking-tight">
                                             {deliverableCount}
                                         </span>
                                     </div>
                                     {skippedCount > 0 && (
-                                        <p className="text-[11px] text-zinc-400 mt-1.5">
+                                        <p className="text-[11px] text-ink-3 mt-1.5">
                                             {skippedCount} skipped — no {channel === 'whatsapp' ? 'phone' : 'email'}
                                         </p>
                                     )}
@@ -548,14 +548,14 @@ export function Campaigns() {
 
                             {/* Schedule */}
                             <div className="space-y-2">
-                                <Label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                                <Label className="text-[10px] font-bold text-ink-3 block">
                                     Schedule (Optional)
                                 </Label>
                                 <Input
                                     type="datetime-local"
                                     value={scheduledAt}
                                     onChange={(e) => setScheduledAt(e.target.value)}
-                                    className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 h-11 text-sm font-medium rounded-none shadow-none text-zinc-900"
+                                    className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 h-11 text-sm font-medium rounded-none shadow-none text-ink"
                                 />
                             </div>
 
@@ -563,7 +563,7 @@ export function Campaigns() {
                                 <Button
                                     type="submit"
                                     disabled={createJob.isPending || !canSubmit}
-                                    className="w-full py-6 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold uppercase tracking-[0.2em] transition-all rounded-sm shadow-none cursor-pointer disabled:opacity-50"
+                                    className="w-full py-6 bg-ink hover:bg-ink/90 text-white text-xs font-bold uppercase tracking-[0.2em] transition-all rounded-sm shadow-none cursor-pointer disabled:opacity-50"
                                 >
                                     {createJob.isPending ? 'Launching...' : `Launch Campaign (${deliverableCount})`}
                                 </Button>
@@ -573,45 +573,45 @@ export function Campaigns() {
                 </Sheet>
             </div>
 
-            <div className="bg-white border border-zinc-100 rounded-xl shadow-sm overflow-hidden">
+            <div className="bg-panel border border-line rounded-md shadow-e1 overflow-hidden">
                 <Table>
                     <TableHeader>
-                        <TableRow className="bg-zinc-50/50 border-b border-zinc-100">
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight">CAMPAIGN ID</TableHead>
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight">TEMPLATE</TableHead>
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight">LANGUAGE</TableHead>
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight">STATUS</TableHead>
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight text-right">CREATED</TableHead>
+                        <TableRow className="bg-panel-alt border-b border-line">
+                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">CAMPAIGN ID</TableHead>
+                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">TEMPLATE</TableHead>
+                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">LANGUAGE</TableHead>
+                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</TableHead>
+                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">CREATED</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {isLoading ? (
                             <TableRow>
-                                <TableCell colSpan={5} className="px-6 py-8 text-center text-[13px] text-zinc-500">
+                                <TableCell colSpan={5} className="px-6 py-8 text-center text-[13px] text-ink-3">
                                     Loading campaigns...
                                 </TableCell>
                             </TableRow>
                         ) : jobs.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={5} className="px-6 py-12 text-center">
-                                    <Filter className="w-10 h-10 text-zinc-300 mx-auto mb-3" strokeWidth={1.5} />
-                                    <p className="text-[13px] font-medium text-zinc-900 mb-1">No campaigns found</p>
-                                    <p className="text-[12px] text-zinc-500">Create your first broadcast campaign to get started.</p>
+                                    <Filter className="w-10 h-10 text-ink-4 mx-auto mb-3" strokeWidth={1.5} />
+                                    <p className="text-[13px] font-medium text-ink mb-1">No campaigns found</p>
+                                    <p className="text-[12px] text-ink-3">Create your first broadcast campaign to get started.</p>
                                 </TableCell>
                             </TableRow>
                         ) : (
                             jobs.map((job) => (
-                                <TableRow key={job.id} className="hover:bg-zinc-50/50 transition-colors">
-                                    <TableCell className="px-6 py-4 text-[13px] font-medium text-zinc-900">#{job.id}</TableCell>
-                                    <TableCell className="px-6 py-4 text-[13px] text-zinc-500 font-mono">{job.template_name}</TableCell>
-                                    <TableCell className="px-6 py-4 text-[13px] text-zinc-500">{job.language_code}</TableCell>
+                                <TableRow key={job.id} className="hover:bg-panel-alt transition-colors">
+                                    <TableCell className="px-6 py-4 text-[13px] font-medium text-ink">#{job.id}</TableCell>
+                                    <TableCell className="px-6 py-4 text-[13px] text-ink-3 font-mono">{job.template_name}</TableCell>
+                                    <TableCell className="px-6 py-4 text-[13px] text-ink-3">{job.language_code}</TableCell>
                                     <TableCell className="px-6 py-4">
-                                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium uppercase tracking-wider ${getStatusStyle(job.status)}`}>
+                                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusStyle(job.status)}`}>
                                             {job.status === 'running' && <Clock className="w-3 h-3" />}
                                             {job.status}
                                         </span>
                                     </TableCell>
-                                    <TableCell className="px-6 py-4 text-[13px] text-zinc-500 text-right">
+                                    <TableCell className="px-6 py-4 text-[13px] text-ink-3 text-right">
                                         {new Date(job.created_at).toLocaleDateString()}
                                     </TableCell>
                                 </TableRow>

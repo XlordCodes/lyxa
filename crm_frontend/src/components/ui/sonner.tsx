@@ -5,29 +5,36 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
+/*
+  Toasts, per DESIGN.md section 7: inverse surface, sm radius, e2, one at a
+  time, bottom left. Dark mode is deferred, so the theme is pinned to light
+  rather than following the OS and landing on tokens that do not exist yet.
+*/
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
-
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme="light"
+      position="bottom-left"
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: <CircleCheckIcon className="size-3.5" />,
+        info: <InfoIcon className="size-3.5" />,
+        warning: <TriangleAlertIcon className="size-3.5" />,
+        error: <OctagonXIcon className="size-3.5" />,
+        loading: <Loader2Icon className="size-3.5 animate-spin" />,
       }}
       style={
         {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
+          "--normal-bg": "var(--color-inverse)",
+          "--normal-text": "var(--color-ink-inverse)",
+          "--normal-border": "var(--color-line-inverse)",
+          "--border-radius": "var(--radius-sm)",
+          "--success-bg": "var(--color-inverse)",
+          "--success-text": "var(--color-ink-inverse)",
+          "--error-bg": "var(--color-inverse)",
+          "--error-text": "var(--color-ink-inverse)",
         } as React.CSSProperties
       }
       {...props}

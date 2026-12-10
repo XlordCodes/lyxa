@@ -1,0 +1,91 @@
+/* Northstar design tokens - candidate system, v0.1 (preview only) */
+@font-face { font-family: "Inter"; src: url("../fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/mono-latin.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
+
+:root {
+  /* surface: neutral ramp, separated by value not temperature */
+  --canvas: #f7f7f7;
+  --panel: #ffffff;
+  --panel-alt: #fbfbfb;
+  --sunken: #efefef;
+  --inverse: #191a1c;
+
+  /* line */
+  --line: #e4e4e4;
+  --line-strong: #d4d4d4;
+  --line-inverse: #33353a;
+
+  /* ink */
+  --ink: #191a1c;
+  --ink-2: #4a4e55;
+  --ink-3: #686c73;
+  --ink-4: #a2a5ac;
+  --ink-inverse: #fbfaf8;
+
+  /* accent: violet */
+  --accent: #6b4e9e;
+  --accent-ink: #5a3f86;
+  --accent-quiet: #efe9f6;
+
+  /* state */
+  --positive: #1e6b4c;
+  --positive-quiet: #e6efe9;
+  --attention: #8a5a0b;
+  --attention-quiet: #f7eedd;
+  --risk: #a3261c;
+  --risk-quiet: #f8e8e5;
+  --info: #2a4a72;
+  --info-quiet: #e8edf4;
+
+  /* data series */
+  --data-1: #6b4e9e;
+  --data-2: #2a4a72;
+  --data-3: #1e6b4c;
+  --data-4: #8a6a2f;
+  --data-neutral: #c9c6bd;
+
+  /* radius */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-full: 999px;
+
+  /* elevation */
+  --shadow-1: 0 1px 2px rgba(25, 26, 28, 0.05);
+  --shadow-2: 0 10px 30px -8px rgba(25, 26, 28, 0.16), 0 2px 6px rgba(25, 26, 28, 0.05);
+
+  /* type */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* motion */
+  --dur-1: 90ms;
+  --dur-2: 160ms;
+  --dur-3: 240ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "cv05" 1;
+}
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.t-display { font-size: 30px; line-height: 34px; letter-spacing: -0.03em; font-weight: 500; }
+.t-title-lg { font-size: 21px; line-height: 26px; letter-spacing: -0.025em; font-weight: 500; }
+.t-title { font-size: 16px; line-height: 22px; letter-spacing: -0.02em; font-weight: 500; }
+.t-body { font-size: 13px; line-height: 20px; }
+.t-body-lg { font-size: 15px; line-height: 23px; }
+.t-label { font-size: 12px; line-height: 16px; font-weight: 500; }
+.t-micro { font-size: 11px; line-height: 15px; font-weight: 500; letter-spacing: 0.01em; }
+.ink-2 { color: var(--ink-2); }
+.ink-3 { color: var(--ink-3); }

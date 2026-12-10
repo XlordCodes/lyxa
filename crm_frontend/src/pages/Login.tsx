@@ -36,24 +36,24 @@ export default function Login() {
 
     return (
         <div className="flex min-h-screen w-full items-center justify-center bg-[#FAFAFA] px-4">
-            <Card className="w-full max-w-sm border-none shadow-[0_4px_20px_rgba(0,0,0,0.03)] bg-white rounded-2xl overflow-hidden">
+            <Card className="w-full max-w-sm border-none shadow-e1 bg-panel rounded-md overflow-hidden">
                 <CardHeader className="space-y-3 pb-6 text-center">
                     <div className="flex justify-center mb-2">
-                        <div className="h-12 w-12 bg-zinc-50 rounded-2xl flex items-center justify-center">
-                            <Compass className="w-6 h-6 text-zinc-900" strokeWidth={1.5} />
+                        <div className="h-12 w-12 bg-panel-alt rounded-md flex items-center justify-center">
+                            <Compass className="w-6 h-6 text-ink" strokeWidth={1.5} />
                         </div>
                     </div>
-                    <CardTitle className="text-xl font-medium text-zinc-900 tracking-tight">
+                    <CardTitle className="text-xl font-medium text-ink tracking-tight">
                         Northstar CRM
                     </CardTitle>
-                    <CardDescription className="text-zinc-500 text-sm">
+                    <CardDescription className="text-ink-3 text-sm">
                         Welcome back. Please sign in to continue.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={handleLogin} className="space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="email" className="text-zinc-700 text-sm font-medium">Email Address</Label>
+                            <Label htmlFor="email" className="text-ink-2 text-sm font-medium">Email Address</Label>
                             <Input
                                 id="email"
                                 type="email"
@@ -61,12 +61,12 @@ export default function Login() {
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 required
-                                className="bg-zinc-50 border-transparent hover:bg-zinc-100 transition-colors focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:bg-white focus-visible:border-zinc-200 h-11 rounded-xl shadow-none px-4"
+                                className="h-9"
                             />
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="password" className="text-zinc-700 text-sm font-medium">Password</Label>
+                            <Label htmlFor="password" className="text-ink-2 text-sm font-medium">Password</Label>
                             <Input
                                 id="password"
                                 type="password"
@@ -74,21 +74,21 @@ export default function Login() {
                                 onChange={(e) => setPassword(e.target.value)}
                                 required
                                 placeholder="••••••••"
-                                className="bg-zinc-50 border-transparent hover:bg-zinc-100 transition-colors focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:bg-white focus-visible:border-zinc-200 h-11 rounded-xl shadow-none px-4"
+                                className="h-9"
                             />
                         </div>
 
                         <Button
                             type="submit"
                             disabled={isLoading}
-                            className="w-full h-11 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white shadow-none mt-2 transition-all active:scale-[0.98]"
+                            className="mt-2 w-full" size="lg"
                         >
                             {isLoading ? "Signing in..." : "Sign in"}
                         </Button>
 
-                        <p className="text-center text-sm text-zinc-500">
+                        <p className="text-center text-sm text-ink-3">
                             Don't have an account?{' '}
-                            <Link to="/register" className="font-medium text-zinc-900 hover:text-zinc-700 transition-colors">
+                            <Link to="/register" className="font-medium text-ink hover:text-ink-2 transition-colors">
                                 Sign up
                             </Link>
                         </p>
