@@ -64,7 +64,10 @@ export function InboxPage() {
 
     // A suggestion is a draft, not a send. It goes into the box where it can be
     // edited, and the person decides whether it leaves.
-    const useSuggestion = (text: string) => {
+    //
+    // Named for what it does, not for a hook: the "use" prefix made the lint
+    // read a plain click handler as a hook called inside a callback.
+    const applySuggestion = (text: string) => {
         setMessageInput(text)
         inputRef.current?.focus()
     }
@@ -250,7 +253,7 @@ export function InboxPage() {
                                         {aiSuggestions.data.map(suggestion => (
                                             <button 
                                                 key={suggestion.id}
-                                                onClick={() => useSuggestion(suggestion.suggestion)}
+                                                onClick={() => applySuggestion(suggestion.suggestion)}
                                                 title="Put this draft in the reply box"
                                                 aria-label="Use this suggested reply as a draft"
                                                 className="rounded-sm border border-line bg-panel px-2.5 py-1.5 text-left text-body text-ink-2 shadow-e1 transition-colors duration-1 ease-standard hover:border-line-strong hover:text-ink"
