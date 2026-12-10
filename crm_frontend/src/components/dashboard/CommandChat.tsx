@@ -54,7 +54,9 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
 
     const sendMessageMutation = useMutation({
         mutationFn: async (messageText: string) => {
-            const response = await api.post('/generate', { prompt: messageText });
+            // A model answer takes longer than a page load; give it room, but
+            // not forever.
+            const response = await api.post('/generate', { prompt: messageText }, { timeout: 45000 });
             return response.data;
         },
         onMutate: async (messageText) => {

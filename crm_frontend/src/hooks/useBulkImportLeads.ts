@@ -8,7 +8,7 @@ export function useBulkImportLeads() {
 
     return useMutation<{ status: string; imported_count: number }, Error, { leads: LeadCreate[] }>({
         mutationFn: async (payload) => {
-            const response = await api.post('/leads/bulk-import', payload);
+            const response = await api.post('/leads/bulk-import', payload, { timeout: 120000 });
             return response.data;
         },
         onSuccess: (data) => {

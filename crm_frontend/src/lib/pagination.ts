@@ -7,6 +7,8 @@
   never sees NaN and never silently believes the first page is everything.
 */
 
+import { REQUEST_TIMEOUT_MS } from './api'
+
 export const DEFAULT_PAGE_SIZE = 25
 export const PAGE_SIZES = [25, 50, 100] as const
 
@@ -48,7 +50,23 @@ function singular(noun: string): string {
 export function errorMessage(error: unknown): string {
     const err = error as {
         response?: { status?: number; data?: { detail?: unknown } }
+        code?: string
         message?: string
+    }
+    // A request that ran out of time is not the same thing as a server that
+    // refused. Say which one it was, so the retry is a decision rather than a
+    // reflex.
+    const timedOut =
+        err?.code === 'ECONNABORTED' ||
+        err?.code === 'ETIMEDOUT' ||
+        (typeof err?.message === 'string' && /timeout/i.test(err.message))
+    if (timedOut && !err?.response) {
+        return `This took too long. The server did not answer within ${Math.round(
+            REQUEST_TIMEOUT_MS / 1000
+        )} seconds, so the request was stopped. Nothing was changed.`
+    }
+    if (err?.code === 'ERR_NETWORK' || err?.message === 'Network Error') {
+        return "Couldn't reach the server. Check the connection, then try again."
     }
     const detail = err?.response?.data?.detail
     if (typeof detail === 'string' && detail.trim()) return detail
