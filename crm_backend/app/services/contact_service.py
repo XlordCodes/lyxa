@@ -11,7 +11,7 @@ Handles business logic for Contact management, including:
 
 import json
 from typing import List, Optional, Any
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -58,16 +58,30 @@ class ContactService:
             self.db.rollback()
             raise ValueError("Contact with this phone or email already exists.")
 
-    async def count_contacts(self, tenant_id: int) -> int:
-        """Number of contacts in the workspace, for the list's total."""
-        return (
-            self.db.query(func.count(Contact.id))
-            .filter(Contact.tenant_id == tenant_id)
-            .scalar()
-            or 0
+    @staticmethod
+    def _search_filter(q: Optional[str]):
+        """Matches name, email, phone or the custom-field company, case-insensitively."""
+        if not q:
+            return None
+        pattern = f"%{q.strip()}%"
+        return or_(
+            Contact.name.ilike(pattern),
+            Contact.email.ilike(pattern),
+            Contact.phone.ilike(pattern),
+            Contact.custom_fields["company"].as_string().ilike(pattern),
         )
 
-    async def list_contacts(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[ContactOut]:
+    async def count_contacts(self, tenant_id: int, q: Optional[str] = None) -> int:
+        """Number of contacts in the workspace, for the list's total."""
+        query = self.db.query(func.count(Contact.id)).filter(Contact.tenant_id == tenant_id)
+        search = self._search_filter(q)
+        if search is not None:
+            query = query.filter(search)
+        return query.scalar() or 0
+
+    async def list_contacts(
+        self, tenant_id: int, skip: int = 0, limit: int = 100, q: Optional[str] = None
+    ) -> List[ContactOut]:
         """
         Fetches the workspace's contacts with Read-Through Caching.
 
@@ -76,7 +90,7 @@ class ContactService:
         visibility boundary, so a shared pipeline is not split into private
         lists. Tenant isolation is the boundary, via the tenant_id filter.
         """
-        cache_key = f"contacts:{tenant_id}:{skip}:{limit}"
+        cache_key = f"contacts:{tenant_id}:{skip}:{limit}:{q or ''}"
         
         # 1. Try Cache
         cached_data = await get_cache(cache_key)
@@ -89,9 +103,12 @@ class ContactService:
             return [ContactOut.model_validate(item) for item in cached_data]
 
         # 2. Query DB
+        contacts_query = self.db.query(Contact).filter(Contact.tenant_id == tenant_id)
+        search = self._search_filter(q)
+        if search is not None:
+            contacts_query = contacts_query.filter(search)
         contacts = (
-            self.db.query(Contact)
-            .filter(Contact.tenant_id == tenant_id)
+            contacts_query
             .order_by(Contact.created_at.desc())
             .offset(skip)
             .limit(limit)

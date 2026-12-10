@@ -1,6 +1,19 @@
-import { useState, useEffect } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Users, Building2, Package, Inbox as InboxIcon, Receipt, LayoutDashboard, Search } from "lucide-react"
+import axios from "axios"
+import {
+    AlertTriangle,
+    Building2,
+    DollarSign,
+    Inbox as InboxIcon,
+    LayoutDashboard,
+    Network,
+    Package,
+    Receipt,
+    RefreshCw,
+    Search,
+    Users,
+} from "lucide-react"
 import {
     CommandDialog,
     CommandEmpty,
@@ -10,9 +23,43 @@ import {
     CommandList,
     CommandSeparator,
 } from "@/components/ui/command"
+import api from "@/lib/api"
+
+/*
+  Command palette. With an empty query it is navigation; with a query it is
+  record search, done server-side.
+
+  Two rules it has to keep:
+  - The client no longer holds the full set (that was the point of pagination),
+    so matches come from the API, five rows per kind.
+  - Keystrokes are debounced and the in-flight request is aborted on the next
+    keystroke, so a slow answer for "sar" can never land on top of "sara".
+*/
+
+const DEBOUNCE_MS = 220
+const MIN_QUERY = 2
+const PER_KIND = 5
+
+interface Hit {
+    kind: "contact" | "lead" | "deal"
+    id: number
+    title: string
+    detail: string
+    href: string
+}
+
+function money(cents: number | undefined) {
+    return `$${((cents ?? 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+}
 
 export function CommandSearch() {
     const [open, setOpen] = useState(false)
+    const [query, setQuery] = useState("")
+    const [debounced, setDebounced] = useState("")
+    const [hits, setHits] = useState<Hit[]>([])
+    const [loading, setLoading] = useState(false)
+    const [failure, setFailure] = useState<string | null>(null)
+    const [attempt, setAttempt] = useState(0)
     const navigate = useNavigate()
 
     useEffect(() => {
@@ -22,65 +69,215 @@ export function CommandSearch() {
                 setOpen((open) => !open)
             }
         }
-
         document.addEventListener("keydown", down)
         return () => document.removeEventListener("keydown", down)
     }, [])
 
-    const runCommand = (command: () => void) => {
-        setOpen(false)
-        command()
-    }
+    // Debounce the keystrokes.
+    useEffect(() => {
+        const t = setTimeout(() => setDebounced(query.trim()), DEBOUNCE_MS)
+        return () => clearTimeout(t)
+    }, [query])
+
+    // Search, and cancel whatever was in flight the moment the query moves on.
+    useEffect(() => {
+        if (debounced.length < MIN_QUERY) {
+            setHits([])
+            setLoading(false)
+            setFailure(null)
+            return
+        }
+        const controller = new AbortController()
+        setLoading(true)
+        setFailure(null)
+
+        const params = { q: debounced, limit: PER_KIND }
+        const get = (path: string) => api.get(path, { params, signal: controller.signal })
+
+        Promise.all([get("/contacts"), get("/leads/"), get("/deals/")])
+            .then(([contacts, leads, deals]) => {
+                if (controller.signal.aborted) return
+                const next: Hit[] = []
+                for (const c of contacts.data ?? []) {
+                    next.push({
+                        kind: "contact",
+                        id: c.id,
+                        title: c.name,
+                        detail: c.email || c.phone || c.custom_fields?.company || "Contact",
+                        href: "/contacts",
+                    })
+                }
+                for (const l of leads.data ?? []) {
+                    next.push({
+                        kind: "lead",
+                        id: l.id,
+                        title: l.name,
+                        detail: `${l.status || "lead"}${l.email ? " · " + l.email : ""}`,
+                        href: "/pipeline",
+                    })
+                }
+                for (const d of deals.data ?? []) {
+                    next.push({
+                        kind: "deal",
+                        id: d.id,
+                        title: d.lead?.name || d.lead_name || `Deal #${d.id}`,
+                        detail: money(d.value_cents),
+                        href: "/pipeline",
+                    })
+                }
+                setHits(next)
+            })
+            .catch((error) => {
+                if (axios.isCancel(error) || error?.name === "CanceledError") return
+                if (controller.signal.aborted) return
+                setHits([])
+                setFailure(
+                    error?.response?.data?.detail ||
+                        error?.message ||
+                        "The search request failed."
+                )
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false)
+            })
+
+        return () => controller.abort()
+    }, [debounced, attempt])
+
+    const runCommand = useCallback(
+        (command: () => void) => {
+            setOpen(false)
+            command()
+        },
+        []
+    )
+
+    const searching = debounced.length >= MIN_QUERY
+    const grouped: Record<Hit["kind"], Hit[]> = { contact: [], lead: [], deal: [] }
+    for (const hit of hits) grouped[hit.kind].push(hit)
+
+    const icon = (kind: Hit["kind"]) =>
+        kind === "contact" ? Users : kind === "lead" ? Network : DollarSign
 
     return (
         <>
             <button
                 onClick={() => setOpen(true)}
-                aria-label="Search contacts, deals, or ask Northstar"
+                aria-label="Search contacts, deals and leads, or go to a page"
                 className="group flex h-[30px] w-full items-center gap-2 rounded-sm border border-line bg-panel px-2 text-body text-ink-3 transition-colors duration-1 ease-standard hover:border-line-strong hover:text-ink-2 focus-visible:border-accent"
             >
                 <Search className="size-3.5 shrink-0" strokeWidth={1.5} />
-                <span className="flex-1 truncate text-left">Search contacts, deals, or ask Northstar</span>
+                <span className="flex-1 truncate text-left">Search contacts, deals and leads</span>
                 <kbd className="rounded-xs border border-line bg-sunken px-1 py-[3px] font-mono text-[10px] leading-none text-ink-3">
                     ⌘K
                 </kbd>
             </button>
-            <CommandDialog open={open} onOpenChange={setOpen}>
-                <CommandInput placeholder="Type a command or search..." />
+
+            <CommandDialog open={open} onOpenChange={setOpen} shouldFilter={false}>
+                <CommandInput
+                    value={query}
+                    onValueChange={setQuery}
+                    placeholder="Search by name, email, phone or company"
+                />
                 <CommandList>
-                    <CommandEmpty>No results found.</CommandEmpty>
-                    
-                    <CommandGroup heading="Suggestions">
-                        <CommandItem onSelect={() => runCommand(() => navigate("/pipeline"))}>
-                            <Building2 className="mr-2 h-4 w-4" />
-                            <span>Pipeline</span>
-                        </CommandItem>
-                        <CommandItem onSelect={() => runCommand(() => navigate("/contacts"))}>
-                            <Users className="mr-2 h-4 w-4" />
-                            <span>Contacts</span>
-                        </CommandItem>
-                        <CommandItem onSelect={() => runCommand(() => navigate("/inbox"))}>
-                            <InboxIcon className="mr-2 h-4 w-4" />
-                            <span>Inbox</span>
-                        </CommandItem>
-                    </CommandGroup>
-                    
-                    <CommandSeparator />
-                    
-                    <CommandGroup heading="Modules">
-                        <CommandItem onSelect={() => runCommand(() => navigate("/"))}>
-                            <LayoutDashboard className="mr-2 h-4 w-4" />
-                            <span>Dashboard</span>
-                        </CommandItem>
-                        <CommandItem onSelect={() => runCommand(() => navigate("/finance"))}>
-                            <Receipt className="mr-2 h-4 w-4" />
-                            <span>Finance</span>
-                        </CommandItem>
-                        <CommandItem onSelect={() => runCommand(() => navigate("/inventory"))}>
-                            <Package className="mr-2 h-4 w-4" />
-                            <span>Inventory</span>
-                        </CommandItem>
-                    </CommandGroup>
+                    {/* Loading: no empty-state words, because we do not know yet. */}
+                    {searching && loading && (
+                        <div
+                            data-state="loading"
+                            aria-busy="true"
+                            className="px-3 py-6 text-center text-micro text-ink-3"
+                        >
+                            Searching…
+                        </div>
+                    )}
+
+                    {/* Failed: says what failed, and offers the retry. */}
+                    {searching && !loading && failure && (
+                        <div role="alert" className="m-2 rounded-sm border border-risk/40 bg-risk-quiet px-3 py-3">
+                            <p className="flex items-center gap-2 text-body font-medium text-ink">
+                                <AlertTriangle className="size-3.5 text-risk" strokeWidth={1.5} />
+                                Search failed
+                            </p>
+                            <p className="mt-1 text-micro text-ink-2">{failure}</p>
+                            <button
+                                onClick={() => setAttempt((n) => n + 1)}
+                                className="mt-2 inline-flex items-center gap-1.5 rounded-sm border border-line bg-panel px-2 py-1 text-micro text-ink-2 hover:text-ink"
+                            >
+                                <RefreshCw className="size-3" strokeWidth={1.5} /> Retry
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Empty: nothing matched, which is a different sentence. */}
+                    {searching && !loading && !failure && hits.length === 0 && (
+                        <CommandEmpty>No matches for “{debounced}”</CommandEmpty>
+                    )}
+
+                    {searching && !loading && !failure && hits.length > 0 && (
+                        <>
+                            {(["contact", "lead", "deal"] as const).map((kind) => {
+                                const Icon = icon(kind)
+                                const rows = grouped[kind]
+                                if (rows.length === 0) return null
+                                return (
+                                    <CommandGroup
+                                        key={kind}
+                                        heading={kind === "contact" ? "Contacts" : kind === "lead" ? "Leads" : "Deals"}
+                                    >
+                                        {rows.map((hit) => (
+                                            <CommandItem
+                                                key={`${hit.kind}-${hit.id}`}
+                                                value={`${hit.kind}-${hit.id}-${hit.title}`}
+                                                onSelect={() => runCommand(() => navigate(hit.href))}
+                                            >
+                                                <Icon className="mr-2 h-4 w-4" />
+                                                <span className="flex-1 truncate">{hit.title}</span>
+                                                <span className="ml-2 shrink-0 truncate text-micro text-ink-3">
+                                                    {hit.detail}
+                                                </span>
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                )
+                            })}
+                        </>
+                    )}
+
+                    {!searching && (
+                        <>
+                            <CommandGroup heading="Go to">
+                                <CommandItem onSelect={() => runCommand(() => navigate("/pipeline"))}>
+                                    <Building2 className="mr-2 h-4 w-4" />
+                                    <span>Pipeline</span>
+                                </CommandItem>
+                                <CommandItem onSelect={() => runCommand(() => navigate("/contacts"))}>
+                                    <Users className="mr-2 h-4 w-4" />
+                                    <span>Contacts</span>
+                                </CommandItem>
+                                <CommandItem onSelect={() => runCommand(() => navigate("/inbox"))}>
+                                    <InboxIcon className="mr-2 h-4 w-4" />
+                                    <span>Inbox</span>
+                                </CommandItem>
+                            </CommandGroup>
+
+                            <CommandSeparator />
+
+                            <CommandGroup heading="Modules">
+                                <CommandItem onSelect={() => runCommand(() => navigate("/"))}>
+                                    <LayoutDashboard className="mr-2 h-4 w-4" />
+                                    <span>Dashboard</span>
+                                </CommandItem>
+                                <CommandItem onSelect={() => runCommand(() => navigate("/finance"))}>
+                                    <Receipt className="mr-2 h-4 w-4" />
+                                    <span>Finance</span>
+                                </CommandItem>
+                                <CommandItem onSelect={() => runCommand(() => navigate("/inventory"))}>
+                                    <Package className="mr-2 h-4 w-4" />
+                                    <span>Inventory</span>
+                                </CommandItem>
+                            </CommandGroup>
+                        </>
+                    )}
                 </CommandList>
             </CommandDialog>
         </>

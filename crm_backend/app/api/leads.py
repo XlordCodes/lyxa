@@ -83,6 +83,7 @@ def list_leads(
     statuses: Optional[List[str]] = Query(default=None, alias="statuses"),
     owner_id: Optional[int] = Query(default=None),
     created_after: Optional[datetime] = Query(default=None),
+    q: Optional[str] = Query(default=None, description="Search name, email or phone"),
     service: LeadService = Depends(get_service),
     current_user: User = Depends(require_viewer())
 ):
@@ -102,6 +103,7 @@ def list_leads(
             statuses=safe_statuses,
             owner_id=owner_id,
             created_after=created_after,
+            q=q,
         ),
     )
     return service.list_leads(
@@ -110,7 +112,8 @@ def list_leads(
         skip=skip,
         statuses=safe_statuses,
         owner_id=owner_id,
-        created_after=created_after
+        created_after=created_after,
+        q=q,
     )
 
 @router.post("/bulk-import", status_code=status.HTTP_201_CREATED)
