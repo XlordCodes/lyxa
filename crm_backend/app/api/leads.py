@@ -16,10 +16,12 @@ import logging
 from typing import List, Optional
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 # --- Core Imports ---
 from app.database import get_db
+from app.core.errors import internal_error
 from app.core.permissions import require_member, require_viewer
 from app.models.auth import User
 
@@ -128,11 +130,21 @@ def bulk_import_leads(
     if not current_user.tenant_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User has no tenant.")
         
-    created_count = service.bulk_create_leads(
-        tenant_id=current_user.tenant_id,
-        owner_id=current_user.id,
-        leads_data=payload.leads
-    )
+    try:
+        created_count = service.bulk_create_leads(
+            tenant_id=current_user.tenant_id,
+            owner_id=current_user.id,
+            leads_data=payload.leads
+        )
+    except SQLAlchemyError as exc:
+        # One transaction, one commit: a failure here applied nothing, and the
+        # caller is told exactly that instead of being left to guess whether a
+        # half-imported batch is sitting in the workspace.
+        raise internal_error(
+            "bulk lead import failed",
+            exc,
+            message="The import failed and nothing was applied.",
+        )
     return {"status": "success", "imported_count": created_count}
 
 @router.post("/bulk-delete", status_code=status.HTTP_200_OK)
@@ -147,7 +159,14 @@ def bulk_delete_leads(
     if not current_user.tenant_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User has no tenant.")
     
-    deleted_count = service.bulk_delete_leads(current_user.tenant_id, payload.lead_ids)
+    try:
+        deleted_count = service.bulk_delete_leads(current_user.tenant_id, payload.lead_ids)
+    except SQLAlchemyError as exc:
+        raise internal_error(
+            "bulk lead delete failed",
+            exc,
+            message="The delete failed and nothing was applied.",
+        )
     return {"status": "success", "deleted_count": deleted_count}
 
 @router.patch("/bulk-update", response_model=List[LeadOut])
@@ -163,11 +182,18 @@ def bulk_update_leads(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User has no tenant.")
     
     # payload.updates is a plain Dict[str, Any] — pass it directly
-    return service.bulk_update_leads(
-        tenant_id=current_user.tenant_id,
-        lead_ids=payload.lead_ids,
-        updates=payload.updates
-    )
+    try:
+        return service.bulk_update_leads(
+            tenant_id=current_user.tenant_id,
+            lead_ids=payload.lead_ids,
+            updates=payload.updates
+        )
+    except SQLAlchemyError as exc:
+        raise internal_error(
+            "bulk lead update failed",
+            exc,
+            message="The update failed and nothing was applied.",
+        )
 
 @router.patch("/{lead_id}", response_model=LeadOut)
 def update_lead(

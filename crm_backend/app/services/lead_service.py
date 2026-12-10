@@ -165,15 +165,19 @@ class LeadService:
         ]
         
         self.db.add_all(new_leads)
-        self.db.commit()
-        
+
         count = len(new_leads)
+        # The activity entry joins the leads' transaction: it is added before the
+        # single commit, so a failure in either half leaves nothing behind. The
+        # route tells the caller "nothing was applied" when this raises, and that
+        # sentence is only true while there is exactly one commit, at the end.
         self.audit_service.post_activity(
             user_id=owner_id,
             message=f"Imported {count} new leads via CSV",
             category="create",
         )
-        
+        self.db.commit()
+
         return count
 
     def list_leads(
