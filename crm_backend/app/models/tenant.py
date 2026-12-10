@@ -13,6 +13,7 @@ from that tenant's own registered phone number / sender domain.
 
 from sqlalchemy import Column, Integer, String, DateTime, func
 from sqlalchemy.orm import relationship
+from app.core.security import decrypt_value, encrypt_value
 from app.database import Base
 
 
@@ -30,17 +31,38 @@ class Tenant(Base):
     # -------------------------------------------------------------------------
     # BYON: Email (Resend)
     # Stored nullable — if absent, the system falls back to the global key.
+    # The column holds a Fernet token; code reads the property below.
     # -------------------------------------------------------------------------
-    resend_api_key = Column(String, nullable=True)
+    _resend_api_key = Column("resend_api_key", String, nullable=True)
 
     # -------------------------------------------------------------------------
     # BYON: WhatsApp (Meta Cloud API)
     # wa_phone_number_id is indexed: it is the lookup key used by the inbound
     # webhook handler to resolve which tenant owns an incoming message.
     # -------------------------------------------------------------------------
-    wa_access_token = Column(String, nullable=True)
+    _wa_access_token = Column("wa_access_token", String, nullable=True)
     wa_phone_number_id = Column(String, nullable=True, index=True)
     wa_business_account_id = Column(String, nullable=True)
+
+    # --- BYON credentials: encrypted at rest ---
+    # The columns store Fernet tokens. Everything outside this class reads and
+    # writes the plain value through these properties, so no caller changes.
+
+    @property
+    def resend_api_key(self):
+        return decrypt_value(self._resend_api_key)
+
+    @resend_api_key.setter
+    def resend_api_key(self, value):
+        self._resend_api_key = encrypt_value(value)
+
+    @property
+    def wa_access_token(self):
+        return decrypt_value(self._wa_access_token)
+
+    @wa_access_token.setter
+    def wa_access_token(self, value):
+        self._wa_access_token = encrypt_value(value)
 
     # ORM back-reference populated by EmailTemplate.tenant relationship.
     email_templates = relationship(
