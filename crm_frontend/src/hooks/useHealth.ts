@@ -10,7 +10,7 @@ export function useHealth() {
                     baseURL: api.defaults.baseURL?.replace('/v1/api', '') || 'http://localhost:8000'
                 });
                 return res.data?.status === 'ready' ? 'up' : 'down';
-            } catch (error) {
+            } catch {
                 return 'down';
             }
         },

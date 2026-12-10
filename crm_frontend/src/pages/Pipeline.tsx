@@ -59,7 +59,7 @@ export default function Pipeline() {
             setEmail('');
             setPhone('');
             setSheetOpen(false);
-        } catch (error) {
+        } catch {
             // Handled globally
         }
     };

@@ -81,7 +81,7 @@ export function Finance() {
             setContactId("")
             setDueDate("")
             setItems([{ description: "", quantity: 1, unit_price: 0 }])
-        } catch (error) {
+        } catch {
             // Handled globally by the hook's onError
         }
     }
@@ -113,7 +113,7 @@ export function Finance() {
         try {
             const safeCurr = curr && curr.trim().length === 3 ? curr.trim().toUpperCase() : 'USD';
             return new Intl.NumberFormat('en-US', { style: 'currency', currency: safeCurr }).format(amount)
-        } catch (error) {
+        } catch {
             return `${curr} ${amount.toFixed(2)}`
         }
     }
