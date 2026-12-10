@@ -17,7 +17,7 @@ os.environ["CELERY_BROKER_URL"] = "redis://localhost:6379/0"
 os.environ["CELERY_RESULT_BACKEND"] = "redis://localhost:6379/0"
 
 from httpx import AsyncClient, ASGITransport
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect as sa_inspect, text
 from sqlalchemy.orm import sessionmaker, Session
 
 # Rename to avoid collision with 'app' module
@@ -58,13 +58,20 @@ def override_redis_config():
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_database():
-    with engine.connect() as connection:
-        connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        connection.execute(text("DROP VIEW IF EXISTS v_sentiment_mix CASCADE"))
-        connection.execute(text("DROP VIEW IF EXISTS v_avg_response CASCADE"))
-        connection.commit()
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    """
+    The schema comes from `alembic upgrade head`, not from the models.
+
+    CI builds a database from the migrations and runs this suite against it, so
+    a revision that cannot build a fresh schema fails the build. Dropping and
+    re-creating from Base.metadata here is what hid that: the suite always had
+    a schema, no matter what the migrations said.
+    """
+    inspector = sa_inspect(engine)
+    if not inspector.has_table("users"):
+        raise RuntimeError(
+            "The test database has no schema. Run `alembic upgrade head` against "
+            f"{settings.DATABASE_URL} before running the suite."
+        )
     yield
 
 class TestSession(Session):

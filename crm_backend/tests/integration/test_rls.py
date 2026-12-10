@@ -27,8 +27,7 @@ from app.core.rls import (
 from app.database import Base, set_tenant_context
 from app.models import Contact
 
-MIGRATION = "9f2c1a7b4e10_add_tenant_rls_policies.py"
-STRICT_MIGRATION = "e5b1c7a9d2f4_tenant_boundary_fails_closed.py"
+BASELINE = "0001_baseline_baseline.py"
 
 
 def _set_tenant(db, tenant_id):
@@ -84,15 +83,22 @@ def _load_migration(filename, module_name):
     return module
 
 
-def test_migration_table_lists_match_the_models():
-    """The migrations carry static lists; they must not drift from the models."""
-    modelled = {
-        name for name, _column in tenant_scoped_tables(Base.metadata) if name != "tenants"
-    }
+def test_the_baseline_covers_every_tenant_table():
+    """
+    The baseline carries a static list of tenant tables. A new model with a
+    tenant_id has to be added there, or it ships without a policy.
+    """
+    module = _load_migration(BASELINE, "baseline_migration")
+    listed = {table for table, _column, _nullable in module.TENANT_TABLES}
+    modelled = {name for name, _column in tenant_scoped_tables(Base.metadata)}
+    assert listed == modelled
 
-    for filename in (MIGRATION, STRICT_MIGRATION):
-        module = _load_migration(filename, f"rls_migration_{filename[:8]}")
-        assert set(module.TENANT_TABLES) == modelled, filename
+
+def test_the_baseline_agrees_on_which_tenant_columns_may_be_null():
+    """The policy for a nullable tenant column differs, so the list has to say so."""
+    module = _load_migration(BASELINE, "baseline_migration")
+    for table, column, nullable in module.TENANT_TABLES:
+        assert nullable == tenant_column_is_nullable(Base.metadata, table, column), table
 
 
 def test_the_only_tenant_column_that_may_be_null_is_a_role():
