@@ -24,7 +24,7 @@ import {
 
 interface ContactsTableProps {
     contacts: ContactOut[];
-    /** Rows that match on the server, across every page. */
+    onRowClick?: (contact: ContactOut) => void;
 }
 
 /*
@@ -32,7 +32,7 @@ interface ContactsTableProps {
   44px rows, hairline dividers, no vertical rules, no zebra, header at label
   size in ink-3 with no fill, numbers and dates tabular.
 */
-export function ContactsTable({ contacts }: ContactsTableProps) {
+export function ContactsTable({ contacts, onRowClick }: ContactsTableProps) {
     const [sorting, setSorting] = useState<SortingState>([]);
     const [globalFilter, setGlobalFilter] = useState('');
 
@@ -130,7 +130,11 @@ export function ContactsTable({ contacts }: ContactsTableProps) {
                 <TableBody>
                     {hasRows ? (
                         table.getRowModel().rows.map((row) => (
-                            <TableRow key={row.id}>
+                            <TableRow
+                                key={row.id}
+                                onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                                className={onRowClick ? 'cursor-pointer' : undefined}
+                            >
                                 {row.getVisibleCells().map((cell) => (
                                     <TableCell key={cell.id} className="px-3.5">
                                         {flexRender(cell.column.columnDef.cell, cell.getContext())}

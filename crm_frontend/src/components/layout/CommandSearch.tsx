@@ -104,7 +104,7 @@ export function CommandSearch() {
                         id: c.id,
                         title: c.name,
                         detail: c.email || c.phone || c.custom_fields?.company || "Contact",
-                        href: "/contacts",
+                        href: `/contacts?contact=${c.id}`,
                     })
                 }
                 for (const l of leads.data ?? []) {
@@ -113,7 +113,7 @@ export function CommandSearch() {
                         id: l.id,
                         title: l.name,
                         detail: `${l.status || "lead"}${l.email ? " · " + l.email : ""}`,
-                        href: "/pipeline",
+                        href: `/pipeline?lead=${l.id}`,
                     })
                 }
                 for (const d of deals.data ?? []) {
@@ -122,7 +122,7 @@ export function CommandSearch() {
                         id: d.id,
                         title: d.lead?.name || d.lead_name || `Deal #${d.id}`,
                         detail: money(d.value_cents),
-                        href: "/pipeline",
+                        href: `/pipeline?lead=${d.lead_id}`,
                     })
                 }
                 setHits(next)

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ContactDrawer } from '@/components/contacts/ContactDrawer';
 import { useContacts } from '@/hooks/useContacts';
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
@@ -13,6 +15,28 @@ import { Label } from "@/components/ui/label";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 
 export function Contacts() {
+    // ?contact=<id> opens that contact, so a link to one record is shareable
+    // and the back button returns to the list.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const focusParam = searchParams.get('contact');
+    const focusId = focusParam && /^\d+$/.test(focusParam) ? Number(focusParam) : null;
+    const openContact = (id: number) => {
+        const next = new URLSearchParams(searchParams);
+        next.set('contact', String(id));
+        setSearchParams(next);
+    };
+    const closeContact = () => {
+        const next = new URLSearchParams(searchParams);
+        next.delete('contact');
+        setSearchParams(next, { replace: true });
+    };
+    useEffect(() => {
+        // A malformed parameter is not a contact; drop it rather than leaving a
+        // URL that claims to point at something.
+        if (focusParam && focusId === null) closeContact();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [focusParam]);
+
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const { data, isLoading, isError, error, isFetching, refetch } = useContacts(page, pageSize);
@@ -139,7 +163,7 @@ export function Contacts() {
                         )
                     }
                 >
-                    <ContactsTable contacts={contacts} />
+                    <ContactsTable contacts={contacts} onRowClick={(contact) => openContact(contact.id)} />
                 </ListState>
                 {!isError && total > 0 ? (
                     <Pagination
@@ -153,6 +177,7 @@ export function Contacts() {
                     />
                 ) : null}
             </div>
+            <ContactDrawer contactId={focusId} onClose={closeContact} />
         </div>
     );
 }

@@ -1,4 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import api from '@/lib/api';
 import { useLeads } from '@/hooks/useLeads';
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
@@ -20,6 +23,41 @@ export default function Pipeline() {
     const [view, setView] = useState<'kanban' | 'list'>('kanban');
     const [selectedLead, setSelectedLead] = useState<LeadOut | null>(null);
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+    // ?lead=<id> opens that lead, so a link to one record is shareable and the
+    // back button returns to the pipeline.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const focusParam = searchParams.get('lead');
+    const focusId = focusParam && /^\d+$/.test(focusParam) ? Number(focusParam) : null;
+    const setLeadParam = (id: number | null, replace = false) => {
+        const next = new URLSearchParams(searchParams);
+        if (id === null) next.delete('lead');
+        else next.set('lead', String(id));
+        setSearchParams(next, { replace });
+    };
+    useEffect(() => {
+        if (focusParam && focusId === null) setLeadParam(null, true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [focusParam]);
+
+    // The id in the URL is untrusted: it can be stale, or belong to another
+    // workspace. A 404 is reported, never an empty drawer.
+    const focusLead = useQuery({
+        queryKey: ['lead', focusId],
+        queryFn: async () => (await api.get(`/leads/${focusId}`)).data as LeadOut,
+        enabled: focusId !== null,
+        retry: false,
+    });
+    const focusMissing =
+        focusId !== null &&
+        focusLead.isError &&
+        (focusLead.error as { response?: { status?: number } })?.response?.status === 404;
+    useEffect(() => {
+        if (focusLead.data) {
+            setSelectedLead(focusLead.data);
+            setIsDrawerOpen(true);
+        }
+    }, [focusLead.data]);
 
     const [statusFilter, setStatusFilter] = useState<string>('all');
     const [dateFilter, setDateFilter] = useState<string>('all');
@@ -59,10 +97,12 @@ export default function Pipeline() {
     const handleLeadClick = (lead: LeadOut) => {
         setSelectedLead(lead);
         setIsDrawerOpen(true);
+        setLeadParam(lead.id);
     };
 
     const closeDrawer = () => {
         setIsDrawerOpen(false);
+        setLeadParam(null, true);
         setTimeout(() => setSelectedLead(null), 300);
     };
 
@@ -86,6 +126,17 @@ export default function Pipeline() {
 
     return (
         <div className="flex flex-col h-[calc(100vh-64px)] overflow-hidden animate-in fade-in duration-500">
+
+            {/* A link that points at a lead this workspace does not have says so,
+                instead of opening a drawer with nothing in it. */}
+            {focusMissing && (
+                <div role="alert" className="mx-1 mb-3 flex items-center gap-2 rounded-sm border border-risk/40 bg-risk-quiet px-3 py-2">
+                    <span className="text-body text-ink">That lead is not in this workspace. The link may be out of date.</span>
+                    <Button variant="outline" size="sm" className="ml-auto" onClick={() => setLeadParam(null, true)}>
+                        Dismiss
+                    </Button>
+                </div>
+            )}
 
             {/* Header */}
             <div className="flex items-center justify-between shrink-0 mb-8">
