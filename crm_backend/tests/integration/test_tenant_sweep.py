@@ -138,6 +138,7 @@ BODY_FOR = {
     ("POST", "/v1/api/inventory/products/{product_id}/adjust"): {"qty": 1, "reason": "sweep"},
     ("POST", "/v1/api/roles/users/{user_id}/assign"): {"role_name": "member"},
     ("PATCH", "/v1/api/tenants/{tenant_id}/credentials"): {"wa_phone_number_id": "sweep-number"},
+    ("PATCH", "/v1/api/tenants/{tenant_id}"): {"currency": "EUR"},
 }
 
 
