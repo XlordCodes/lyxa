@@ -171,7 +171,21 @@ def summarize_conversation(
     try:
         svc = SummaryService(db)
         summary = svc.summarize_conversation(current_user.tenant_id, cid)
+        # The service answers with a sentence when it could not summarise. That
+        # is a failure, and the screen must not print it inside a summary card
+        # where it reads as the summary itself.
+        if summary.startswith("Summarization unavailable"):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Summarising is not available right now: the AI service is not "
+                    "configured for this workspace. The thread itself is unaffected."
+                ),
+            )
         return {"conversation_id": cid, "summary": summary}
+    except HTTPException:
+        # Already the honest answer; do not wrap it into a 500 about failing.
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 

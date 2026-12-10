@@ -71,9 +71,19 @@ export function errorMessage(error: unknown): string {
     const status = err?.response?.status
     // A 500 body can carry a stack trace or a query. The status is the honest
     // part; the detail is the server's insides and stays in the server's logs.
+    // 503 is the server saying, on purpose, which capability is missing. That
+    // sentence is written for a person and is safe to show; a 500 is not.
+    const envelopeMessage = (err?.response?.data as { error?: { message?: unknown } } | undefined)?.error?.message
+    if (status === 503 && typeof envelopeMessage === 'string' && envelopeMessage.trim()) {
+        return envelopeMessage
+    }
     if (status && status >= 500) {
         return `The server failed with ${status}. Nothing was changed. Try again in a moment.`
     }
+    // The app's error envelope carries {error: {code, message}}; older routes
+    // carry {detail}. Read both so a real message is never replaced by
+    // "Request failed with status code 500".
+    if (typeof envelopeMessage === 'string' && envelopeMessage.trim()) return envelopeMessage
     const detail = err?.response?.data?.detail
     if (typeof detail === 'string' && detail.trim()) return detail
     if (Array.isArray(detail) && detail.length > 0) {

@@ -14,6 +14,7 @@ import { StatusPill } from "@/components/ui/status-pill"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ListState } from "@/components/ui/list-state"
 import { toast } from "sonner"
+import { errorMessage } from "@/lib/pagination"
 
 /** What the server said, in the words the person at the keyboard needs. */
 function describeSendFailure(error: unknown): string {
@@ -64,7 +65,6 @@ export function InboxPage() {
 
     // A suggestion is a draft, not a send. It goes into the box where it can be
     // edited, and the person decides whether it leaves.
-    //
     // Named for what it does, not for a hook: the "use" prefix made the lint
     // read a plain click handler as a hook called inside a callback.
     const applySuggestion = (text: string) => {
@@ -97,17 +97,32 @@ export function InboxPage() {
     // Conversation level summary state; resets on convo change
     // Using local state for UI demonstration; could be persisted to DB or Cache
     const [threadSummary, setThreadSummary] = useState<string | null>(null)
+    const [summaryError, setSummaryError] = useState<string | null>(null)
+    const [suggestionsNote, setSuggestionsNote] = useState<string | null>(null)
 
     // Reset UI state when switching chats
     const handleSelectThread = (id: number) => {
         setSelectedConvoId(id)
         aiSuggestions.reset()
         setThreadSummary(null)
+        setSummaryError(null)
     }
 
     const handleGenerateSuggestions = () => {
         if (!selectedConvoId) return
-        aiSuggestions.mutate(selectedConvoId)
+        setSuggestionsNote(null)
+        aiSuggestions.mutate(selectedConvoId, {
+            onSuccess: (data) => {
+                // An empty list is not a success worth announcing: nothing was
+                // produced, and the screen should say that rather than nothing.
+                if (!data || data.length === 0) {
+                    setSuggestionsNote(
+                        "Nothing came back from the AI service, so there are no drafts to offer. The thread is unaffected."
+                    )
+                }
+            },
+            onError: (error) => setSuggestionsNote(errorMessage(error)),
+        })
     }
 
     const activeConvo = conversations.find(c => c.id === selectedConvoId)
@@ -163,7 +178,13 @@ export function InboxPage() {
                                 <p className="text-micro font-normal text-ink-3">WhatsApp</p>
                             </div>
                             <Button 
-                                onClick={() => summarize.mutate(selectedConvoId, { onSuccess: (data) => setThreadSummary(data.summary)})} 
+                                onClick={() => {
+                                    setSummaryError(null)
+                                    summarize.mutate(selectedConvoId, {
+                                        onSuccess: (data) => setThreadSummary(data.summary),
+                                        onError: (error) => setSummaryError(errorMessage(error)),
+                                    })
+                                }}
                                 disabled={summarize.isPending || messages.length === 0}
                                 variant="secondary" 
                                 size="sm"
@@ -182,6 +203,16 @@ export function InboxPage() {
                                         <span>AI summary</span>
                                     </div>
                                     <p className="max-w-2xl text-body leading-5 text-ink-2">{threadSummary}</p>
+                                </div>
+                            )}
+
+                            {summaryError && (
+                                <div role="alert" className="mb-4 flex flex-col gap-1 rounded-md border border-risk/30 bg-risk-quiet p-3">
+                                    <p className="flex items-center gap-1.5 text-body font-semibold text-ink">
+                                        <Info className="size-4 text-risk" strokeWidth={1.5} />
+                                        No summary was produced
+                                    </p>
+                                    <p className="text-body text-ink-2">{summaryError}</p>
                                 </div>
                             )}
 
@@ -243,6 +274,12 @@ export function InboxPage() {
                         {/* AI Suggestion Bar / Input Area */}
                         <div className="flex flex-col gap-2.5 border-t border-line bg-panel-alt p-3.5">
                             {/* Suggested replies: drafts, waiting for review */}
+                            {suggestionsNote && (
+                                <p role="alert" className="mb-1 flex items-start gap-1.5 text-micro text-ink-3">
+                                    <Info className="mt-px size-3.5 shrink-0" strokeWidth={1.5} />
+                                    <span>{suggestionsNote}</span>
+                                </p>
+                            )}
                             {aiSuggestions.data && aiSuggestions.data.length > 0 && (
                                 <div className="mb-1 flex flex-col gap-2">
                                     <p className="flex items-center gap-1.5 text-micro font-medium text-ink-3">
