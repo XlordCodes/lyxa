@@ -51,7 +51,10 @@ export function KPIRow() {
     const metrics = [
         { label: 'Total contacts', value: data?.total_contacts, icon: Users },
         { label: 'Team members', value: data?.total_users, icon: User },
-        { label: 'Active deals', value: data?.active_deals, icon: TrendingUp },
+        // Deals have no status column yet, so "active" was a claim we could not
+        // keep: the number was every deal ever created. Label the count for what
+        // it is until the backend can tell an open deal from a closed one.
+        { label: 'Deals', value: data?.total_deals, icon: TrendingUp },
         {
             label: 'Revenue, 30 days',
             value: data?.total_revenue_cents ? `$${(data.total_revenue_cents / 100).toLocaleString()}` : '$0',
