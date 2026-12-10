@@ -28,6 +28,10 @@ class LeadRepo:
             owner_id=owner_id,
             name=data.name,
             email=data.email,
+            # phone was validated by the schema and then dropped here, so a lead
+            # created with a number came back without one and nothing said so.
+            phone=data.phone,
+            contact_id=getattr(data, "contact_id", None),
             status="new"
         )
         self.db.add(lead)

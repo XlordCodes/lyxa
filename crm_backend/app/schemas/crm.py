@@ -103,6 +103,9 @@ class LeadCreate(BaseModel):
     name: str = Field(..., min_length=2, description="Full name of the lead")
     email: Optional[EmailStr] = Field(None, description="Contact email")
     phone: Optional[str] = Field(None, description="E.164 formatted phone number")
+    contact_id: Optional[int] = Field(
+        None, description="The contact this lead is, chosen from this workspace"
+    )
 
     @field_validator('phone')
     @classmethod
@@ -126,6 +129,7 @@ class LeadUpdate(BaseModel):
     phone: Optional[str] = Field(None, description="E.164 formatted phone number")
     status: Optional[LeadStatus] = Field(None, description="Update the current pipeline stage")
     owner_id: Optional[int] = Field(None, description="Reassign lead owner")
+    contact_id: Optional[int] = Field(None, description="The contact this lead is")
 
     @field_validator('phone')
     @classmethod
@@ -147,6 +151,10 @@ class LeadOut(BaseModel):
     created_at: datetime
     tenant_id: int
     owner_id: int
+    # The contact this lead is, when someone said so. Null means nobody has
+    # said; the screen says that in words rather than showing a blank.
+    contact_id: Optional[int] = None
+    contact_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -207,5 +215,10 @@ class DealOut(BaseModel):
     tenant_id: int
     # Whose deal it is, in words. A row that prints an id tells nobody anything.
     lead_name: Optional[str] = None
+    # The customer, read through the lead: the deal belongs to the lead, and the
+    # lead knows which contact it is. A second link on the deal would allow the
+    # two to disagree. Null when the lead names no contact.
+    contact_id: Optional[int] = None
+    contact_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)

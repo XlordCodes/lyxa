@@ -19,13 +19,37 @@ class DealService:
         self.repo = DealRepo(db)
 
     def _with_lead_names(self, deals: List) -> List:
-        """Attach each deal's lead name, so a row can say whose deal it is."""
+        """
+        Attach the lead's name and the contact behind it.
+
+        The deal belongs to the lead, and the lead is what knows which contact
+        it is, so the customer is read through it. A second link on the deal
+        would let the two disagree about who the customer is.
+        """
         ids = {deal.lead_id for deal in deals if deal.lead_id}
         if not ids:
             return deals
-        names = dict(self.db.query(Lead.id, Lead.name).filter(Lead.id.in_(ids)).all())
+        rows = (
+            self.db.query(Lead.id, Lead.name, Lead.contact_id)
+            .filter(Lead.id.in_(ids))
+            .all()
+        )
+        lead_names = {row[0]: row[1] for row in rows}
+        contact_ids = {row[2] for row in rows if row[2]}
+        contact_names = {}
+        if contact_ids:
+            from app.models.crm import Contact
+
+            contact_names = dict(
+                self.db.query(Contact.id, Contact.name)
+                .filter(Contact.id.in_(contact_ids))
+                .all()
+            )
         for deal in deals:
-            deal.lead_name = names.get(deal.lead_id)
+            deal.lead_name = lead_names.get(deal.lead_id)
+            linked = next((row[2] for row in rows if row[0] == deal.lead_id), None)
+            deal.contact_id = linked
+            deal.contact_name = contact_names.get(linked) if linked else None
         return deals
 
     def list_deals(self, tenant_id: int, skip: int = 0, limit: int = 100, q: str | None = None) -> List:

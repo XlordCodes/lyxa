@@ -193,7 +193,16 @@ class ContactService:
         Deletes a contact and invalidates the workspace's cached list.
         """
         contact = await self.get_contact(contact_id, tenant_id)
-        
+
+        # A lead may point at this contact. Clear those links in the same
+        # transaction: the reference is NO ACTION, so deleting first would fail
+        # and leave a lead pointing at a contact that is gone.
+        from app.models.crm import Lead
+
+        self.db.query(Lead).filter(
+            Lead.contact_id == contact_id, Lead.tenant_id == tenant_id
+        ).update({Lead.contact_id: None}, synchronize_session=False)
+
         self.db.delete(contact)
         self.db.commit()
         

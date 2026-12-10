@@ -13,6 +13,7 @@ import { KanbanView } from '@/components/pipeline/KanbanView';
 import { ListView } from '@/components/pipeline/ListView';
 import { LeadDrawer } from '@/components/pipeline/LeadDrawer';
 import { CsvImportWizard } from '@/components/pipeline/CsvImportWizard';
+import { ContactPicker, PickedContact } from '@/components/contacts/ContactPicker';
 import { LayoutGrid, List, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
@@ -94,6 +95,9 @@ export default function Pipeline() {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
+    // Optional on purpose: a lead with no contact is a normal lead, and the
+    // form says so rather than demanding a link nobody has.
+    const [contact, setContact] = useState<PickedContact | null>(null);
 
     const handleLeadClick = (lead: LeadOut) => {
         setSelectedLead(lead);
@@ -115,10 +119,12 @@ export default function Pipeline() {
                 name: name.trim(),
                 email: email.trim() || undefined,
                 phone: phone.trim() || undefined,
+                contact_id: contact?.id,
             });
             setName('');
             setEmail('');
             setPhone('');
+            setContact(null);
             setSheetOpen(false);
         } catch {
             // Handled globally
@@ -239,6 +245,14 @@ export default function Pipeline() {
                                         value={phone}
                                         onChange={(e) => setPhone(e.target.value)}
                                         className="w-full bg-[#f3f3f3] border-none border-b-2 border-transparent focus-visible:border-zinc-900 focus-visible:ring-0 transition-all px-4 py-6 text-sm font-medium rounded-none shadow-none text-ink"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-bold text-ink-3 block">Customer Contact (Optional)</Label>
+                                    <ContactPicker
+                                        value={contact}
+                                        onChange={setContact}
+                                        hint="Links this lead to an existing contact, so the deal can name the customer."
                                     />
                                 </div>
                                 <div className="pt-8">
