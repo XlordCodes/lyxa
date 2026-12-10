@@ -1,5 +1,5 @@
 import { useDashboardKPIs } from '@/hooks/useDashboardKPIs';
-import { Users, User, TrendingUp, DollarSign, type LucideIcon } from 'lucide-react';
+import { Users, User, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListState } from '@/components/ui/list-state';
 import { formatMoneyFromCents } from '@/lib/money';
@@ -82,7 +82,10 @@ export function KPIRow() {
             label: 'Revenue, 30 days',
             value: formatMoneyFromCents(data?.revenue_last_30_days_cents ?? 0, currency),
             note: otherNote,
-            icon: DollarSign,
+            // A wallet, not a dollar sign: the card is in the workspace's
+            // currency and a $ glyph over rupees is the same lie the value
+            // used to tell.
+            icon: Wallet,
         },
     ];
 
