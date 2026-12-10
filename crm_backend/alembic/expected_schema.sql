@@ -466,7 +466,10 @@ CREATE TABLE public.invoices (
     status character varying,
     due_date timestamp with time zone,
     created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone
+    updated_at timestamp with time zone,
+    last_email_status character varying,
+    last_email_error text,
+    last_emailed_at timestamp with time zone
 );
 
 ALTER TABLE ONLY public.invoices FORCE ROW LEVEL SECURITY;
@@ -867,7 +870,8 @@ CREATE TABLE public.tenants (
     resend_api_key character varying,
     wa_access_token character varying,
     wa_phone_number_id character varying,
-    wa_business_account_id character varying
+    wa_business_account_id character varying,
+    currency character varying(3) DEFAULT 'USD'::character varying NOT NULL
 );
 
 ALTER TABLE ONLY public.tenants FORCE ROW LEVEL SECURITY;
