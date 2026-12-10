@@ -14,7 +14,7 @@ from app.database import worker_session
 from app.models.bulk import BulkMessage
 from app.integrations.whatsapp_client import whatsapp_client
 from app.services.channel_credentials import whatsapp_credentials
-from app.services.email_service import Emailer
+from app.services.email_service import Emailer, EmailSuppressed
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +97,12 @@ def retry_failed_bulk_messages():
                 msg.attempts += 1
                 success_count += 1
                 
+            except EmailSuppressed as e:
+                # Nothing was sent and no retry can fix a missing key. Record
+                # why, leave the message failed, and do not burn an attempt.
+                msg.status = "failed"
+                msg.last_error = f"Not sent: {str(e)}"
+
             except Exception as e:
                 # 4. Failure Path
                 msg.attempts += 1

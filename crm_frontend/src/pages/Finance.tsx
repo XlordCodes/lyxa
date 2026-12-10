@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useInvoices } from "@/hooks/useInvoices"
 import { useCreateInvoice } from "@/hooks/useCreateInvoice"
 import { useSendInvoiceEmail } from "@/hooks/useSendInvoiceEmail"
-import { InvoiceCreate } from "@/types/finance"
+import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -47,7 +47,8 @@ export function Finance() {
     // Email dialog state
     const [emailDialogOpen, setEmailDialogOpen] = useState(false)
     const [emailRecipient, setEmailRecipient] = useState("")
-    const [pendingInvoiceId, setPendingInvoiceId] = useState<number | null>(null)
+    const [pendingInvoice, setPendingInvoice] = useState<InvoiceResponse | null>(null)
+    const pendingInvoiceId = pendingInvoice?.id ?? null
 
     const handleAddItem = () => {
         setItems([...items, { description: "", quantity: 1, unit_price: 0 }])
@@ -86,24 +87,33 @@ export function Finance() {
         }
     }
 
-    const handleSendEmailClick = (invoiceId: number) => {
-        setPendingInvoiceId(invoiceId)
+    const handleSendEmailClick = (invoice: InvoiceResponse) => {
+        setPendingInvoice(invoice)
         setEmailRecipient("")
         setEmailDialogOpen(true)
     }
 
     const handleConfirmSendEmail = async () => {
-        if (!emailRecipient.trim() || !pendingInvoiceId) return
+        if (!emailRecipient.trim() || !pendingInvoice) return
 
         try {
+            // The template renders these three fields. Sending only the id left
+            // the customer, the amount and the due date blank in the email.
             await sendEmail.mutateAsync({
                 to_email: emailRecipient.trim(),
-                subject: `Invoice #${pendingInvoiceId}`,
-                template_name: "invoice_email",
-                context: { invoice_id: pendingInvoiceId },
+                subject: `Invoice #${pendingInvoice.id}`,
+                template_name: "invoice_email.html",
+                context: {
+                    invoice_id: pendingInvoice.id,
+                    name: emailRecipient.trim(),
+                    amount_due: formatCurrency(pendingInvoice.total_amount, pendingInvoice.currency),
+                    due_date: pendingInvoice.due_date
+                        ? new Date(pendingInvoice.due_date).toLocaleDateString()
+                        : "On receipt",
+                },
             })
             setEmailDialogOpen(false)
-            setPendingInvoiceId(null)
+            setPendingInvoice(null)
         } catch {
             // Handled globally by the hook's onError
         }
@@ -252,7 +262,7 @@ export function Finance() {
                                             <DropdownMenuContent align="end" className="w-40">
                                                 <RoleGuard allowedRoles={['admin', 'manager']}>
                                                     <DropdownMenuItem
-                                                        onClick={() => handleSendEmailClick(inv.id)}
+                                                        onClick={() => handleSendEmailClick(inv)}
                                                         className="text-[13px] cursor-pointer"
                                                     >
                                                         <Mail className="w-3.5 h-3.5 mr-2" />
@@ -272,7 +282,7 @@ export function Finance() {
             {/* Email Recipient Dialog */}
             <Dialog open={emailDialogOpen} onOpenChange={(open) => {
                 setEmailDialogOpen(open)
-                if (!open) { setPendingInvoiceId(null) }
+                if (!open) { setPendingInvoice(null) }
             }}>
                 <DialogContent className="bg-panel border-none shadow-e2 sm:max-w-md rounded-md">
                     <form onSubmit={(e) => { e.preventDefault(); handleConfirmSendEmail() }}>

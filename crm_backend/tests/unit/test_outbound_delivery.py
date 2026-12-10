@@ -16,6 +16,8 @@ What each test pins down:
 - the workspace's own Resend key reaches the Authorization header
 - the platform Resend key is the fallback when the workspace has none
 - templates resolve from inside the installed package
+- a template name without its extension still finds the file
+- a workspace with no Resend key is recorded as failed, never as sent
 """
 
 import uuid
@@ -31,7 +33,7 @@ from app.models import Tenant, User
 from app.models.bulk import BulkJob, BulkMessage, EmailQueue
 from app.services.bulk_service import BulkService
 from app.services.channel_credentials import CredentialsNotConfigured
-from app.services.email_service import Emailer
+from app.services.email_service import Emailer, EmailSuppressed
 from app.tasks.email_tasks import process_bulk_email_job, send_email_task
 from app.tasks.retry_tasks import retry_failed_bulk_messages
 
@@ -338,3 +340,140 @@ def test_templates_resolve_from_inside_the_package():
 
     rendered = env.get_template("welcome_email.html").render(name="Ada", sent_at="now")
     assert "Hello Ada" in rendered
+
+
+# ---------------------------------------------------------------------------
+# A name without its extension still resolves
+# ---------------------------------------------------------------------------
+
+def test_template_name_without_the_extension_still_sends(db_session, workspace, mocker):
+    """
+    The finance page queued template_name "invoice_email" while the file is
+    invoice_email.html, so every invoice email died with TemplateNotFound.
+    """
+    email_job = EmailQueue(
+        tenant_id=workspace.id,
+        to_email="billing@example.com",
+        subject="Invoice 12",
+        template_name="invoice_email",
+        context={
+            "invoice_id": 12,
+            "name": "billing@example.com",
+            "amount_due": "INR 4,500.00",
+            "due_date": "01/02/2027",
+        },
+        status="pending",
+    )
+    db_session.add(email_job)
+    db_session.commit()
+
+    mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
+    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
+
+    send_email_task(email_job.id)
+
+    assert http.call_count == 1
+    html = http.call_args.kwargs["json"]["html"]
+    # Rendered from the real file, with the invoice in it - not an empty shell.
+    assert "billing@example.com" in html
+    assert "INR 4,500.00" in html
+    assert "01/02/2027" in html
+    db_session.refresh(email_job)
+    assert email_job.status == "sent"
+
+
+def test_unknown_template_fails_the_job_instead_of_sending_nothing(db_session, workspace, mocker):
+    email_job = EmailQueue(
+        tenant_id=workspace.id,
+        to_email="billing@example.com",
+        subject="Invoice 12",
+        template_name="no_such_template",
+        context={},
+        status="pending",
+    )
+    db_session.add(email_job)
+    db_session.commit()
+
+    mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
+    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
+
+    # The task's outer handler records the failure and stops; nothing is sent
+    # and the job does not claim success.
+    send_email_task(email_job.id)
+
+    db_session.refresh(email_job)
+    assert http.call_count == 0
+    assert email_job.status != "sent"
+    assert "no_such_template" in (email_job.last_error or "")
+
+
+# ---------------------------------------------------------------------------
+# A workspace with no Resend key is not "sent"
+# ---------------------------------------------------------------------------
+
+def test_send_mail_raises_when_the_workspace_has_no_key(db_session, bare_workspace, mocker):
+    mocker.patch.object(settings, "RESEND_API_KEY", None)
+    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
+
+    with pytest.raises(EmailSuppressed):
+        Emailer().send_mail(
+            db=db_session,
+            tenant_id=bare_workspace.id,
+            to_email="customer@example.com",
+            subject="Welcome aboard",
+            template_name="welcome_email.html",
+            context={"name": "Ada", "sent_at": "now"},
+        )
+
+    assert http.call_count == 0
+
+
+def test_email_task_records_a_suppressed_send_as_failed(db_session, bare_workspace, mocker):
+    mocker.patch.object(settings, "RESEND_API_KEY", None)
+    email_job = EmailQueue(
+        tenant_id=bare_workspace.id,
+        to_email="customer@example.com",
+        subject="Welcome aboard",
+        template_name="welcome_email.html",
+        context={"name": "Ada", "sent_at": "now"},
+        status="pending",
+    )
+    db_session.add(email_job)
+    db_session.commit()
+
+    mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
+    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
+
+    send_email_task(email_job.id)
+
+    db_session.refresh(email_job)
+    assert email_job.status == "failed"
+    assert "Resend API key" in (email_job.last_error or "")
+    assert email_job.attempts == 0  # a missing key is not a retryable failure
+    assert http.call_count == 0
+
+
+def test_bulk_email_records_a_suppressed_send_as_failed(db_session, bare_workspace, mocker):
+    mocker.patch.object(settings, "RESEND_API_KEY", None)
+    job = BulkJob(
+        tenant_id=bare_workspace.id,
+        template_name="welcome_email.html",
+        channel="email",
+        email_subject="Our newsletter",
+        status="queued",
+    )
+    db_session.add(job)
+    db_session.commit()
+    db_session.add(BulkMessage(job_id=job.id, to_number="reader@example.com", status="pending"))
+    db_session.commit()
+
+    mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
+    mocker.patch("app.tasks.email_tasks.time.sleep")
+    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
+
+    process_bulk_email_job(job.id)
+
+    message = db_session.query(BulkMessage).filter(BulkMessage.job_id == job.id).one()
+    assert message.status == "failed"
+    assert "Resend API key" in (message.last_error or "")
+    assert http.call_count == 0

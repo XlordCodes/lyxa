@@ -212,16 +212,18 @@ def register_workspace(
         db.add(tenant)
         db.flush()  # Generate tenant.id
 
-        # Step 2: Explicitly query for admin role using existing repo pattern
-        # Dynamically resolve admin role - NEVER hardcode role_id values
+        # Step 2: Resolve the admin role - NEVER hardcode role_id values.
         role_repo = RoleRepo(db)
-        
-        # Lookup hierarchy: global system role first, then tenant-scoped
+
+        # Lookup hierarchy: a shared global definition first, then this
+        # workspace's own. An unscoped lookup used to match any workspace's
+        # admin role, so a new workspace's owner was bound to the first
+        # workspace's role and the new workspace had nothing to invite with.
         admin_role = role_repo.get_by_name("admin", tenant_id=None)
         if not admin_role:
             admin_role = role_repo.get_by_name("admin", tenant_id=tenant.id)
-            
-        # If no admin role exists, create one scoped to this tenant
+
+        # No shared definition and nothing here: this workspace gets its own.
         if not admin_role:
             admin_role = models.Role(
                 name="admin",
