@@ -424,7 +424,7 @@ export function Finance() {
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">INVOICE ID</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT ID</th>
+                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT</th>
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">AMOUNT</th>
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">PAID</th>
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">OUTSTANDING</th>
@@ -437,7 +437,7 @@ export function Finance() {
                         {invoices.map((inv) => (
                                 <tr key={inv.id} className="hover:bg-panel-alt transition-colors">
                                     <td className="px-6 py-4 text-[13px] font-medium text-ink">#{(inv.id > 0) ? inv.id : '---'}</td>
-                                    <td className="px-6 py-4 text-[13px] text-ink-3">{inv.contact_id}</td>
+                                    <td className="px-6 py-4 text-[13px] text-ink-3">{inv.contact_name || `Contact #${inv.contact_id}`}</td>
                                     <td className="px-6 py-4 text-[13px] font-semibold text-ink">
                                         {formatCurrency(inv.total_amount, inv.currency)}
                                         {inv.last_email_status === "failed" ? (

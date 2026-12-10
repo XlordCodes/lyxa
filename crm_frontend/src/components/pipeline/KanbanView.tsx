@@ -6,17 +6,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea
 
 import { LeadOut, LeadStatus } from '@/types/crm';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ConvertLeadDialog } from "./ConvertLeadDialog";
 
 interface KanbanViewProps {
     leads: LeadOut[];
@@ -36,10 +26,11 @@ const MAX_LEADS_PER_COLUMN = 50;
 interface KanbanCardProps {
     lead: LeadOut;
     onLeadClick: (lead: LeadOut) => void;
+    onConvert: (lead: LeadOut) => void;
     isDragging: boolean;
 }
 
-const KanbanCard = React.memo(function KanbanCard({ lead, onLeadClick, isDragging }: KanbanCardProps) {
+const KanbanCard = React.memo(function KanbanCard({ lead, onLeadClick, onConvert, isDragging }: KanbanCardProps) {
     return (
         <Card
             onClick={() => onLeadClick(lead)}
@@ -51,8 +42,26 @@ const KanbanCard = React.memo(function KanbanCard({ lead, onLeadClick, isDraggin
                 <div className="truncate text-micro font-normal text-ink-3">
                     {lead.email || 'No email provided'}
                 </div>
-                <div className="mt-1.5 text-micro font-normal text-ink-4">
-                    Added {new Date(lead.created_at).toLocaleDateString()}
+                <div className="mt-1.5 flex items-center justify-between">
+                    <span className="text-micro font-normal text-ink-4">
+                        Added {new Date(lead.created_at).toLocaleDateString()}
+                    </span>
+                    {/* Dragging a card onto Converted was the only way to
+                        convert. This is the same action for a pointer, a
+                        keyboard and anyone who cannot drag. */}
+                    {lead.status !== 'converted' && (
+                        <button
+                            type="button"
+                            aria-label={`Convert ${lead.name} to a deal`}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onConvert(lead);
+                            }}
+                            className="rounded-sm px-1.5 py-0.5 text-micro font-medium text-ink-3 hover:bg-sunken hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+                        >
+                            Convert
+                        </button>
+                    )}
                 </div>
             </CardContent>
         </Card>
@@ -64,9 +73,7 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
     const queryClient = useQueryClient();
 
     // Dialog state
-    const [isConvertDialogOpen, setIsConvertDialogOpen] = useState(false);
     const [pendingConvertLead, setPendingConvertLead] = useState<LeadOut | null>(null);
-    const [dealValue, setDealValue] = useState<string>('');
     const [localLeads, setLocalLeads] = useState<LeadOut[]>(leads);
 
     useEffect(() => {
@@ -111,44 +118,6 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
         }
     });
 
-    // Convert Deal Mutation
-    const convertDealMutation = useMutation<
-        unknown,
-        Error,
-        { id: number; valueCents: number }
-    >({
-        mutationFn: async ({ id, valueCents }) => {
-            const response = await api.post(`/leads/${id}/convert?value_cents=${valueCents}`);
-            return response.data;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['leads'] });
-            toast.success('Lead converted to deal successfully');
-            setIsConvertDialogOpen(false);
-            setPendingConvertLead(null);
-            setDealValue('');
-        },
-        onError: () => {
-            toast.error('Failed to convert lead');
-        }
-    });
-
-    const handleConvertSubmit = useCallback((e: React.FormEvent) => {
-        e.preventDefault();
-        if (!pendingConvertLead || !dealValue) return;
-
-        const valueCents = Math.round(parseFloat(dealValue) * 100);
-        convertDealMutation.mutate({ id: pendingConvertLead.id, valueCents });
-    }, [pendingConvertLead, dealValue, convertDealMutation]);
-
-    const handleConvertDialogClose = useCallback((open: boolean) => {
-        setIsConvertDialogOpen(open);
-        if (!open) {
-            setPendingConvertLead(null);
-            setDealValue('');
-        }
-    }, []);
-
     const onDragEnd = useCallback((result: DropResult) => {
         const { destination, source, draggableId } = result;
 
@@ -160,7 +129,6 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
             const leadToConvert = localLeads.find((l) => l.id.toString() === draggableId);
             if (leadToConvert) {
                 setPendingConvertLead(leadToConvert);
-                setIsConvertDialogOpen(true);
             }
             return;
         }
@@ -240,6 +208,7 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
                                                                 <KanbanCard
                                                                     lead={lead}
                                                                     onLeadClick={onLeadClick}
+                                                                    onConvert={setPendingConvertLead}
                                                                     isDragging={snapshot.isDragging}
                                                                 />
                                                             </div>
@@ -257,52 +226,10 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
                 </div>
             </DragDropContext>
 
-            {/* Convert to Deal Dialog Intercept */}
-            <Dialog open={isConvertDialogOpen} onOpenChange={handleConvertDialogClose}>
-                <DialogContent className="bg-panel border-none shadow-e2 sm:max-w-md rounded-md">
-                    <form onSubmit={handleConvertSubmit}>
-                        <DialogHeader className="space-y-3">
-                            <DialogTitle className="text-xl font-semibold text-ink">Convert Lead</DialogTitle>
-                            <DialogDescription className="text-ink-3 text-sm">
-                                Convert <span className="font-medium text-ink">{pendingConvertLead?.name}</span> into an active deal. Please enter the expected deal value.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <div className="py-6">
-                            <Label htmlFor="deal-value-kanban" className="text-ink-2 text-sm font-medium mb-2 block">
-                                Deal Value ($)
-                            </Label>
-                            <Input
-                                id="deal-value-kanban"
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={dealValue}
-                                onChange={(e) => setDealValue(e.target.value)}
-                                placeholder="e.g. 5000"
-                                required
-                                className="bg-panel border-line h-11 rounded-md shadow-none px-4 focus-visible:ring-1 focus-visible:ring-slate-900"
-                            />
-                        </div>
-                        <DialogFooter className="gap-2 sm:gap-0">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => handleConvertDialogClose(false)}
-                                className="rounded-md h-10"
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={convertDealMutation.isPending || !dealValue}
-                                className="bg-ink hover:bg-slate-800 text-white rounded-md shadow-none h-10"
-                            >
-                                {convertDealMutation.isPending ? "Saving..." : "Convert"}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <ConvertLeadDialog
+                lead={pendingConvertLead}
+                onClose={() => setPendingConvertLead(null)}
+            />
         </>
     );
 }

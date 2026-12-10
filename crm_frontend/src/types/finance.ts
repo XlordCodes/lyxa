@@ -33,6 +33,8 @@ export interface InvoiceResponse {
     id: number;
     tenant_id: number;
     contact_id: number;
+    // Who the invoice is for, from the server. Null when the contact is gone.
+    contact_name?: string | null;
     total_amount: number;
     currency: string;
     status: string;
