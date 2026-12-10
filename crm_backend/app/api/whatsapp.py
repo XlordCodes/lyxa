@@ -20,6 +20,10 @@ from app.authentication.router import get_current_user
 from app.models.auth import User
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.services.channel_credentials import (
+    CredentialsNotConfigured,
+    whatsapp_credentials,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -45,7 +49,8 @@ class WhatsAppTextSendIn(BaseModel):
 @router.post("/whatsapp/send-template", status_code=status.HTTP_200_OK)
 async def send_whatsapp_template(
     payload: WhatsAppTemplateSendIn,
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
 ):
     """
     Sends a WhatsApp template message.
@@ -53,7 +58,8 @@ async def send_whatsapp_template(
     Uses the asynchronous WhatsApp client to ensure non-blocking I/O
     and automatic retries for transient network failures.
     
-    SECURITY: Requires valid JWT authentication.
+    SECURITY: Requires valid JWT authentication, and the message leaves from
+    the authenticated user's own workspace number.
     
     Args:
         payload (WhatsAppTemplateSendIn): The template message details.
@@ -63,12 +69,20 @@ async def send_whatsapp_template(
         dict: Status and provider response.
         
     Raises:
+        HTTPException 400: If the workspace has no WhatsApp credentials.
         HTTPException 500: If the message fails to send.
     """
+    try:
+        creds = whatsapp_credentials(db, current_user.tenant_id)
+    except CredentialsNotConfigured as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     try:
         # Delegate to the integration client
         # Note: The client handles authentication and URL construction
         response = await whatsapp_client.send_template_async(
+            phone_number_id=creds.phone_number_id,
+            access_token=creds.access_token,
             to_number=payload.to,
             template_name=payload.template_name,
             language=payload.language_code,
@@ -99,14 +113,14 @@ async def send_whatsapp_text(
     Sends a plain text WhatsApp message and logs it to the database.
     """
     try:
-        from app.models.tenant import Tenant
-        tenant = db.query(Tenant).filter(Tenant.id == current_user.tenant_id).first()
-        if not tenant or not tenant.wa_phone_number_id or not tenant.wa_access_token:
-            raise HTTPException(status_code=400, detail="WhatsApp credentials not configured for tenant")
-            
+        try:
+            creds = whatsapp_credentials(db, current_user.tenant_id)
+        except CredentialsNotConfigured as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
         response = await whatsapp_client.send_text_message(
-            phone_number_id=tenant.wa_phone_number_id,
-            access_token=tenant.wa_access_token,
+            phone_number_id=creds.phone_number_id,
+            access_token=creds.access_token,
             to_phone=payload.to_number,
             message=payload.message
         )

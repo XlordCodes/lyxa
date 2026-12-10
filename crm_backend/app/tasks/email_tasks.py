@@ -40,6 +40,8 @@ def send_email_task(self, email_job_id: int):
         # 3. Attempt Delivery
         try:
             emailer.send_mail(
+                db=db,
+                tenant_id=email_job.tenant_id,
                 to_email=email_job.to_email,
                 subject=email_job.subject,
                 template_name=email_job.template_name,
@@ -122,6 +124,8 @@ def process_bulk_email_job(self, job_id: int):
                     template_name = "custom" if job.email_body else job.template_name
                     
                     emailer.send_mail(
+                        db=db,
+                        tenant_id=job.tenant_id,
                         to_email=m.to_number,
                         subject=subject,
                         template_name=template_name,

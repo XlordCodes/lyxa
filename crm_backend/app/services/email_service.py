@@ -8,28 +8,34 @@ Includes Jinja2 template rendering and automatic retries for API resilience.
 """
 
 import logging
+import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
 import resend
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from sqlalchemy.orm import Session
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 from app.core.config import settings
+from app.services.channel_credentials import resend_api_key
 
 logger = logging.getLogger(__name__)
 
-# Resolve paths robustly
-# logic: app/services/email_service.py -> app/services -> app -> root -> templates
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-TEMPLATE_DIR = BASE_DIR / "templates"
+# Templates ship inside the package: app/services/email_service.py -> app/templates
+TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
+
+# The Resend SDK keeps the API key in a module global that it reads while
+# building the request headers, and it has no per-call key argument. Setting
+# that global and sending therefore has to be one step, or a concurrent send
+# for another workspace can pick up this workspace's key and deliver its email
+# on the wrong account. The lock makes the set-and-send atomic.
+_RESEND_KEY_LOCK = threading.Lock()
 
 class Emailer:
     """
     Singleton-style service for handling email dispatch.
     """
     def __init__(self):
-        # Initialize Jinja2
-        TEMPLATE_DIR.mkdir(parents=True, exist_ok=True)
         self.template_env = Environment(
             loader=FileSystemLoader(str(TEMPLATE_DIR)),
             autoescape=select_autoescape(["html", "xml"])
@@ -41,23 +47,30 @@ class Emailer:
         retry=retry_if_exception_type((ConnectionError,))
     )
     def send_mail(
-        self, 
-        api_key: str,
-        to_email: str, 
-        subject: str, 
-        template_name: str, 
-        context: Optional[Dict[str, Any]] = None, 
+        self,
+        *,
+        db: Optional[Session] = None,
+        tenant_id: Optional[int] = None,
+        api_key: Optional[str] = None,
+        to_email: str,
+        subject: str,
+        template_name: str,
+        context: Optional[Dict[str, Any]] = None,
         from_email: Optional[str] = None
     ):
         """
-        Renders a template and sends an email via Resend natively for the supplied tenant.
+        Renders a template and sends an email via Resend for the supplied tenant.
+
+        Pass ``db`` and ``tenant_id`` and the tenant's own Resend key is used,
+        falling back to the platform key when the workspace has not set one.
+        ``api_key`` stays available for callers that already hold a resolved key.
         """
+        if api_key is None and db is not None:
+            api_key = resend_api_key(db, tenant_id)
+
         if not api_key:
             logger.warning(f"⚠️ Resend API Key missing. Email to {to_email} suppressed.")
             return
-
-        # Set the key for this execution
-        resend.api_key = api_key
 
         sender = from_email or settings.DEFAULT_SENDER_EMAIL or "onboarding@resend.dev"
         
@@ -78,12 +91,14 @@ class Emailer:
                 html_content = template.render(context or {})
             
             # 2. Construct Message and Send (with Retry)
-            response = resend.Emails.send({
-                "from": sender,
-                "to": to_email,
-                "subject": subject,
-                "html": html_content
-            })
+            with _RESEND_KEY_LOCK:
+                resend.api_key = api_key
+                response = resend.Emails.send({
+                    "from": sender,
+                    "to": to_email,
+                    "subject": subject,
+                    "html": html_content
+                })
             
             logger.info(f"✅ Email sent to {to_email} (Template: {template_name}) - Resend ID: {response.get('id', 'unknown')}")
             

@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.models.bulk import BulkJob, BulkMessage, EmailQueue
 # Import Unified Client
 from app.integrations.whatsapp_client import whatsapp_client
+from app.services.channel_credentials import whatsapp_credentials
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +172,12 @@ class BulkService:
         job.status = "running"
         self.db.commit()
 
+        # 2b. Resolve this workspace's own number before touching a single
+        # message. Raises CredentialsNotConfigured, which the worker turns into
+        # a failed job: sending from the platform number would deliver under an
+        # identity the recipient never messaged.
+        creds = whatsapp_credentials(self.db, job.tenant_id)
+
         # Extract static job details to avoid re-fetching
         template_name = job.template_name
         language_code = job.language_code
@@ -197,6 +204,8 @@ class BulkService:
                     # 4. Send Message (Sync Call)
                     # Relies on the client's internal retry logic for transient network errors.
                     whatsapp_client.send_template_sync(
+                        phone_number_id=creds.phone_number_id,
+                        access_token=creds.access_token,
                         to_number=m.to_number, 
                         template_name=template_name, 
                         language=language_code, 

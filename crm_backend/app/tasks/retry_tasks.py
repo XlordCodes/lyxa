@@ -13,6 +13,7 @@ from app.core.celery_app import celery_app
 from app.database import SessionLocal
 from app.models.bulk import BulkMessage
 from app.integrations.whatsapp_client import whatsapp_client
+from app.services.channel_credentials import whatsapp_credentials
 from app.services.email_service import Emailer
 
 logger = logging.getLogger(__name__)
@@ -65,13 +66,22 @@ def retry_failed_bulk_messages():
                     context = {"body": job.email_body} if job.email_body else {}
                     template_name = "custom" if job.email_body else job.template_name
                     emailer.send_mail(
+                        db=db,
+                        tenant_id=job.tenant_id,
                         to_email=msg.to_number,
                         subject=subject,
                         template_name=template_name,
                         context=context
                     )
                 else:
+                    # A retry has to leave from the same number the original
+                    # send used. A message stuck in 'failed' because the
+                    # workspace credentials were missing stays failed instead of
+                    # being retried against the platform number.
+                    creds = whatsapp_credentials(db, job.tenant_id)
                     response = whatsapp_client.send_template_sync(
+                        phone_number_id=creds.phone_number_id,
+                        access_token=creds.access_token,
                         to_number=msg.to_number,
                         template_name=job.template_name,
                         language=job.language_code,
