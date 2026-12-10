@@ -12,6 +12,7 @@ import { ContactOut } from '@/types/crm';
 import { Input } from '@/components/ui/input';
 import { Search, ArrowUpDown } from 'lucide-react';
 import { format } from 'date-fns';
+import { EmptyState } from '@/components/ui/empty-state';
 import {
     Table,
     TableBody,
@@ -25,6 +26,11 @@ interface ContactsTableProps {
     contacts: ContactOut[];
 }
 
+/*
+  Contacts table, per DESIGN.md section 7.
+  44px rows, hairline dividers, no vertical rules, no zebra, header at label
+  size in ink-3 with no fill, numbers and dates tabular.
+*/
 export function ContactsTable({ contacts }: ContactsTableProps) {
     const [sorting, setSorting] = useState<SortingState>([]);
     const [globalFilter, setGlobalFilter] = useState('');
@@ -34,44 +40,44 @@ export function ContactsTable({ contacts }: ContactsTableProps) {
             accessorKey: 'name',
             header: ({ column }) => (
                 <button
-                    className="flex items-center gap-1 cursor-pointer hover:text-slate-700 transition-colors"
+                    className="flex cursor-pointer items-center gap-1 transition-colors duration-1 ease-standard hover:text-ink"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Name
-                    <ArrowUpDown className="h-3.5 w-3.5" />
+                    <ArrowUpDown className="size-3" strokeWidth={1.5} />
                 </button>
             ),
             cell: ({ row }) => (
-                <span className="font-medium text-slate-900">{row.original.name}</span>
+                <span className="text-body font-medium text-ink">{row.original.name}</span>
             ),
         },
         {
             accessorKey: 'email',
             header: 'Email',
             cell: ({ row }) => (
-                <span className="text-slate-500">{row.original.email || '—'}</span>
+                <span className="text-body text-ink-2">{row.original.email || '—'}</span>
             ),
         },
         {
             accessorKey: 'phone',
             header: 'Phone',
             cell: ({ row }) => (
-                <span className="text-slate-500">{row.original.phone || '—'}</span>
+                <span className="font-mono text-[12px] text-ink-2">{row.original.phone || '—'}</span>
             ),
         },
         {
             accessorKey: 'created_at',
             header: ({ column }) => (
                 <button
-                    className="flex items-center gap-1 cursor-pointer hover:text-slate-700 transition-colors"
+                    className="flex cursor-pointer items-center gap-1 transition-colors duration-1 ease-standard hover:text-ink"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
-                    Created Date
-                    <ArrowUpDown className="h-3.5 w-3.5" />
+                    Created
+                    <ArrowUpDown className="size-3" strokeWidth={1.5} />
                 </button>
             ),
             cell: ({ row }) => (
-                <span className="text-slate-500">{format(new Date(row.original.created_at), 'MMM d, yyyy')}</span>
+                <span className="text-body text-ink-2">{format(new Date(row.original.created_at), 'd MMM yyyy')}</span>
             ),
         },
     ], []);
@@ -87,28 +93,34 @@ export function ContactsTable({ contacts }: ContactsTableProps) {
         getFilteredRowModel: getFilteredRowModel(),
     });
 
+    const hasRows = table.getRowModel().rows.length > 0;
+    const isFiltered = globalFilter.trim().length > 0;
+
     return (
-        <div className="w-full flex flex-col">
-            {/* Table Controls */}
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-                <div className="relative w-72">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+        <div className="flex w-full flex-col">
+            {/* Table controls */}
+            <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
+                <div className="relative w-[272px]">
+                    <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" strokeWidth={1.5} />
                     <Input
-                        placeholder="Search contacts..."
+                        placeholder="Search contacts"
                         value={globalFilter}
                         onChange={(e) => setGlobalFilter(e.target.value)}
-                        className="w-full pl-9 h-9 bg-slate-50 border-transparent shadow-none focus-visible:ring-0 focus-visible:bg-slate-100 transition-colors text-sm rounded-lg"
+                        className="h-8 pl-8"
                     />
                 </div>
+                <span className="text-micro font-normal text-ink-3">
+                    {table.getRowModel().rows.length} of {contacts.length}
+                </span>
             </div>
 
             {/* Table */}
             <Table>
                 <TableHeader>
                     {table.getHeaderGroups().map((headerGroup) => (
-                        <TableRow key={headerGroup.id} className="bg-slate-50/50 border-b border-slate-100 hover:bg-slate-50/50">
+                        <TableRow key={headerGroup.id} className="hover:bg-transparent">
                             {headerGroup.headers.map((header) => (
-                                <TableHead key={header.id} className="px-6 py-3 text-xs text-slate-500 uppercase font-medium">
+                                <TableHead key={header.id} className="px-3.5">
                                     {header.isPlaceholder
                                         ? null
                                         : flexRender(header.column.columnDef.header, header.getContext())}
@@ -118,23 +130,39 @@ export function ContactsTable({ contacts }: ContactsTableProps) {
                     ))}
                 </TableHeader>
                 <TableBody>
-                    {table.getRowModel().rows.length > 0 ? (
+                    {hasRows ? (
                         table.getRowModel().rows.map((row) => (
-                            <TableRow
-                                key={row.id}
-                                className="bg-white border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors"
-                            >
+                            <TableRow key={row.id}>
                                 {row.getVisibleCells().map((cell) => (
-                                    <TableCell key={cell.id} className="px-6 py-4">
+                                    <TableCell key={cell.id} className="px-3.5">
                                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                     </TableCell>
                                 ))}
                             </TableRow>
                         ))
                     ) : (
-                        <TableRow>
-                            <TableCell colSpan={columns.length} className="px-6 py-12 text-center text-slate-500">
-                                No contacts found matching your search.
+                        <TableRow className="hover:bg-transparent">
+                            <TableCell colSpan={columns.length} className="h-auto p-0">
+                                {isFiltered ? (
+                                    <EmptyState
+                                        title={`Nothing matches “${globalFilter}”`}
+                                        body="Check the spelling, or search messages instead of contacts."
+                                        action={
+                                            <button
+                                                type="button"
+                                                onClick={() => setGlobalFilter('')}
+                                                className="text-label font-medium text-accent transition-colors duration-1 ease-standard hover:text-accent-ink"
+                                            >
+                                                Clear search
+                                            </button>
+                                        }
+                                    />
+                                ) : (
+                                    <EmptyState
+                                        title="No contacts yet"
+                                        body="Contacts appear here when you add one, import a list, or a message arrives from someone new."
+                                    />
+                                )}
                             </TableCell>
                         </TableRow>
                     )}

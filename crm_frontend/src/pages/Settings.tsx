@@ -226,7 +226,7 @@ export default function Settings() {
                 <div className="space-y-2">
                   <Label htmlFor="email">Email Address</Label>
                   <Input id="email" type="email" {...profileForm.register('email')} disabled className="opacity-70" />
-                  <p className="text-xs text-zinc-500">Email address cannot be changed</p>
+                  <p className="text-xs text-ink-3">Email address cannot be changed</p>
                 </div>
 
                 <div className="space-y-2">
@@ -307,11 +307,11 @@ export default function Settings() {
                     
                     {temporaryPassword ? (
                       <div className="space-y-4 py-4">
-                        <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+                        <div className="p-4 bg-green-50 border border-green-200 rounded-sm">
                           <p className="text-sm font-medium text-green-800 mb-2">✅ User invited successfully!</p>
                           <p className="text-sm text-green-700 mb-3">Share this temporary password with the new user:</p>
                           <div className="flex items-center gap-2">
-                            <code className="flex-1 bg-white px-3 py-2 rounded border font-mono text-sm">{temporaryPassword}</code>
+                            <code className="flex-1 bg-panel px-3 py-2 rounded border font-mono text-sm">{temporaryPassword}</code>
                             <Button size="sm" variant="secondary" onClick={() => copyToClipboard(temporaryPassword)}>
                               <Copy className="w-4 h-4" />
                             </Button>
@@ -376,7 +376,7 @@ export default function Settings() {
               <CardContent>
                 {usersLoading ? (
                   <div className="h-64 flex items-center justify-center">
-                    <p className="text-zinc-500">Loading team members...</p>
+                    <p className="text-ink-3">Loading team members...</p>
                   </div>
                 ) : (
                   <ScrollArea className="h-[400px]">
@@ -424,14 +424,14 @@ export default function Settings() {
                                  teamUser.role_name || 'Member'
                                )}
                              </TableCell>
-                             <TableCell className="text-zinc-500 text-sm">{new Date(teamUser.created_at).toLocaleDateString()}</TableCell>
+                             <TableCell className="text-ink-3 text-sm">{new Date(teamUser.created_at).toLocaleDateString()}</TableCell>
                              <TableCell>
                                {teamUser.id !== user?.id && (
                                  <Button
                                    variant="ghost"
                                    size="icon-xs"
                                    onClick={() => setDeleteConfirmOpen(teamUser.id)}
-                                   className="text-zinc-500 hover:text-red-600 hover:bg-red-50"
+                                   className="text-ink-3 hover:text-risk hover:bg-risk-quiet"
                                  >
                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                                  </Button>
@@ -508,11 +508,11 @@ export default function Settings() {
                      <div className="space-y-2">
                        <Label htmlFor="resend_api_key">Resend API Key</Label>
                        <Input id="resend_api_key" type="password" placeholder="re_..." {...integrationsForm.register('resend_api_key')} />
-                       <p className="text-xs text-zinc-500">Only provide a new key if you want to replace the existing one.</p>
+                       <p className="text-xs text-ink-3">Only provide a new key if you want to replace the existing one.</p>
                      </div>
                    </div>
                    
-                   <hr className="border-zinc-200" />
+                   <hr className="border-line-strong" />
                    
                    {/* WhatsApp Cloud API Details */}
                    <div className="space-y-4">
@@ -539,11 +539,11 @@ export default function Settings() {
                      <div className="space-y-2">
                        <Label htmlFor="wa_access_token">System User Access Token</Label>
                        <Input id="wa_access_token" type="password" placeholder="EAA..." {...integrationsForm.register('wa_access_token')} />
-                       <p className="text-xs text-zinc-500">Ensure this token has whatsapp_business_messaging, whatsapp_business_management permissions and is set to never expire.</p>
+                       <p className="text-xs text-ink-3">Ensure this token has whatsapp_business_messaging, whatsapp_business_management permissions and is set to never expire.</p>
                      </div>
                    </div>
                  </CardContent>
-                 <CardFooter className="flex justify-end bg-zinc-50 py-4 mt-6 border-t rounded-b-lg">
+                 <CardFooter className="flex justify-end bg-panel-alt py-4 mt-6 border-t rounded-b-lg">
                    <Button 
                      type="submit" 
                      disabled={updateTenantCredentialsMutation.isPending}

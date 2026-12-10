@@ -122,85 +122,85 @@ export function Finance() {
         <div className="p-8 max-w-7xl mx-auto w-full">
             <div className="flex justify-between items-end mb-8">
                 <div>
-                    <h1 className="text-2xl font-bold text-zinc-900 tracking-tight mb-2">Finance</h1>
-                    <p className="text-zinc-500 text-[13px] font-medium tracking-tight">Manage invoices and payments.</p>
+                    <h1 className="text-2xl font-bold text-ink tracking-tight mb-2">Finance</h1>
+                    <p className="text-ink-3 text-[13px] font-medium tracking-tight">Manage invoices and payments.</p>
                 </div>
                 <RoleGuard allowedRoles={['admin', 'manager']}>
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                         <SheetTrigger asChild>
-                            <Button className="bg-zinc-900 hover:bg-zinc-800 text-white rounded-md shadow-sm h-9 px-4 text-[13px] font-medium tracking-tight">
+                            <Button className="bg-ink hover:bg-ink/90 text-white rounded-md shadow-e1 h-9 px-4 text-[13px] font-medium tracking-tight">
                                 <Plus className="w-4 h-4 mr-2" />
                                 Create Invoice
                             </Button>
                         </SheetTrigger>
                     <SheetContent className="p-6 overflow-y-auto sm:max-w-md">
                         <SheetHeader>
-                            <SheetTitle className="text-zinc-900 font-semibold tracking-tight">Create Invoice</SheetTitle>
-                            <SheetDescription className="text-zinc-500 text-[13px] tracking-tight">
+                            <SheetTitle className="text-ink font-semibold tracking-tight">Create Invoice</SheetTitle>
+                            <SheetDescription className="text-ink-3 text-[13px] tracking-tight">
                                 Create a new multi-item invoice.
                             </SheetDescription>
                         </SheetHeader>
                         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
                             <div className="space-y-4">
                                 <div className="space-y-2">
-                                    <Label className="text-[13px] font-medium text-zinc-900">Contact ID *</Label>
-                                    <Input required type="number" value={contactId} onChange={e => setContactId(e.target.value)} className="h-9 border-zinc-200 focus-visible:ring-zinc-900 text-[13px]" />
+                                    <Label className="text-[13px] font-medium text-ink">Contact ID *</Label>
+                                    <Input required type="number" value={contactId} onChange={e => setContactId(e.target.value)} className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]" />
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <Label className="text-[13px] font-medium text-zinc-900">Currency</Label>
-                                        <Input value={currency} onChange={e => setCurrency(e.target.value)} className="h-9 border-zinc-200 focus-visible:ring-zinc-900 text-[13px]" />
+                                        <Label className="text-[13px] font-medium text-ink">Currency</Label>
+                                        <Input value={currency} onChange={e => setCurrency(e.target.value)} className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]" />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-[13px] font-medium text-zinc-900">Due Date</Label>
-                                        <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="h-9 border-zinc-200 focus-visible:ring-zinc-900 text-[13px]" />
+                                        <Label className="text-[13px] font-medium text-ink">Due Date</Label>
+                                        <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]" />
                                     </div>
                                 </div>
                             </div>
                             
                             <div className="space-y-4">
                                 <div className="flex justify-between items-center">
-                                    <h3 className="text-[13px] font-semibold text-zinc-900 tracking-tight">Line Items</h3>
-                                    <Button type="button" variant="outline" size="sm" onClick={handleAddItem} className="h-7 px-2 text-[11px] border-zinc-200 text-zinc-700">
+                                    <h3 className="text-[13px] font-semibold text-ink tracking-tight">Line Items</h3>
+                                    <Button type="button" variant="outline" size="sm" onClick={handleAddItem} className="h-7 px-2 text-[11px] border-line-strong text-ink-2">
                                         <Plus className="w-3 h-3 mr-1" /> Add
                                     </Button>
                                 </div>
                                 
                                 {items.map((item, index) => (
-                                    <div key={index} className="p-3 bg-zinc-50 rounded-md border border-zinc-100 relative group">
+                                    <div key={index} className="p-3 bg-panel-alt rounded-md border border-line relative group">
                                         {items.length > 1 && (
-                                            <button type="button" onClick={() => handleRemoveItem(index)} className="absolute -top-2 -right-2 bg-red-100 text-red-600 rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <button type="button" onClick={() => handleRemoveItem(index)} className="absolute -top-2 -right-2 bg-red-100 text-risk rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <X className="w-3 h-3" />
                                             </button>
                                         )}
                                         <div className="space-y-3">
                                             <div className="space-y-1">
-                                                <Label className="text-[11px] text-zinc-500 uppercase tracking-wider">Description</Label>
-                                                <Input required value={item.description} onChange={e => handleItemChange(index, 'description', e.target.value)} className="h-8 text-[12px] border-zinc-200" />
+                                                <Label className="text-[11px] text-ink-3">Description</Label>
+                                                <Input required value={item.description} onChange={e => handleItemChange(index, 'description', e.target.value)} className="h-8 text-[12px] border-line-strong" />
                                             </div>
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div className="space-y-1">
-                                                    <Label className="text-[11px] text-zinc-500 uppercase tracking-wider">Qty</Label>
-                                                    <Input required type="number" min="1" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', Number(e.target.value))} className="h-8 text-[12px] border-zinc-200" />
+                                                    <Label className="text-[11px] text-ink-3">Qty</Label>
+                                                    <Input required type="number" min="1" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', Number(e.target.value))} className="h-8 text-[12px] border-line-strong" />
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <Label className="text-[11px] text-zinc-500 uppercase tracking-wider">Unit Price</Label>
-                                                    <Input required type="number" step="0.01" min="0" value={item.unit_price} onChange={e => handleItemChange(index, 'unit_price', Number(e.target.value))} className="h-8 text-[12px] border-zinc-200" />
+                                                    <Label className="text-[11px] text-ink-3">Unit Price</Label>
+                                                    <Input required type="number" step="0.01" min="0" value={item.unit_price} onChange={e => handleItemChange(index, 'unit_price', Number(e.target.value))} className="h-8 text-[12px] border-line-strong" />
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
                                 ))}
                                 
-                                <div className="pt-2 border-t border-zinc-100 flex justify-between items-center text-[13px]">
-                                    <span className="text-zinc-500 font-medium">Total:</span>
-                                    <span className="text-zinc-900 font-semibold tracking-tight">
+                                <div className="pt-2 border-t border-line flex justify-between items-center text-[13px]">
+                                    <span className="text-ink-3 font-medium">Total:</span>
+                                    <span className="text-ink font-semibold tracking-tight">
                                         {formatCurrency(items.reduce((acc, item) => acc + (item.quantity * item.unit_price), 0), currency)}
                                     </span>
                                 </div>
                             </div>
                             
-                            <Button disabled={createInvoice.isPending} type="submit" className="w-full bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm font-medium tracking-tight">
+                            <Button disabled={createInvoice.isPending} type="submit" className="w-full bg-ink hover:bg-ink/90 text-white shadow-e1 font-medium tracking-tight">
                                 {createInvoice.isPending ? "Creating..." : "Save Invoice"}
                             </Button>
                         </form>
@@ -209,43 +209,43 @@ export function Finance() {
                 </RoleGuard>
             </div>
 
-            <div className="bg-white border border-zinc-100 rounded-xl shadow-sm overflow-hidden">
+            <div className="bg-panel border border-line rounded-md shadow-e1 overflow-hidden">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="bg-zinc-50/50 border-b border-zinc-100">
-                            <th className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight">INVOICE ID</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight">CONTACT ID</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight">AMOUNT</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight">STATUS</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight text-right">DUE DATE</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-zinc-900 tracking-tight text-right w-16">ACTIONS</th>
+                        <tr className="bg-panel-alt border-b border-line">
+                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">INVOICE ID</th>
+                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT ID</th>
+                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">AMOUNT</th>
+                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</th>
+                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">DUE DATE</th>
+                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right w-16">ACTIONS</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
                         {isLoading ? (
-                            <tr><td colSpan={6} className="px-6 py-8 text-center text-[13px] text-zinc-500">Loading invoices...</td></tr>
+                            <tr><td colSpan={6} className="px-6 py-8 text-center text-[13px] text-ink-3">Loading invoices...</td></tr>
                         ) : invoices.length === 0 ? (
-                            <tr><td colSpan={6} className="px-6 py-8 text-center text-[13px] text-zinc-500">No invoices found.</td></tr>
+                            <tr><td colSpan={6} className="px-6 py-8 text-center text-[13px] text-ink-3">No invoices found.</td></tr>
                         ) : (
                             invoices.map((inv) => (
-                                <tr key={inv.id} className="hover:bg-zinc-50/50 transition-colors">
-                                    <td className="px-6 py-4 text-[13px] font-medium text-zinc-900">#{(inv.id > 0) ? inv.id : '---'}</td>
-                                    <td className="px-6 py-4 text-[13px] text-zinc-500">{inv.contact_id}</td>
-                                    <td className="px-6 py-4 text-[13px] font-semibold text-zinc-900">{formatCurrency(inv.total_amount, inv.currency)}</td>
+                                <tr key={inv.id} className="hover:bg-panel-alt transition-colors">
+                                    <td className="px-6 py-4 text-[13px] font-medium text-ink">#{(inv.id > 0) ? inv.id : '---'}</td>
+                                    <td className="px-6 py-4 text-[13px] text-ink-3">{inv.contact_id}</td>
+                                    <td className="px-6 py-4 text-[13px] font-semibold text-ink">{formatCurrency(inv.total_amount, inv.currency)}</td>
                                     <td className="px-6 py-4">
-                                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium uppercase tracking-wider
-                                            ${inv.status === 'draft' ? 'bg-zinc-100 text-zinc-600' :
-                                              inv.status === 'sent' ? 'bg-indigo-50 text-indigo-600' :
-                                              inv.status === 'paid' ? 'bg-emerald-50 text-emerald-600' :
-                                              'bg-red-50 text-red-600'}`}>
+                                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium
+                                            ${inv.status === 'draft' ? 'bg-sunken text-ink-2' :
+                                              inv.status === 'sent' ? 'bg-accent-quiet text-accent-ink' :
+                                              inv.status === 'paid' ? 'bg-positive-quiet text-positive' :
+                                              'bg-risk-quiet text-risk'}`}>
                                             {inv.status}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-[13px] text-zinc-500 text-right">{inv.due_date ? new Date(inv.due_date).toLocaleDateString() : 'N/A'}</td>
+                                    <td className="px-6 py-4 text-[13px] text-ink-3 text-right">{inv.due_date ? new Date(inv.due_date).toLocaleDateString() : 'N/A'}</td>
                                     <td className="px-6 py-4 text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-zinc-400 hover:text-zinc-900">
+                                                <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-ink-3 hover:text-ink">
                                                     <MoreHorizontal className="w-4 h-4" />
                                                 </Button>
                                             </DropdownMenuTrigger>
@@ -274,16 +274,16 @@ export function Finance() {
                 setEmailDialogOpen(open)
                 if (!open) { setPendingInvoiceId(null) }
             }}>
-                <DialogContent className="bg-white border-none shadow-xl sm:max-w-md rounded-2xl">
+                <DialogContent className="bg-panel border-none shadow-e2 sm:max-w-md rounded-md">
                     <form onSubmit={(e) => { e.preventDefault(); handleConfirmSendEmail() }}>
                         <DialogHeader className="space-y-3">
-                            <DialogTitle className="text-xl font-semibold text-slate-900">Send Invoice via Email</DialogTitle>
-                            <DialogDescription className="text-slate-500 text-sm">
+                            <DialogTitle className="text-xl font-semibold text-ink">Send Invoice via Email</DialogTitle>
+                            <DialogDescription className="text-ink-3 text-sm">
                                 Enter the recipient's email address for Invoice #{pendingInvoiceId}.
                             </DialogDescription>
                         </DialogHeader>
                         <div className="py-6">
-                            <Label htmlFor="email-recipient" className="text-slate-700 text-sm font-medium mb-2 block">
+                            <Label htmlFor="email-recipient" className="text-ink-2 text-sm font-medium mb-2 block">
                                 Recipient Email
                             </Label>
                             <Input
@@ -293,7 +293,7 @@ export function Finance() {
                                 onChange={(e) => setEmailRecipient(e.target.value)}
                                 placeholder="customer@example.com"
                                 required
-                                className="bg-white border-slate-200 h-11 rounded-xl shadow-none px-4 focus-visible:ring-1 focus-visible:ring-slate-900"
+                                className="bg-panel border-line h-11 rounded-md shadow-none px-4 focus-visible:ring-1 focus-visible:ring-slate-900"
                             />
                         </div>
                         <DialogFooter className="gap-2 sm:gap-0">
@@ -301,14 +301,14 @@ export function Finance() {
                                 type="button"
                                 variant="ghost"
                                 onClick={() => setEmailDialogOpen(false)}
-                                className="rounded-xl h-10"
+                                className="rounded-md h-10"
                             >
                                 Cancel
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={sendEmail.isPending || !emailRecipient.trim()}
-                                className="bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-none h-10"
+                                className="bg-ink hover:bg-slate-800 text-white rounded-md shadow-none h-10"
                             >
                                 {sendEmail.isPending ? "Sending..." : "Send"}
                             </Button>

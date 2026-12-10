@@ -2,6 +2,11 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/*
+  Inputs, per DESIGN.md section 7: 32px tall, hairline, panel fill.
+  Focus is a 1px accent border plus a 3px accent halo. Invalid adds a risk
+  border and the same halo, and the message below names the fix.
+*/
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, ...props }, ref) => {
     return (
@@ -9,9 +14,11 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         type={type}
         data-slot="input"
         className={cn(
-          "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30",
-          "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+          "h-8 w-full min-w-0 rounded-sm border border-line-strong bg-panel px-2.5 py-1 text-body text-ink transition-colors duration-1 ease-standard outline-none",
+          "file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-label file:font-medium file:text-ink",
+          "placeholder:text-ink-3 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3",
+          "focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/15",
+          "aria-invalid:border-risk aria-invalid:ring-[3px] aria-invalid:ring-risk/15",
           className
         )}
         ref={ref}

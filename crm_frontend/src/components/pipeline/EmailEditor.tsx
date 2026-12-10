@@ -81,25 +81,25 @@ export function EmailEditor({ lead }: EmailEditorProps) {
   if (!editor) return null;
 
   return (
-    <div className="flex flex-col h-full overflow-hidden border border-slate-200 rounded-lg bg-white">
+    <div className="flex flex-col h-full overflow-hidden border border-line rounded-sm bg-panel">
       {/* Header / Subject */}
-      <div className="p-3 border-b border-slate-100">
+      <div className="p-3 border-b border-line">
         <Input
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
           placeholder="Subject"
-          className="border-none shadow-none focus-visible:ring-0 px-2 text-md font-medium placeholder:text-slate-400"
+          className="border-none shadow-none focus-visible:ring-0 px-2 text-md font-medium placeholder:text-ink-3"
           disabled={sendEmail.isPending}
         />
       </div>
 
       {/* Toolbar */}
-      <div className="flex items-center gap-1 p-2 border-b border-slate-100 bg-slate-50">
+      <div className="flex items-center gap-1 p-2 border-b border-line bg-canvas">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => editor.chain().focus().toggleBold().run()}
-          className={`h-8 w-8 p-0 ${editor.isActive('bold') ? 'bg-slate-200' : ''}`}
+          className={`h-8 w-8 p-0 ${editor.isActive('bold') ? 'bg-line' : ''}`}
         >
           <Bold className="h-4 w-4" />
         </Button>
@@ -107,7 +107,7 @@ export function EmailEditor({ lead }: EmailEditorProps) {
           variant="ghost"
           size="sm"
           onClick={() => editor.chain().focus().toggleItalic().run()}
-          className={`h-8 w-8 p-0 ${editor.isActive('italic') ? 'bg-slate-200' : ''}`}
+          className={`h-8 w-8 p-0 ${editor.isActive('italic') ? 'bg-line' : ''}`}
         >
           <Italic className="h-4 w-4" />
         </Button>
@@ -115,7 +115,7 @@ export function EmailEditor({ lead }: EmailEditorProps) {
           variant="ghost"
           size="sm"
           onClick={() => editor.chain().focus().toggleStrike().run()}
-          className={`h-8 w-8 p-0 ${editor.isActive('strike') ? 'bg-slate-200' : ''}`}
+          className={`h-8 w-8 p-0 ${editor.isActive('strike') ? 'bg-line' : ''}`}
         >
           <Strikethrough className="h-4 w-4" />
         </Button>
@@ -124,14 +124,14 @@ export function EmailEditor({ lead }: EmailEditorProps) {
           variant="ghost"
           size="sm"
           onClick={() => editor.chain().focus().toggleBulletList().run()}
-          className={`h-8 w-8 p-0 ${editor.isActive('bulletList') ? 'bg-slate-200' : ''}`}
+          className={`h-8 w-8 p-0 ${editor.isActive('bulletList') ? 'bg-line' : ''}`}
         >
           <List className="h-4 w-4" />
         </Button>
         <div className="w-px h-4 bg-slate-300 mx-1" />
         
         <Select onValueChange={insertVariable}>
-          <SelectTrigger className="w-[140px] h-8 bg-white border-slate-200 text-xs">
+          <SelectTrigger className="w-[140px] h-8 bg-panel border-line text-xs">
             <SelectValue placeholder="Insert Variable" />
           </SelectTrigger>
           <SelectContent>
@@ -148,11 +148,11 @@ export function EmailEditor({ lead }: EmailEditorProps) {
       </div>
 
       {/* Footer / Send Action */}
-      <div className="p-3 border-t border-slate-100 bg-slate-50 flex justify-end">
+      <div className="p-3 border-t border-line bg-canvas flex justify-end">
         <Button
           onClick={handleSend}
           disabled={sendEmail.isPending || !lead.email}
-          className="bg-slate-900 hover:bg-slate-800 text-white rounded-lg px-6"
+          className="bg-ink hover:bg-slate-800 text-white rounded-sm px-6"
         >
           <Send className="w-4 h-4 mr-2" />
           {sendEmail.isPending ? 'Sending...' : 'Send Email'}

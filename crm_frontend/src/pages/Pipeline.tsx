@@ -69,12 +69,12 @@ export default function Pipeline() {
 
             {/* Header */}
             <div className="flex items-center justify-between shrink-0 mb-8">
-                <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">Sales Pipeline</h1>
+                <h1 className="text-2xl font-semibold text-ink tracking-tight">Sales Pipeline</h1>
 
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
                         <Select value={statusFilter} onValueChange={setStatusFilter}>
-                            <SelectTrigger className="h-8 w-[130px] bg-white border-slate-200 text-slate-600 text-xs shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+                            <SelectTrigger className="h-8 w-[130px] bg-panel border-line text-ink-2 text-xs shadow-e1">
                                 <SelectValue placeholder="All Statuses" />
                             </SelectTrigger>
                             <SelectContent>
@@ -86,7 +86,7 @@ export default function Pipeline() {
                             </SelectContent>
                         </Select>
                         <Select value={dateFilter} onValueChange={setDateFilter}>
-                            <SelectTrigger className="h-8 w-[120px] bg-white border-slate-200 text-slate-600 text-xs shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+                            <SelectTrigger className="h-8 w-[120px] bg-panel border-line text-ink-2 text-xs shadow-e1">
                                 <SelectValue placeholder="Any Time" />
                             </SelectTrigger>
                             <SelectContent>
@@ -97,12 +97,12 @@ export default function Pipeline() {
                         </Select>
                     </div>
 
-                    <div className="flex items-center bg-white rounded-lg p-1 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100/50">
+                    <div className="flex items-center bg-panel rounded-sm p-1 shadow-e1 border border-line">
                         <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => setView('kanban')}
-                            className={`h-8 px-3 rounded-md transition-all shadow-none ${view === 'kanban' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
+                            className={`h-8 px-3 rounded-md transition-all shadow-none ${view === 'kanban' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink-2'}`}
                         >
                             <LayoutGrid className="w-4 h-4 mr-2" />
                             Board
@@ -111,7 +111,7 @@ export default function Pipeline() {
                             variant="ghost"
                             size="sm"
                             onClick={() => setView('list')}
-                            className={`h-8 px-3 rounded-md transition-all shadow-none ${view === 'list' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
+                            className={`h-8 px-3 rounded-md transition-all shadow-none ${view === 'list' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink-2'}`}
                         >
                             <List className="w-4 h-4 mr-2" />
                             List
@@ -120,53 +120,53 @@ export default function Pipeline() {
                     <CsvImportWizard />
                     <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                         <SheetTrigger asChild>
-                            <Button className="bg-slate-900 text-white hover:bg-slate-800 rounded-lg shadow-none cursor-pointer">
+                            <Button className="bg-ink text-white hover:bg-slate-800 rounded-sm shadow-none cursor-pointer">
                                 <Plus className="w-4 h-4 mr-2" /> New Lead
                             </Button>
                         </SheetTrigger>
-                        <SheetContent side="right" className="w-[400px] sm:max-w-md bg-white border-l border-zinc-100 p-8">
+                        <SheetContent side="right" className="w-[400px] sm:max-w-md bg-panel border-l border-line p-8">
                             <SheetHeader className="mb-8">
-                                <SheetTitle className="text-xl font-bold tracking-tight text-zinc-900">New Lead</SheetTitle>
+                                <SheetTitle className="text-xl font-bold tracking-tight text-ink">New Lead</SheetTitle>
                                 <SheetDescription className="hidden">Form details</SheetDescription>
                             </SheetHeader>
                             <div className="space-y-6 mt-4">
                                 <div className="space-y-2">
-                                    <Label htmlFor="lead-name" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Full Name *</Label>
+                                    <Label htmlFor="lead-name" className="text-[10px] font-bold text-ink-3 block">Full Name *</Label>
                                     <Input
                                         id="lead-name"
                                         placeholder="John Doe"
                                         value={name}
                                         onChange={(e) => setName(e.target.value)}
-                                        className="w-full bg-[#f3f3f3] border-none border-b-2 border-transparent focus-visible:border-zinc-900 focus-visible:ring-0 transition-all px-4 py-6 text-sm font-medium rounded-none shadow-none text-zinc-900"
+                                        className="w-full bg-[#f3f3f3] border-none border-b-2 border-transparent focus-visible:border-zinc-900 focus-visible:ring-0 transition-all px-4 py-6 text-sm font-medium rounded-none shadow-none text-ink"
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="lead-email" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Email Address</Label>
+                                    <Label htmlFor="lead-email" className="text-[10px] font-bold text-ink-3 block">Email Address</Label>
                                     <Input
                                         id="lead-email"
                                         placeholder="john@example.com"
                                         type="email"
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
-                                        className="w-full bg-[#f3f3f3] border-none border-b-2 border-transparent focus-visible:border-zinc-900 focus-visible:ring-0 transition-all px-4 py-6 text-sm font-medium rounded-none shadow-none text-zinc-900"
+                                        className="w-full bg-[#f3f3f3] border-none border-b-2 border-transparent focus-visible:border-zinc-900 focus-visible:ring-0 transition-all px-4 py-6 text-sm font-medium rounded-none shadow-none text-ink"
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="lead-phone" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Phone Number (Optional)</Label>
+                                    <Label htmlFor="lead-phone" className="text-[10px] font-bold text-ink-3 block">Phone Number (Optional)</Label>
                                     <Input
                                         id="lead-phone"
                                         placeholder="+14155552671"
                                         type="tel"
                                         value={phone}
                                         onChange={(e) => setPhone(e.target.value)}
-                                        className="w-full bg-[#f3f3f3] border-none border-b-2 border-transparent focus-visible:border-zinc-900 focus-visible:ring-0 transition-all px-4 py-6 text-sm font-medium rounded-none shadow-none text-zinc-900"
+                                        className="w-full bg-[#f3f3f3] border-none border-b-2 border-transparent focus-visible:border-zinc-900 focus-visible:ring-0 transition-all px-4 py-6 text-sm font-medium rounded-none shadow-none text-ink"
                                     />
                                 </div>
                                 <div className="pt-8">
                                     <Button
                                         onClick={handleSubmit}
                                         disabled={createLead.isPending || !name.trim()}
-                                        className="w-full py-6 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold uppercase tracking-[0.2em] transition-all rounded-sm shadow-none cursor-pointer disabled:opacity-50"
+                                        className="w-full py-6 bg-ink hover:bg-ink/90 text-white text-xs font-bold uppercase tracking-[0.2em] transition-all rounded-sm shadow-none cursor-pointer disabled:opacity-50"
                                     >
                                         {createLead.isPending ? 'Creating...' : 'Create Lead'}
                                     </Button>
@@ -183,26 +183,26 @@ export default function Pipeline() {
                     <div className="flex-1 flex gap-6 overflow-hidden">
                         {[1, 2, 3, 4].map(i => (
                             <div key={i} className="flex-1 min-w-[280px] flex flex-col gap-4">
-                                <div className="h-5 w-24 bg-slate-200/50 rounded animate-pulse"></div>
-                                <div className="h-28 w-full bg-white rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] animate-pulse"></div>
-                                <div className="h-28 w-full bg-white rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] animate-pulse delay-75"></div>
+                                <div className="h-5 w-24 bg-line/50 rounded animate-pulse"></div>
+                                <div className="h-28 w-full bg-panel rounded-md shadow-e1 animate-pulse"></div>
+                                <div className="h-28 w-full bg-panel rounded-md shadow-e1 animate-pulse delay-75"></div>
                             </div>
                         ))}
                     </div>
                 )}
 
                 {isError && (
-                    <div className="flex-1 flex flex-col items-center justify-center text-slate-500 bg-white/50 rounded-2xl border border-slate-100/50 border-dashed">
+                    <div className="flex-1 flex flex-col items-center justify-center text-ink-3 bg-panel/50 rounded-md border border-line border-dashed">
                         <AlertCircle className="w-10 h-10 text-rose-400 mb-4" strokeWidth={1.5} />
-                        <h3 className="text-lg font-medium text-slate-900 mb-1">Failed to load pipeline</h3>
+                        <h3 className="text-lg font-medium text-ink mb-1">Failed to load pipeline</h3>
                         <p className="text-sm">We couldn't reach the server. Please try again later.</p>
                     </div>
                 )}
 
                 {!isLoading && !isError && leads?.length === 0 && (
-                    <div className="flex-1 flex flex-col items-center justify-center text-slate-500 bg-white/50 rounded-2xl border border-slate-100/50 border-dashed">
-                        <Inbox className="w-12 h-12 text-slate-300 mb-4" strokeWidth={1.5} />
-                        <h3 className="text-lg font-medium text-slate-900 mb-1">No leads found</h3>
+                    <div className="flex-1 flex flex-col items-center justify-center text-ink-3 bg-panel/50 rounded-md border border-line border-dashed">
+                        <Inbox className="w-12 h-12 text-ink-4 mb-4" strokeWidth={1.5} />
+                        <h3 className="text-lg font-medium text-ink mb-1">No leads found</h3>
                         <p className="text-sm">Time to prospect! Your new leads will appear here.</p>
                     </div>
                 )}

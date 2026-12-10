@@ -6,7 +6,10 @@ import { useAiSummary } from "@/hooks/useAiSummary"
 import { useSentiment } from "@/hooks/useSentiment"
 import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
-import { Sparkles, Loader2, SendHorizontal } from "lucide-react"
+import { Loader2, SendHorizontal } from "lucide-react"
+import { AiTag } from "@/components/ui/ai-tag"
+import { StatusPill } from "@/components/ui/status-pill"
+import { EmptyState } from "@/components/ui/empty-state"
 import { toast } from "sonner"
 
 export function InboxPage() {
@@ -58,30 +61,33 @@ export function InboxPage() {
     const activeConvo = conversations.find(c => c.id === selectedConvoId)
 
     return (
-        <div className="flex h-full w-full bg-white overflow-hidden">
-            {/* Left Pane: Conversation List */}
-            <div className="w-80 border-r border-zinc-100 flex flex-col bg-zinc-50/30">
-                <div className="p-4 border-b border-zinc-100 bg-white">
-                    <h2 className="text-[15px] font-semibold text-zinc-900 tracking-tight">Active Threads</h2>
+        <div className="flex h-full w-full overflow-hidden bg-panel">
+            {/* Left pane: conversation list */}
+            <div className="flex w-[300px] flex-col border-r border-line bg-panel-alt">
+                <div className="flex h-[42px] items-center border-b border-line px-3.5">
+                    <h2 className="text-body font-semibold text-ink">Active threads</h2>
                 </div>
                 
                 <div className="flex-1 overflow-y-auto">
                     {isLoadingConvos ? (
-                        <div className="p-8 text-center text-[13px] text-zinc-500">Loading threads...</div>
+                        <div className="px-3.5 py-6 text-micro font-normal text-ink-3">Loading threads</div>
                     ) : conversations.length === 0 ? (
-                        <div className="p-8 text-center text-[13px] text-zinc-500">No active conversations.</div>
+                        <EmptyState
+                            title="No conversations yet"
+                            body="Messages from WhatsApp and email appear here once a contact replies."
+                        />
                     ) : (
                         conversations.map((convo) => (
                             <button
                                 key={convo.id}
                                 onClick={() => handleSelectThread(convo.id)}
-                                className={`w-full text-left p-4 border-b border-zinc-100/50 hover:bg-zinc-100/80 transition-colors ${
-                                    selectedConvoId === convo.id ? 'bg-zinc-100 shadow-sm' : ''
+                                className={`w-full border-b border-line px-3.5 py-2.5 text-left transition-colors duration-1 ease-standard hover:bg-sunken/70 ${
+                                    selectedConvoId === convo.id ? 'bg-sunken' : ''
                                 }`}
                             >
-                                <div className="flex justify-between items-baseline mb-1">
-                                    <h3 className="text-[13px] font-semibold text-zinc-900 tracking-tight">{convo.customer_number}</h3>
-                                    <span className="text-[11px] text-zinc-500">
+                                <div className="mb-0.5 flex items-baseline justify-between gap-2">
+                                    <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number}</h3>
+                                    <span className="shrink-0 text-micro font-normal text-ink-3">
                                         {formatDistanceToNow(new Date(convo.last_message_at), { addSuffix: true })}
                                     </span>
                                 </div>
@@ -92,42 +98,44 @@ export function InboxPage() {
             </div>
 
             {/* Right Pane: Chat Thread */}
-            <div className="flex-1 flex flex-col bg-white">
+            <div className="flex flex-1 flex-col bg-panel">
                 {selectedConvoId && activeConvo ? (
                     <>
-                        <div className="p-4 border-b border-zinc-100 bg-white flex justify-between items-center shadow-sm z-10">
-                            <div>
-                                <h2 className="text-[15px] font-semibold text-zinc-900 tracking-tight">{activeConvo.customer_number}</h2>
-                                <p className="text-[12px] text-zinc-500 font-medium">WhatsApp Session</p>
+                        <div className="z-10 flex h-[42px] items-center justify-between border-b border-line bg-panel px-3.5">
+                            <div className="flex items-baseline gap-2">
+                                <h2 className="font-mono text-[12px] text-ink">{activeConvo.customer_number}</h2>
+                                <p className="text-micro font-normal text-ink-3">WhatsApp</p>
                             </div>
                             <Button 
                                 onClick={() => summarize.mutate(selectedConvoId, { onSuccess: (data) => setThreadSummary(data.summary)})} 
                                 disabled={summarize.isPending || messages.length === 0}
-                                variant="outline" 
+                                variant="secondary" 
                                 size="sm"
-                                className="h-8 text-[12px] font-medium tracking-tight bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900"
                             >
-                                {summarize.isPending ? "Summarizing..." : "Summarize"}
+                                {summarize.isPending ? "Summarising" : "Summarise"}
                             </Button>
                         </div>
 
                         {/* Messages Area */}
-                        <div className="flex-1 overflow-y-auto p-6 space-y-4">
-                            {/* Summary Block System Message */}
+                        <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+                            {/* Summary block: machine output, tagged */}
                             {threadSummary && (
-                                <div className="bg-zinc-50 border border-zinc-200 mb-6 rounded-md p-3 text-[13px] shadow-sm flex flex-col gap-1.5 animate-in slide-in-from-bottom-2 duration-300">
-                                    <div className="flex items-center gap-1.5 text-zinc-800 font-semibold tracking-tight">
-                                        <Sparkles className="w-3.5 h-3.5" />
-                                        <span>AI Summary</span>
+                                <div className="mb-4 flex flex-col gap-1.5 rounded-md border border-line bg-sunken/50 p-3">
+                                    <div className="flex items-center gap-1.5 text-body font-semibold text-ink">
+                                        <AiTag>SUMMARY</AiTag>
+                                        <span>AI summary</span>
                                     </div>
-                                    <p className="text-zinc-600 leading-relaxed max-w-2xl">{threadSummary}</p>
+                                    <p className="max-w-2xl text-body leading-5 text-ink-2">{threadSummary}</p>
                                 </div>
                             )}
 
                             {isLoadingMessages ? (
-                                <div className="text-center text-[13px] text-zinc-500">Loading messages...</div>
+                                <div className="py-6 text-micro font-normal text-ink-3">Loading messages</div>
                             ) : messages.length === 0 ? (
-                                <div className="text-center text-[13px] text-zinc-500 mt-10">No messages in this thread yet.</div>
+                                <EmptyState
+                                    title="No messages in this thread yet"
+                                    body="The first message from this contact will land here."
+                                />
                             ) : (
                                 messages.slice().reverse().map((msg) => {
                                     // Temporary heuristic for UI testing without true inbound/outbound flag:
@@ -135,37 +143,34 @@ export function InboxPage() {
                                     
                                     return (
                                         <div key={msg.id} className={`group flex ${isCustomer ? 'justify-start' : 'justify-end'}`}>
-                                            <div className={`relative max-w-[70%] rounded-2xl px-4 py-2.5 text-[13px] ${
+                                            <div className={`relative max-w-[70%] rounded-md px-3 py-2 text-body leading-5 ${
                                                 isCustomer 
-                                                    ? 'bg-zinc-100 text-zinc-900 rounded-bl-sm' 
-                                                    : 'bg-zinc-900 text-white rounded-br-sm'
+                                                    ? 'bg-sunken text-ink' 
+                                                    : 'bg-ink text-ink-inverse'
                                             }`}>
-                                                <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+                                                <p className="whitespace-pre-wrap">{msg.text}</p>
                                                 
-                                                {/* Sentiment Badge */}
+                                                {/* Sentiment: tint plus word, never colour alone */}
                                                 {isCustomer && msg.sentiment && (
                                                     <div className="mt-1.5">
-                                                        <span className={`inline-flex text-[10px] uppercase font-semibold tracking-wider px-1.5 py-0.5 rounded ${
-                                                            msg.sentiment === 'positive'
-                                                                ? 'bg-emerald-50 text-emerald-600'
-                                                                : msg.sentiment === 'negative'
-                                                                    ? 'bg-red-50 text-red-600'
-                                                                    : 'bg-zinc-100 text-zinc-500'
-                                                        }`}>
+                                                        <StatusPill
+                                                            tone={msg.sentiment === 'positive' ? 'positive' : msg.sentiment === 'negative' ? 'risk' : 'neutral'}
+                                                            className="capitalize"
+                                                        >
                                                             {msg.sentiment}
-                                                        </span>
+                                                        </StatusPill>
                                                     </div>
                                                 )}
 
-                                                {/* Hover Action for Missing Sentiment */}
+                                                {/* Hover action for missing sentiment */}
                                                 {isCustomer && !msg.sentiment && (
                                                     <button
                                                         onClick={() => sentimentMut.mutate({ messageId: msg.id, convoId: selectedConvoId! })}
                                                         disabled={sentimentMut.isPending}
-                                                        className="absolute -right-8 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 text-zinc-400 hover:text-zinc-600 focus:outline-none bg-white rounded-full border border-zinc-200 shadow-sm"
-                                                        title="Detect Sentiment"
+                                                        className="absolute -right-16 top-1/2 -translate-y-1/2 rounded-sm border border-line bg-panel px-1.5 py-1 text-micro font-medium text-ink-2 opacity-0 shadow-e1 transition-opacity duration-2 ease-standard hover:text-ink focus:outline-none focus-visible:opacity-100 group-hover:opacity-100"
+                                                        title="Detect sentiment"
                                                     >
-                                                        <Sparkles className="w-3.5 h-3.5" />
+                                                        Detect mood
                                                     </button>
                                                 )}
                                             </div>
@@ -176,19 +181,19 @@ export function InboxPage() {
                         </div>
 
                         {/* AI Suggestion Bar / Input Area */}
-                        <div className="p-4 bg-zinc-50 border-t border-zinc-100 flex flex-col gap-3">
-                            {/* AI Suggestions Section */}
+                        <div className="flex flex-col gap-2.5 border-t border-line bg-panel-alt p-3.5">
+                            {/* Suggested replies: drafts, waiting for review */}
                             {aiSuggestions.data && aiSuggestions.data.length > 0 && (
-                                <div className="flex flex-col gap-2 mb-2">
-                                    <p className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center">
-                                        <Sparkles className="w-3 h-3 mr-1" />
-                                        Suggested Replies
+                                <div className="mb-1 flex flex-col gap-2">
+                                    <p className="flex items-center gap-1.5 text-micro font-medium text-ink-3">
+                                        <AiTag>SUGGESTED</AiTag>
+                                        Suggested replies
                                     </p>
-                                    <div className="flex flex-wrap gap-2">
+                                    <div className="flex flex-wrap gap-1.5">
                                         {aiSuggestions.data.map(suggestion => (
                                             <button 
                                                 key={suggestion.id}
-                                                className="text-left px-3 py-2 bg-white border border-zinc-200 rounded-lg hover:border-zinc-400 focus:ring-1 focus:ring-zinc-900 text-[13px] text-zinc-800 shadow-sm transition-all"
+                                                className="rounded-sm border border-line bg-panel px-2.5 py-1.5 text-left text-body text-ink-2 shadow-e1 transition-colors duration-1 ease-standard hover:border-line-strong hover:text-ink"
                                             >
                                                 {suggestion.suggestion}
                                             </button>
@@ -201,44 +206,42 @@ export function InboxPage() {
                                 <Button 
                                     onClick={handleGenerateSuggestions}
                                     disabled={aiSuggestions.isPending || isLoadingMessages || messages.length === 0}
-                                    variant="outline" 
-                                    className="h-10 border-zinc-200 text-zinc-700 bg-white hover:bg-zinc-100 shadow-sm"
+                                    variant="secondary" 
                                 >
                                     {aiSuggestions.isPending ? (
-                                        <Loader2 className="w-4 h-4 mr-2 animate-spin text-zinc-500" />
-                                    ) : (
-                                        <Sparkles className="w-4 h-4 mr-2" />
-                                    )}
-                                    <span className="text-[13px] font-medium">Assistant</span>
+                                        <Loader2 className="size-3.5 animate-spin text-ink-3" strokeWidth={1.5} />
+                                    ) : null}
+                                    <span>Suggest replies</span>
                                 </Button>
                                 
-                                <div className="flex-1 relative">
+                                <div className="relative flex-1">
                                     <input 
                                         type="text" 
                                         value={messageInput}
                                         onChange={(e) => setMessageInput(e.target.value)}
                                         onKeyDown={handleKeyDown}
-                                        placeholder="Type a message..."
-                                        className="w-full h-10 px-4 pr-10 text-[13px] bg-white border border-zinc-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-300"
+                                        placeholder="Type a message"
+                                        className="h-8 w-full rounded-sm border border-line-strong bg-panel px-2.5 pr-10 text-body text-ink placeholder:text-ink-3 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/15"
                                     />
                                     <Button 
                                         size="icon" 
+                                        aria-label="Send message"
                                         onClick={handleSendMessage}
                                         disabled={!messageInput.trim()}
-                                        className="absolute right-1 top-1 bottom-1 h-8 w-8 bg-zinc-900 hover:bg-zinc-800 text-white rounded-md"
+                                        className="absolute right-0.5 top-1/2 size-7 -translate-y-1/2"
                                     >
-                                        <SendHorizontal className="w-4 h-4" />
+                                        <SendHorizontal className="size-4" strokeWidth={1.5} />
                                     </Button>
                                 </div>
                             </div>
                         </div>
                     </>
                 ) : (
-                    <div className="flex-1 flex flex-col items-center justify-center text-zinc-400">
-                        <Sparkles className="w-12 h-12 mb-4 text-zinc-200" />
-                        <h2 className="text-lg font-semibold text-zinc-900 mb-1">Northstar AI Inbox</h2>
-                        <p className="text-[14px]">Select a conversation to start</p>
-                    </div>
+                    <EmptyState
+                        className="flex-1 justify-center"
+                        title="Pick a conversation"
+                        body="Threads from WhatsApp and email sit on the left. Choose one to read it, summarise it, or draft a reply."
+                    />
                 )}
             </div>
         </div>

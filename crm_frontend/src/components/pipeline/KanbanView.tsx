@@ -23,11 +23,11 @@ interface KanbanViewProps {
     onLeadClick: (lead: LeadOut) => void;
 }
 
-const COLUMNS: { id: LeadStatus; label: string }[] = [
-    { id: 'new', label: 'New' },
-    { id: 'contacted', label: 'Contacted' },
-    { id: 'qualified', label: 'Qualified' },
-    { id: 'converted', label: 'Converted' },
+const COLUMNS: { id: LeadStatus; label: string; rule: string }[] = [
+    { id: 'new', label: 'New', rule: 'bg-data-2' },
+    { id: 'contacted', label: 'Contacted', rule: 'bg-data-4' },
+    { id: 'qualified', label: 'Qualified', rule: 'bg-data-1' },
+    { id: 'converted', label: 'Converted', rule: 'bg-data-3' },
 ];
 
 const MAX_LEADS_PER_COLUMN = 50;
@@ -43,17 +43,15 @@ const KanbanCard = React.memo(function KanbanCard({ lead, onLeadClick, isDraggin
     return (
         <Card
             onClick={() => onLeadClick(lead)}
-            className={`border-none bg-white cursor-pointer transition-all duration-200 ${isDragging
-                ? 'shadow-2xl ring-1 ring-slate-200 scale-105'
-                : 'shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_15px_rgba(0,0,0,0.05)]'
+            className={`cursor-pointer gap-0 border-line bg-panel py-0 transition-shadow duration-2 ease-standard ${isDragging ? 'shadow-e2' : 'shadow-e1 hover:shadow-e2'
                 }`}
         >
-            <CardContent className="p-4 flex flex-col gap-1">
-                <div className="font-semibold text-sm text-slate-900 line-clamp-1">{lead.name}</div>
-                <div className="text-xs text-slate-500 line-clamp-1 truncate">
+            <CardContent className="flex flex-col gap-0.5 p-3">
+                <div className="text-body font-medium text-ink line-clamp-1">{lead.name}</div>
+                <div className="truncate text-micro font-normal text-ink-3">
                     {lead.email || 'No email provided'}
                 </div>
-                <div className="text-[10px] text-slate-400 mt-2 font-medium">
+                <div className="mt-1.5 text-micro font-normal text-ink-4">
                     Added {new Date(lead.created_at).toLocaleDateString()}
                 </div>
             </CardContent>
@@ -209,20 +207,21 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
                                     <div
                                         ref={provided.innerRef}
                                         {...provided.droppableProps}
-                                        className={`flex-1 min-w-[280px] max-w-[320px] flex flex-col gap-4 rounded-xl transition-colors ${snapshot.isDraggingOver ? 'bg-slate-50/50' : ''
+                                        className={`flex min-w-[280px] max-w-[320px] flex-1 flex-col gap-2 rounded-md transition-colors duration-2 ease-standard ${snapshot.isDraggingOver ? 'bg-sunken/60' : ''
                                             }`}
                                     >
-                                        <div className="flex items-center justify-between px-1">
-                                            <h3 className="text-sm font-medium text-slate-900 tracking-tight">{col.label}</h3>
-                                            <span className="text-xs font-semibold text-slate-400 bg-slate-100/50 px-2 py-0.5 rounded-full">
+                                        <div className={`h-0.5 w-full rounded-full ${col.rule}`} />
+                                        <div className="flex items-center justify-between px-0.5 pt-1.5">
+                                            <h3 className="text-body font-medium text-ink">{col.label}</h3>
+                                            <span className="text-micro font-normal text-ink-3">
                                                 {columnLeads.length}
                                             </span>
                                         </div>
 
                                         <div className="flex flex-col gap-3 flex-1">
                                             {columnLeads.length === 0 ? (
-                                                <div className="border-2 border-dashed border-slate-200/60 rounded-xl h-24 flex items-center justify-center">
-                                                    <span className="text-sm font-medium text-slate-400">Drag here</span>
+                                                <div className="flex h-20 items-center justify-center rounded-md border border-dashed border-line">
+                                                    <span className="text-micro font-normal text-ink-3">Drop a lead here</span>
                                                 </div>
                                             ) : (
                                                 columnLeads.map((lead, index) => (
@@ -236,14 +235,7 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
                                                                 ref={provided.innerRef}
                                                                 {...provided.draggableProps}
                                                                 {...provided.dragHandleProps}
-                                                                style={{
-                                                                    ...provided.draggableProps.style,
-                                                                    transform: (snapshot.isDragging && !snapshot.dropAnimation)
-                                                                        ? provided.draggableProps.style?.transform
-                                                                            ? `${provided.draggableProps.style.transform} rotate(2deg)`
-                                                                            : 'rotate(2deg)'
-                                                                        : provided.draggableProps.style?.transform,
-                                                                }}
+                                                                style={provided.draggableProps.style}
                                                             >
                                                                 <KanbanCard
                                                                     lead={lead}
@@ -267,16 +259,16 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
 
             {/* Convert to Deal Dialog Intercept */}
             <Dialog open={isConvertDialogOpen} onOpenChange={handleConvertDialogClose}>
-                <DialogContent className="bg-white border-none shadow-xl sm:max-w-md rounded-2xl">
+                <DialogContent className="bg-panel border-none shadow-e2 sm:max-w-md rounded-md">
                     <form onSubmit={handleConvertSubmit}>
                         <DialogHeader className="space-y-3">
-                            <DialogTitle className="text-xl font-semibold text-slate-900">Convert Lead</DialogTitle>
-                            <DialogDescription className="text-slate-500 text-sm">
-                                Convert <span className="font-medium text-slate-900">{pendingConvertLead?.name}</span> into an active deal. Please enter the expected deal value.
+                            <DialogTitle className="text-xl font-semibold text-ink">Convert Lead</DialogTitle>
+                            <DialogDescription className="text-ink-3 text-sm">
+                                Convert <span className="font-medium text-ink">{pendingConvertLead?.name}</span> into an active deal. Please enter the expected deal value.
                             </DialogDescription>
                         </DialogHeader>
                         <div className="py-6">
-                            <Label htmlFor="deal-value-kanban" className="text-slate-700 text-sm font-medium mb-2 block">
+                            <Label htmlFor="deal-value-kanban" className="text-ink-2 text-sm font-medium mb-2 block">
                                 Deal Value ($)
                             </Label>
                             <Input
@@ -288,7 +280,7 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
                                 onChange={(e) => setDealValue(e.target.value)}
                                 placeholder="e.g. 5000"
                                 required
-                                className="bg-white border-slate-200 h-11 rounded-xl shadow-none px-4 focus-visible:ring-1 focus-visible:ring-slate-900"
+                                className="bg-panel border-line h-11 rounded-md shadow-none px-4 focus-visible:ring-1 focus-visible:ring-slate-900"
                             />
                         </div>
                         <DialogFooter className="gap-2 sm:gap-0">
@@ -296,14 +288,14 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
                                 type="button"
                                 variant="ghost"
                                 onClick={() => handleConvertDialogClose(false)}
-                                className="rounded-xl h-10"
+                                className="rounded-md h-10"
                             >
                                 Cancel
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={convertDealMutation.isPending || !dealValue}
-                                className="bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-none h-10"
+                                className="bg-ink hover:bg-slate-800 text-white rounded-md shadow-none h-10"
                             >
                                 {convertDealMutation.isPending ? "Saving..." : "Convert"}
                             </Button>

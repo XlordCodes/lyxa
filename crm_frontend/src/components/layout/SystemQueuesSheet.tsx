@@ -54,33 +54,33 @@ export function SystemQueuesSheet({ children }: SystemQueuesSheetProps) {
             <SheetTrigger asChild>
                 {children}
             </SheetTrigger>
-            <SheetContent side="right" className="w-[360px] sm:max-w-sm bg-white border-l border-zinc-100 p-6">
+            <SheetContent side="right" className="w-[360px] sm:max-w-sm bg-panel border-l border-line p-6">
                 <SheetHeader className="mb-6">
                     <div className="flex items-center justify-between">
-                        <SheetTitle className="text-lg font-bold tracking-tight text-zinc-900">System Queues</SheetTitle>
+                        <SheetTitle className="text-lg font-bold tracking-tight text-ink">System Queues</SheetTitle>
                         <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => refetch()}
                             disabled={isFetching}
-                            className="h-7 w-7 p-0 text-zinc-400 hover:text-zinc-900"
+                            className="h-7 w-7 p-0 text-ink-3 hover:text-ink"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
                         </Button>
                     </div>
-                    <SheetDescription className="text-zinc-500 text-[13px]">
+                    <SheetDescription className="text-ink-3 text-[13px]">
                         Background worker task monitoring.
                     </SheetDescription>
                 </SheetHeader>
 
                 <div className="space-y-3">
                     {isLoading ? (
-                        <div className="py-8 text-center text-[13px] text-zinc-500">Loading tasks...</div>
+                        <div className="py-8 text-center text-[13px] text-ink-3">Loading tasks...</div>
                     ) : tasks.length === 0 ? (
                         <div className="py-8 text-center">
-                            <Activity className="w-8 h-8 text-zinc-300 mx-auto mb-3" strokeWidth={1.5} />
-                            <p className="text-[13px] font-medium text-zinc-900 mb-1">No active workers detected</p>
-                            <p className="text-[11px] text-zinc-500">Ensure Celery workers and Beat are running.</p>
+                            <Activity className="w-8 h-8 text-ink-4 mx-auto mb-3" strokeWidth={1.5} />
+                            <p className="text-[13px] font-medium text-ink mb-1">No active workers detected</p>
+                            <p className="text-[11px] text-ink-3">Ensure Celery workers and Beat are running.</p>
                         </div>
                     ) : (
                         tasks.map((task, index) => {
@@ -90,22 +90,22 @@ export function SystemQueuesSheet({ children }: SystemQueuesSheetProps) {
                             return (
                                 <div
                                     key={index}
-                                    className="flex items-start gap-3 p-3 rounded-lg bg-zinc-50/50 border border-zinc-100"
+                                    className="flex items-start gap-3 p-3 rounded-sm bg-panel-alt border border-line"
                                 >
-                                    <div className="mt-0.5 p-1.5 rounded-md bg-zinc-100">
-                                        <Icon className="w-3.5 h-3.5 text-zinc-500" />
+                                    <div className="mt-0.5 p-1.5 rounded-md bg-sunken">
+                                        <Icon className="w-3.5 h-3.5 text-ink-3" />
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2">
-                                            <p className="text-[13px] font-medium text-zinc-900 truncate">{displayName}</p>
+                                            <p className="text-[13px] font-medium text-ink truncate">{displayName}</p>
                                             <span className="relative flex h-2 w-2 shrink-0">
                                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                                                <span className="relative inline-flex rounded-full h-2 w-2 bg-positive"></span>
                                             </span>
                                         </div>
-                                        <p className="text-[11px] text-zinc-400 mt-0.5">{task.description}</p>
+                                        <p className="text-[11px] text-ink-3 mt-0.5">{task.description}</p>
                                     </div>
-                                    <div className="flex items-center gap-1 text-[11px] text-zinc-400 shrink-0">
+                                    <div className="flex items-center gap-1 text-[11px] text-ink-3 shrink-0">
                                         <Clock className="w-3 h-3" />
                                         {formatSchedule(task.schedule_seconds)}
                                     </div>
