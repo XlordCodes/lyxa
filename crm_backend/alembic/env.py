@@ -129,6 +129,13 @@ def run_migrations_online() -> None:
 
         refuse_unknown_stamp(connection)
 
+        # The check above runs two SELECTs, which open a transaction on this
+        # connection. Close it before alembic starts its own: with a
+        # transaction already open, alembic's begin_transaction() nests inside
+        # it as a savepoint and the outer transaction is never committed, so
+        # the migrations run and the connection rolls them all back on close.
+        connection.commit()
+
         context.configure(
             connection=connection, target_metadata=target_metadata
         )
