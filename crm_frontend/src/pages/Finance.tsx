@@ -168,13 +168,19 @@ export function Finance() {
         // arithmetic: "1200.00".toFixed is not a function, and that threw the
         // whole Finance screen when a currency was missing.
         const value = Number(amount)
+        // No usable code: keep the number formatting identical to the symbol
+        // path, thousands separators and all, and just drop the symbol.
+        const plain = new Intl.NumberFormat('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        }).format(value)
         if (code.length !== 3) {
-            return `${value.toFixed(2)}${code ? ` ${code}` : ''}`
+            return code ? `${plain} ${code}` : plain
         }
         try {
             return new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(value)
         } catch {
-            return `${value.toFixed(2)} ${code}`
+            return code ? `${plain} ${code}` : plain
         }
     }
 
