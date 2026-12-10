@@ -182,6 +182,66 @@ async def client(db_session):
     
     fastapi_app.dependency_overrides.clear()
 
+@pytest.fixture
+def resend_stub(monkeypatch):
+    """
+    A real HTTP server standing in for api.resend.com.
+
+    The email client is a plain httpx POST now, so patching a client library
+    would no longer test the code that runs. This serves the requests instead:
+    the client builds them, sends them over a socket, and answers are scripted
+    per call through `stub.responses`, a list of (status, body) pairs consumed
+    in order. Every request is recorded in `stub.requests` as
+    {"path", "headers", "json"}.
+    """
+    import json as jsonlib
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Stub:
+        def __init__(self):
+            self.requests = []
+            self.responses = []
+            # Seconds to stall before answering, so a test can make the client
+            # time out without a fake HTTP layer.
+            self.delay = 0.0
+
+    stub = Stub()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length) if length else b"{}"
+            stub.requests.append({
+                "path": self.path,
+                "headers": dict(self.headers),
+                "json": jsonlib.loads(raw or b"{}"),
+            })
+            if stub.delay:
+                import time as timelib
+                timelib.sleep(stub.delay)
+            status, body = stub.responses.pop(0) if stub.responses else (200, {"id": "resend-id"})
+            payload = jsonlib.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setattr(settings, "RESEND_API_BASE_URL", f"http://127.0.0.1:{server.server_port}")
+    try:
+        yield stub
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 @pytest.fixture(autouse=True)
 def mock_celery_tasks(monkeypatch):
     mock_email = MagicMock()
