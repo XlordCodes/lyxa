@@ -124,3 +124,35 @@ Write-Host "==> Setup Complete! App live at http://localhost:8000/docs" -Foregro
   * *Issue*: Tasks executed by `crm_celery_worker` do not reflect recent codebase edits.
   * *Root Cause*: Unlike Uvicorn (`--reload`), standard Celery worker processes do not automatically restart on file changes.
   * *Resolution*: Restart worker containers after code changes using `docker compose restart celery_worker`, or run Celery locally with `watchfiles` in development mode.
+## 5. Operations
+
+### Merging conversations split by phone spelling (manual, dry run first)
+
+Before phone normalisation landed, `conversations.customer_number` stored
+whatever the client sent, so one customer could own several threads:
+`+91 99999 00011`, `+919999900011` and `919999900011` were three conversations in
+the inbox. Nothing in the application merges them, and nothing should: merging
+rewrites which conversation a message belongs to, and that is a decision about
+someone's history.
+
+`crm_backend/scripts/merge_split_conversations.py` does it as a separate step:
+
+```bash
+cd crm_backend
+DATABASE_URL=... python scripts/merge_split_conversations.py            # dry run, writes nothing
+DATABASE_URL=... python scripts/merge_split_conversations.py --tenant 7 # one workspace
+DATABASE_URL=... python scripts/merge_split_conversations.py --apply    # merge
+```
+
+* **Dry run by default.** Without `--apply` it prints, for every workspace and
+  normalised number with more than one conversation, which conversation it would
+  keep, which it would merge away, and how many messages each holds. It writes
+  nothing.
+* **Idempotent, like the roles backfill.** After a merge there is one
+  conversation per workspace and number, so a second run reports nothing to do.
+  Each group is a single transaction: move the messages, delete the emptied
+  conversation, commit. An interrupted run leaves that group untouched.
+* **It refuses to lose history.** If messages still point at a conversation it
+  is about to delete, it rolls back and stops instead of deleting them.
+* **Run it once, deliberately.** It is not wired into startup, a migration or a
+  scheduled task. Read the dry run before you pass `--apply`.
