@@ -2,6 +2,7 @@ import { useDashboardKPIs } from '@/hooks/useDashboardKPIs';
 import { Users, User, TrendingUp, DollarSign, type LucideIcon } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListState } from '@/components/ui/list-state';
+import { formatMoneyFromCents } from '@/lib/money';
 
 /*
   KPI row, per DESIGN.md section 7.
@@ -17,9 +18,11 @@ interface KpiCardProps {
   label: string
   value: string
   icon: LucideIcon
+  /** A short line under the value, used when the number needs a caveat. */
+  note?: string
 }
 
-function KpiCard({ label, value, icon: Icon }: KpiCardProps) {
+function KpiCard({ label, value, icon: Icon, note }: KpiCardProps) {
   return (
     <div className="rounded-md border border-line bg-panel px-3.5 pb-3 pt-3 shadow-e1">
       <div className="flex items-center justify-between">
@@ -29,8 +32,16 @@ function KpiCard({ label, value, icon: Icon }: KpiCardProps) {
       <div className="mt-1 text-[25px] leading-[30px] font-medium tracking-[-0.025em] text-ink tabular-nums">
         {value}
       </div>
+      {note ? <div className="mt-1 text-[11px] leading-4 text-ink-4">{note}</div> : null}
     </div>
   )
+}
+
+interface KpiMetric {
+    label: string
+    value?: string | number
+    note?: string
+    icon: LucideIcon
 }
 
 function KpiSkeleton() {
@@ -48,7 +59,16 @@ function KpiSkeleton() {
 export function KPIRow() {
     const { data, isLoading, isError, error, isFetching, refetch } = useDashboardKPIs();
 
-    const metrics = [
+    const currency = data?.currency || 'USD'
+    // Payments received in a currency other than the workspace's own cannot be
+    // added to this total without an exchange rate nobody has set, so they are
+    // named under it instead of being dropped or silently added.
+    const otherCurrencies = data?.revenue_in_other_currencies ?? []
+    const otherNote = otherCurrencies.length
+        ? `plus ${otherCurrencies.map((o) => formatMoneyFromCents(o.amount_cents, o.currency)).join(', ')} in other currencies`
+        : undefined
+
+    const metrics: KpiMetric[] = [
         { label: 'Total contacts', value: data?.total_contacts, icon: Users },
         { label: 'Team members', value: data?.total_users, icon: User },
         // Deals have no status column yet, so "active" was a claim we could not
@@ -56,8 +76,12 @@ export function KPIRow() {
         // it is until the backend can tell an open deal from a closed one.
         { label: 'Deals', value: data?.total_deals, icon: TrendingUp },
         {
+            // Money received in the window, not the value of deals opened in
+            // it. A deal in the pipeline has paid nothing, and this card used
+            // to show a hardcoded dollar sign over rupees.
             label: 'Revenue, 30 days',
-            value: data?.total_revenue_cents ? `$${(data.total_revenue_cents / 100).toLocaleString()}` : '$0',
+            value: formatMoneyFromCents(data?.revenue_last_30_days_cents ?? 0, currency),
+            note: otherNote,
             icon: DollarSign,
         },
     ];
@@ -92,6 +116,7 @@ export function KPIRow() {
                     key={metric.label}
                     label={metric.label}
                     value={metric.value?.toLocaleString() ?? '—'}
+                    note={metric.note}
                     icon={metric.icon}
                 />
             ))}

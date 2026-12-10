@@ -1,5 +1,7 @@
 import { DealOut } from '@/types/crm';
 import { CircleDollarSign, Target, TrendingUp } from 'lucide-react';
+import { formatMoney } from '@/lib/money';
+import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency';
 
 interface DealsKPIProps {
     deals: DealOut[];
@@ -8,6 +10,9 @@ interface DealsKPIProps {
 }
 
 export function DealsKPI({ deals, total }: DealsKPIProps) {
+    // Deals carry no currency of their own, so their amounts are in the
+    // workspace's currency.
+    const currency = useWorkspaceCurrency();
     const partial = total !== undefined && total > deals.length;
     const scope = partial ? ' (this page)' : '';
     const totalPipelineValueCents = deals.reduce((acc, deal) => acc + deal.value_cents, 0);
@@ -17,9 +22,6 @@ export function DealsKPI({ deals, total }: DealsKPIProps) {
     
     const averageSizeDollars = count > 0 ? totalPipelineValueDollars / count : 0;
 
-    const formatMoney = (val: number) => {
-        return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
-    };
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -31,7 +33,7 @@ export function DealsKPI({ deals, total }: DealsKPIProps) {
                     <h3 className="text-sm font-medium text-ink-3">Total Pipeline Value{scope}</h3>
                 </div>
                 <div className="text-3xl font-semibold text-ink mt-2">
-                    {formatMoney(totalPipelineValueDollars)}
+                    {formatMoney(totalPipelineValueDollars, currency)}
                 </div>
             </div>
 
@@ -55,7 +57,7 @@ export function DealsKPI({ deals, total }: DealsKPIProps) {
                     <h3 className="text-sm font-medium text-ink-3">Average Deal Size{scope}</h3>
                 </div>
                 <div className="text-3xl font-semibold text-ink mt-2">
-                    {formatMoney(averageSizeDollars)}
+                    {formatMoney(averageSizeDollars, currency)}
                 </div>
             </div>
         </div>

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app import database
 from app import models
+from app.models.tenant import Tenant
 from app.core.config import settings
 from . import crud, hashing, schemas
 
@@ -271,5 +272,12 @@ async def read_users_me(
     if user and user.role:
         # Inject role_name directly onto the instance before serialization
         setattr(user, 'role_name', user.role.name)
-    
+
+    # The workspace currency travels with the profile because every signed-in
+    # role needs it to format money, and /tenants/{id} is admin-only.
+    if user and user.tenant_id:
+        tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).first()
+        if tenant:
+            setattr(user, 'workspace_currency', tenant.currency)
+
     return user

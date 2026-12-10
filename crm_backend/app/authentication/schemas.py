@@ -52,6 +52,9 @@ class User(UserBase):
     role_id: Optional[int] = None
     role_name: Optional[str] = None
     phone_number: Optional[str] = None
+    # The workspace's currency, so every screen can show amounts in the money
+    # this workspace actually uses. Read from the tenant on /users/me.
+    workspace_currency: Optional[str] = None
 
     # Modern Pydantic V2 configuration for ORM compatibility
     model_config = ConfigDict(

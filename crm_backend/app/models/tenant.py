@@ -29,6 +29,22 @@ class Tenant(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # -------------------------------------------------------------------------
+    # Currency
+    # The workspace's own money, in ISO 4217 letters, set in Settings.
+    #
+    # It is the fallback for every amount the workspace shows: deals and
+    # inventory carry no code of their own, so they read this one. An invoice
+    # carries its own code and that code wins, because an invoice is a document
+    # a customer keeps and its currency is part of the document.
+    #
+    # NOT NULL with a server default, so no row is ever in the ambiguous state
+    # of "an amount with no currency". Existing workspaces were backfilled to
+    # USD by the migration, which is what their stored amounts were already
+    # being displayed in.
+    # -------------------------------------------------------------------------
+    currency = Column(String(3), nullable=False, server_default="USD")
+
+    # -------------------------------------------------------------------------
     # BYON: Email (Resend)
     # Stored nullable — if absent, the system falls back to the global key.
     # The column holds a Fernet token; code reads the property below.

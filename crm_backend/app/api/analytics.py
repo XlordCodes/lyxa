@@ -12,9 +12,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.database import get_db
 from app.reports.service_report import ReportService
-from app.models import User, Contact, Deal
+from app.models import User, Contact, Deal, Invoice, Payment
+from app.models.tenant import Tenant
 from app.core.permissions import require_viewer
-from app.schemas.analytics import DashboardKPIs
+from app.schemas.analytics import DashboardKPIs, RevenueInOtherCurrency
 
 router = APIRouter()
 
@@ -45,19 +46,54 @@ def get_dashboard_kpis(
     # Deal status column not implemented yet - return safe defaults
     active_deals = total_deals
 
-    # The card says "Revenue, 30 days". That window has to exist in the query,
-    # or the number is lifetime revenue wearing a 30-day label.
+    # "Revenue, 30 days" is money received in the window, not the value of the
+    # deals that were opened in it. A deal in the pipeline has paid nothing;
+    # counting its value here made the card a pipeline number wearing a
+    # revenue label. Pipeline value has its own place on the Finance screen.
+    #
+    # Payments are grouped by the currency of the invoice they paid. Only the
+    # ones in the workspace currency can be added together: a rupee and a
+    # dollar do not sum without an exchange rate, and this workspace has not
+    # set one. The others are reported alongside rather than dropped, so the
+    # card can say they exist.
     revenue_since = datetime.now(timezone.utc) - timedelta(days=30)
-    total_revenue_cents = db.query(func.sum(Deal.value_cents))\
-        .filter(Deal.tenant_id == tenant_id, Deal.created_at >= revenue_since)\
-        .scalar() or 0
-    
+    workspace = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    workspace_currency = (workspace.currency if workspace else None) or "USD"
+
+    paid_by_currency = (
+        db.query(Invoice.currency, func.sum(Payment.amount))
+        .join(Invoice, Payment.invoice_id == Invoice.id)
+        .filter(
+            Payment.tenant_id == tenant_id,
+            Invoice.tenant_id == tenant_id,
+            Payment.payment_date >= revenue_since,
+        )
+        .group_by(Invoice.currency)
+        .all()
+    )
+
+    revenue_cents = 0
+    other_currencies = []
+    for code, amount in paid_by_currency:
+        # amounts are stored in currency units to two decimal places
+        cents = int(round(float(amount or 0) * 100))
+        if cents == 0:
+            continue
+        if (code or workspace_currency).upper() == workspace_currency.upper():
+            revenue_cents += cents
+        else:
+            other_currencies.append(
+                RevenueInOtherCurrency(currency=(code or workspace_currency).upper(), amount_cents=cents)
+            )
+
     return DashboardKPIs(
         total_contacts=total_contacts,
         total_users=total_users,
         total_deals=total_deals,
         active_deals=active_deals,
-        total_revenue_cents=total_revenue_cents
+        revenue_last_30_days_cents=revenue_cents,
+        revenue_in_other_currencies=other_currencies,
+        currency=workspace_currency.upper(),
     )
 
 
