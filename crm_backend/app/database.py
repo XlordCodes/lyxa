@@ -32,14 +32,16 @@ def set_tenant_context(session: Session, transaction, connection):
     Injects the current tenant_id into the PostgreSQL session context
     whenever a new transaction begins.
     
-    This command: SET app.current_tenant = '123';
-    allows RLS policies in Postgres to filter data automatically:
-    USING (tenant_id = current_setting('app.current_tenant')::int)
+    This command: SET LOCAL app.current_tenant = '123';
+    allows the RLS policies (see app/core/rls.py) to filter data automatically.
+
+    The setting is transaction-local: a pooled connection handed to the next
+    request starts clean instead of inheriting the previous tenant.
     """
     tenant_id = get_tenant_id()
     if tenant_id is not None:
         connection.execute(
-            text("SELECT set_config('app.current_tenant', :tenant_id, false)"), 
+            text("SELECT set_config('app.current_tenant', :tenant_id, true)"), 
             {"tenant_id": str(tenant_id)}
         )
 
