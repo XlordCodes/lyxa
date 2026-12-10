@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useConversations } from "@/hooks/useConversations"
 import { useMessages } from "@/hooks/useMessages"
 import { useAISuggestions } from "@/hooks/useAISuggestions"
@@ -60,6 +60,14 @@ export function InboxPage() {
     
     // Message input state
     const [messageInput, setMessageInput] = useState("")
+    const inputRef = useRef<HTMLInputElement>(null)
+
+    // A suggestion is a draft, not a send. It goes into the box where it can be
+    // edited, and the person decides whether it leaves.
+    const useSuggestion = (text: string) => {
+        setMessageInput(text)
+        inputRef.current?.focus()
+    }
 
     const handleSendMessage = () => {
         const text = messageInput.trim()
@@ -242,6 +250,9 @@ export function InboxPage() {
                                         {aiSuggestions.data.map(suggestion => (
                                             <button 
                                                 key={suggestion.id}
+                                                onClick={() => useSuggestion(suggestion.suggestion)}
+                                                title="Put this draft in the reply box"
+                                                aria-label="Use this suggested reply as a draft"
                                                 className="rounded-sm border border-line bg-panel px-2.5 py-1.5 text-left text-body text-ink-2 shadow-e1 transition-colors duration-1 ease-standard hover:border-line-strong hover:text-ink"
                                             >
                                                 {suggestion.suggestion}
@@ -285,6 +296,7 @@ export function InboxPage() {
                                 
                                 <div className="relative flex-1">
                                     <input 
+                                        ref={inputRef}
                                         type="text" 
                                         value={messageInput}
                                         onChange={(e) => setMessageInput(e.target.value)}
