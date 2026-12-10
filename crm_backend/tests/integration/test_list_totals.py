@@ -97,3 +97,85 @@ async def test_lead_total_follows_the_status_filter(
 
     res = await client.get("/v1/api/leads/", headers=headers_for(me))
     assert res.headers.get("x-total-count") == "3", res.headers
+
+
+@pytest.mark.asyncio
+async def test_search_matches_the_record_and_the_total_follows(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """`q` filters server-side, and X-Total-Count counts what the search found.
+
+    The palette relies on both: it asks for five rows per kind, and it has to be
+    able to say "no matches" instead of "nothing here".
+    """
+    me = make_workspace_user()
+    other = make_workspace_user(name="Someone Else")
+
+    sara = Contact(tenant_id=me.tenant_id, owner_id=me.id, name="Sara Dsouza",
+                   email="sara@buyer.example", phone="+919831000001",
+                   custom_fields={"company": "Harper Textiles"})
+    ravi = Contact(tenant_id=me.tenant_id, owner_id=me.id, name="Ravi Kumar",
+                   email="ravi@buyer.example", phone="+919831000002",
+                   custom_fields={"company": "Kumar Exports"})
+    db_session.add_all([sara, ravi])
+    db_session.add(Contact(tenant_id=other.tenant_id, owner_id=other.id, name="Sara Elsewhere",
+                           email="sara@other.example"))
+    db_session.commit()
+
+    # by name
+    res = await client.get("/v1/api/contacts?q=sara", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    assert [c["name"] for c in res.json()] == ["Sara Dsouza"], res.text
+    assert res.headers.get("x-total-count") == "1", res.headers
+
+    # by company, which lives in custom_fields
+    res = await client.get("/v1/api/contacts?q=harper", headers=headers_for(me))
+    assert [c["name"] for c in res.json()] == ["Sara Dsouza"], res.text
+
+    # by phone fragment
+    res = await client.get("/v1/api/contacts?q=9831000002", headers=headers_for(me))
+    assert [c["name"] for c in res.json()] == ["Ravi Kumar"], res.text
+
+    # no matches is an empty page with a zero total, not an error
+    res = await client.get("/v1/api/contacts?q=nobody-by-that-name", headers=headers_for(me))
+    assert res.status_code == 200
+    assert res.json() == []
+    assert res.headers.get("x-total-count") == "0", res.headers
+
+    # another workspace's Sara is never returned
+    res = await client.get("/v1/api/contacts?q=sara", headers=headers_for(me))
+    assert all(c["name"] != "Sara Elsewhere" for c in res.json())
+
+
+@pytest.mark.asyncio
+async def test_lead_and_deal_search(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    me = make_workspace_user()
+    maya = Lead(tenant_id=me.tenant_id, name="Maya Textiles", email="maya@buyer.example",
+                phone="+919831000011", owner_id=me.id, status="new")
+    gopal = Lead(tenant_id=me.tenant_id, name="Gopal Textiles", email="gopal@buyer.example",
+                 phone="+919831000012", owner_id=me.id, status="new")
+    db_session.add_all([maya, gopal])
+    db_session.commit()
+    db_session.add_all([
+        Deal(tenant_id=me.tenant_id, lead_id=maya.id, value_cents=5000, seller_id=me.id),
+        Deal(tenant_id=me.tenant_id, lead_id=gopal.id, value_cents=7000, seller_id=me.id),
+    ])
+    db_session.commit()
+
+    res = await client.get("/v1/api/leads/?q=maya", headers=headers_for(me))
+    assert [l["name"] for l in res.json()] == ["Maya Textiles"], res.text
+    assert res.headers.get("x-total-count") == "1"
+
+    res = await client.get("/v1/api/leads/?q=textiles", headers=headers_for(me))
+    assert len(res.json()) == 2, res.text
+
+    # a deal is found by the lead it belongs to
+    res = await client.get("/v1/api/deals/?q=maya", headers=headers_for(me))
+    assert len(res.json()) == 1, res.text
+    assert res.headers.get("x-total-count") == "1"
+
+    res = await client.get("/v1/api/deals/?q=nobody", headers=headers_for(me))
+    assert res.json() == []
+    assert res.headers.get("x-total-count") == "0"

@@ -17,15 +17,15 @@ class DealService:
         self.db = db
         self.repo = DealRepo(db)
 
-    def list_deals(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List:
+    def list_deals(self, tenant_id: int, skip: int = 0, limit: int = 100, q: str | None = None) -> List:
         """
         Lists deals for a specific tenant with pagination.
         """
-        return self.repo.list_all(tenant_id=tenant_id, skip=skip, limit=limit)
+        return self.repo.list_all(tenant_id=tenant_id, skip=skip, limit=limit, q=q)
 
-    def count_deals(self, tenant_id: int) -> int:
+    def count_deals(self, tenant_id: int, q: str | None = None) -> int:
         """Number of deals in the workspace, for the list's total."""
-        return self.repo.count_all(tenant_id=tenant_id)
+        return self.repo.count_all(tenant_id=tenant_id, q=q)
 
     def get_deal(self, tenant_id: int, deal_id: int):
         """

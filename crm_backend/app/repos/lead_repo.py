@@ -9,7 +9,7 @@ Enforces tenant isolation on all queries.
 
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import desc, func
+from sqlalchemy import desc, func, or_
 from datetime import datetime
 
 from app.models.crm import Lead
@@ -51,12 +51,14 @@ class LeadRepo:
         skip: int = 0,
         statuses: Optional[List[str]] = None,
         owner_id: Optional[int] = None,
-        created_after: Optional[datetime] = None
+        created_after: Optional[datetime] = None,
+        q: Optional[str] = None
     ) -> List[Lead]:
         """
         Lists leads for a tenant, ordered by newest first.
         """
         query = self.db.query(Lead).filter(Lead.tenant_id == tenant_id)
+        query = self._apply_search(query, q)
         
         if statuses:
             query = query.filter(Lead.status.in_(statuses))
@@ -79,9 +81,11 @@ class LeadRepo:
         statuses: Optional[List[str]] = None,
         owner_id: Optional[int] = None,
         created_after: Optional[datetime] = None,
+        q: Optional[str] = None,
     ) -> int:
         """Counts leads with the same filters as ``list_all``."""
         query = self.db.query(func.count(Lead.id)).filter(Lead.tenant_id == tenant_id)
+        query = self._apply_search(query, q)
 
         if statuses:
             query = query.filter(Lead.status.in_(statuses))
@@ -91,6 +95,16 @@ class LeadRepo:
             query = query.filter(Lead.created_at >= created_after)
 
         return query.scalar() or 0
+
+    @staticmethod
+    def _apply_search(query, q: Optional[str]):
+        """Name, email or phone, case-insensitively."""
+        if not q:
+            return query
+        pattern = f"%{q.strip()}%"
+        return query.filter(
+            or_(Lead.name.ilike(pattern), Lead.email.ilike(pattern), Lead.phone.ilike(pattern))
+        )
 
     def update_status(self, lead: Lead, new_status: str) -> Lead:
         """

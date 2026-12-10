@@ -65,6 +65,7 @@ async def get_contacts(
     response: Response,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
+    q: str | None = Query(None, description="Search name, email, phone or company"),
     current_user: User = Depends(require_viewer()),
     service: ContactService = Depends(get_service)
 ):
@@ -75,11 +76,12 @@ async def get_contacts(
     contact's owner_id records who it is assigned to, not who may see it.
     Uses Read-Through Caching (Redis), keyed per workspace.
     """
-    set_total(response, await service.count_contacts(tenant_id=current_user.tenant_id))
+    set_total(response, await service.count_contacts(tenant_id=current_user.tenant_id, q=q))
     return await service.list_contacts(
         tenant_id=current_user.tenant_id,
         skip=skip,
-        limit=limit
+        limit=limit,
+        q=q,
     )
 
 @router.get("/contacts/{contact_id}", response_model=ContactOut)
