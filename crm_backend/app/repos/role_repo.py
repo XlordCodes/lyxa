@@ -28,19 +28,28 @@ class RoleRepo:
 
     def get_by_name(self, name: str, tenant_id: int | None = None) -> Optional[Role]:
         """
-        Retrieves a specific role by its unique name, scoped to a tenant.
-        
+        Retrieves a role by name, scoped to a tenant.
+
+        ``tenant_id=None`` means the shared, global role definitions
+        (``tenant_id IS NULL``) and nothing else. It does not mean "any
+        workspace": an unscoped lookup used to return the first workspace's
+        admin role, which bound every new workspace's owner to that workspace's
+        role, so the new workspace had no role of its own to invite with.
+
         Args:
             name (str): The name of the role (e.g., 'admin', 'manager').
-            tenant_id (int | None): The tenant ID to scope the search. If None, searches globally (system roles).
-            
+            tenant_id (int | None): The tenant ID to scope the search, or None
+                for the global definitions only.
+
         Returns:
             Optional[Role]: The Role object if found, otherwise None.
         """
         query = self.db.query(Role).filter(
             func.lower(Role.name) == name.lower()
         )
-        if tenant_id is not None:
+        if tenant_id is None:
+            query = query.filter(Role.tenant_id.is_(None))
+        else:
             query = query.filter(Role.tenant_id == tenant_id)
         return query.first()
 

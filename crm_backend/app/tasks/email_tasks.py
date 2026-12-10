@@ -11,7 +11,7 @@ import logging
 from app.core.celery_app import celery_app
 from app.database import worker_session
 from app.models.bulk import EmailQueue, BulkJob, BulkMessage
-from app.services.email_service import Emailer
+from app.services.email_service import Emailer, EmailSuppressed
 import time
 
 logger = logging.getLogger(__name__)
@@ -54,6 +54,16 @@ def send_email_task(self, email_job_id: int):
             email_job.last_error = None 
             logger.info(f"Email Task: Job {email_job_id} sent successfully.")
             
+        except EmailSuppressed as e:
+            # 5a. Not configured, so nothing left the building. Retrying cannot
+            # fix a missing key, and calling it "sent" records mail that never
+            # went out.
+            logger.error(f"Email Task: Job {email_job_id} not sent: {e}")
+            email_job.status = "failed"
+            email_job.last_error = str(e)
+            db.commit()
+            return
+
         except Exception as e:
             # 5. Failure Path
             logger.error(f"Email Task: Job {email_job_id} failed: {e}")
@@ -132,6 +142,12 @@ def process_bulk_email_job(self, job_id: int):
                         context=context
                     )
                     m.status = "sent"
+                except EmailSuppressed as inner_e:
+                    # Same rule as the single-send path: no key means the
+                    # message never left, so it is failed, not sent.
+                    logger.warning(f"Job {job_id}: Email to {m.to_number} not sent. {inner_e}")
+                    m.status = "failed"
+                    m.last_error = str(inner_e)
                 except Exception as inner_e:
                     logger.warning(f"Job {job_id}: Failed to send email to {m.to_number}. Error: {inner_e}")
                     m.attempts += 1

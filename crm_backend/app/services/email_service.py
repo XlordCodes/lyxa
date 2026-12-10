@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
 import resend
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
@@ -20,6 +20,16 @@ from app.core.config import settings
 from app.services.channel_credentials import resend_api_key
 
 logger = logging.getLogger(__name__)
+
+
+class EmailSuppressed(Exception):
+    """
+    The workspace has no Resend key, so the message was never sent.
+
+    Raised rather than returned: a caller that gets nothing back cannot tell a
+    suppressed send from a delivered one, and the queue used to record the
+    former as "sent". Callers mark the job failed with this reason instead.
+    """
 
 # Templates ship inside the package: app/services/email_service.py -> app/templates
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
@@ -40,6 +50,21 @@ class Emailer:
             loader=FileSystemLoader(str(TEMPLATE_DIR)),
             autoescape=select_autoescape(["html", "xml"])
         )
+
+    def _template_file(self, template_name: str) -> str:
+        """
+        Resolve a template name to a file in app/templates.
+
+        Callers pass the stem ("invoice_email") as often as the filename, and a
+        stem used to reach Jinja as-is and raise TemplateNotFound on every send.
+        """
+        for candidate in (template_name, f"{template_name}.html"):
+            try:
+                self.template_env.get_template(candidate)
+                return candidate
+            except TemplateNotFound:
+                continue
+        raise TemplateNotFound(template_name)
 
     @retry(
         stop=stop_after_attempt(3),
@@ -69,8 +94,10 @@ class Emailer:
             api_key = resend_api_key(db, tenant_id)
 
         if not api_key:
-            logger.warning(f"⚠️ Resend API Key missing. Email to {to_email} suppressed.")
-            return
+            logger.warning(f"Resend API key missing. Email to {to_email} suppressed.")
+            raise EmailSuppressed(
+                "No Resend API key configured for this workspace; the email was not sent."
+            )
 
         sender = from_email or settings.DEFAULT_SENDER_EMAIL or "onboarding@resend.dev"
         
@@ -87,7 +114,7 @@ class Emailer:
 {raw_body}
 </body></html>"""
             else:
-                template = self.template_env.get_template(template_name)
+                template = self.template_env.get_template(self._template_file(template_name))
                 html_content = template.render(context or {})
             
             # 2. Construct Message and Send (with Retry)
