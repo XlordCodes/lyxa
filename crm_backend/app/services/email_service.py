@@ -8,15 +8,13 @@ Includes Jinja2 template rendering and automatic retries for API resilience.
 """
 
 import logging
-import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
-import resend
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 from app.core.config import settings
+from app.integrations.email_client import send_email as resend_send_email
 from app.services.channel_credentials import resend_api_key
 
 logger = logging.getLogger(__name__)
@@ -34,12 +32,10 @@ class EmailSuppressed(Exception):
 # Templates ship inside the package: app/services/email_service.py -> app/templates
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
 
-# The Resend SDK keeps the API key in a module global that it reads while
-# building the request headers, and it has no per-call key argument. Setting
-# that global and sending therefore has to be one step, or a concurrent send
-# for another workspace can pick up this workspace's key and deliver its email
-# on the wrong account. The lock makes the set-and-send atomic.
-_RESEND_KEY_LOCK = threading.Lock()
+# Sends go through app/integrations/email_client.py: one POST with a 15 second
+# timeout and one retry. The key is passed per call, so concurrent sends for
+# different workspaces can no longer pick up each other's credentials, and no
+# lock is needed.
 
 class Emailer:
     """
@@ -66,11 +62,6 @@ class Emailer:
                 continue
         raise TemplateNotFound(template_name)
 
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        retry=retry_if_exception_type((ConnectionError,))
-    )
     def send_mail(
         self,
         *,
@@ -117,15 +108,14 @@ class Emailer:
                 template = self.template_env.get_template(self._template_file(template_name))
                 html_content = template.render(context or {})
             
-            # 2. Construct Message and Send (with Retry)
-            with _RESEND_KEY_LOCK:
-                resend.api_key = api_key
-                response = resend.Emails.send({
-                    "from": sender,
-                    "to": to_email,
-                    "subject": subject,
-                    "html": html_content
-                })
+            # 2. Send. The client owns the timeout and the single retry.
+            response = resend_send_email(
+                api_key=api_key,
+                sender=sender,
+                to=to_email,
+                subject=subject,
+                html=html_content,
+            )
             
             logger.info(f"✅ Email sent to {to_email} (Template: {template_name}) - Resend ID: {response.get('id', 'unknown')}")
             

@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # without a real number.
     WHATSAPP_GRAPH_BASE_URL: str = "https://graph.facebook.com"
 
+    # Where the Resend API lives. Left at Resend's host in production; a test
+    # points it at a stub so the send path runs for real without the network.
+    RESEND_API_BASE_URL: str = "https://api.resend.com"
+
     # --- Email Integration (Resend) ---
     # Optional: If not provided, email features will be disabled or log-only.
     RESEND_API_KEY: Optional[str] = None

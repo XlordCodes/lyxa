@@ -83,14 +83,6 @@ def _fake_async_httpx(mocker, response) -> MagicMock:
     return fake
 
 
-def _ok_resend_response(email_id: str = "resend-id") -> MagicMock:
-    response = MagicMock()
-    response.status_code = 200
-    response.text = '{"id": "%s"}' % email_id
-    response.json.return_value = {"id": email_id}
-    return response
-
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -266,7 +258,7 @@ def test_retry_worker_resends_whatsapp_from_the_workspace_number(db_session, wor
 # Email: the queue worker
 # ---------------------------------------------------------------------------
 
-def test_email_task_sends_with_the_workspaces_resend_key(db_session, workspace, mocker):
+def test_email_task_sends_with_the_workspaces_resend_key(db_session, workspace, mocker, resend_stub):
     email_job = EmailQueue(
         tenant_id=workspace.id,
         to_email="customer@example.com",
@@ -281,20 +273,19 @@ def test_email_task_sends_with_the_workspaces_resend_key(db_session, workspace, 
     mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
     # Only the socket-level call is faked: the real Resend client builds the
     # request, and the real Jinja environment renders the template.
-    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
 
     send_email_task(email_job.id)
 
-    assert http.call_count == 1
-    assert http.call_args.kwargs["headers"]["Authorization"] == "Bearer re_workspace_key"
-    payload = http.call_args.kwargs["json"]
-    assert payload["to"] == "customer@example.com"
+    assert len(resend_stub.requests) == 1
+    assert resend_stub.requests[-1]["headers"]["Authorization"] == "Bearer re_workspace_key"
+    payload = resend_stub.requests[-1]["json"]
+    assert payload["to"] == ["customer@example.com"]
     assert payload["subject"] == "Welcome aboard"
     # The template was found and rendered, not just looked up.
     assert "Hello Ada" in payload["html"]
 
 
-def test_bulk_email_job_sends_with_the_workspaces_resend_key(db_session, workspace, mocker):
+def test_bulk_email_job_sends_with_the_workspaces_resend_key(db_session, workspace, mocker, resend_stub):
     job = BulkJob(
         tenant_id=workspace.id,
         template_name="welcome_email.html",
@@ -309,18 +300,16 @@ def test_bulk_email_job_sends_with_the_workspaces_resend_key(db_session, workspa
 
     mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
     mocker.patch("app.tasks.email_tasks.time.sleep")
-    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
 
     process_bulk_email_job(job.id)
 
-    assert http.call_count == 1
-    assert http.call_args.kwargs["headers"]["Authorization"] == "Bearer re_workspace_key"
-    assert http.call_args.kwargs["json"]["to"] == "reader@example.com"
+    assert len(resend_stub.requests) == 1
+    assert resend_stub.requests[-1]["headers"]["Authorization"] == "Bearer re_workspace_key"
+    assert resend_stub.requests[-1]["json"]["to"] == ["reader@example.com"]
 
 
-def test_email_falls_back_to_the_platform_key(db_session, bare_workspace, mocker):
+def test_email_falls_back_to_the_platform_key(db_session, bare_workspace, mocker, resend_stub):
     mocker.patch.object(settings, "RESEND_API_KEY", "re_platform_key")
-    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
 
     Emailer().send_mail(
         db=db_session,
@@ -331,8 +320,8 @@ def test_email_falls_back_to_the_platform_key(db_session, bare_workspace, mocker
         context={"name": "Ada", "sent_at": "now"},
     )
 
-    assert http.call_count == 1
-    assert http.call_args.kwargs["headers"]["Authorization"] == "Bearer re_platform_key"
+    assert len(resend_stub.requests) == 1
+    assert resend_stub.requests[-1]["headers"]["Authorization"] == "Bearer re_platform_key"
 
 
 # ---------------------------------------------------------------------------
@@ -350,7 +339,7 @@ def test_templates_resolve_from_inside_the_package():
 # A name without its extension still resolves
 # ---------------------------------------------------------------------------
 
-def test_template_name_without_the_extension_still_sends(db_session, workspace, mocker):
+def test_template_name_without_the_extension_still_sends(db_session, workspace, mocker, resend_stub):
     """
     The finance page queued template_name "invoice_email" while the file is
     invoice_email.html, so every invoice email died with TemplateNotFound.
@@ -372,12 +361,11 @@ def test_template_name_without_the_extension_still_sends(db_session, workspace, 
     db_session.commit()
 
     mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
-    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
 
     send_email_task(email_job.id)
 
-    assert http.call_count == 1
-    html = http.call_args.kwargs["json"]["html"]
+    assert len(resend_stub.requests) == 1
+    html = resend_stub.requests[-1]["json"]["html"]
     # Rendered from the real file, with the invoice in it - not an empty shell.
     assert "billing@example.com" in html
     assert "INR 4,500.00" in html
@@ -386,7 +374,7 @@ def test_template_name_without_the_extension_still_sends(db_session, workspace, 
     assert email_job.status == "sent"
 
 
-def test_unknown_template_fails_the_job_instead_of_sending_nothing(db_session, workspace, mocker):
+def test_unknown_template_fails_the_job_instead_of_sending_nothing(db_session, workspace, mocker, resend_stub):
     email_job = EmailQueue(
         tenant_id=workspace.id,
         to_email="billing@example.com",
@@ -399,14 +387,13 @@ def test_unknown_template_fails_the_job_instead_of_sending_nothing(db_session, w
     db_session.commit()
 
     mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
-    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
 
     # The task's outer handler records the failure and stops; nothing is sent
     # and the job does not claim success.
     send_email_task(email_job.id)
 
     db_session.refresh(email_job)
-    assert http.call_count == 0
+    assert resend_stub.requests == []
     assert email_job.status != "sent"
     assert "no_such_template" in (email_job.last_error or "")
 
@@ -415,9 +402,8 @@ def test_unknown_template_fails_the_job_instead_of_sending_nothing(db_session, w
 # A workspace with no Resend key is not "sent"
 # ---------------------------------------------------------------------------
 
-def test_send_mail_raises_when_the_workspace_has_no_key(db_session, bare_workspace, mocker):
+def test_send_mail_raises_when_the_workspace_has_no_key(db_session, bare_workspace, mocker, resend_stub):
     mocker.patch.object(settings, "RESEND_API_KEY", None)
-    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
 
     with pytest.raises(EmailSuppressed):
         Emailer().send_mail(
@@ -429,10 +415,10 @@ def test_send_mail_raises_when_the_workspace_has_no_key(db_session, bare_workspa
             context={"name": "Ada", "sent_at": "now"},
         )
 
-    assert http.call_count == 0
+    assert resend_stub.requests == []
 
 
-def test_email_task_records_a_suppressed_send_as_failed(db_session, bare_workspace, mocker):
+def test_email_task_records_a_suppressed_send_as_failed(db_session, bare_workspace, mocker, resend_stub):
     mocker.patch.object(settings, "RESEND_API_KEY", None)
     email_job = EmailQueue(
         tenant_id=bare_workspace.id,
@@ -446,7 +432,6 @@ def test_email_task_records_a_suppressed_send_as_failed(db_session, bare_workspa
     db_session.commit()
 
     mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
-    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
 
     send_email_task(email_job.id)
 
@@ -454,10 +439,10 @@ def test_email_task_records_a_suppressed_send_as_failed(db_session, bare_workspa
     assert email_job.status == "failed"
     assert "Resend API key" in (email_job.last_error or "")
     assert email_job.attempts == 0  # a missing key is not a retryable failure
-    assert http.call_count == 0
+    assert resend_stub.requests == []
 
 
-def test_bulk_email_records_a_suppressed_send_as_failed(db_session, bare_workspace, mocker):
+def test_bulk_email_records_a_suppressed_send_as_failed(db_session, bare_workspace, mocker, resend_stub):
     mocker.patch.object(settings, "RESEND_API_KEY", None)
     job = BulkJob(
         tenant_id=bare_workspace.id,
@@ -473,11 +458,10 @@ def test_bulk_email_records_a_suppressed_send_as_failed(db_session, bare_workspa
 
     mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
     mocker.patch("app.tasks.email_tasks.time.sleep")
-    http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
 
     process_bulk_email_job(job.id)
 
     message = db_session.query(BulkMessage).filter(BulkMessage.job_id == job.id).one()
     assert message.status == "failed"
     assert "Resend API key" in (message.last_error or "")
-    assert http.call_count == 0
+    assert resend_stub.requests == []
