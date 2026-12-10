@@ -18,6 +18,7 @@ from app.core.logging import configure_logging
 from app.metrics.prometheus import init_metrics
 from app.core.config import settings
 from app.core.middleware import RequestContextMiddleware
+from app.core.errors import install_error_handlers
 
 # --- DATABASE IMPORTS (CRITICAL FIX) ---
 from app.database import Base, engine
@@ -108,6 +109,9 @@ app.add_middleware(
 )
 app.add_middleware(RequestContextMiddleware)
 init_metrics(app)
+
+# One error shape for the whole API, including the 500 nobody planned for.
+install_error_handlers(app)
 
 # --- ROUTES ---
 
