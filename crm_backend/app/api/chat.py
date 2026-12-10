@@ -7,7 +7,7 @@ from app.database import get_db
 from app.services.chat_service import ChatService
 from app.models import Conversation, ChatMessage, User
 # Import the Auth Dependency to lock down the endpoints
-from app.authentication.router import get_current_user
+from app.core.permissions import require_viewer
 
 router = APIRouter()
 
@@ -16,7 +16,7 @@ def list_conversations(
     skip: int = 0,
     limit: int = 50,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Lists active conversations ordered by the most recent message.
@@ -35,7 +35,7 @@ def get_messages(
     cid: int, 
     limit: int = 50,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Fetches message history for a specific conversation ID.

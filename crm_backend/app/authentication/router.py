@@ -17,6 +17,7 @@ from . import crud, hashing, schemas
 # app.core.permissions can use them without a circular import. They are
 # re-exported here because the other routers import them from this module.
 from app.authentication.deps import RoleChecker, get_current_user  # noqa: F401
+from app.core.permissions import require_admin, require_viewer
 
 # --- CONFIGURATION ---
 
@@ -47,7 +48,7 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
 @router.put("/users/me", response_model=schemas.User)
 async def update_user_profile(
     user_update: schemas.UserUpdate,
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_viewer()),
     db: Session = Depends(database.get_db)
 ):
     """
@@ -70,7 +71,7 @@ async def update_user_profile(
 @router.put("/users/password", status_code=status.HTTP_204_NO_CONTENT)
 async def update_user_password(
     password_update: schemas.PasswordUpdate,
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_viewer()),
     db: Session = Depends(database.get_db)
 ):
     """
@@ -85,7 +86,7 @@ async def update_user_password(
 
 @router.get("/roles", response_model=list[schemas.RoleSchema])
 async def get_roles(
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_admin()),
     db: Session = Depends(database.get_db)
 ):
     """
@@ -98,7 +99,7 @@ async def get_roles(
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_tenant_user(
     user_id: int,
-    current_user: models.User = Depends(RoleChecker(['admin'])),
+    current_user: models.User = Depends(require_admin()),
     db: Session = Depends(database.get_db)
 ):
     """
@@ -131,7 +132,7 @@ async def delete_tenant_user(
 
 @router.get("/tenant/users", response_model=list[schemas.User])
 async def get_tenant_users(
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_admin()),
     db: Session = Depends(database.get_db)
 ):
     """
@@ -151,7 +152,7 @@ async def get_tenant_users(
 @router.post("/users/invite", response_model=schemas.UserInviteResponse, status_code=status.HTTP_201_CREATED)
 async def invite_user(
     invite_data: schemas.UserInvite,
-    current_user: models.User = Depends(RoleChecker(['admin'])),
+    current_user: models.User = Depends(require_admin()),
     db: Session = Depends(database.get_db)
 ):
     """
@@ -249,7 +250,7 @@ def login_for_access_token(
 
 @router.get("/users/me", response_model=schemas.User)
 async def read_users_me(
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_viewer()),
     db: Session = Depends(database.get_db)
 ):
     """

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.authentication.router import get_current_user
+from app.core.permissions import require_member
 from app.services.bulk_service import BulkService
 
 from app.tasks.email_tasks import send_email_task
@@ -37,7 +37,7 @@ def get_service(db: Session = Depends(get_db)) -> BulkService:
 def send_email_handler(
     data: EmailPayload, 
     service: BulkService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_member())
 ):
     """
     Queues an email for reliable background delivery via Celery.

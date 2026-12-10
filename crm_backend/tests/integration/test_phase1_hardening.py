@@ -224,12 +224,13 @@ async def test_role_endpoint_receives_the_authenticated_user(client: AsyncClient
 
 
 @pytest.mark.asyncio
-async def test_role_endpoint_refuses_non_admin(client: AsyncClient, auth_headers):
+async def test_role_endpoint_refuses_non_admin(client: AsyncClient, test_user, make_workspace_user):
     """The same dependency still refuses a user without the admin role."""
+    viewer = make_workspace_user(role="viewer", tenant_id=test_user.tenant_id)
     res = await client.post(
         "/v1/api/roles/",
         json={"name": "intruder", "description": "should not be created"},
-        headers=auth_headers,
+        headers=_headers_for(viewer),
     )
     assert res.status_code == 403, res.text
 

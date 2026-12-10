@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
-from app.authentication.router import get_current_user
+from app.core.permissions import require_viewer
 from app.schemas.crm import DealOut
 from app.services.deal_service import DealService
 
@@ -29,7 +29,7 @@ def list_deals(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     service: DealService = Depends(get_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get a paginated list of deals for the authenticated user's tenant.

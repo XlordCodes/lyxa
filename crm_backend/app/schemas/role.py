@@ -18,7 +18,7 @@ class RoleBase(BaseModel):
         ..., 
         min_length=2, 
         max_length=50, 
-        description="Unique identifier for the role (e.g., 'admin', 'manager')."
+        description="Unique identifier for the role (e.g., 'admin', 'member', 'viewer')."
     )
     description: Optional[str] = Field(
         None, 

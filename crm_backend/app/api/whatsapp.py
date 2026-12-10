@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 # Import the unified client we just created
 from app.integrations.whatsapp_client import whatsapp_client
-from app.authentication.router import get_current_user
+from app.core.permissions import require_member
 from app.models.auth import User
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -49,7 +49,7 @@ class WhatsAppTextSendIn(BaseModel):
 @router.post("/whatsapp/send-template", status_code=status.HTTP_200_OK)
 async def send_whatsapp_template(
     payload: WhatsAppTemplateSendIn,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_member()),
     db: Session = Depends(get_db)
 ):
     """
@@ -106,7 +106,7 @@ async def send_whatsapp_template(
 @router.post("/whatsapp/send-text", status_code=status.HTTP_200_OK)
 async def send_whatsapp_text(
     payload: WhatsAppTextSendIn,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_member()),
     db: Session = Depends(get_db)
 ):
     """

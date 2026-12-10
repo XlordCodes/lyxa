@@ -294,8 +294,8 @@ async def test_a_request_runs_as_its_own_workspace_under_the_policy(
     applied afterwards the handler runs unscoped.
     """
     db_session.add_all([
-        Contact(tenant_id=1, name="Request One", phone="+910000000011", owner_id=test_user.id),
-        Contact(tenant_id=2, name="Request Two", phone="+910000000012", owner_id=test_user.id),
+        Contact(tenant_id=test_user.tenant_id, name="Request One", phone="+910000000011", owner_id=test_user.id),
+        Contact(tenant_id=test_user.tenant_id + 100000, name="Request Two", phone="+910000000012", owner_id=test_user.id),
     ])
     db_session.commit()
 

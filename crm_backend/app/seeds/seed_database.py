@@ -6,6 +6,7 @@ from datetime import datetime, timezone, timedelta
 from app.database import worker_session
 from app.authentication.hashing import hash_password
 from app import models
+from app.core.roles import WORKSPACE_ROLES
 from app.models.audit import AuditLog
 from app.models.crm import Lead, Deal
 from app.models.finance import Payment, InvoiceItem, Invoice, LedgerEntry
@@ -74,14 +75,16 @@ def seed():
         logger.info("Old data cleared.")
 
         # 1. Seed Roles
-        # These are the standard roles used for RBAC checks
-        roles_to_create = ["admin", "manager", "staff"]
-        role_map = {} # Maps role name -> role_id
+        # The three roles come from app.core.roles - the same list registration
+        # seeds into a new workspace, and the same names the routes check. A
+        # second list here is how 'manager' and 'staff' became roles no route
+        # has ever recognised.
+        role_map = {}  # Maps role name -> role id
 
-        for role_name in roles_to_create:
-            role = models.Role(name=role_name)
+        for role_name, description in WORKSPACE_ROLES:
+            role = models.Role(name=role_name, description=description)
             db.add(role)
-            db.commit() 
+            db.commit()
             db.refresh(role)
             role_map[role_name] = role.id
             logger.info(f"Created role: {role_name}")
@@ -90,8 +93,8 @@ def seed():
         # We create a user for each role to facilitate testing
         users_data = [
             {"email": "admin@ryze.com", "name": "Admin User", "role": "admin", "tenant": 1},
-            {"email": "manager@ryze.com", "name": "Manager User", "role": "manager", "tenant": 1},
-            {"email": "staff@ryze.com", "name": "Staff User", "role": "staff", "tenant": 1},
+            {"email": "member@ryze.com", "name": "Member User", "role": "member", "tenant": 1},
+            {"email": "viewer@ryze.com", "name": "Viewer User", "role": "viewer", "tenant": 1},
             # A user in a different tenant to test isolation later
             {"email": "tenant2@ryze.com", "name": "Tenant 2 Admin", "role": "admin", "tenant": 2},
         ]

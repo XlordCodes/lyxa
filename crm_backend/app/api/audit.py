@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.authentication.router import get_current_user
+from app.core.permissions import require_viewer
 from app.models.auth import User
 
 from app.services.audit_service import AuditService
@@ -33,7 +33,7 @@ def list_audit_logs(
     limit: int = Query(50, ge=1, le=1000),
     skip: int = Query(0, ge=0),
     service: AuditService = Depends(get_audit_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get system-wide audit logs for the tenant.
@@ -53,7 +53,7 @@ def list_audit_logs(
 def get_my_activity(
     limit: int = Query(20, ge=1, le=100),
     service: AuditService = Depends(get_audit_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(require_viewer())
 ):
     """
     Get the smart activity feed for the current user's tenant.

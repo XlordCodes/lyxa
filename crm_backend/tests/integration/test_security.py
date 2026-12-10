@@ -289,7 +289,7 @@ async def test_ai_prompt_requires_authentication(client: AsyncClient):
 # TEST 5: Contact Cross-Tenant BOLA Prevention
 # =============================================================================
 
-async def test_contact_cross_tenant_bola_prevention(client: AsyncClient, auth_headers, test_user, db_session):
+async def test_contact_cross_tenant_bola_prevention(client: AsyncClient, auth_headers, test_user, db_session, make_workspace_user, headers_for):
     """
     Verify that User A (Tenant 1) cannot read/update/delete User B's (Tenant 2) contacts.
 
@@ -316,22 +316,10 @@ async def test_contact_cross_tenant_bola_prevention(client: AsyncClient, auth_he
     assert create_res.status_code == 201, f"Contact creation failed: {create_res.text}"
     contact_id = create_res.json()["id"]
 
-    # 2. Create User B in Tenant 2
-    user_b = User(
-        email=f"bola_user_b_{uuid.uuid4().hex[:6]}@test.com",
-        hashed_password=hash_password("SecurePass123!"),
-        name="BOLA User B",
-        tenant_id=2
-    )
-    db_session.add(user_b)
-    db_session.commit()
-    db_session.refresh(user_b)
-
-    token_b = create_access_token(
-        data={"sub": user_b.email},
-        expires_delta=timedelta(minutes=30)
-    )
-    headers_b = {"Authorization": f"Bearer {token_b}"}
+    # 2. User B in a different workspace, with a role: every route declares
+    # one, and a role-less user is refused before the tenant check is reached.
+    user_b = make_workspace_user(name="BOLA User B")
+    headers_b = headers_for(user_b)
 
     # 3. User B tries to GET User A's contact
     get_res = await client.get(
@@ -377,18 +365,21 @@ async def test_contact_cross_tenant_bola_prevention(client: AsyncClient, auth_he
 # TEST 6: Contact List Tenant Isolation
 # =============================================================================
 
-async def test_contact_list_tenant_isolation(client: AsyncClient, auth_headers, test_user, db_session):
+async def test_contact_list_tenant_isolation(client: AsyncClient, auth_headers, test_user, db_session, make_workspace_user, headers_for):
     """
-    Verify that GET /contacts only returns contacts for the authenticated user's owner_id.
+    GET /contacts returns the whole workspace's contacts, and nothing from
+    another workspace.
 
-    User A's contacts must not appear in User B's contact list.
+    Owner is an assignment, not a visibility boundary: a colleague's contacts
+    are part of the shared pipeline, so both users in a workspace see the same
+    list. The boundary is the tenant.
     """
-    from app.models.auth import User
     from app.models.crm import Contact
 
-    # 1. User A creates contacts via API
+    # 1. User A creates contacts via the API
+    created = []
     for i in range(2):
-        await client.post(
+        res = await client.post(
             "/v1/api/contacts",
             json={
                 "name": f"User A Contact {i}",
@@ -396,55 +387,37 @@ async def test_contact_list_tenant_isolation(client: AsyncClient, auth_headers, 
             },
             headers=auth_headers
         )
+        assert res.status_code == 201, res.text
+        created.append(res.json()["id"])
 
-    # 2. Create User B in Tenant 1 (same tenant, different owner)
-    user_b = User(
-        email=f"isol_user_b_{uuid.uuid4().hex[:6]}@test.com",
-        hashed_password=hash_password("SecurePass123!"),
-        name="Isolation User B",
-        tenant_id=test_user.tenant_id  # Same tenant
-    )
-    db_session.add(user_b)
-    db_session.commit()
-    db_session.refresh(user_b)
-
-    # Create a contact directly owned by User B
-    contact_b = Contact(
+    # 2. A colleague in the same workspace, with a contact of their own
+    colleague = make_workspace_user(tenant_id=test_user.tenant_id, name="Isolation Colleague")
+    colleague_contact = Contact(
         tenant_id=test_user.tenant_id,
-        name="User B Contact",
+        name="Colleague Contact",
         email=f"ub_{uuid.uuid4().hex[:6]}@test.com",
-        owner_id=user_b.id
+        owner_id=colleague.id
     )
-    db_session.add(contact_b)
+    db_session.add(colleague_contact)
     db_session.commit()
+    db_session.refresh(colleague_contact)
 
-    token_b = create_access_token(
-        data={"sub": user_b.email},
-        expires_delta=timedelta(minutes=30)
+    # 3. Both users see the whole workspace list, including each other's rows
+    for headers in (auth_headers, headers_for(colleague)):
+        res = await client.get("/v1/api/contacts", headers=headers)
+        assert res.status_code == 200, res.text
+        ids = {row["id"] for row in res.json()}
+        assert set(created).issubset(ids), "a workspace contact is missing from the list"
+        assert colleague_contact.id in ids, "a colleague's contact is missing from the list"
+
+    # 4. Another workspace sees none of it
+    outsider = make_workspace_user(name="Other Workspace")
+    res = await client.get("/v1/api/contacts", headers=headers_for(outsider))
+    assert res.status_code == 200
+    ids = {row["id"] for row in res.json()}
+    assert not (set(created) | {colleague_contact.id}) & ids, (
+        "contacts leaked into another workspace's list"
     )
-    headers_b = {"Authorization": f"Bearer {token_b}"}
-
-    # 3. User A lists contacts
-    res_a = await client.get("/v1/api/contacts", headers=auth_headers)
-    assert res_a.status_code == 200
-    contacts_a = res_a.json()
-
-    # User A should only see contacts they own
-    for contact in contacts_a:
-        assert contact["owner_id"] == test_user.id, (
-            f"User A sees contact not owned by them: owner_id={contact['owner_id']}"
-        )
-
-    # 4. User B lists contacts
-    res_b = await client.get("/v1/api/contacts", headers=headers_b)
-    assert res_b.status_code == 200
-    contacts_b = res_b.json()
-
-    # User B should only see contacts they own
-    for contact in contacts_b:
-        assert contact["owner_id"] == user_b.id, (
-            f"User B sees contact not owned by them: owner_id={contact['owner_id']}"
-        )
 
 
 # =============================================================================
@@ -490,7 +463,7 @@ async def test_contacts_require_authentication(client: AsyncClient):
 # TEST 8: Deal List Tenant Isolation
 # =============================================================================
 
-async def test_deal_list_tenant_isolation(client: AsyncClient, auth_headers, test_user, db_session):
+async def test_deal_list_tenant_isolation(client: AsyncClient, auth_headers, test_user, db_session, make_workspace_user, headers_for):
     """
     Verify that GET /deals/ only returns deals for the authenticated user's tenant.
     """
@@ -518,17 +491,11 @@ async def test_deal_list_tenant_isolation(client: AsyncClient, auth_headers, tes
     assert convert_res.status_code == 200
 
     # 2. Create User B in Tenant 2 with a deal directly in the DB
-    user_b = User(
-        email=f"deal_iso_b_{uuid.uuid4().hex[:6]}@test.com",
-        hashed_password=hash_password("SecurePass123!"),
-        name="Deal Isolation User B",
-        tenant_id=2
-    )
-    db_session.add(user_b)
-    db_session.flush()
+    user_b = make_workspace_user(name="Deal Isolation B")
+    other_tenant_id = user_b.tenant_id
 
     lead_b = Lead(
-        tenant_id=2,
+        tenant_id=other_tenant_id,
         name="Tenant 2 Lead",
         email=f"t2_{uuid.uuid4().hex[:6]}@test.com",
         owner_id=user_b.id
@@ -537,7 +504,7 @@ async def test_deal_list_tenant_isolation(client: AsyncClient, auth_headers, tes
     db_session.flush()
 
     deal_b = Deal(
-        tenant_id=2,
+        tenant_id=other_tenant_id,
         lead_id=lead_b.id,
         value_cents=30000,
         seller_id=user_b.id
@@ -556,18 +523,14 @@ async def test_deal_list_tenant_isolation(client: AsyncClient, auth_headers, tes
         )
 
     # 4. User B lists deals - should only see Tenant 2 deals
-    token_b = create_access_token(
-        data={"sub": user_b.email},
-        expires_delta=timedelta(minutes=30)
-    )
-    headers_b = {"Authorization": f"Bearer {token_b}"}
+    headers_b = headers_for(user_b)
 
     res_b = await client.get("/v1/api/deals/", headers=headers_b)
     assert res_b.status_code == 200
     deals_b = res_b.json()
 
     for deal in deals_b:
-        assert deal["tenant_id"] == 2, (
+        assert deal["tenant_id"] == other_tenant_id, (
             f"User B sees deal from wrong tenant: {deal['tenant_id']}"
         )
 
