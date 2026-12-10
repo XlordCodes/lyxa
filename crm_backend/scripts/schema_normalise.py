@@ -16,6 +16,11 @@ Dropping them keeps the check honest - every statement that creates or alters an
 object is still compared byte for byte, in order - while making the artifact
 portable across the pg_dump on a developer's machine and the one in CI.
 
+CI pins the Postgres service to the major the artifact was dumped from
+(pgvector/pgvector:pg16 in .github/workflows/ci.yml), so the comparison runs
+there instead of skipping. Moving that image to another major means
+regenerating alembic/expected_schema.sql in the same commit.
+
 What this cannot fix is the server's own deparser. `pg_get_viewdef` renders the
 same view with different (redundant) table qualification on different server
 majors, so two dumps of the same schema taken from different server versions can
