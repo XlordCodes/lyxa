@@ -25,7 +25,9 @@ class WhatsAppClient:
         pass
 
     def _get_base_url(self, phone_number_id: str) -> str:
-        return f"https://graph.facebook.com/v17.0/{phone_number_id}/messages"
+        # The host is a setting so the send path can be pointed at a stub in
+        # tests and staging. Production leaves it at Meta's.
+        return f"{settings.WHATSAPP_GRAPH_BASE_URL}/v17.0/{phone_number_id}/messages"
 
     def _get_headers(self, access_token: str) -> dict:
         return {
