@@ -63,7 +63,9 @@ def test_the_migrations_build_the_expected_schema():
             f"{actual_major}; the deparser renders identical views differently across majors "
             "(redundant table qualification), so a text comparison across majors says nothing "
             "about the schema. test_schema_matches_models.py is the version-proof guard, and "
-            "scripts/verify_schema.py re-proves the artifact on a matching server."
+            "scripts/verify_schema.py re-proves the artifact on a matching server. "
+            "CI pins the service to the artifact's major so this does not skip there; "
+            "if you are seeing this in CI, the pin and the artifact have drifted apart."
         )
 
     expected = normalise_dump(expected_raw)

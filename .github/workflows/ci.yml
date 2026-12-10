@@ -23,7 +23,15 @@ jobs:
 
     services:
       postgres:
-        image: ankane/pgvector:v0.5.1
+        # Pinned to PostgreSQL 16 on purpose: alembic/expected_schema.sql is
+        # dumped from 16.2, and tests/integration/test_schema_matches_expected.py
+        # compares the database against it byte for byte after normalising
+        # client-version noise. A different server major deparses identical views
+        # differently (redundant table qualification), so the comparison skips -
+        # and a guard that skips in the only place it runs automatically is not a
+        # guard. Changing this image means regenerating the artifact from the new
+        # major in the same commit; see scripts/schema_normalise.py.
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: password123
