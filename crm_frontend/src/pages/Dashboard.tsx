@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KPIRow } from '@/components/dashboard/KPIRow';
 import { CommandChat } from '@/components/dashboard/CommandChat';
+import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { AuditTimeline } from '@/components/dashboard/AuditTimeline';
 
 /*
@@ -27,7 +28,10 @@ export default function Dashboard() {
                 }
             >
                 <div className={chatExpanded ? 'col-span-12 flex min-h-0 flex-col lg:col-span-6' : 'shrink-0'}>
-                    <CommandChat onExpandedChange={setChatExpanded} />
+                    {/* One panel failing must not take the dashboard with it. */}
+                    <ErrorBoundary variant="panel" noun="The assistant">
+                        <CommandChat onExpandedChange={setChatExpanded} />
+                    </ErrorBoundary>
                 </div>
                 <div
                     className={
