@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     # --- AI Services (OpenAI) ---
     # Required for RAG (Embeddings). Replaces Cohere.
     OPENAI_API_KEY: Optional[str] = None
+    # That key is the platform's, shared by every workspace. This is how many AI
+    # calls one workspace may make in a UTC day before it gets a 429, so a single
+    # workspace cannot drain the key for everyone. Raise it per deployment with
+    # AI_DAILY_REQUEST_QUOTA; 0 disables the limiter.
+    AI_DAILY_REQUEST_QUOTA: int = 200
 
     # --- Observability ---
     SENTRY_DSN: Optional[str] = None

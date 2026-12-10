@@ -16,6 +16,7 @@ from openai import OpenAI
 from app.models import ChatMessage, ReplySuggestion
 from app.services.embedding_service import EmbeddingService
 from app.core.config import settings
+from app.services.ai_quota import consume
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ class ReplyService:
         knowledge_context = ""
         if last_customer_msg and last_customer_msg.text:
             try:
-                query_vec = self.vector_svc.embed_text(last_customer_msg.text)
+                query_vec = self.vector_svc.embed_text(last_customer_msg.text, tenant_id=tenant_id)
                 similar_results = self.vector_svc.search_similar(tenant_id, query_vec, limit=2)
                 
                 if similar_results:
@@ -73,7 +74,9 @@ class ReplyService:
             except Exception as e:
                 logger.warning(f"RAG lookup failed (proceeding without memory): {e}")
 
-        # 3. Call OpenAI
+        # 3. Call OpenAI. Charged here, not at the top: the early returns above
+        # cost nothing.
+        consume(tenant_id)
         prompt = (
             f"Context:\n{history_text}\n\n"
             f"{knowledge_context}\n\n"
