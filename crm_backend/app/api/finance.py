@@ -47,12 +47,6 @@ def create_invoice(
     """
     Create an Invoice (and automatically create the Ledger Entry).
     """
-    if not current_user.tenant_id:
-         raise HTTPException(
-             status_code=status.HTTP_400_BAD_REQUEST, 
-             detail="User has no tenant."
-         )
-
     try:
         return service.create_invoice(
             tenant_id=current_user.tenant_id,
@@ -86,9 +80,6 @@ def get_invoice(
     """
     Get a specific invoice with its line items and payment history.
     """
-    if not current_user.tenant_id:
-         raise HTTPException(status_code=400, detail="User has no tenant.")
-         
     return service.get_invoice(current_user.tenant_id, invoice_id)
 
 @router.post("/payments", response_model=InvoiceResponse)
@@ -109,9 +100,6 @@ def record_payment(
     - 404: Invoice not found (or belongs to another tenant)
     - 500: System error (logged with full context)
     """
-    if not current_user.tenant_id:
-         raise HTTPException(status_code=400, detail="User has no tenant.")
-
     try:
         return service.process_payment(
             tenant_id=current_user.tenant_id, 

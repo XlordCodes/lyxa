@@ -46,12 +46,6 @@ def create_product(
     Permissions:
     - Admin or member only.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail="User is not associated with a tenant"
-        )
-        
     # Pass user_id to service for Audit Logging
     return service.create_product(
         tenant_id=current_user.tenant_id, 
@@ -85,12 +79,6 @@ def get_product(
     """
     Get details for a single product.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail="Product not found"
-        )
-        
     return service.get_product(current_user.tenant_id, product_id)
 
 @router.post(
@@ -113,12 +101,6 @@ def adjust_stock(
     Permissions:
     - Admin or member only.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail="User is not associated with a tenant"
-        )
-        
     # Pass user_id to service for Audit Logging
     return service.adjust_stock(
         tenant_id=current_user.tenant_id, 

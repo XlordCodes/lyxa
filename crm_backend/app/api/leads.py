@@ -65,12 +65,6 @@ def create_lead(
     - Enforces tenant isolation (Lead belongs to User's Tenant).
     - Sets the current user as the Lead owner.
     """
-    if not current_user.tenant_id:
-         raise HTTPException(
-             status_code=status.HTTP_400_BAD_REQUEST, 
-             detail="User is not associated with a valid tenant."
-         )
-         
     return service.create_lead(
         tenant_id=current_user.tenant_id, 
         owner_id=current_user.id, 
@@ -124,9 +118,6 @@ def bulk_import_leads(
     """
     Import a batch of pre-mapped leads into the system.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User has no tenant.")
-        
     try:
         created_count = service.bulk_create_leads(
             tenant_id=current_user.tenant_id,
@@ -153,9 +144,6 @@ def bulk_delete_leads(
     """
     Delete multiple leads at once.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User has no tenant.")
-    
     try:
         deleted_count = service.bulk_delete_leads(current_user.tenant_id, payload.lead_ids)
     except SQLAlchemyError as exc:
@@ -175,9 +163,6 @@ def bulk_update_leads(
     """
     Update multiple leads at once.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User has no tenant.")
-    
     # payload.updates is a plain Dict[str, Any] — pass it directly
     try:
         return service.bulk_update_leads(
@@ -211,12 +196,6 @@ def update_lead(
         400: If lead is converted (immutable)
         404: If lead not found
     """
-    if not current_user.tenant_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User has no tenant."
-        )
-    
     try:
         return service.update_lead(
             tenant_id=current_user.tenant_id,
@@ -243,12 +222,6 @@ def get_lead(
 
     Any role may read it; the lead has to belong to the caller's workspace.
     """
-    if not current_user.tenant_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User has no tenant."
-        )
-
     return service.get_lead(tenant_id=current_user.tenant_id, lead_id=lead_id)
 
 
@@ -287,12 +260,6 @@ def convert_lead_to_deal(
     - Atomic Operation: Updates Lead status -> Creates Deal -> Fires Event.
     - Idempotent: Will fail if Lead is already converted.
     """
-    if not current_user.tenant_id:
-         raise HTTPException(
-             status_code=status.HTTP_400_BAD_REQUEST, 
-             detail="User has no tenant."
-         )
-
     try:
         return service.promote_to_deal(
             tenant_id=current_user.tenant_id,

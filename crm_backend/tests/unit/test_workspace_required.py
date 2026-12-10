@@ -47,8 +47,8 @@ async def test_a_caller_without_a_workspace_is_refused(monkeypatch):
     assert "not attached to a workspace" in raised.value.detail
 
 
-def _returns_empty_for_no_workspace(path: Path) -> list[str]:
-    """Every `if not current_user.tenant_id: return []`-shaped branch in a module."""
+def _workspace_rechecks(path: Path) -> list[str]:
+    """Every `if not current_user.tenant_id:` branch left in a route module."""
     tree = ast.parse(path.read_text())
     offenders = []
     for node in ast.walk(tree):
@@ -63,25 +63,27 @@ def _returns_empty_for_no_workspace(path: Path) -> list[str]:
             and test.operand.attr == "tenant_id"
         ):
             continue
-        body = node.body[0]
-        if not isinstance(body, ast.Return) or body.value is None:
-            continue
-        value = body.value
-        empty_list = isinstance(value, ast.List) and not value.elts
-        empty_dict = isinstance(value, ast.Dict) and not value.keys
-        if empty_list or empty_dict:
-            offenders.append(f"{path.name}:{node.lineno}")
+        offenders.append(f"{path.name}:{node.lineno}")
     return offenders
 
 
-def test_no_route_answers_a_workspaceless_caller_with_an_empty_result():
+def test_no_route_rechecks_the_callers_workspace():
+    """
+    One place answers a workspace-less caller: get_current_user.
+
+    A route that checks again is unreachable code - users.tenant_id is NOT
+    NULL and the dependency has already refused the request - and twenty-one of
+    them had drifted into four different wordings, one of which returned an
+    empty list. The check belongs in the dependency, so its absence here is the
+    property worth holding.
+    """
     offenders = []
     for path in sorted(API_DIR.glob("*.py")):
-        offenders.extend(_returns_empty_for_no_workspace(path))
+        offenders.extend(_workspace_rechecks(path))
 
     assert offenders == [], (
-        "These routes answer a caller with no workspace with an empty result "
-        "instead of an error: " + ", ".join(offenders)
+        "These routes re-check the caller's workspace instead of relying on "
+        "get_current_user: " + ", ".join(offenders)
     )
 
 
@@ -95,4 +97,13 @@ def test_the_detector_catches_the_pattern(tmp_path):
         "    return [1]\n"
     )
 
-    assert _returns_empty_for_no_workspace(sample) == ["sample.py:2"]
+    raising = tmp_path / "raising.py"
+    raising.write_text(
+        "def route(current_user):\n"
+        "    if not current_user.tenant_id:\n"
+        "        raise HTTPException(status_code=400, detail=\"User has no tenant.\")\n"
+        "    return [1]\n"
+    )
+
+    assert _workspace_rechecks(sample) == ["sample.py:2"]
+    assert _workspace_rechecks(raising) == ["raising.py:2"]
