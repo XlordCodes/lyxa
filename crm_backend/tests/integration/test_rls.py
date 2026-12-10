@@ -167,6 +167,8 @@ def test_the_app_role_connection_is_isolated():
     admin = create_engine(settings.DATABASE_URL)
 
     with admin.begin() as conn:
+        # DROP OWNED clears the grants too, or the role cannot be dropped.
+        conn.execute(text("DROP OWNED BY crm_app_test"))
         conn.execute(text("DROP ROLE IF EXISTS crm_app_test"))
         conn.execute(text(f"CREATE ROLE crm_app_test LOGIN PASSWORD '{password}'"))
         conn.execute(text("GRANT USAGE ON SCHEMA public TO crm_app_test"))
@@ -204,5 +206,6 @@ def test_the_app_role_connection_is_isolated():
         with admin.begin() as conn:
             conn.execute(text("DELETE FROM contacts WHERE name LIKE 'App Role %'"))
             conn.execute(text("DELETE FROM users WHERE email = 'rls-role-test@example.com'"))
+            conn.execute(text("DROP OWNED BY crm_app_test"))
             conn.execute(text("DROP ROLE IF EXISTS crm_app_test"))
         admin.dispose()
