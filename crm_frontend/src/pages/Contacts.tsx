@@ -139,7 +139,7 @@ export function Contacts() {
                         )
                     }
                 >
-                    <ContactsTable contacts={contacts} total={total} />
+                    <ContactsTable contacts={contacts} />
                 </ListState>
                 {!isError && total > 0 ? (
                     <Pagination

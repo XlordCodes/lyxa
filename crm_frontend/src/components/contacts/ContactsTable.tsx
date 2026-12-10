@@ -25,7 +25,6 @@ import {
 interface ContactsTableProps {
     contacts: ContactOut[];
     /** Rows that match on the server, across every page. */
-    total?: number;
 }
 
 /*
@@ -33,7 +32,7 @@ interface ContactsTableProps {
   44px rows, hairline dividers, no vertical rules, no zebra, header at label
   size in ink-3 with no fill, numbers and dates tabular.
 */
-export function ContactsTable({ contacts, total }: ContactsTableProps) {
+export function ContactsTable({ contacts }: ContactsTableProps) {
     const [sorting, setSorting] = useState<SortingState>([]);
     const [globalFilter, setGlobalFilter] = useState('');
 
@@ -111,9 +110,6 @@ export function ContactsTable({ contacts, total }: ContactsTableProps) {
                         className="h-8 pl-8"
                     />
                 </div>
-                <span className="text-micro font-normal text-ink-3">
-                    {table.getRowModel().rows.length} of {total ?? contacts.length}
-                </span>
             </div>
 
             {/* Table */}
