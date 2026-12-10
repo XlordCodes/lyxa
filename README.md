@@ -126,6 +126,25 @@ Write-Host "==> Setup Complete! App live at http://localhost:8000/docs" -Foregro
   * *Resolution*: Restart worker containers after code changes using `docker compose restart celery_worker`, or run Celery locally with `watchfiles` in development mode.
 ## 5. Operations
 
+### Checking that the migrations still build the expected schema
+
+`crm_backend/alembic/versions/` holds one squashed revision, and
+`crm_backend/alembic/expected_schema.sql` is the schema it must produce - a
+`pg_dump --schema-only` of the database built by the chain it replaced, proven
+identical before those revisions were deleted.
+
+```bash
+cd crm_backend
+DATABASE_URL=... python scripts/verify_schema.py
+```
+
+It builds a throwaway database with `alembic upgrade head`, dumps it, and diffs
+the dump against the checked-in file; any difference fails. The suite runs the
+same comparison against the database it is testing (`pg_dump` on PATH; it skips
+if the client tools are missing). Edit the squashed migration and you either
+refresh the artifact deliberately or the build tells you that you changed the
+schema.
+
 ### Merging conversations split by phone spelling (manual, dry run first)
 
 Before phone normalisation landed, `conversations.customer_number` stored

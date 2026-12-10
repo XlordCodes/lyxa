@@ -23,6 +23,24 @@ Two things from the old chain are deliberately not here:
 - The backfills that set tenant_id = 1 on rows that predated the column
   (9ece3241ee7a and friends). Those rows existed only in a development database.
 
+It also carries the three revisions that followed it, so a new database is
+built by one file:
+
+- 0002 made `products.sku` unique per workspace instead of globally. The
+  constraint is created here; the index on sku is not unique.
+- 0003 seeded the three workspace roles and mapped the old role names onto
+  them. That is a data backfill, and a fresh database has no workspaces, no
+  users and no old role names to rewrite. Registration seeds the roles for a
+  workspace when it creates one, so this revision does nothing a new install
+  needs - the same reason the older backfills were left out above.
+- 0004 gave `payments` a unique index on (tenant_id, reference_id), so a
+  retried payment cannot be recorded twice.
+
+The schema this builds was proven identical to the chain it replaces: both were
+dumped with `pg_dump --schema-only` and diffed, and the diff was empty. The
+dump is checked in at alembic/expected_schema.sql and `scripts/verify_schema.py`
+re-proves it, so this file cannot drift without someone noticing.
+
 Upgrading a database that already has the old schema is a separate, documented
 step; see MIGRATIONS.md. Do not run this revision against it.
 """
@@ -181,8 +199,11 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_products_id'), 'products', ['id'], unique=False)
-    op.create_index(op.f('ix_products_sku'), 'products', ['sku'], unique=True)
+    op.create_index(op.f('ix_products_sku'), 'products', ['sku'], unique=False)
     op.create_index(op.f('ix_products_tenant_id'), 'products', ['tenant_id'], unique=False)
+    # A SKU is unique inside a workspace, not across the product. Globally
+    # unique meant the second workspace could not use an obvious SKU at all.
+    op.create_unique_constraint("uq_product_tenant_sku", "products", ["tenant_id", "sku"])
     op.create_table('roles',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('tenant_id', sa.Integer(), nullable=True),
@@ -461,6 +482,16 @@ def upgrade() -> None:
     op.create_index(op.f('ix_payments_id'), 'payments', ['id'], unique=False)
     op.create_index(op.f('ix_payments_invoice_id'), 'payments', ['invoice_id'], unique=False)
     op.create_index(op.f('ix_payments_tenant_id'), 'payments', ['tenant_id'], unique=False)
+    # A provider reference is one payment. Two rows with the same reference in
+    # one workspace are the same money counted twice, so a retried delivery is
+    # refused here even if the service check is raced past.
+    op.create_index(
+        "uq_payment_tenant_reference",
+        "payments",
+        ["tenant_id", "reference_id"],
+        unique=True,
+        postgresql_where=sa.text("reference_id IS NOT NULL"),
+    )
     
     # The tenant boundary. Postgres enforces it, so a query that forgets its
     # tenant filter returns nothing instead of another workspace's rows.
@@ -479,6 +510,7 @@ def downgrade() -> None:
         op.execute(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY")
         op.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")
 
+    op.drop_index("uq_payment_tenant_reference", table_name='payments')
     op.drop_index(op.f('ix_payments_tenant_id'), table_name='payments')
     op.drop_index(op.f('ix_payments_invoice_id'), table_name='payments')
     op.drop_index(op.f('ix_payments_id'), table_name='payments')
@@ -564,6 +596,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_roles_tenant_id'), table_name='roles')
     op.drop_index(op.f('ix_roles_id'), table_name='roles')
     op.drop_table('roles')
+    op.drop_constraint("uq_product_tenant_sku", "products", type_="unique")
     op.drop_index(op.f('ix_products_tenant_id'), table_name='products')
     op.drop_index(op.f('ix_products_sku'), table_name='products')
     op.drop_index(op.f('ix_products_id'), table_name='products')

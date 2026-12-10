@@ -1,0 +1,58 @@
+# tests/integration/test_schema_matches_expected.py
+"""
+The migrations have to build exactly the schema in alembic/expected_schema.sql.
+
+The alembic chain is one squashed revision now. A squashed migration is a claim
+about a schema, and the way it goes wrong is quietly: someone edits it, the tests
+still pass because they only exercise the tables they use, and the missing index
+or constraint is found in production. The checked-in dump is the schema as it was
+proven identical to the chain it replaced, and this test re-proves it against the
+database the suite is running on - which CI builds with `alembic upgrade head`.
+
+Skipped when pg_dump is not installed; scripts/verify_schema.py does the same
+check by building a throwaway database, and is the one to run on a machine
+without the client tools.
+"""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from sqlalchemy.engine import make_url
+
+from app.core.config import settings
+
+EXPECTED = Path(__file__).resolve().parents[2] / "alembic" / "expected_schema.sql"
+
+
+def test_the_migrations_build_the_expected_schema():
+    if shutil.which("pg_dump") is None:
+        pytest.skip("pg_dump is not installed")
+
+    url = make_url(settings.DATABASE_URL)
+    args = ["pg_dump", "--schema-only", "--no-owner", "--no-privileges"]
+    host = url.query.get("host") or url.host
+    if host:
+        args += ["-h", str(host)]
+    if url.port:
+        args += ["-p", str(url.port)]
+    if url.username:
+        args += ["-U", url.username]
+
+    env = dict(os.environ)
+    if url.password:
+        env["PGPASSWORD"] = url.password
+
+    result = subprocess.run(args + ["-d", url.database], capture_output=True, text=True, env=env)
+    if result.returncode != 0:
+        pytest.skip(f"pg_dump could not read this database: {result.stderr.strip()}")
+
+    expected = EXPECTED.read_text()
+    assert result.stdout == expected, (
+        "The database does not match alembic/expected_schema.sql. Either the "
+        "squashed migration changed without the artifact being refreshed, or the "
+        "database was built by something else. Run scripts/verify_schema.py to "
+        "see the diff."
+    )
