@@ -17,6 +17,7 @@ without the client tools.
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,11 @@ from sqlalchemy.engine import make_url
 
 from app.core.config import settings
 
-EXPECTED = Path(__file__).resolve().parents[2] / "alembic" / "expected_schema.sql"
+BACKEND = Path(__file__).resolve().parents[2]
+EXPECTED = BACKEND / "alembic" / "expected_schema.sql"
+
+sys.path.insert(0, str(BACKEND / "scripts"))
+from schema_normalise import normalise_dump  # noqa: E402
 
 
 def test_the_migrations_build_the_expected_schema():
@@ -49,8 +54,9 @@ def test_the_migrations_build_the_expected_schema():
     if result.returncode != 0:
         pytest.skip(f"pg_dump could not read this database: {result.stderr.strip()}")
 
-    expected = EXPECTED.read_text()
-    assert result.stdout == expected, (
+    expected = normalise_dump(EXPECTED.read_text())
+    actual = normalise_dump(result.stdout)
+    assert actual == expected, (
         "The database does not match alembic/expected_schema.sql. Either the "
         "squashed migration changed without the artifact being refreshed, or the "
         "database was built by something else. Run scripts/verify_schema.py to "
