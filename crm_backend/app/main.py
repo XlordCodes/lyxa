@@ -51,13 +51,11 @@ async def lifespan(app: FastAPI):
     """
     logger.info("🚀 Application startup: Initializing resources.")
     
-    # 1. Create Database Tables (The Missing Link)
-    # This creates 'users', 'contacts', 'bulk_jobs', etc. if they don't exist
-    try:
-        Base.metadata.create_all(bind=engine)
-        logger.info("✅ Database tables verified/created.")
-    except Exception as e:
-        logger.error(f"❌ Database setup failed: {e}")
+    # 1. The schema belongs to Alembic.
+    # Creating tables here let a database drift from the migrations and hid a
+    # broken revision until deploy time. `alembic upgrade head` is the only way
+    # a schema gets created or changed now.
+    logger.info("Schema is managed by Alembic; run `alembic upgrade head` to apply migrations.")
 
     # 2. Initialize Event Bus Subscribers
     setup_inventory_subscribers(event_bus)

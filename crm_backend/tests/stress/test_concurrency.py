@@ -41,7 +41,10 @@ def setup_product(db_session):
     # 1. Clean up previous tests (Order matters for Foreign Keys)
     db_session.execute(text("DELETE FROM stock_transactions"))
     db_session.execute(text("DELETE FROM products"))
-    # Clean up the dummy user if it exists from a previous run
+    # Clean up the dummy user if it exists from a previous run. This test
+    # commits for real, so a previous run's audit rows outlive it and hold a
+    # foreign key on that user; they go first.
+    db_session.execute(text("DELETE FROM audit_logs WHERE actor_id = 999"))
     db_session.execute(text("DELETE FROM users WHERE email = 'stress_test@example.com'"))
     db_session.commit()
 
