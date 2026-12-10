@@ -12,7 +12,7 @@ SECURITY NOTE:
   (e.g. "re_****...abc1") instead of the raw key strings.
 """
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import field_validator, BaseModel, ConfigDict, Field
 from typing import Optional
 from datetime import datetime
 
@@ -53,6 +53,35 @@ class TenantCredentialsUpdate(BaseModel):
     wa_access_token: Optional[str] = Field(None, description="Meta WhatsApp Cloud API access token")
     wa_phone_number_id: Optional[str] = Field(None, description="Meta phone number ID (used for webhook routing)")
     wa_business_account_id: Optional[str] = Field(None, description="Meta WhatsApp Business Account ID")
+
+    @field_validator(
+        "resend_api_key",
+        "wa_access_token",
+        "wa_phone_number_id",
+        "wa_business_account_id",
+    )
+    @classmethod
+    def reject_blank(cls, value: Optional[str], info) -> Optional[str]:
+        """
+        A blank string is refused, not stored.
+
+        The settings form sends every field it holds, so saving a Resend key
+        also sent empty strings for the WhatsApp fields, and the endpoint wrote
+        them over the stored credentials: the workspace's WhatsApp number and
+        token disappeared because the form had nothing to put there.
+
+        Omitted means "leave it alone". Blank is a client that has not
+        distinguished the two, and refusing it is the only reading that cannot
+        destroy a working integration.
+        """
+        if value is None:
+            return value
+        if not value.strip():
+            raise ValueError(
+                f"{info.field_name} cannot be blank. Omit the field to leave the "
+                "stored value unchanged."
+            )
+        return value.strip()
 
 
 # ---------------------------------------------------------------------------

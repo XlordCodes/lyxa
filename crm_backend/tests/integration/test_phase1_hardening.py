@@ -257,3 +257,62 @@ def test_seeder_requires_a_password(monkeypatch):
 
     monkeypatch.setenv("SEED_ADMIN_PASSWORD", "a-strong-seed-password-1")
     assert seed_database.seed_password() == "a-strong-seed-password-1"
+
+
+# =============================================================================
+# Credentials PATCH: a blank field must not wipe a stored credential
+# =============================================================================
+
+@pytest.mark.asyncio
+async def test_blank_credentials_are_refused_instead_of_clearing_the_stored_ones(
+    client: AsyncClient, db_session, test_user, headers_for
+):
+    """
+    The settings form sends every field it holds. Saving a Resend key used to
+    send empty strings for the WhatsApp fields as well, and the endpoint wrote
+    them over the stored credentials, so the workspace's WhatsApp number and
+    token disappeared because the form had nothing to put there.
+    """
+    from app.models.tenant import Tenant
+
+    tenant = db_session.query(Tenant).filter(Tenant.id == test_user.tenant_id).one()
+    tenant.wa_access_token = "EAAG_keep_me"
+    tenant.wa_phone_number_id = "109900000000001"
+    db_session.commit()
+
+    res = await client.patch(
+        f"/v1/api/tenants/{tenant.id}/credentials",
+        json={"resend_api_key": "re_new_key", "wa_access_token": "", "wa_phone_number_id": ""},
+        headers=headers_for(test_user),
+    )
+    assert res.status_code == 422, res.text
+
+    db_session.refresh(tenant)
+    assert tenant.wa_access_token == "EAAG_keep_me"
+    assert tenant.wa_phone_number_id == "109900000000001"
+    # Nothing from the rejected request was written, the Resend key included.
+    assert tenant.resend_api_key is None
+
+
+@pytest.mark.asyncio
+async def test_omitted_credentials_are_left_alone(
+    client: AsyncClient, db_session, test_user, headers_for
+):
+    from app.models.tenant import Tenant
+
+    tenant = db_session.query(Tenant).filter(Tenant.id == test_user.tenant_id).one()
+    tenant.wa_access_token = "EAAG_keep_me"
+    tenant.wa_phone_number_id = "109900000000001"
+    db_session.commit()
+
+    res = await client.patch(
+        f"/v1/api/tenants/{tenant.id}/credentials",
+        json={"resend_api_key": "re_new_key"},
+        headers=headers_for(test_user),
+    )
+    assert res.status_code == 200, res.text
+
+    db_session.refresh(tenant)
+    assert tenant.resend_api_key == "re_new_key"
+    assert tenant.wa_access_token == "EAAG_keep_me"
+    assert tenant.wa_phone_number_id == "109900000000001"
