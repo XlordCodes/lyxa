@@ -195,6 +195,48 @@ def update_lead(
             detail="Failed to update lead."
         )
 
+@router.get("/{lead_id}", response_model=LeadOut)
+def get_lead(
+    lead_id: int,
+    service: LeadService = Depends(get_service),
+    current_user: User = Depends(require_viewer())
+):
+    """
+    Get one lead.
+
+    Any role may read it; the lead has to belong to the caller's workspace.
+    """
+    if not current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User has no tenant."
+        )
+
+    return service.get_lead(tenant_id=current_user.tenant_id, lead_id=lead_id)
+
+
+@router.put("/{lead_id}", response_model=LeadOut)
+def replace_lead(
+    lead_id: int,
+    lead_in: LeadUpdate,
+    service: LeadService = Depends(get_service),
+    current_user: User = Depends(require_member())
+):
+    """
+    Update a lead.
+
+    PUT is the same partial update as PATCH: callers that reach for PUT to fix a
+    lead's phone number should not get a 405. Only the fields present in the
+    body are changed.
+    """
+    return update_lead(
+        lead_id=lead_id,
+        lead_in=lead_in,
+        service=service,
+        current_user=current_user,
+    )
+
+
 @router.post("/{lead_id}/convert", response_model=DealOut)
 def convert_lead_to_deal(
     lead_id: int,
