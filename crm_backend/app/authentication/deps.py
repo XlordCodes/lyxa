@@ -24,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app import database, models
 from app.core.config import settings
-from app.core.context import set_user_id
+from app.core.context import set_tenant_id, set_user_id
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/v1/api/auth/token")
 
@@ -61,9 +61,12 @@ async def get_current_user(
     if user is None:
         raise credentials_exception
 
-    # Set the context variable on the main event loop so audit logs and the RLS
-    # session hook see the caller.
+    # Set the context variables on the main event loop so audit logs and the RLS
+    # session hook see the caller. The tenant comes from the stored user rather
+    # than the token payload, so a stale token cannot claim another workspace.
     set_user_id(user.id)
+    if user.tenant_id is not None:
+        set_tenant_id(user.tenant_id)
 
     return user
 

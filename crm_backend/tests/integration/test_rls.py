@@ -1,0 +1,150 @@
+# tests/integration/test_rls.py
+"""
+Row Level Security: the policies Postgres enforces once a tenant is set.
+
+These need a real Postgres, because RLS is a database feature and SQLite would
+silently ignore it. The DDL is created inside the test transaction and rolls
+back with it, so the rest of the suite keeps running without policies.
+"""
+
+import asyncio
+import importlib.util
+import pathlib
+
+import pytest
+from sqlalchemy import text
+
+from app.authentication.deps import get_current_user
+from app.authentication.router import create_access_token
+from app.core import context
+from app.core.rls import apply_tenant_rls, tenant_scoped_tables
+from app.database import Base, set_tenant_context
+from app.models import Contact
+
+MIGRATION = "9f2c1a7b4e10_add_tenant_rls_policies.py"
+
+
+def _set_tenant(db, tenant_id):
+    db.execute(
+        text("SELECT set_config('app.current_tenant', :tenant_id, true)"),
+        {"tenant_id": str(tenant_id)},
+    )
+
+
+def _visible_contact_names(db):
+    return {contact.name for contact in db.query(Contact).all()}
+
+
+@pytest.fixture
+def rls_role(db_session):
+    """
+    Enable the policies, then run the queries as a non-superuser that does not
+    own the tables.
+
+    Postgres lets superusers and table owners past row level security, and the
+    CI database user is both, so the policies would look inert without this.
+    The policies have to be created while still superuser, hence the order.
+    """
+    apply_tenant_rls(db_session.connection(), Base.metadata)
+
+    db_session.execute(text("CREATE ROLE rls_test_role NOLOGIN"))
+    db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_test_role"))
+    db_session.execute(
+        text("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rls_test_role")
+    )
+    db_session.execute(text("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rls_test_role"))
+    db_session.execute(text("SET ROLE rls_test_role"))
+
+    yield
+
+    # A failed write leaves the transaction aborted, so reset the role only
+    # after clearing that, and never let teardown mask a test result.
+    try:
+        db_session.rollback()
+    except Exception:
+        pass
+    try:
+        db_session.execute(text("RESET ROLE"))
+    except Exception:
+        pass
+
+
+def test_migration_table_list_matches_the_models():
+    """The migration carries a static list; it must not drift from the models."""
+    path = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / MIGRATION
+    spec = importlib.util.spec_from_file_location("rls_migration", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    modelled = {
+        name for name, _column in tenant_scoped_tables(Base.metadata) if name != "tenants"
+    }
+    assert set(module.TENANT_TABLES) == modelled
+
+
+def test_policies_are_created_for_every_tenant_table(db_session):
+    applied = apply_tenant_rls(db_session.connection(), Base.metadata)
+    assert "contacts" in applied
+    assert "tenants" in applied
+
+    policies = db_session.execute(
+        text("SELECT tablename FROM pg_policies WHERE policyname = 'tenant_isolation'")
+    ).fetchall()
+    assert len(policies) >= len(applied)
+
+
+def test_cross_tenant_reads_are_blocked(db_session, test_user, rls_role):
+    db_session.add_all([
+        Contact(tenant_id=1, name="Tenant One", phone="+910000000001", owner_id=test_user.id),
+        Contact(tenant_id=2, name="Tenant Two", phone="+910000000002", owner_id=test_user.id),
+    ])
+    db_session.commit()
+
+    _set_tenant(db_session, 1)
+    assert _visible_contact_names(db_session) == {"Tenant One"}
+
+    _set_tenant(db_session, 2)
+    assert _visible_contact_names(db_session) == {"Tenant Two"}
+
+    # No tenant set: workers, seeders and migrations see everything.
+    _set_tenant(db_session, "")
+    assert _visible_contact_names(db_session) == {"Tenant One", "Tenant Two"}
+
+
+def test_writes_into_another_tenant_are_rejected(db_session, test_user, rls_role):
+    _set_tenant(db_session, 1)
+
+    with pytest.raises(Exception):
+        db_session.add(
+            Contact(tenant_id=2, name="Smuggled", phone="+910000000003", owner_id=test_user.id)
+        )
+        db_session.commit()
+
+    db_session.rollback()
+
+
+def test_tenant_context_is_transaction_local(db_session):
+    previous = context.get_tenant_id()
+    context.set_tenant_id(7)
+    try:
+        set_tenant_context(db_session, None, db_session.connection())
+        value = db_session.execute(
+            text("SELECT current_setting('app.current_tenant', true)")
+        ).scalar()
+        assert value == "7"
+    finally:
+        context.set_tenant_id(previous)
+
+
+def test_get_current_user_sets_the_tenant_from_the_database(db_session, test_user, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(
+        "app.authentication.deps.set_tenant_id",
+        lambda tenant_id: seen.setdefault("tenant", tenant_id),
+    )
+
+    token = create_access_token({"sub": test_user.email})
+    user = asyncio.run(get_current_user(token=token, db=db_session))
+
+    assert user.id == test_user.id
+    assert seen["tenant"] == test_user.tenant_id
