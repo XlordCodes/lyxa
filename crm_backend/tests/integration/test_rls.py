@@ -35,6 +35,25 @@ def _visible_contact_names(db):
     return {contact.name for contact in db.query(Contact).all()}
 
 
+@pytest.fixture
+def rls_role(db_session):
+    """
+    Run the queries as a non-superuser that does not own the tables.
+
+    Postgres lets superusers and table owners past row level security, and the
+    CI database user is both, so the policies would look inert without this.
+    """
+    db_session.execute(text("CREATE ROLE rls_test_role NOLOGIN"))
+    db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_test_role"))
+    db_session.execute(
+        text("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rls_test_role")
+    )
+    db_session.execute(text("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rls_test_role"))
+    db_session.execute(text("SET ROLE rls_test_role"))
+    yield
+    db_session.execute(text("RESET ROLE"))
+
+
 def test_migration_table_list_matches_the_models():
     """The migration carries a static list; it must not drift from the models."""
     path = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / MIGRATION
@@ -59,7 +78,7 @@ def test_policies_are_created_for_every_tenant_table(db_session):
     assert len(policies) >= len(applied)
 
 
-def test_cross_tenant_reads_are_blocked(db_session, test_user):
+def test_cross_tenant_reads_are_blocked(db_session, test_user, rls_role):
     apply_tenant_rls(db_session.connection(), Base.metadata)
 
     db_session.add_all([
@@ -79,7 +98,7 @@ def test_cross_tenant_reads_are_blocked(db_session, test_user):
     assert _visible_contact_names(db_session) == {"Tenant One", "Tenant Two"}
 
 
-def test_writes_into_another_tenant_are_rejected(db_session, test_user):
+def test_writes_into_another_tenant_are_rejected(db_session, test_user, rls_role):
     apply_tenant_rls(db_session.connection(), Base.metadata)
     _set_tenant(db_session, 1)
 

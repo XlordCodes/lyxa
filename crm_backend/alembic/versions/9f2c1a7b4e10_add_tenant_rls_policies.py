@@ -70,7 +70,19 @@ def _enable(table: str, column: str) -> None:
     )
 
 
+SUPERUSER_WARNING = """
+DO $$
+BEGIN
+    IF (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        RAISE NOTICE 'Current role is a superuser. Postgres lets superusers past row level security, so these policies only take effect once the application connects as a normal role.';
+    END IF;
+END
+$$;
+"""
+
+
 def upgrade() -> None:
+    op.execute(SUPERUSER_WARNING)
     for table in TENANT_TABLES:
         _enable(table, "tenant_id")
     _enable(TENANTS_TABLE, "id")
