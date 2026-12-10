@@ -6,6 +6,7 @@ Context: Pod C - Module 7 (Reporting).
 Exposes read-only endpoints for high-level business metrics.
 """
 
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -43,8 +44,12 @@ def get_dashboard_kpis(
     
     # Deal status column not implemented yet - return safe defaults
     active_deals = total_deals
+
+    # The card says "Revenue, 30 days". That window has to exist in the query,
+    # or the number is lifetime revenue wearing a 30-day label.
+    revenue_since = datetime.now(timezone.utc) - timedelta(days=30)
     total_revenue_cents = db.query(func.sum(Deal.value_cents))\
-        .filter(Deal.tenant_id == tenant_id)\
+        .filter(Deal.tenant_id == tenant_id, Deal.created_at >= revenue_since)\
         .scalar() or 0
     
     return DashboardKPIs(
