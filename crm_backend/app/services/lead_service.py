@@ -205,6 +205,21 @@ class LeadService:
             created_after=created_after
         )
     
+    def get_lead(self, tenant_id: int, lead_id: int) -> Lead:
+        """
+        Fetches one lead in the caller's workspace.
+
+        Raises:
+            HTTPException(404): If the lead does not exist in this workspace.
+        """
+        lead = self.lead_repo.get(lead_id, tenant_id)
+        if not lead:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Lead not found"
+            )
+        return lead
+
     def update_lead(self, tenant_id: int, lead_id: int, updates: dict) -> Lead:
         """
         Updates a lead's details (name, email, status).
@@ -255,8 +270,23 @@ class LeadService:
                 detail="Leads cannot be manually patched to 'converted'. Use the /convert endpoint."
             )
         
-        # 3. Capture before-state for audit diff (Phase 11)
-        allowed_fields = {'name', 'email', 'status'}
+        # 3. Validate a reassignment before applying it: the owner has to be a
+        # member of this workspace, or a lead could be handed to another
+        # tenant's user.
+        new_owner_id = updates.get("owner_id")
+        if new_owner_id is not None and new_owner_id != lead.owner_id:
+            new_owner = self.db.query(User).filter(User.id == new_owner_id).first()
+            if not new_owner or new_owner.tenant_id != tenant_id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid owner_id: User does not belong to this workspace."
+                )
+
+        # 4. Capture before-state for audit diff (Phase 11)
+        # phone belongs here: it is the field a wrong number gets corrected in,
+        # and leaving it out dropped the correction silently while the request
+        # returned 200.
+        allowed_fields = {'name', 'email', 'status', 'phone', 'owner_id'}
         changes: dict = {}
         for key, value in updates.items():
             if key in allowed_fields:

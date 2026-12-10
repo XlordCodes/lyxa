@@ -16,6 +16,8 @@ DATABASE LOCKING FIX:
 - Service-level tests use the shared db_session fixture with proper rollback
 """
 
+import uuid
+
 import pytest
 from httpx import AsyncClient
 
@@ -383,3 +385,63 @@ async def test_lead_status_after_conversion(client: AsyncClient, auth_headers, t
     assert lead.status == "converted", (
         f"Lead status should be 'converted', got: {lead.status}"
     )
+
+# =============================================================================
+# GET and PUT on a single lead
+# =============================================================================
+
+@pytest.mark.asyncio
+async def test_a_lead_can_be_read_and_its_phone_corrected(client: AsyncClient, auth_headers, test_user, make_workspace_user, headers_for):
+    """
+    GET and PUT /leads/{id} used to be 405, so a wrong phone number could not be
+    corrected through the API at all - only PATCH worked, and nothing offered it.
+    """
+    created = await client.post(
+        "/v1/api/leads/",
+        json={"name": "Phone Fix", "phone": "+919000000111", "email": f"pf_{uuid.uuid4().hex[:6]}@test.com"},
+        headers=auth_headers,
+    )
+    assert created.status_code == 201, created.text
+    lead_id = created.json()["id"]
+
+    fetched = await client.get(f"/v1/api/leads/{lead_id}", headers=auth_headers)
+    assert fetched.status_code == 200, fetched.text
+    assert fetched.json()["id"] == lead_id
+
+    corrected = await client.put(
+        f"/v1/api/leads/{lead_id}",
+        json={"phone": "+919000000222"},
+        headers=auth_headers,
+    )
+    assert corrected.status_code == 200, corrected.text
+    assert corrected.json()["phone"] == "+919000000222"
+    # A partial update: the name is untouched.
+    assert corrected.json()["name"] == "Phone Fix"
+
+    # A viewer reads and does not write.
+    viewer = make_workspace_user(role="viewer", tenant_id=test_user.tenant_id)
+    assert (await client.get(f"/v1/api/leads/{lead_id}", headers=headers_for(viewer))).status_code == 200
+    assert (
+        await client.put(
+            f"/v1/api/leads/{lead_id}", json={"phone": "+919000000333"}, headers=headers_for(viewer)
+        )
+    ).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_a_lead_from_another_workspace_is_not_found(client: AsyncClient, auth_headers, make_workspace_user, headers_for):
+    created = await client.post(
+        "/v1/api/leads/",
+        json={"name": "Scoped Lead", "phone": "+919000000444", "email": f"sl_{uuid.uuid4().hex[:6]}@test.com"},
+        headers=auth_headers,
+    )
+    assert created.status_code == 201, created.text
+    lead_id = created.json()["id"]
+
+    outsider = make_workspace_user(name="Outsider")
+    assert (await client.get(f"/v1/api/leads/{lead_id}", headers=headers_for(outsider))).status_code == 404
+    assert (
+        await client.put(
+            f"/v1/api/leads/{lead_id}", json={"phone": "+919000000555"}, headers=headers_for(outsider)
+        )
+    ).status_code == 404
