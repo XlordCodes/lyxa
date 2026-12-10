@@ -156,6 +156,19 @@ class FinanceRepo:
         self.db.flush() # Generate ID
         return payment
 
+    def get_payment_by_reference(self, tenant_id: int, reference_id: str) -> Optional[Payment]:
+        """
+        The payment already recorded for this provider reference, if any.
+
+        Scoped to the tenant: two workspaces may legitimately hold the same
+        external reference, and neither may see the other's payment.
+        """
+        return (
+            self.db.query(Payment)
+            .filter(Payment.tenant_id == tenant_id, Payment.reference_id == reference_id)
+            .first()
+        )
+
     def update_status(self, invoice_id: int, tenant_id: int, new_status: str) -> Optional[Invoice]:
         """
         Updates the status of an invoice (e.g., 'draft' -> 'paid').
