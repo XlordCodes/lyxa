@@ -102,6 +102,22 @@ class FinanceService:
             logger.error(f"Unexpected error creating invoice: {e}")
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="System error")
 
+    def _with_contact_names(self, invoices: List[Invoice]) -> List[Invoice]:
+        """Attach each invoice's contact name, so a list can say who it is for."""
+        from app.models.crm import Contact
+
+        ids = {inv.contact_id for inv in invoices if inv.contact_id}
+        if not ids:
+            return invoices
+        names = dict(
+            self.db.query(Contact.id, Contact.name)
+            .filter(Contact.id.in_(ids), Contact.tenant_id == invoices[0].tenant_id)
+            .all()
+        )
+        for inv in invoices:
+            inv.contact_name = names.get(inv.contact_id)
+        return invoices
+
     def get_invoice(self, tenant_id: int, invoice_id: int) -> Invoice:
         """
         Retrieves an invoice or raises 404.
@@ -109,10 +125,10 @@ class FinanceService:
         invoice = self.repo.get_invoice(invoice_id, tenant_id)
         if not invoice:
             raise HTTPException(status_code=404, detail="Invoice not found")
-        return invoice
+        return self._with_contact_names([invoice])[0]
 
     def list_invoices(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[Invoice]:
-        return self.repo.list_invoices(tenant_id, skip, limit)
+        return self._with_contact_names(self.repo.list_invoices(tenant_id, skip, limit))
 
     def count_invoices(self, tenant_id: int) -> int:
         """Number of invoices in the workspace, for the list's total."""

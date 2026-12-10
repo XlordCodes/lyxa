@@ -22,6 +22,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { ConvertLeadDialog } from './ConvertLeadDialog';
 import {
     Select,
     SelectContent,
@@ -150,6 +151,28 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
                 </div>
             ),
         },
+        {
+            id: 'actions',
+            header: () => <span className="sr-only">Actions</span>,
+            cell: ({ row }) => (
+                row.original.status === 'converted' ? null : (
+                    <div className="text-right">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Convert ${row.original.name} to a deal`}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setConvertLead(row.original);
+                            }}
+                            className="h-7 px-2 text-[11px] text-ink-3 hover:text-ink"
+                        >
+                            Convert
+                        </Button>
+                    </div>
+                )
+            ),
+        },
     ], [updateStatusMutation]);
 
     const table = useReactTable({
@@ -167,6 +190,8 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
     // Deleting leads used to happen on one click with no question asked, while
     // removing a single team member asks first. Same class of control, so the
     // same guard: the destructive one is the one that needs it.
+    // The same dialog the board opens, so converting does not depend on dragging.
+    const [convertLead, setConvertLead] = useState<LeadOut | null>(null);
     const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
     const handleBulkDelete = async () => {
@@ -189,6 +214,7 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
 
     return (
         <div className="bg-panel rounded-md shadow-e1 overflow-hidden border border-line flex flex-col relative">
+            <ConvertLeadDialog lead={convertLead} onClose={() => setConvertLead(null)} />
             
             {/* Bulk Action Bar */}
             {isSelected && (

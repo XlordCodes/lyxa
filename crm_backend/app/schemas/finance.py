@@ -93,6 +93,9 @@ class InvoiceResponse(BaseModel):
     id: int
     tenant_id: int
     contact_id: int
+    # Who the invoice is for. The list used to print the raw id, which is a
+    # number nobody recognises. Falls back to null when the contact is gone.
+    contact_name: Optional[str] = None
     
     total_amount: Decimal
     currency: str
