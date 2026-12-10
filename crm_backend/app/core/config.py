@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     # --- AI Services (OpenAI) ---
     # Required for RAG (Embeddings). Replaces Cohere.
     OPENAI_API_KEY: Optional[str] = None
+    # One attempt, and a short one. The SDK's default is a 600 second read
+    # timeout with two retries, which can hold a worker for half an hour.
+    AI_REQUEST_TIMEOUT_SECONDS: float = 30.0
+    AI_MAX_RETRIES: int = 1
     # That key is the platform's, shared by every workspace. This is how many AI
     # calls one workspace may make in a UTC day before it gets a 429, so a single
     # workspace cannot drain the key for everyone. Raise it per deployment with

@@ -11,10 +11,10 @@ All operations are tenant-scoped to prevent cross-tenant data leakage.
 import logging
 from typing import List
 from sqlalchemy.orm import Session
-from openai import OpenAI
 
 from app.models import ChatMessage, ReplySuggestion
 from app.services.embedding_service import EmbeddingService
+from app.core.ai import build_client
 from app.core.config import settings
 from app.services.ai_quota import consume
 
@@ -24,7 +24,7 @@ class ReplyService:
     def __init__(self, db: Session):
         self.db = db
         self.vector_svc = EmbeddingService(db)
-        self.client = OpenAI(api_key=settings.OPENAI_API_KEY) if settings.OPENAI_API_KEY else None
+        self.client = build_client()
 
     def suggest_replies(self, tenant_id: int, conversation_id: int, top_k: int = 3) -> List[ReplySuggestion]:
         """

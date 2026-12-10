@@ -232,8 +232,10 @@ def process_bulk_email_job(self, job_id: int):
             if job:
                 job.status = "failed"
                 db.commit()
-        except:
-            pass
+        except Exception:
+            # Swallowing this left the job stuck in "processing" with nothing in
+            # the log to say why. It still must not replace the original error.
+            logger.exception(f"Job {job_id}: could not mark the job as failed after a crash")
         raise self.retry(exc=e, countdown=60)
     finally:
         db.close()
