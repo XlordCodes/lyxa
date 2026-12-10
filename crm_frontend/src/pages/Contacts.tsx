@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '@/components/contacts/ContactDrawer';
-import { useContacts } from '@/hooks/useContacts';
+import { useContacts, type ContactSort } from '@/hooks/useContacts';
+import type { SortingState } from '@tanstack/react-table';
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
 import { Pagination } from '@/components/ui/pagination';
@@ -41,7 +42,15 @@ export function Contacts() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [search, setSearch] = useState('');
-    const { data, isLoading, isError, error, isFetching, refetch } = useContacts(page, pageSize, search);
+    // The order is the workspace's, not the page's: it goes to the server with
+    // the query. Default is newest first, which is what the list has always
+    // shown before anyone touches a header.
+    const [sorting, setSorting] = useState<SortingState>([{ id: 'created_at', desc: true }]);
+    const sort = {
+        id: (sorting[0]?.id ?? 'created_at') as ContactSort['id'],
+        desc: sorting[0]?.desc ?? true,
+    };
+    const { data, isLoading, isError, error, isFetching, refetch } = useContacts(page, pageSize, search, sort);
     const createContact = useCreateContact();
 
     const contacts = data?.items ?? [];
@@ -175,6 +184,15 @@ export function Contacts() {
                         onSearchChange={(value) => {
                             setSearch(value);
                             // A new search starts at the first page of its own results.
+                            setPage(1);
+                        }}
+                        sorting={sorting}
+                        onSortingChange={(updater) => {
+                            // Sorting reorders the whole workspace, so page 3 of
+                            // the old order is not page 3 of the new one.
+                            setSorting((previous) =>
+                                typeof updater === 'function' ? updater(previous) : updater,
+                            );
                             setPage(1);
                         }}
                     />

@@ -5,6 +5,7 @@ import {
     getSortedRowModel,
     getFilteredRowModel,
     type ColumnDef,
+    type OnChangeFn,
     type SortingState,
     flexRender,
 } from '@tanstack/react-table';
@@ -28,6 +29,13 @@ interface ContactsTableProps {
     /** When the page owns the search, it queries the server instead of filtering a page. */
     search?: string;
     onSearchChange?: (value: string) => void;
+    /**
+     * When the page owns the rows, it also owns the order: the header asks the
+     * server to sort the workspace, because sorting the loaded page answers a
+     * workspace question with a page answer.
+     */
+    sorting?: SortingState;
+    onSortingChange?: OnChangeFn<SortingState>;
 }
 
 /*
@@ -35,8 +43,18 @@ interface ContactsTableProps {
   44px rows, hairline dividers, no vertical rules, no zebra, header at label
   size in ink-3 with no fill, numbers and dates tabular.
 */
-export function ContactsTable({ contacts, onRowClick, search, onSearchChange }: ContactsTableProps) {
-    const [sorting, setSorting] = useState<SortingState>([]);
+export function ContactsTable({
+    contacts,
+    onRowClick,
+    search,
+    onSearchChange,
+    sorting: controlledSorting,
+    onSortingChange,
+}: ContactsTableProps) {
+    const [localSorting, setLocalSorting] = useState<SortingState>([]);
+    const serverSorted = onSortingChange !== undefined;
+    const sorting = controlledSorting ?? localSorting;
+    const setSorting = onSortingChange ?? setLocalSorting;
     const [localFilter, setLocalFilter] = useState('');
     // Server search wins when the page passes one down: the rows here are
     // already the matches, so filtering them again would hide results.
@@ -99,6 +117,9 @@ export function ContactsTable({ contacts, onRowClick, search, onSearchChange }: 
         state: { sorting, globalFilter: controlled ? '' : globalFilter },
         onSortingChange: setSorting,
         onGlobalFilterChange: setGlobalFilter,
+        // With a server sort the rows arrive in the right order and sorting
+        // them again here would only reorder the page the server chose.
+        manualSorting: serverSorted,
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         getFilteredRowModel: getFilteredRowModel(),

@@ -66,6 +66,8 @@ async def get_contacts(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     q: str | None = Query(None, description="Search name, email, phone or company"),
+    sort: str = Query("created_at", description="name, email, phone or created_at"),
+    order: str = Query("desc", description="asc or desc"),
     current_user: User = Depends(require_viewer()),
     service: ContactService = Depends(get_service)
 ):
@@ -76,12 +78,17 @@ async def get_contacts(
     contact's owner_id records who it is assigned to, not who may see it.
     Uses Read-Through Caching (Redis), keyed per workspace.
     """
+    # The sort is a workspace question, not a page question. Sorting the rows
+    # already loaded answers "the first 25 names, in order", which reads as
+    # "the first 25 contacts by name" and is a different list.
     set_total(response, await service.count_contacts(tenant_id=current_user.tenant_id, q=q))
     return await service.list_contacts(
         tenant_id=current_user.tenant_id,
         skip=skip,
         limit=limit,
         q=q,
+        sort=sort,
+        order=order,
     )
 
 @router.get("/contacts/{contact_id}", response_model=ContactOut)
