@@ -21,7 +21,12 @@ interface ChatMessage {
   Nothing here auto-sends anything to a customer, and the failure copy names
   what did not happen.
 */
-export function CommandChat() {
+interface CommandChatProps {
+    /** Told when the panel goes from a greeting to a conversation, and back. */
+    onExpandedChange?: (expanded: boolean) => void;
+}
+
+export function CommandChat({ onExpandedChange }: CommandChatProps) {
     const [messages, setMessages] = useState<ChatMessage[]>([
         {
             id: 'init-msg',
@@ -31,6 +36,14 @@ export function CommandChat() {
     ]);
     const [inputVal, setInputVal] = useState('');
     const scrollRef = useRef<HTMLDivElement>(null);
+
+    // One greeting line is not a conversation. Until the user sends something,
+    // the panel stays a compact bar so the activity feed can use the height.
+    const [hasSent, setHasSent] = useState(false);
+    const expanded = hasSent || messages.length > 1;
+    useEffect(() => {
+        onExpandedChange?.(expanded);
+    }, [expanded, onExpandedChange]);
 
     // Auto-scroll effect
     useEffect(() => {
@@ -52,6 +65,7 @@ export function CommandChat() {
                 content: messageText
             };
             setMessages((prev) => [...prev, userMsg]);
+            setHasSent(true);
             setInputVal('');
         },
         onSuccess: (data) => {
@@ -79,6 +93,43 @@ export function CommandChat() {
         if (!inputVal.trim() || sendMessageMutation.isPending) return;
         sendMessageMutation.mutate(inputVal.trim());
     };
+
+    if (!expanded) {
+        return (
+            <div className="mx-auto w-full shrink-0 rounded-md border border-line bg-panel shadow-e1">
+                <div className="flex items-center gap-2 px-3.5 pt-2.5">
+                    <h3 className="text-body font-semibold text-ink">Northstar AI</h3>
+                    <AiTag />
+                    <span className="ml-auto text-micro font-normal text-ink-3">
+                        Email · WhatsApp · Deals · Inventory
+                    </span>
+                </div>
+                <div className="px-3.5 pb-2.5 pt-1">
+                    <p className="text-micro text-ink-3">
+                        Ask about contacts, deals or revenue. It reads your CRM and drafts; it never sends on its own.
+                    </p>
+                    <form onSubmit={handleSend} className="mt-2 flex items-center gap-2">
+                        <Input
+                            value={inputVal}
+                            onChange={(e) => setInputVal(e.target.value)}
+                            placeholder="Ask about contacts, deals, or revenue"
+                            disabled={sendMessageMutation.isPending}
+                            className="h-8 flex-1"
+                        />
+                        <Button
+                            type="submit"
+                            size="icon"
+                            aria-label="Send"
+                            disabled={!inputVal.trim() || sendMessageMutation.isPending}
+                            className="size-8"
+                        >
+                            <SendHorizontal className="size-4" strokeWidth={1.5} />
+                        </Button>
+                    </form>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="mx-auto flex h-full min-h-0 w-full flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">

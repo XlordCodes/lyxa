@@ -36,17 +36,17 @@ export function CommandSearch() {
         <>
             <button
                 onClick={() => setOpen(true)}
-                aria-label="Search contacts, deals, or ask Northstar"
+                aria-label="Go to a page or ask Northstar"
                 className="group flex h-[30px] w-full items-center gap-2 rounded-sm border border-line bg-panel px-2 text-body text-ink-3 transition-colors duration-1 ease-standard hover:border-line-strong hover:text-ink-2 focus-visible:border-accent"
             >
                 <Search className="size-3.5 shrink-0" strokeWidth={1.5} />
-                <span className="flex-1 truncate text-left">Search contacts, deals, or ask Northstar</span>
+                <span className="flex-1 truncate text-left">Go to a page or ask Northstar</span>
                 <kbd className="rounded-xs border border-line bg-sunken px-1 py-[3px] font-mono text-[10px] leading-none text-ink-3">
                     ⌘K
                 </kbd>
             </button>
             <CommandDialog open={open} onOpenChange={setOpen}>
-                <CommandInput placeholder="Type a command or search..." />
+                <CommandInput placeholder="Jump to a page, or ask Northstar" />
                 <CommandList>
                     <CommandEmpty>No results found.</CommandEmpty>
                     
