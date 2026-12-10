@@ -39,9 +39,6 @@ def list_audit_logs(
     Get system-wide audit logs for the tenant.
     Routed through AuditService for proper layering.
     """
-    if not current_user.tenant_id:
-        return []
-
     return service.list_logs(
         tenant_id=current_user.tenant_id,
         entity=entity,
@@ -61,9 +58,6 @@ def get_my_activity(
     Phase 12: Returns ALL events for the logged-in user, plus only high-signal
     events (create, convert) for other team members within the same tenant.
     """
-    if not current_user.tenant_id:
-        return []
-
     return service.get_smart_feed(
         tenant_id=current_user.tenant_id,
         current_user_id=current_user.id,

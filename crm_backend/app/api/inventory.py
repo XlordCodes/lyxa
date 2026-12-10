@@ -73,9 +73,6 @@ def list_products(
     Permissions:
     - Open to all authenticated users in the tenant.
     """
-    if not current_user.tenant_id:
-        return []
-        
     set_total(response, service.count_products(current_user.tenant_id))
     return service.list_products(current_user.tenant_id, skip, limit)
 
