@@ -418,8 +418,10 @@ def verify_webhook(
     # Use constant-time comparison for verify token as well
     if hub_mode == "subscribe" and hub_verify_token and hmac.compare_digest(hub_verify_token, VERIFY_TOKEN):
         logger.info("✅ Webhook verified successfully.")
-        # Meta expects the challenge string returned as plain text (integer-like string)
-        return int(hub_challenge) if hub_challenge and hub_challenge.isdigit() else hub_challenge
+        # Meta compares the echoed challenge byte for byte, so it goes back as the
+        # exact string it sent. Casting it to an int would drop leading zeros and
+        # fail the handshake.
+        return hub_challenge
     
     logger.warning("⚠️ Webhook verification failed.")
     raise HTTPException(status_code=403, detail="Verification failed")

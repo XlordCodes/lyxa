@@ -1,24 +1,24 @@
 # app/authentication/router.py
-import os
 import time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from jose import JWTError, jwt
+from fastapi.security import OAuth2PasswordRequestForm
+from jose import jwt
 from sqlalchemy.orm import Session, joinedload
-from starlette.concurrency import run_in_threadpool 
 
 from app import database
 from app import models
 from app.core.config import settings
-from app.core.context import set_user_id 
 from . import crud, hashing, schemas
 
-# --- CONFIGURATION ---
+# The auth dependencies live in app.authentication.deps so that
+# app.core.permissions can use them without a circular import. They are
+# re-exported here because the other routers import them from this module.
+from app.authentication.deps import RoleChecker, get_current_user  # noqa: F401
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/v1/api/auth/token")
+# --- CONFIGURATION ---
 
 router = APIRouter(
     tags=["Authentication"]
@@ -43,59 +43,6 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
     return encoded_jwt
-
-async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: Session = Depends(database.get_db)
-):
-    """
-    Dependency to get the current user from a token.
-    Now async to ensure 'set_user_id' happens on the main loop context.
-    """
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    try:
-        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-        email: str = payload.get("sub")
-        if email is None:
-            raise credentials_exception
-        token_data = schemas.TokenData(email=email)
-    except JWTError:
-        raise credentials_exception
-    
-    # Run the blocking DB call in a thread to avoid blocking the main loop
-    user = await run_in_threadpool(crud.get_user_by_email, db, email=token_data.email)
-    
-    if user is None:
-        raise credentials_exception
-
-    # EXPLICITLY load role relationship to ensure Pydantic @computed_field works
-    # This fixes the serialization boundary leak where role_name was being dropped
-    if not hasattr(user, 'role') or user.role is None:
-        db.refresh(user, ['role'])
-        
-    # Set the context variable on the main event loop
-    set_user_id(user.id)
-    
-    return user
-
-# --- RBAC DEPENDENCY ---
-
-class RoleChecker:
-    def __init__(self, allowed_roles: list[str]):
-        self.allowed_roles = allowed_roles
-
-    async def __call__(self, user: models.User = Depends(get_current_user)):
-        if not user.role or user.role.name not in self.allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Operation not permitted"
-            )
-        return user
-
 
 @router.put("/users/me", response_model=schemas.User)
 async def update_user_profile(

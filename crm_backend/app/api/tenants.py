@@ -28,8 +28,14 @@ def update_tenant_credentials(
 ):
     """
     Updates the third-party integrations credentials for a tenant workspace.
-    Restricted to Admin users only.
+    Restricted to Admins, and only for their own workspace.
     """
+    if current_user.tenant_id != tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only manage your own workspace.",
+        )
+
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(
@@ -62,7 +68,14 @@ def get_tenant(
 ):
     """
     Retrieve tenant details including configuration presence flags.
+    Restricted to Admins, and only for their own workspace.
     """
+    if current_user.tenant_id != tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only manage your own workspace.",
+        )
+
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(

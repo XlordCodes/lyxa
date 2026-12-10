@@ -3,54 +3,25 @@
 Module: RBAC Permissions
 Context: Pod B - Module 4 (Security)
 
-Provides dependencies to enforce Role-Based Access Control on API endpoints.
+Thin helpers over the one RoleChecker implementation, which lives in
+app.authentication.deps. Routers should depend on these; do not define a second
+role check anywhere else.
 """
 
-from fastapi import Depends, HTTPException, status
 from typing import List, Union
 
-from app.authentication.router import get_current_user
-from app.models.auth import User
+from app.authentication.deps import RoleChecker
 
-class RoleChecker:
+
+def require_role(roles: Union[str, List[str]]) -> RoleChecker:
     """
-    Dependency to restrict access to specific roles.
-    Usage: @router.get("/", dependencies=[Depends(require_role(["admin", "manager"]))])
-    """
-    def __init__(self, allowed_roles: Union[str, List[str]]):
-        if isinstance(allowed_roles, str):
-            self.allowed_roles = [allowed_roles]
-        else:
-            self.allowed_roles = allowed_roles
+    Dependency factory that allows only the given role names.
 
-    def __call__(self, user: User = Depends(get_current_user)):
-        """
-        Executable dependency that checks the user's role.
-        """
-        # 1. Check if user has a role assigned
-        if not user.role or not user.role.name:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="User has no assigned role."
-            )
-
-        # 2. Check if role matches allowed list
-        # We normalize to lowercase for comparison
-        user_role = user.role.name.lower()
-        if user_role not in [r.lower() for r in self.allowed_roles]:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Operation not permitted. Required roles: {self.allowed_roles}"
-            )
-        
-        return True
-
-def require_role(roles: Union[str, List[str]]):
-    """
-    Helper function to instantiate the RoleChecker.
+    Usage: Depends(require_role(["admin", "manager"]))
     """
     return RoleChecker(roles)
 
-def require_admin():
+
+def require_admin() -> RoleChecker:
     """Short-hand for admin-only routes."""
     return RoleChecker(["admin"])

@@ -1,0 +1,256 @@
+# tests/integration/test_phase1_hardening.py
+"""
+Phase 1 hardening tests.
+
+One test per fix in the phase 1 security baseline:
+
+1. Tenant credential routes refuse another workspace
+2. Delivery KPIs are scoped to the caller's tenant
+3. Sentiment mix is scoped to the caller's tenant
+4. WhatsApp verification echoes the challenge verbatim
+5. Role endpoints receive a User from require_admin(), not a bool
+6. The database seeder refuses to run without SEED_ADMIN_PASSWORD
+"""
+
+import uuid
+from datetime import timedelta
+
+import pytest
+from httpx import AsyncClient
+
+from app.authentication.hashing import hash_password
+from app.authentication.router import create_access_token
+from app.core.config import settings
+from app.models.auth import Role, User
+from app.models.bulk import BulkJob, BulkMessage
+from app.models.chat import ChatMessage, Conversation
+from app.models.tenant import Tenant
+
+
+def _headers_for(user: User) -> dict:
+    """Bearer headers for a user created directly in the test session."""
+    token = create_access_token(data={"sub": user.email}, expires_delta=timedelta(minutes=30))
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _admin_in(db_session, tenant_id: int) -> User:
+    """An admin user inside the given tenant."""
+    role = Role(tenant_id=tenant_id, name="admin")
+    db_session.add(role)
+    db_session.commit()
+    db_session.refresh(role)
+
+    user = User(
+        email=f"admin_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password=hash_password("SecurePass123!"),
+        name=f"Admin {tenant_id}",
+        tenant_id=tenant_id,
+        role_id=role.id,
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+def _workspace(db_session, tenant_id: int, resend_key: str = None) -> Tenant:
+    """A tenant row with a known id, so path ids in the tests are real."""
+    tenant = Tenant(id=tenant_id, name=f"Workspace {tenant_id}", resend_api_key=resend_key)
+    db_session.add(tenant)
+    db_session.commit()
+    db_session.refresh(tenant)
+    return tenant
+
+
+# =============================================================================
+# 1. Tenant credential routes refuse another workspace
+# =============================================================================
+
+@pytest.mark.asyncio
+async def test_tenant_credentials_reject_other_workspace(client: AsyncClient, db_session):
+    """
+    An admin of workspace 1 must not be able to read or overwrite the
+    credentials of workspace 2, and must still be able to manage their own.
+    """
+    _workspace(db_session, 1)
+    victim = _workspace(db_session, 2, resend_key="re_victim_key")
+
+    admin = _admin_in(db_session, tenant_id=1)
+    headers = _headers_for(admin)
+
+    # Read another workspace
+    read_other = await client.get("/v1/api/tenants/2", headers=headers)
+    assert read_other.status_code == 403, f"Cross-tenant read allowed: {read_other.text}"
+
+    # Overwrite another workspace
+    write_other = await client.patch(
+        "/v1/api/tenants/2/credentials",
+        json={"resend_api_key": "re_attacker_key", "wa_access_token": "attacker_token"},
+        headers=headers,
+    )
+    assert write_other.status_code == 403, f"Cross-tenant write allowed: {write_other.text}"
+
+    db_session.refresh(victim)
+    assert victim.resend_api_key == "re_victim_key", "Victim workspace credentials were modified"
+    assert victim.wa_access_token is None, "Victim workspace WhatsApp token was modified"
+
+    # The admin can still manage their own workspace
+    read_own = await client.get("/v1/api/tenants/1", headers=headers)
+    assert read_own.status_code == 200, read_own.text
+
+    write_own = await client.patch(
+        "/v1/api/tenants/1/credentials",
+        json={"resend_api_key": "re_own_key"},
+        headers=headers,
+    )
+    assert write_own.status_code == 200, write_own.text
+    assert write_own.json()["has_resend_key"] is True
+
+
+# =============================================================================
+# 2. Delivery KPIs are scoped to the caller's tenant
+# =============================================================================
+
+@pytest.mark.asyncio
+async def test_delivery_kpis_are_tenant_scoped(client: AsyncClient, db_session):
+    """
+    Workspace 1 sent one message; workspace 2 delivered one. The KPI endpoint
+    must report the first and not the second.
+    """
+    for tenant_id, status in ((1, "sent"), (2, "delivered")):
+        job = BulkJob(tenant_id=tenant_id, template_name="phase1", status="completed")
+        db_session.add(job)
+        db_session.commit()
+        db_session.refresh(job)
+        db_session.add(
+            BulkMessage(job_id=job.id, to_number=f"+9190000000{tenant_id}", status=status)
+        )
+        db_session.commit()
+
+    admin = _admin_in(db_session, tenant_id=1)
+    res = await client.get("/v1/api/analytics/kpis", headers=_headers_for(admin))
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["sent"] == 1, body
+    assert body["delivered"] == 0, f"KPI leaked another tenant's messages: {body}"
+
+
+# =============================================================================
+# 3. Sentiment mix is scoped to the caller's tenant
+# =============================================================================
+
+@pytest.mark.asyncio
+async def test_sentiment_mix_is_tenant_scoped(client: AsyncClient, db_session):
+    """
+    Workspace 1 has one positive message; workspace 2 one negative. The
+    endpoint must return only the positive row.
+    """
+    for tenant_id, sentiment in ((1, "positive"), (2, "negative")):
+        conversation = Conversation(
+            tenant_id=tenant_id,
+            customer_number=f"+9190000000{tenant_id}",
+        )
+        db_session.add(conversation)
+        db_session.commit()
+        db_session.refresh(conversation)
+
+        db_session.add(
+            ChatMessage(
+                tenant_id=tenant_id,
+                conversation_id=conversation.id,
+                from_number=f"+9190000000{tenant_id}",
+                text="phase 1 sentiment fixture",
+                sentiment=sentiment,
+            )
+        )
+        db_session.commit()
+
+    admin = _admin_in(db_session, tenant_id=1)
+    res = await client.get("/v1/api/analytics/sentiment", headers=_headers_for(admin))
+
+    assert res.status_code == 200, res.text
+    assert [row["sentiment"] for row in res.json()] == ["positive"], res.text
+
+
+# =============================================================================
+# 4. WhatsApp verification echoes the challenge verbatim
+# =============================================================================
+
+@pytest.mark.asyncio
+async def test_whatsapp_verification_echoes_challenge(client: AsyncClient):
+    """
+    Meta compares the echoed challenge byte for byte. A challenge with a leading
+    zero used to come back as an integer and fail the handshake.
+    """
+    challenge = "0123456789"
+    res = await client.get(
+        "/v1/api/webhooks/whatsapp",
+        params={
+            "hub.mode": "subscribe",
+            "hub.verify_token": settings.WHATSAPP_VERIFY_TOKEN,
+            "hub.challenge": challenge,
+        },
+    )
+
+    assert res.status_code == 200, res.text
+    assert res.text == challenge, f"Challenge was altered: {res.text!r}"
+
+
+# =============================================================================
+# 5. Role endpoints receive a User from require_admin()
+# =============================================================================
+
+@pytest.mark.asyncio
+async def test_role_endpoint_receives_the_authenticated_user(client: AsyncClient, db_session):
+    """
+    require_admin() used to return True, so every role endpoint raised
+    AttributeError on current_user.tenant_id and answered 500.
+    """
+    admin = _admin_in(db_session, tenant_id=1)
+
+    res = await client.post(
+        "/v1/api/roles/",
+        json={"name": "closer", "description": "Phase 1 RBAC regression"},
+        headers=_headers_for(admin),
+    )
+
+    assert res.status_code == 201, res.text
+    assert res.json()["name"] == "closer"
+
+    listed = await client.get("/v1/api/roles/", headers=_headers_for(admin))
+    assert listed.status_code == 200, listed.text
+    assert "closer" in [role["name"] for role in listed.json()]
+
+
+@pytest.mark.asyncio
+async def test_role_endpoint_refuses_non_admin(client: AsyncClient, auth_headers):
+    """The same dependency still refuses a user without the admin role."""
+    res = await client.post(
+        "/v1/api/roles/",
+        json={"name": "intruder", "description": "should not be created"},
+        headers=auth_headers,
+    )
+    assert res.status_code == 403, res.text
+
+
+# =============================================================================
+# 6. The seeder refuses to run without SEED_ADMIN_PASSWORD
+# =============================================================================
+
+def test_seeder_requires_a_password(monkeypatch):
+    """
+    Seed accounts must not get a known default password.
+    """
+    from app.seeds import seed_database
+
+    monkeypatch.delenv("SEED_ADMIN_PASSWORD", raising=False)
+    with pytest.raises(RuntimeError):
+        seed_database.seed_password()
+
+    monkeypatch.setenv("SEED_ADMIN_PASSWORD", "short")
+    with pytest.raises(RuntimeError):
+        seed_database.seed_password()
+
+    monkeypatch.setenv("SEED_ADMIN_PASSWORD", "a-strong-seed-password-1")
+    assert seed_database.seed_password() == "a-strong-seed-password-1"
