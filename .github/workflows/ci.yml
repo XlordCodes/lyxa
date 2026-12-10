@@ -1,0 +1,116 @@
+name: CI
+
+# Runs on every push to main and on every pull request, from the repository root.
+# The old workflow lived in crm_backend/.github/workflows/, which GitHub never reads.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crm_backend
+
+    services:
+      postgres:
+        image: ankane/pgvector:v0.5.1
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password123
+          POSTGRES_DB: crm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis/redis-stack-server:7.2.0-v20
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:password123@localhost:5432/crm_test
+      REDIS_URL: redis://localhost:6379/0
+      REDIS_HOST: localhost
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/0
+
+      # Dummy secrets so settings validation passes. Never real values.
+      ENCRYPTION_KEY: gAAAAABl-x1-y2-z3-ExampleKeyForDevOnly12345=
+      JWT_SECRET_KEY: test_jwt_secret_key_12345
+      JWT_ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 30
+      SEED_ADMIN_PASSWORD: ci_only_seed_password_12
+
+      RESEND_API_KEY: re.dummy_test_key_xyz
+      DEFAULT_SENDER_EMAIL: test@example.com
+      OPENAI_API_KEY: sk-test-dummy-key
+
+      WHATSAPP_TOKEN: test_token
+      WHATSAPP_APP_SECRET: test_secret
+      WHATSAPP_PHONE_NUMBER_ID: 123456789
+      WHATSAPP_VERIFY_TOKEN: test_verify_token
+
+      BACKEND_CORS_ORIGINS: "[]"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: crm_backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run pytest
+        run: pytest -v
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: crm_frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: crm_frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check and build
+        run: npm run build

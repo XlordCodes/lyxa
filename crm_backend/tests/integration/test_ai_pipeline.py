@@ -35,9 +35,6 @@ def test_ai_task_flow(db_session: Session):
 
     # --- 2. SETUP MOCKS (Bypass Real AI & Patch DB) ---
     
-    # Mock Sentiment Analysis Result (HuggingFace Pipeline)
-    mock_sentiment_result = [{"label": "NEGATIVE", "score": 0.99}]
-    
     mock_vector = [0.1] * 1536
     
     mock_embedding_response = {
@@ -51,12 +48,10 @@ def test_ai_task_flow(db_session: Session):
         "usage": {"prompt_tokens": 5, "total_tokens": 5}
     }
     
-    # Create a callable mock for the sentiment pipeline
-    mock_analyzer = MagicMock(return_value=mock_sentiment_result)
-    
-    # Patch 'get_pipeline' instead of the internal variable
+    # Sentiment is classified by OpenAI now, so patch the classifier itself
+    # rather than a local pipeline that no longer exists.
     with patch("app.tasks.ai_tasks.SessionLocal", return_value=db_session), \
-         patch("app.services.sentiment_service.get_pipeline", return_value=mock_analyzer), \
+         patch("app.services.sentiment_service.SentimentService._classify_sentiment", return_value="negative"), \
          patch("app.services.embedding_service.requests.post") as mock_post:
         
         # Configure the Embedding Mock
