@@ -62,19 +62,28 @@ class RoleRepo:
         self.db.refresh(role)
         return role
 
-    def assign_role_to_user(self, user_id: int, role_id: int) -> Optional[User]:
+    def assign_role_to_user(self, user_id: int, role_id: int, tenant_id: int) -> Optional[User]:
         """
-        Assigns a specific role to a user.
+        Assigns a specific role to a user inside one workspace.
         Note: This updates the foreign key on the User table (One-to-Many or Many-to-One).
         
         Args:
             user_id (int): The ID of the target user.
             role_id (int): The ID of the role to assign.
+            tenant_id (int): The workspace the caller is acting as. The target
+                user must belong to it: a role is a workspace-scoped grant, and
+                assigning one to a user in another workspace would hand that
+                user a role in a workspace they are not a member of.
             
         Returns:
-            Optional[User]: The updated User object.
+            Optional[User]: The updated User object, or None when no user in
+                this workspace has that id.
         """
-        user = self.db.query(User).filter(User.id == user_id).first()
+        user = (
+            self.db.query(User)
+            .filter(User.id == user_id, User.tenant_id == tenant_id)
+            .first()
+        )
         if user:
             user.role_id = role_id
             self.db.add(user)

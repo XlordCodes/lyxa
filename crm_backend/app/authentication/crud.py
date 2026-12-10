@@ -100,6 +100,16 @@ def invite_user(db: Session, tenant_id: int, invite_data: schemas.UserInvite) ->
     
     hashed_password = hashing.hash_password(temporary_password)
     
+    # A role is a workspace-scoped grant, so the id in the invite has to name a
+    # role this workspace may use. Global role definitions (tenant_id NULL) are
+    # shared on purpose; another workspace's role is not assignable here.
+    role = db.query(models.Role).filter(models.Role.id == invite_data.role_id).first()
+    if role is None or role.tenant_id not in (None, tenant_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Role not found in this workspace.",
+        )
+
     user = models.User(
         name=invite_data.name,
         email=invite_data.email,

@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from sqlalchemy.orm import Session
 from sqlalchemy import text 
 
-from app.database import SessionLocal
+from app.database import worker_session
 from app.services.inventory_service import InventoryService
 from app.schemas.inventory import ProductCreate, StockAdjustment
 from app.models.auth import User
@@ -26,7 +26,7 @@ def db_session():
     """
     Creates a new database session for setup/teardown.
     """
-    session = SessionLocal()
+    session = worker_session()
     try:
         yield session
     finally:
@@ -51,7 +51,7 @@ def setup_product(db_session):
         email='stress_test@example.com',
         hashed_password='dummy_hash',
         role_id=None,
-        tenant_id=None
+        tenant_id=1
     )
     db_session.add(test_user)
     db_session.commit()
@@ -96,7 +96,7 @@ def attempt_purchase(product_id: int, tenant_id: int):
     Simulates a single user trying to buy 1 item.
     Each thread gets its OWN database session to simulate a real HTTP request.
     """
-    session = SessionLocal()
+    session = worker_session()
     svc = InventoryService(session)
     
     # CRITICAL FIX: Disable event publishing to prevent async RuntimeWarnings
@@ -173,7 +173,7 @@ def test_inventory_race_condition(setup_product):
     
     # 2. Check Database Integrity (Final Truth)
     # We open a NEW session to verify the persistent state
-    final_session = SessionLocal()
+    final_session = worker_session()
     svc = InventoryService(final_session)
     final_product = svc.get_product(tenant_id, product_id)
     

@@ -3,6 +3,7 @@ from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
 from app.core.config import settings
 from app.core.context import get_tenant_id
+from app.core.rls import TENANT_BYPASS
 
 # Load database URL from centralized settings
 DATABASE_URL = settings.DATABASE_URL
@@ -25,25 +26,89 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 # Create a Base class for our models to inherit from
 Base = declarative_base()
 
-# --- RLS (Row Level Security) Enforcement Hook ---
-@event.listens_for(SessionLocal, "after_begin")
-def set_tenant_context(session: Session, transaction, connection):
+# Session flag for work that legitimately spans tenants: Celery tasks, seeders
+# and the bearer-token lookup. Everything else is confined to one tenant.
+CROSS_TENANT_SESSION = "cross_tenant_session"
+
+
+def tenant_setting_for(session: Session) -> str:
+    """
+    The value ``app.current_tenant`` should carry for this session.
+
+    Three cases, and only three: the tenant the caller resolved, the explicit
+    bypass that cross-tenant work declares, or the empty string. Empty is not a
+    fourth way of saying "everything": the policy matches nothing, so a session
+    that never resolved a tenant reads and writes no rows instead of all of them.
+    """
+    tenant_id = get_tenant_id()
+    if tenant_id is not None:
+        return str(tenant_id)
+    if session.info.get(CROSS_TENANT_SESSION):
+        return TENANT_BYPASS
+    return ""
+
+
+def _write_tenant_setting(connection, value: str) -> None:
+    """Set app.current_tenant for the current transaction (LOCAL, so it ends with it)."""
+    connection.execute(
+        text("SELECT set_config('app.current_tenant', :value, true)"),
+        {"value": value},
+    )
+
+
+def set_tenant_context(session: Session, transaction, connection) -> None:
     """
     Injects the current tenant_id into the PostgreSQL session context
     whenever a new transaction begins.
-    
+
     This command: SET LOCAL app.current_tenant = '123';
     allows the RLS policies (see app/core/rls.py) to filter data automatically.
 
     The setting is transaction-local: a pooled connection handed to the next
     request starts clean instead of inheriting the previous tenant.
     """
-    tenant_id = get_tenant_id()
-    if tenant_id is not None:
-        connection.execute(
-            text("SELECT set_config('app.current_tenant', :tenant_id, true)"), 
-            {"tenant_id": str(tenant_id)}
-        )
+    _write_tenant_setting(connection, tenant_setting_for(session))
+
+
+event.listen(SessionLocal, "after_begin", set_tenant_context)
+
+
+def apply_tenant_context(session: Session) -> None:
+    """
+    Re-apply the tenant to the transaction that is already open.
+
+    ``after_begin`` fires once, on the first statement of a transaction. A
+    request that has to read a row before it knows the tenant (the bearer-token
+    lookup) therefore needs to set the tenant afterwards, on the same
+    transaction, or the rest of the request runs under the wrong one.
+    """
+    _write_tenant_setting(session.connection(), tenant_setting_for(session))
+
+
+def set_identity_lookup_mode(session: Session) -> None:
+    """
+    Allow the open transaction to read across tenants.
+
+    Only for resolving who the caller is. The user table is keyed by a globally
+    unique email and the tenant is what the lookup is trying to find, so the
+    identity query cannot be tenant-scoped. Callers must apply the tenant they
+    found (``apply_tenant_context``) before running anything else.
+    """
+    _write_tenant_setting(session.connection(), TENANT_BYPASS)
+
+
+def worker_session() -> Session:
+    """
+    A session for work that crosses tenants by nature: Celery tasks that are
+    handed a job id and nothing else, seeders, scheduled sweeps.
+
+    The permission is per session and explicit, so a request can never inherit
+    it by accident.
+    """
+    session = SessionLocal()
+    session.info[CROSS_TENANT_SESSION] = True
+    return session
+
 
 def get_db():
     """
@@ -51,6 +116,21 @@ def get_db():
     Ensures sessions are closed after request completion.
     """
     db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_identity_db():
+    """
+    Request dependency for the endpoints that have to find a user before a
+    tenant is known: login and registration.
+
+    Registration also provisions a brand new workspace, which no existing tenant
+    could be allowed to write.
+    """
+    db = worker_session()
     try:
         yield db
     finally:

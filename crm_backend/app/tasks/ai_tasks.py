@@ -12,7 +12,7 @@ This task is triggered asynchronously after a new ChatMessage is saved.
 
 import logging
 from app.core.celery_app import celery_app
-from app.database import SessionLocal
+from app.database import worker_session
 from app.models.chat import ChatMessage
 from app.services.sentiment_service import SentimentService
 from app.services.embedding_service import EmbeddingService
@@ -25,7 +25,7 @@ def process_message_ai(self, message_id: int):
     """
     Background task to enrich a message with AI metadata.
     """
-    db = SessionLocal()
+    db = worker_session()
     try:
         # 1. Fetch Message
         msg = db.query(ChatMessage).filter(ChatMessage.id == message_id).first()

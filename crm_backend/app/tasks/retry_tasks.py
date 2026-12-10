@@ -10,7 +10,7 @@ It scans for messages stuck in 'failed' state and retries them automatically.
 import logging
 from sqlalchemy.orm import joinedload
 from app.core.celery_app import celery_app
-from app.database import SessionLocal
+from app.database import worker_session
 from app.models.bulk import BulkMessage
 from app.integrations.whatsapp_client import whatsapp_client
 from app.services.channel_credentials import whatsapp_credentials
@@ -26,7 +26,7 @@ def retry_failed_bulk_messages():
     """
     Periodic Task: Scans for failed bulk messages and retries them.
     """
-    db = SessionLocal()
+    db = worker_session()
     try:
         # 1. Fetch candidates (Status=failed, Attempts < Max)
         # We use joinedload(BulkMessage.job) to fetch the template details in the SAME query.

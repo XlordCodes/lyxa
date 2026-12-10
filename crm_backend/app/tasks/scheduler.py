@@ -10,7 +10,7 @@ It acts as a 'Cron' trigger for time-sensitive events like scheduled broadcasts.
 import logging
 from datetime import datetime, timezone
 from app.core.celery_app import celery_app
-from app.database import SessionLocal
+from app.database import worker_session
 from app.models.bulk import BulkJob
 from app.tasks.whatsapp_tasks import process_bulk_whatsapp_job
 from app.tasks.email_tasks import process_bulk_email_job
@@ -23,7 +23,7 @@ def check_scheduled_jobs():
     Periodic Task: Runs every minute (configured in celery_app).
     Checks DB for jobs with status='scheduled' and scheduled_at <= NOW.
     """
-    db = SessionLocal()
+    db = worker_session()
     try:
         now = datetime.now(timezone.utc)
         

@@ -28,7 +28,7 @@ class Contact(Base):
     __tablename__ = "contacts"
 
     id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(Integer, index=True, nullable=True) # Logical isolation
+    tenant_id = Column(Integer, index=True, nullable=False) # Security boundary
     
     name = Column(String, nullable=False)
     

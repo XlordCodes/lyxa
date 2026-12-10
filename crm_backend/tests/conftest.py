@@ -22,7 +22,7 @@ from sqlalchemy.orm import sessionmaker, Session
 
 # Rename to avoid collision with 'app' module
 from app.main import app as fastapi_app
-from app.database import Base, get_db
+from app.database import Base, get_db, get_identity_db
 from app.core.config import settings
 
 # Import Authentication Utils for fixtures
@@ -163,8 +163,12 @@ def db_session(setup_test_database):
 async def client(db_session):
     def override_get_db():
         yield db_session
-    
+
+    # Login and registration resolve a user (and create a workspace) before any
+    # tenant is known, so they use their own session. Point it at the test
+    # session too, or they would talk to the real database.
     fastapi_app.dependency_overrides[get_db] = override_get_db
+    fastapi_app.dependency_overrides[get_identity_db] = override_get_db
     
     async with AsyncClient(transport=ASGITransport(app=fastapi_app), base_url="http://test", timeout=10.0) as ac:
         yield ac
@@ -201,5 +205,20 @@ def test_user(db_session):
 
 @pytest.fixture(scope="function")
 def auth_headers(test_user):
-    access_token = create_access_token(data={"sub": test_user.email}, expires_delta=timedelta(minutes=30))
+    """
+    A token shaped exactly the way login mints one.
+
+    login_for_access_token carries sub, id and tenant_id, and the request
+    middleware reads the tenant from that claim to arm RLS before the handler
+    runs. A sub-only token is a shape production never issues, and testing with
+    one is how the suite ended up never exercising the tenant context at all.
+    """
+    access_token = create_access_token(
+        data={
+            "sub": test_user.email,
+            "id": test_user.id,
+            "tenant_id": test_user.tenant_id,
+        },
+        expires_delta=timedelta(minutes=30),
+    )
     return {"Authorization": f"Bearer {access_token}"}

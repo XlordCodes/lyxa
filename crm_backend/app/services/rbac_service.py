@@ -30,22 +30,31 @@ class RBACService:
         self.db = db
         self.role_repo = role_repo_cls(db)
 
-    def assign_role_by_name(self, user_id: int, role_name: str, tenant_id: int | None = None) -> User:
+    def assign_role_by_name(self, user_id: int, role_name: str, tenant_id: int | None) -> User:
         """
         Assigns a role to a user based on the role's name, scoped to tenant.
         
         Args:
             user_id (int): The ID of the user to update.
             role_name (str): The name of the role (e.g., 'admin', 'editor').
-            tenant_id (int | None): The tenant ID to scope the role lookup.
+            tenant_id (int): The workspace the caller is acting as. Required:
+                a role is a workspace-scoped grant, and without a workspace
+                there is nothing to scope either the role or the user to.
             
         Returns:
             User: The updated User object.
             
         Raises:
-            HTTPException(404): If the role name does not exist.
-            HTTPException(404): If the user does not exist.
+            HTTPException(400): If no workspace was supplied.
+            HTTPException(404): If the role name does not exist in that workspace.
+            HTTPException(404): If the user does not exist in that workspace.
         """
+        if tenant_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Role assignment requires a workspace.",
+            )
+
         # 1. Lookup Role scoped to tenant
         role = self.role_repo.get_by_name(role_name, tenant_id=tenant_id)
         if not role:
@@ -54,9 +63,9 @@ class RBACService:
                 detail=f"Role '{role_name}' not found."
             )
 
-        # 2. Assign Role
-        # The repo handles the user lookup and persistence
-        updated_user = self.role_repo.assign_role_to_user(user_id, role.id)
+        # 2. Assign Role. The repo resolves the user inside the same workspace,
+        # so an id from another workspace reads as "not found" here.
+        updated_user = self.role_repo.assign_role_to_user(user_id, role.id, tenant_id)
         
         if not updated_user:
             raise HTTPException(

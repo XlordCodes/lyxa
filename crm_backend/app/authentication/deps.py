@@ -57,16 +57,34 @@ async def get_current_user(
     except JWTError:
         raise credentials_exception
 
+    # The token names a user, not a workspace, and the users table is filtered
+    # by tenant, so this one query has to read across tenants to find the caller
+    # at all. It runs before anything else in the request.
+    await run_in_threadpool(database.set_identity_lookup_mode, db)
+
     user = await run_in_threadpool(crud.get_user_by_email, db, email=token_data.email)
     if user is None:
         raise credentials_exception
+
+    if user.tenant_id is None:
+        # Every account belongs to a workspace. Without one there is no tenant
+        # to scope the request to, and running unscoped is how a row leaks.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account is not attached to a workspace.",
+        )
 
     # Set the context variables on the main event loop so audit logs and the RLS
     # session hook see the caller. The tenant comes from the stored user rather
     # than the token payload, so a stale token cannot claim another workspace.
     set_user_id(user.id)
-    if user.tenant_id is not None:
-        set_tenant_id(user.tenant_id)
+    set_tenant_id(user.tenant_id)
+
+    # The transaction began before we knew the tenant, so write it into the
+    # transaction that is already open. Without this the rest of the request
+    # would run under whatever the middleware read from the token, and a token
+    # without a tenant claim would run with no tenant at all.
+    await run_in_threadpool(database.apply_tenant_context, db)
 
     return user
 

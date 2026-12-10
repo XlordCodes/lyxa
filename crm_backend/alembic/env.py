@@ -61,6 +61,15 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
+        # Migrations cross tenants by nature: a data migration reads and rewrites
+        # every row. Declare it, or the tenant policies hide the rows it is
+        # supposed to migrate. Session-level, so it survives the transactions
+        # Alembic opens and closes on this connection.
+        connection.exec_driver_sql(
+            "SELECT set_config('app.current_tenant', 'bypass', false)"
+        )
+        connection.commit()
+
         context.configure(
             connection=connection, target_metadata=target_metadata
         )

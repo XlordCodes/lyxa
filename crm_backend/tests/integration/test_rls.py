@@ -18,11 +18,17 @@ from app.authentication.deps import get_current_user
 from app.authentication.router import create_access_token
 from app.core import context
 from app.core.config import settings
-from app.core.rls import apply_tenant_rls, tenant_scoped_tables
+from app.core.rls import (
+    TENANT_BYPASS,
+    apply_tenant_rls,
+    tenant_column_is_nullable,
+    tenant_scoped_tables,
+)
 from app.database import Base, set_tenant_context
 from app.models import Contact
 
 MIGRATION = "9f2c1a7b4e10_add_tenant_rls_policies.py"
+STRICT_MIGRATION = "e5b1c7a9d2f4_tenant_boundary_fails_closed.py"
 
 
 def _set_tenant(db, tenant_id):
@@ -70,17 +76,37 @@ def rls_role(db_session):
         pass
 
 
-def test_migration_table_list_matches_the_models():
-    """The migration carries a static list; it must not drift from the models."""
-    path = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / MIGRATION
-    spec = importlib.util.spec_from_file_location("rls_migration", path)
+def _load_migration(filename, module_name):
+    path = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / filename
+    spec = importlib.util.spec_from_file_location(module_name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
 
+
+def test_migration_table_lists_match_the_models():
+    """The migrations carry static lists; they must not drift from the models."""
     modelled = {
         name for name, _column in tenant_scoped_tables(Base.metadata) if name != "tenants"
     }
-    assert set(module.TENANT_TABLES) == modelled
+
+    for filename in (MIGRATION, STRICT_MIGRATION):
+        module = _load_migration(filename, f"rls_migration_{filename[:8]}")
+        assert set(module.TENANT_TABLES) == modelled, filename
+
+
+def test_the_only_tenant_column_that_may_be_null_is_a_role():
+    """
+    A nullable tenant column plus the old policy meant a row that forgot its
+    tenant was readable by every workspace. Only the shared role definitions
+    are allowed to carry no tenant now.
+    """
+    nullable = {
+        name
+        for name, column in tenant_scoped_tables(Base.metadata)
+        if tenant_column_is_nullable(Base.metadata, name, column)
+    }
+    assert nullable == {"roles"}
 
 
 def test_policies_are_created_for_every_tenant_table(db_session):
@@ -95,6 +121,9 @@ def test_policies_are_created_for_every_tenant_table(db_session):
 
 
 def test_cross_tenant_reads_are_blocked(db_session, test_user, rls_role):
+    # Rows for two workspaces, written by cross-tenant work: the loader has to
+    # declare the bypass to seed them at all.
+    _set_tenant(db_session, TENANT_BYPASS)
     db_session.add_all([
         Contact(tenant_id=1, name="Tenant One", phone="+910000000001", owner_id=test_user.id),
         Contact(tenant_id=2, name="Tenant Two", phone="+910000000002", owner_id=test_user.id),
@@ -107,8 +136,13 @@ def test_cross_tenant_reads_are_blocked(db_session, test_user, rls_role):
     _set_tenant(db_session, 2)
     assert _visible_contact_names(db_session) == {"Tenant Two"}
 
-    # No tenant set: workers, seeders and migrations see everything.
+    # Nothing set: no rows. This is a request whose token never resolved a
+    # tenant, and it used to see every workspace's rows.
     _set_tenant(db_session, "")
+    assert _visible_contact_names(db_session) == set()
+
+    # Cross-tenant work says so out loud, and then it sees everything.
+    _set_tenant(db_session, TENANT_BYPASS)
     assert _visible_contact_names(db_session) == {"Tenant One", "Tenant Two"}
 
 
@@ -192,6 +226,9 @@ def test_the_app_role_connection_is_isolated():
     app_engine = create_engine(url.set(username="crm_app_test", password=password))
     try:
         with app_engine.begin() as conn:
+            # The seeding step writes rows for two workspaces, which is
+            # cross-tenant work, so it declares the bypass.
+            conn.execute(text("SELECT set_config('app.current_tenant', 'bypass', true)"))
             conn.execute(
                 text(
                     "INSERT INTO contacts (tenant_id, name, owner_id) VALUES "
@@ -219,3 +256,64 @@ def test_the_app_role_connection_is_isolated():
                 "END IF; END $$;"
             ))
         admin.dispose()
+
+
+def test_the_request_path_arms_the_tenant_on_the_transaction_it_already_opened(
+    db_session, test_user
+):
+    """
+    The regression this guards: the tenant used to be set after the user lookup
+    had already started the transaction, and after_begin never fires twice, so
+    the whole request ran under whatever the token said, or under nothing.
+    """
+    token = create_access_token({"sub": test_user.email})
+    asyncio.run(get_current_user(token=token, db=db_session))
+
+    value = db_session.execute(
+        text("SELECT current_setting('app.current_tenant', true)")
+    ).scalar()
+    assert value == str(test_user.tenant_id)
+
+
+@pytest.mark.asyncio
+async def test_a_request_runs_as_its_own_workspace_under_the_policy(
+    client, db_session, test_user, auth_headers
+):
+    """
+    End to end, as a plain role: the request resolves the caller across tenants,
+    then runs the handler inside that caller's tenant.
+
+    Without the identity-lookup bypass the lookup itself returns nothing under
+    the policy and every authenticated request 401s. Without the tenant being
+    applied afterwards the handler runs unscoped.
+    """
+    db_session.add_all([
+        Contact(tenant_id=1, name="Request One", phone="+910000000011", owner_id=test_user.id),
+        Contact(tenant_id=2, name="Request Two", phone="+910000000012", owner_id=test_user.id),
+    ])
+    db_session.commit()
+
+    apply_tenant_rls(db_session.connection(), Base.metadata)
+    db_session.execute(text("CREATE ROLE rls_request_role NOLOGIN"))
+    db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_request_role"))
+    db_session.execute(
+        text("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rls_request_role")
+    )
+    db_session.execute(text("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rls_request_role"))
+    db_session.execute(text("SET ROLE rls_request_role"))
+
+    try:
+        response = await client.get("/v1/api/contacts", headers=auth_headers)
+        assert response.status_code == 200, response.text
+        names = {row["name"] for row in response.json()}
+        assert "Request One" in names
+        assert "Request Two" not in names
+    finally:
+        try:
+            db_session.rollback()
+        except Exception:
+            pass
+        try:
+            db_session.execute(text("RESET ROLE"))
+        except Exception:
+            pass

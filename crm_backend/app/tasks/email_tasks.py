@@ -9,7 +9,7 @@ Decouples the API (fast response) from the SMTP/Resend layer (slow/flaky).
 
 import logging
 from app.core.celery_app import celery_app
-from app.database import SessionLocal
+from app.database import worker_session
 from app.models.bulk import EmailQueue, BulkJob, BulkMessage
 from app.services.email_service import Emailer
 import time
@@ -24,7 +24,7 @@ def send_email_task(self, email_job_id: int):
     Args:
         email_job_id (int): Primary Key of the EmailQueue record.
     """
-    db = SessionLocal()
+    db = worker_session()
     try:
         # 1. Fetch Job
         email_job = db.query(EmailQueue).filter(EmailQueue.id == email_job_id).first()
@@ -88,7 +88,7 @@ def process_bulk_email_job(self, job_id: int):
     """
     Celery task to execute a Bulk Email Job using BulkMessage rows.
     """
-    db = SessionLocal()
+    db = worker_session()
     try:
         logger.info(f"Worker: Starting Bulk Email Job {job_id}")
         
