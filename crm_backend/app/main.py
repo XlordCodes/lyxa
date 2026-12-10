@@ -8,7 +8,6 @@ Wires up the Event Bus for asynchronous workflows (Module 7).
 """
 
 import logging
-import asyncio
 from contextlib import asynccontextmanager
 import sentry_sdk
 from fastapi import FastAPI, APIRouter
@@ -24,7 +23,7 @@ from app.core.middleware import RequestContextMiddleware
 from app.database import Base, engine
 
 # --- EVENT BUS IMPORTS (Module 7) ---
-from app.core.event_bus import event_bus, set_main_loop
+from app.core.event_bus import event_bus
 from app.subscribers.inventory_subscribers import setup_inventory_subscribers
 from app.subscribers.crm_subscribers import setup_crm_subscribers
 
@@ -60,15 +59,7 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"❌ Database setup failed: {e}")
 
-    # 2. Capture the Main Loop
-    try:
-        loop = asyncio.get_running_loop()
-        set_main_loop(loop)
-        logger.debug(f"✅ Main Event Loop captured: {id(loop)}")
-    except RuntimeError as e:
-        logger.error(f"❌ Failed to capture main loop: {e}")
-
-    # 3. Initialize Event Bus Subscribers
+    # 2. Initialize Event Bus Subscribers
     setup_inventory_subscribers(event_bus)
     setup_crm_subscribers(event_bus)
     logger.info("📡 Event Bus: Subscribers registered.")

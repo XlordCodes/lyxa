@@ -171,15 +171,6 @@ async def client(db_session):
     
     fastapi_app.dependency_overrides.clear()
 
-@pytest.fixture(scope="function", autouse=True)
-def wire_event_loop(monkeypatch):
-    try:
-        import app.core.event_bus as bus_module
-        loop = asyncio.get_running_loop()
-        monkeypatch.setattr(bus_module, "_main_loop", loop)
-    except RuntimeError:
-        pass 
-
 @pytest.fixture(autouse=True)
 def mock_celery_tasks(monkeypatch):
     mock_email = MagicMock()
@@ -190,7 +181,11 @@ def mock_celery_tasks(monkeypatch):
     
     mock_ai = MagicMock()
     monkeypatch.setattr("app.tasks.ai_tasks.process_message_ai.delay", mock_ai)
-    return {"email": mock_email, "bulk": mock_bulk, "ai": mock_ai}
+
+    mock_event = MagicMock()
+    monkeypatch.setattr("app.tasks.event_tasks.process_domain_event.delay", mock_event)
+
+    return {"email": mock_email, "bulk": mock_bulk, "ai": mock_ai, "event": mock_event}
 
 @pytest.fixture(scope="function")
 def test_user(db_session):
