@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 import openai
 from openai import OpenAI
 from app.core.permissions import require_member
+from app.core.errors import internal_error
 from app.models import User
 from app.core.config import settings
 from app.services.ai_quota import AIQuotaExceeded, consume
@@ -71,9 +72,14 @@ def generate_text(
             detail="Invalid AI API Key."
         )
     except openai.APIError as e:
-        raise HTTPException(
-            status_code=500, 
-            detail=f"AI Provider Error: {str(e)}"
+        raise internal_error(
+            "AI provider call",
+            e,
+            message="The AI provider failed. Nothing was changed.",
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI Provider Error: {str(e)}")
+        raise internal_error(
+            "AI provider call",
+            e,
+            message="The AI provider failed. Nothing was changed.",
+        )

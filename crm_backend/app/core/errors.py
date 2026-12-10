@@ -25,7 +25,7 @@ trace, a query, or an internal message.
 
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -59,6 +59,28 @@ INTERNAL_MESSAGE = (
     "Something went wrong on our side. Nothing you did caused it. "
     "Quote the request id if you report it."
 )
+
+
+def internal_error(
+    context: str,
+    exc: BaseException | None = None,
+    message: str | None = None,
+) -> HTTPException:
+    """
+    The 500 for a failure nobody planned for.
+
+    The cause goes to the log against the request id; the caller gets one
+    sentence. `message` is for the cases where something specific and true can
+    be said, such as that nothing was sent. It must never carry exception text:
+    that is how driver and provider messages ended up in response bodies.
+    """
+    logger.error(
+        "Internal failure: %s",
+        context,
+        exc_info=exc,
+        extra={"request_id": get_request_id(), "context": context},
+    )
+    return HTTPException(status_code=500, detail=message or INTERNAL_MESSAGE)
 
 
 def error_body(
@@ -115,8 +137,28 @@ def _field_errors(exc: RequestValidationError) -> list[dict]:
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     """
     A raise HTTPException keeps its status and its detail, and gains the envelope.
+
+    Except a 500. Whatever a handler put in its detail, a 500 body is built
+    here from the fixed sentence and the cause is logged against the request
+    id, so a handler that stringifies an exception cannot leak it. A 503 keeps
+    its detail on purpose: "AI Service not configured" is a true and useful
+    thing to tell someone, and it is not exception text.
     """
     detail = exc.detail
+    if exc.status_code == 500:
+        if isinstance(detail, str) and detail and detail != INTERNAL_MESSAGE:
+            logger.error(
+                "500 on %s %s: %s",
+                request.method,
+                request.url.path,
+                detail,
+                extra={"request_id": get_request_id()},
+            )
+        return JSONResponse(
+            status_code=500,
+            content=error_body(500, INTERNAL_MESSAGE),
+            headers=_headers(getattr(exc, "headers", None)),
+        )
     message = detail if isinstance(detail, str) and detail else (str(detail) or "Request failed")
 
     return JSONResponse(
@@ -167,8 +209,27 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     )
 
 
+async def body_too_large_handler(request: Request, exc: Exception) -> JSONResponse:
+    """
+    A body past the cap: 413 with the sentence that says so.
+
+    Raised from the receive stream, so it arrives here rather than through the
+    middleware that counted it.
+    """
+    from app.core.body_limit import PAYLOAD_TOO_LARGE
+
+    return JSONResponse(
+        status_code=413,
+        content=error_body(413, PAYLOAD_TOO_LARGE),
+        headers=_headers(),
+    )
+
+
 def install_error_handlers(app: FastAPI) -> None:
-    """Register the three handlers. Called once, from main."""
+    """Register the handlers. Called once, from main."""
+    from app.core.body_limit import BodyTooLarge
+
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(BodyTooLarge, body_too_large_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.core.errors import internal_error
 from app.models import User
 from app.models.bulk import EmailQueue
 from app.core.permissions import require_member
@@ -60,7 +61,13 @@ def send_email_handler(
         return {"status": "queued", "job_id": email_job.id}
         
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to queue email: {str(e)}")
+        # The job row may exist by now, but the worker was never asked to send
+        # it, so the sentence promises only what is true.
+        raise internal_error(
+            "queue email",
+            e,
+            message="We could not queue that email. Nothing was sent.",
+        )
 
 
 @router.get("/queue/{job_id}")

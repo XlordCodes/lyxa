@@ -1,9 +1,9 @@
 # app/authentication/router.py
 import time
-from collections import defaultdict
+from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import jwt
 from sqlalchemy.orm import Session, joinedload
@@ -28,9 +28,45 @@ router = APIRouter(
 
 # --- RATE LIMITING ---
 
+# Per account: five wrong passwords in five minutes.
 MAX_ATTEMPTS = 5
+# Per network: a much higher ceiling, because a whole office shares one address.
+# This is what throttles spraying across many accounts, which a per-account
+# counter cannot see.
+MAX_IP_ATTEMPTS = 20
 LOCKOUT_TIME = 300  # 5 minutes in seconds
-_failed_login_attempts: dict[str, list[float]] = defaultdict(list)
+
+# The counters are in process memory, so they are bounded on purpose: without a
+# cap, an unauthenticated caller grows this map by one key per username it
+# tries. Oldest entries go first; the per-network ceiling above is what stops a
+# flood of usernames from evicting a real account's counter.
+MAX_TRACKED_KEYS = 10_000
+
+# (kind, value) -> timestamps of recent failures, oldest first.
+_failed_login_attempts: "OrderedDict[tuple[str, str], list[float]]" = OrderedDict()
+
+
+def _recent_failures(key: tuple[str, str], now: float) -> list[float]:
+    """Failures inside the lockout window, and forget the key when there are none."""
+    stamps = [ts for ts in _failed_login_attempts.get(key, ()) if now - ts < LOCKOUT_TIME]
+    if stamps:
+        _failed_login_attempts[key] = stamps
+        _failed_login_attempts.move_to_end(key)
+    else:
+        _failed_login_attempts.pop(key, None)
+    return stamps
+
+
+def _record_failure(key: tuple[str, str], now: float) -> None:
+    _recent_failures(key, now)
+    _failed_login_attempts.setdefault(key, []).append(now)
+    _failed_login_attempts.move_to_end(key)
+    while len(_failed_login_attempts) > MAX_TRACKED_KEYS:
+        _failed_login_attempts.popitem(last=False)
+
+
+def _clear_failures(key: tuple[str, str]) -> None:
+    _failed_login_attempts.pop(key, None)
 
 # --- HELPER FUNCTIONS ---
 
@@ -201,38 +237,58 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_d
 
 @router.post("/token", response_model=schemas.Token)
 def login_for_access_token(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(database.get_db)
 ):
     # --- Rate Limiting ---
+    #
+    # Counted two ways: per account, and per network. The account counter alone
+    # was the only thing standing between an attacker and a known account, and
+    # it had two problems: it let anyone lock a real user out by guessing wrong
+    # five times, and it never noticed one caller working through a list of
+    # different accounts.
+    #
+    # The client address is the socket peer. A deployment behind a proxy needs
+    # the proxy to be trusted explicitly before X-Forwarded-For is believed;
+    # taking it on faith here would let anyone claim any address.
     username = form_data.username
     now = time.time()
-    
-    # Clean expired timestamps
-    _failed_login_attempts[username] = [
-        ts for ts in _failed_login_attempts[username]
-        if now - ts < LOCKOUT_TIME
-    ]
-    
-    if len(_failed_login_attempts[username]) >= MAX_ATTEMPTS:
+    client_ip = request.client.host if request.client else "unknown"
+    user_key = ("user", username.strip().lower())
+    ip_key = ("ip", client_ip)
+
+    if len(_recent_failures(ip_key, now)) >= MAX_IP_ATTEMPTS:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many failed login attempts. Please try again later.",
+            detail="Too many sign-in attempts from this network. Try again in a few minutes.",
+            headers={"Retry-After": str(LOCKOUT_TIME)},
         )
-    # --- End Rate Limiting ---
 
     user = crud.get_user_by_email(db, email=username)
-    if not user or not hashing.verify_password(form_data.password, user.hashed_password):
-        _failed_login_attempts[username].append(now)
+    password_ok = bool(user) and hashing.verify_password(form_data.password, user.hashed_password)
+
+    if not password_ok:
+        # A correct password is never refused: the account counter slows wrong
+        # guesses down, and must not become a way to keep someone out of their
+        # own account. The network counter above is the one that stops volume.
+        if len(_recent_failures(user_key, now)) >= MAX_ATTEMPTS:
+            _record_failure(ip_key, now)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed attempts for this account. Try again in a few minutes.",
+                headers={"Retry-After": str(LOCKOUT_TIME)},
+            )
+        _record_failure(user_key, now)
+        _record_failure(ip_key, now)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     # Clear failed attempts on successful login
-    if username in _failed_login_attempts:
-        del _failed_login_attempts[username]
+    _clear_failures(user_key)
 
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     

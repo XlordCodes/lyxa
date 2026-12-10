@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 # Import the unified client we just created
 from app.integrations.whatsapp_client import whatsapp_client
+from app.core.errors import internal_error
 from app.core.permissions import require_member
 from app.models.auth import User
 from sqlalchemy.orm import Session
@@ -23,6 +24,13 @@ from app.database import get_db
 from app.services.channel_credentials import (
     CredentialsNotConfigured,
     whatsapp_credentials,
+)
+
+# The send call can fail after the provider already accepted the message, so the
+# only true thing to say is that we could not confirm it.
+WHATSAPP_UNCERTAIN = (
+    "We could not confirm the WhatsApp message was sent. "
+    "Check the conversation before resending."
 )
 
 router = APIRouter()
@@ -122,11 +130,10 @@ async def send_whatsapp_template(
         
     except Exception as e:
         logger.error(f"WhatsApp API Error: {str(e)}")
-        # Raise 500 but include the error message for debugging 
-        # (In strict prod, mask this)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-            detail=f"Failed to send message: {str(e)}"
+        raise internal_error(
+            "send WhatsApp template",
+            e,
+            message=WHATSAPP_UNCERTAIN,
         )
 
 @router.post("/whatsapp/send-text", status_code=status.HTTP_200_OK)
@@ -187,8 +194,9 @@ async def send_whatsapp_text(
         raise
     except Exception as e:
         logger.error(f"WhatsApp API Error: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-            detail=f"Failed to send text message: {str(e)}"
+        raise internal_error(
+            "send WhatsApp text",
+            e,
+            message=WHATSAPP_UNCERTAIN,
         )
 

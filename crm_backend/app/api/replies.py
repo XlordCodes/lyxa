@@ -12,6 +12,7 @@ from typing import List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.core.errors import internal_error
 from app.services.sentiment_service import SentimentService
 from app.services.reply_service import ReplyService
 from app.services.chat_service import ChatService
@@ -115,8 +116,10 @@ def suggest_replies(convo_id: int, db: Session = Depends(get_db), current_user: 
         ]
         
     except Exception as e:
-        # Catch-all for AI provider errors, network timeouts, or DB locking issues
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate replies: {str(e)}"
+        # Catch-all for AI provider errors, network timeouts, or DB locking issues.
+        # The cause goes to the log under the request id, never to the caller.
+        raise internal_error(
+            "generate AI replies",
+            e,
+            message="We could not generate replies for that conversation. Nothing was sent.",
         )
