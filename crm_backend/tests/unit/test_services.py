@@ -66,8 +66,10 @@ def test_emailer_sends_via_resend(mocker):
     mocker.patch("app.services.email_service.FileSystemLoader") 
     mocker.patch("app.services.email_service.settings.RESEND_API_KEY", "fake_key")
     
-    # 2. Mock Resend Client
-    mock_resend_send = mocker.patch("app.services.email_service.resend.Emails.send", return_value={"id": "test_id"})
+    # 2. Mock the transport, which is the only thing that leaves the process
+    mock_resend_send = mocker.patch(
+        "app.services.email_service.resend_send_email", return_value={"id": "test_id"}
+    )
     
     # 3. Mock Jinja2 Environment
     # We want to mock the .get_template().render() chain
@@ -92,8 +94,10 @@ def test_emailer_sends_via_resend(mocker):
     # 6. Assertions
     # Verify template was rendered
     mock_template.render.assert_called_once()
-    # Verify Resend's .send() was called
+    # Verify the send reached the transport with what the template produced
     mock_resend_send.assert_called_once()
+    assert mock_resend_send.call_args.kwargs["html"] == "<html>Hello World</html>"
+    assert mock_resend_send.call_args.kwargs["api_key"] == "fake_key"
 
 
 # --- 3. WhatsApp Tests ---
