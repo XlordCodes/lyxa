@@ -247,12 +247,12 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                             <TabsContent value="details" className="m-0 space-y-6 outline-none">
                                 <div className="space-y-4">
                                     <h4 className="text-sm font-semibold text-ink tracking-tight">Lead Information</h4>
-                                    <div className="grid grid-cols-3 gap-y-4 gap-x-4 text-sm">
+                                    <div className="grid grid-cols-[128px_1fr] gap-y-4 gap-x-4 text-sm">
                                         <div className="text-ink-3">Pipeline Stage</div>
-                                        <div className="col-span-2 text-ink capitalize font-medium">{lead.status}</div>
+                                        <div className="text-ink capitalize font-medium">{lead.status}</div>
 
                                         <div className="text-ink-3">Customer Contact</div>
-                                        <div className="col-span-2">
+                                        <div>
                                             {isPickingContact ? (
                                                 <div className="space-y-2">
                                                     <ContactPicker
@@ -309,7 +309,7 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                                         </div>
 
                                         <div className="text-ink-3">Created At</div>
-                                        <div className="col-span-2 text-ink font-medium">
+                                        <div className="text-ink font-medium">
                                             {format(new Date(lead.created_at), 'MMM d, yyyy h:mm a')}
                                         </div>
                                     </div>
