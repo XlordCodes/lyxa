@@ -30,6 +30,7 @@ def list_deals(
     response: Response,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
+    q: str | None = Query(None, description="Search the deal's lead: name, email or phone"),
     service: DealService = Depends(get_service),
     current_user: User = Depends(require_viewer())
 ):
@@ -39,9 +40,10 @@ def list_deals(
     if not current_user.tenant_id:
         return []
 
-    set_total(response, service.count_deals(tenant_id=current_user.tenant_id))
+    set_total(response, service.count_deals(tenant_id=current_user.tenant_id, q=q))
     return service.list_deals(
         tenant_id=current_user.tenant_id,
         limit=limit,
-        skip=skip
+        skip=skip,
+        q=q,
     )

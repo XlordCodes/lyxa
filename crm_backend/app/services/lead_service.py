@@ -183,7 +183,8 @@ class LeadService:
         skip: int = 0,
         statuses: Optional[List[str]] = None,
         owner_id: Optional[int] = None,
-        created_after: Optional[datetime] = None
+        created_after: Optional[datetime] = None,
+        q: Optional[str] = None
     ) -> List[Lead]:
         """
         Retrieves a paginated list of leads for the tenant.
@@ -202,6 +203,7 @@ class LeadService:
             skip=skip,
             statuses=statuses,
             owner_id=owner_id,
+            q=q,
             created_after=created_after
         )
     
@@ -226,6 +228,7 @@ class LeadService:
         statuses: Optional[List[str]] = None,
         owner_id: Optional[int] = None,
         created_after: Optional[datetime] = None,
+        q: Optional[str] = None,
     ) -> int:
         """Number of leads matching the same filters as ``list_leads``."""
         return self.lead_repo.count_all(
@@ -233,6 +236,7 @@ class LeadService:
             statuses=statuses,
             owner_id=owner_id,
             created_after=created_after,
+            q=q,
         )
 
     def update_lead(self, tenant_id: int, lead_id: int, updates: dict) -> Lead:

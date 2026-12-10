@@ -9,9 +9,9 @@ Enforces tenant isolation on all database queries to prevent data leakage.
 
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import desc, func
+from sqlalchemy import desc, func, or_
 
-from app.models.crm import Deal
+from app.models.crm import Deal, Lead
 from app.models.auth import User
 
 class DealRepo:
@@ -77,16 +77,23 @@ class DealRepo:
             Deal.tenant_id == tenant_id
         ).first()
 
-    def count_all(self, tenant_id: int) -> int:
-        """Counts deals in a tenant."""
-        return (
-            self.db.query(func.count(Deal.id))
-            .filter(Deal.tenant_id == tenant_id)
-            .scalar()
-            or 0
+    @staticmethod
+    def _apply_search(query, q):
+        """A deal is found by the lead it belongs to: name, email or phone."""
+        if not q:
+            return query
+        pattern = f"%{q.strip()}%"
+        return query.join(Lead, Deal.lead_id == Lead.id).filter(
+            or_(Lead.name.ilike(pattern), Lead.email.ilike(pattern), Lead.phone.ilike(pattern))
         )
 
-    def list_all(self, tenant_id: int, limit: int = 100, skip: int = 0) -> List[Deal]:
+    def count_all(self, tenant_id: int, q=None) -> int:
+        """Counts deals in a tenant."""
+        query = self.db.query(func.count(Deal.id)).filter(Deal.tenant_id == tenant_id)
+        query = self._apply_search(query, q)
+        return query.scalar() or 0
+
+    def list_all(self, tenant_id: int, limit: int = 100, skip: int = 0, q=None) -> List[Deal]:
         """
         Lists deals for a specific tenant, ordered by creation date (newest first).
         
@@ -98,9 +105,10 @@ class DealRepo:
         Returns:
             List[Deal]: A list of deal objects.
         """
+        query = self.db.query(Deal).filter(Deal.tenant_id == tenant_id)
+        query = self._apply_search(query, q)
         return (
-            self.db.query(Deal)
-            .filter(Deal.tenant_id == tenant_id)
+            query
             .order_by(desc(Deal.created_at))
             .offset(skip)
             .limit(limit)
