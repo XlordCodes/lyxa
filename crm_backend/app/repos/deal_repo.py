@@ -9,7 +9,7 @@ Enforces tenant isolation on all database queries to prevent data leakage.
 
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 
 from app.models.crm import Deal
 from app.models.auth import User
@@ -76,6 +76,15 @@ class DealRepo:
             Deal.id == deal_id, 
             Deal.tenant_id == tenant_id
         ).first()
+
+    def count_all(self, tenant_id: int) -> int:
+        """Counts deals in a tenant."""
+        return (
+            self.db.query(func.count(Deal.id))
+            .filter(Deal.tenant_id == tenant_id)
+            .scalar()
+            or 0
+        )
 
     def list_all(self, tenant_id: int, limit: int = 100, skip: int = 0) -> List[Deal]:
         """

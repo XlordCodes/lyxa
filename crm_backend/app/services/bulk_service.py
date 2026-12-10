@@ -13,6 +13,7 @@ import logging
 from typing import List, Optional
 from datetime import datetime
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.models.bulk import BulkJob, BulkMessage, EmailQueue
@@ -141,6 +142,15 @@ class BulkService:
             .offset(skip)
             .limit(limit)
             .all()
+        )
+
+    def count_jobs(self, tenant_id: int) -> int:
+        """Number of bulk jobs in the workspace, for the list's total."""
+        return (
+            self.db.query(func.count(BulkJob.id))
+            .filter(BulkJob.tenant_id == tenant_id)
+            .scalar()
+            or 0
         )
 
     def get_job_status(self, tenant_id: int, job_id: int) -> Optional[BulkJob]:

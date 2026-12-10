@@ -7,7 +7,7 @@ Exposes endpoints to create and monitor broadcast campaigns.
 Delegates logic to BulkService for performance and Celery for async execution.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 
@@ -16,6 +16,7 @@ from app.database import get_db
 from app.models.auth import User
 from app.schemas.bulk import BulkJobCreate, BulkJobResponse, BulkJobStatus
 from app.core.permissions import require_member, require_viewer
+from app.api.pagination import set_total
 from app.services.bulk_service import BulkService
 
 # Import the Celery tasks
@@ -87,8 +88,9 @@ def create_bulk_job(
 
 @router.get("/jobs", response_model=list[BulkJobResponse])
 def list_bulk_jobs(
-    skip: int = 0,
-    limit: int = 50,
+    response: Response,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=1000),
     service: BulkService = Depends(get_service),
     current_user: User = Depends(require_viewer())
 ):
@@ -96,6 +98,7 @@ def list_bulk_jobs(
     List all bulk jobs for the current tenant.
     Enforces tenant isolation via service layer.
     """
+    set_total(response, service.count_jobs(tenant_id=current_user.tenant_id))
     return service.list_jobs(
         tenant_id=current_user.tenant_id,
         skip=skip,

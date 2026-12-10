@@ -9,13 +9,14 @@ Uses DealService for proper layering.
 
 import logging
 from typing import List
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
 from app.core.permissions import require_viewer
 from app.schemas.crm import DealOut
+from app.api.pagination import set_total
 from app.services.deal_service import DealService
 
 router = APIRouter()
@@ -26,6 +27,7 @@ def get_service(db: Session = Depends(get_db)) -> DealService:
 
 @router.get("/", response_model=List[DealOut], status_code=status.HTTP_200_OK)
 def list_deals(
+    response: Response,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     service: DealService = Depends(get_service),
@@ -37,6 +39,7 @@ def list_deals(
     if not current_user.tenant_id:
         return []
 
+    set_total(response, service.count_deals(tenant_id=current_user.tenant_id))
     return service.list_deals(
         tenant_id=current_user.tenant_id,
         limit=limit,

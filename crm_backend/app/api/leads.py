@@ -15,7 +15,7 @@ SECURITY CONTROLS:
 import logging
 from typing import List, Optional
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 # --- Core Imports ---
@@ -24,6 +24,7 @@ from app.core.permissions import require_member, require_viewer
 from app.models.auth import User
 
 # --- Domain Imports ---
+from app.api.pagination import set_total
 from app.services.lead_service import LeadService
 from app.services.audit_service import AuditService
 from app.schemas.crm import LeadCreate, LeadUpdate, LeadOut, DealOut, BulkLeadDelete, BulkLeadUpdate, BulkLeadCreate
@@ -76,6 +77,7 @@ def create_lead(
 
 @router.get("/", response_model=List[LeadOut])
 def list_leads(
+    response: Response,
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     statuses: Optional[List[str]] = Query(default=None, alias="statuses"),
@@ -93,6 +95,15 @@ def list_leads(
     # Sanitize empty list to None so repo skips the filter
     safe_statuses = statuses if statuses else None
 
+    set_total(
+        response,
+        service.count_leads(
+            tenant_id=current_user.tenant_id,
+            statuses=safe_statuses,
+            owner_id=owner_id,
+            created_after=created_after,
+        ),
+    )
     return service.list_leads(
         tenant_id=current_user.tenant_id, 
         limit=limit, 

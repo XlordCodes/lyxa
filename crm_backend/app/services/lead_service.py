@@ -220,6 +220,21 @@ class LeadService:
             )
         return lead
 
+    def count_leads(
+        self,
+        tenant_id: int,
+        statuses: Optional[List[str]] = None,
+        owner_id: Optional[int] = None,
+        created_after: Optional[datetime] = None,
+    ) -> int:
+        """Number of leads matching the same filters as ``list_leads``."""
+        return self.lead_repo.count_all(
+            tenant_id=tenant_id,
+            statuses=statuses,
+            owner_id=owner_id,
+            created_after=created_after,
+        )
+
     def update_lead(self, tenant_id: int, lead_id: int, updates: dict) -> Lead:
         """
         Updates a lead's details (name, email, status).

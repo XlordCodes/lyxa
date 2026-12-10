@@ -1,5 +1,8 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useBulkJobs } from '@/hooks/useBulkJobs';
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
+import { ListState } from '@/components/ui/list-state';
+import { Pagination } from '@/components/ui/pagination';
 import { useCreateBulkJob } from '@/hooks/useCreateBulkJob';
 import { useContacts } from '@/hooks/useContacts';
 import { useLeads } from '@/hooks/useLeads';
@@ -134,10 +137,17 @@ function evaluateFilter(record: AudienceRecord, filter: FilterRow): boolean {
 }
 
 export function Campaigns() {
-    const { data: jobs = [], isLoading } = useBulkJobs();
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+    const { data, isLoading, isError, error, isFetching, refetch } = useBulkJobs(page, pageSize);
+    const jobs = data?.items ?? [];
+    const jobsTotal = data?.total ?? 0;
+    const jobsStatus = isLoading ? 'loading' : isError ? 'error' : jobs.length === 0 ? 'empty' : 'ready';
     const createJob = useCreateBulkJob();
-    const { data: contacts = [] } = useContacts(0, 500);
-    const { data: leads = [] } = useLeads(0, 500);
+    const { data: contactsPage } = useContacts(1, 500);
+    const contacts = useMemo(() => contactsPage?.items ?? [], [contactsPage]);
+    const { data: leadsPage } = useLeads(1, 500);
+    const leads = useMemo(() => leadsPage?.items ?? [], [leadsPage]);
 
     const [sheetOpen, setSheetOpen] = useState(false);
     const [channel, setChannel] = useState<Channel>('whatsapp');
@@ -573,7 +583,18 @@ export function Campaigns() {
                 </Sheet>
             </div>
 
-            <div className="bg-panel border border-line rounded-md shadow-e1 overflow-hidden">
+            <div className="flex flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
+                <ListState
+                    status={jobsStatus}
+                    noun="campaigns"
+                    error={error}
+                    onRetry={() => refetch()}
+                    retrying={isFetching}
+                    rows={5}
+                    className="flex-1 justify-center"
+                    emptyTitle="No campaigns yet"
+                    emptyBody="A campaign appears here once you launch a broadcast to contacts or leads."
+                >
                 <Table>
                     <TableHeader>
                         <TableRow className="bg-panel-alt border-b border-line">
@@ -585,22 +606,7 @@ export function Campaigns() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {isLoading ? (
-                            <TableRow>
-                                <TableCell colSpan={5} className="px-6 py-8 text-center text-[13px] text-ink-3">
-                                    Loading campaigns...
-                                </TableCell>
-                            </TableRow>
-                        ) : jobs.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={5} className="px-6 py-12 text-center">
-                                    <Filter className="w-10 h-10 text-ink-4 mx-auto mb-3" strokeWidth={1.5} />
-                                    <p className="text-[13px] font-medium text-ink mb-1">No campaigns found</p>
-                                    <p className="text-[12px] text-ink-3">Create your first broadcast campaign to get started.</p>
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            jobs.map((job) => (
+                        {jobs.map((job) => (
                                 <TableRow key={job.id} className="hover:bg-panel-alt transition-colors">
                                     <TableCell className="px-6 py-4 text-[13px] font-medium text-ink">#{job.id}</TableCell>
                                     <TableCell className="px-6 py-4 text-[13px] text-ink-3 font-mono">{job.template_name}</TableCell>
@@ -616,9 +622,21 @@ export function Campaigns() {
                                     </TableCell>
                                 </TableRow>
                             ))
-                        )}
+                        }
                     </TableBody>
                 </Table>
+                </ListState>
+                {!isError && jobsTotal > 0 ? (
+                    <Pagination
+                        page={page}
+                        pageSize={pageSize}
+                        total={jobsTotal}
+                        noun="campaigns"
+                        onPageChange={setPage}
+                        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+                        isLoading={isFetching}
+                    />
+                ) : null}
             </div>
         </div>
     );

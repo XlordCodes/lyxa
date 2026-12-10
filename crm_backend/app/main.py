@@ -102,6 +102,9 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    # The list endpoints report their total in a header; without this the
+    # browser cannot read it across origins and pagination silently breaks.
+    expose_headers=["X-Total-Count"],
 )
 app.add_middleware(RequestContextMiddleware)
 init_metrics(app)

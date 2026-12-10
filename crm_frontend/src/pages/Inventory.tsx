@@ -1,5 +1,8 @@
 import { useState } from "react"
 import { useProducts } from "@/hooks/useProducts"
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
+import { ListState } from "@/components/ui/list-state"
+import { Pagination } from "@/components/ui/pagination"
 import { useCreateProduct } from "@/hooks/useCreateProduct"
 import { ProductCreate } from "@/types/inventory"
 import { Button } from "@/components/ui/button"
@@ -16,7 +19,12 @@ import {
 } from "@/components/ui/sheet"
 
 export function Inventory() {
-    const { data: products = [], isLoading } = useProducts()
+    const [page, setPage] = useState(1)
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+    const { data, isLoading, isError, error, isFetching, refetch } = useProducts(page, pageSize)
+    const products = data?.items ?? []
+    const total = data?.total ?? 0
+    const status = isLoading ? 'loading' : isError ? 'error' : products.length === 0 ? 'empty' : 'ready'
     const createProduct = useCreateProduct()
 
     const [isSheetOpen, setIsSheetOpen] = useState(false)
@@ -107,7 +115,23 @@ export function Inventory() {
                 </Sheet>
             </div>
 
-            <div className="bg-panel border border-line rounded-md shadow-e1 overflow-hidden">
+            <div className="flex flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
+                <ListState
+                    status={status}
+                    noun="products"
+                    error={error}
+                    onRetry={() => refetch()}
+                    retrying={isFetching}
+                    rows={6}
+                    className="flex-1 justify-center"
+                    emptyTitle="No products yet"
+                    emptyBody="Products you stock appear here, with their price, SKU and stock level."
+                    emptyAction={
+                        <Button variant="outline" size="sm" onClick={() => setIsSheetOpen(true)}>
+                            Add your first product
+                        </Button>
+                    }
+                >
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
@@ -118,12 +142,7 @@ export function Inventory() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
-                        {isLoading ? (
-                            <tr><td colSpan={4} className="px-6 py-8 text-center text-[13px] text-ink-3">Loading products...</td></tr>
-                        ) : products.length === 0 ? (
-                            <tr><td colSpan={4} className="px-6 py-8 text-center text-[13px] text-ink-3">No products found.</td></tr>
-                        ) : (
-                            products.map((product) => {
+                        {products.map((product) => {
                                 const isLowStock = product.stock <= product.reorder_point
                                 return (
                                     <tr key={product.id} className="hover:bg-panel-alt transition-colors">
@@ -146,10 +165,21 @@ export function Inventory() {
                                         </td>
                                     </tr>
                                 )
-                            })
-                        )}
+                            })}
                     </tbody>
                 </table>
+                </ListState>
+                {!isError && total > 0 ? (
+                    <Pagination
+                        page={page}
+                        pageSize={pageSize}
+                        total={total}
+                        noun="products"
+                        onPageChange={setPage}
+                        onPageSizeChange={(size) => { setPageSize(size); setPage(1) }}
+                        isLoading={isFetching}
+                    />
+                ) : null}
             </div>
         </div>
     )

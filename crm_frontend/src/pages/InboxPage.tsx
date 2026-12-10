@@ -10,10 +10,18 @@ import { Loader2, SendHorizontal } from "lucide-react"
 import { AiTag } from "@/components/ui/ai-tag"
 import { StatusPill } from "@/components/ui/status-pill"
 import { EmptyState } from "@/components/ui/empty-state"
+import { ListState } from "@/components/ui/list-state"
 import { toast } from "sonner"
 
 export function InboxPage() {
-    const { data: conversations = [], isLoading: isLoadingConvos } = useConversations()
+    const {
+        data: conversations = [],
+        isLoading: isLoadingConvos,
+        isError: convosError,
+        error: convosErrorObj,
+        isFetching: convosFetching,
+        refetch: refetchConvos,
+    } = useConversations()
     const [selectedConvoId, setSelectedConvoId] = useState<number | null>(null)
     
     // Auto-select latest if None selected and loaded
@@ -21,7 +29,14 @@ export function InboxPage() {
         setSelectedConvoId(conversations[0].id)
     }
 
-    const { data: messages = [], isLoading: isLoadingMessages } = useMessages(selectedConvoId)
+    const {
+        data: messages = [],
+        isLoading: isLoadingMessages,
+        isError: messagesError,
+        error: messagesErrorObj,
+        isFetching: messagesFetching,
+        refetch: refetchMessages,
+    } = useMessages(selectedConvoId)
     const aiSuggestions = useAISuggestions()
     const summarize = useAiSummary()
     const sentimentMut = useSentiment()
@@ -69,12 +84,16 @@ export function InboxPage() {
                 </div>
                 
                 <div className="flex-1 overflow-y-auto">
-                    {isLoadingConvos ? (
-                        <div className="px-3.5 py-6 text-micro font-normal text-ink-3">Loading threads</div>
-                    ) : conversations.length === 0 ? (
-                        <EmptyState
-                            title="No conversations yet"
-                            body="Messages from WhatsApp and email appear here once a contact replies."
+                    {isLoadingConvos || convosError || conversations.length === 0 ? (
+                        <ListState
+                            status={isLoadingConvos ? 'loading' : convosError ? 'error' : 'empty'}
+                            noun="threads"
+                            error={convosErrorObj}
+                            onRetry={() => refetchConvos()}
+                            retrying={convosFetching}
+                            rows={5}
+                            emptyTitle="No conversations yet"
+                            emptyBody="Messages from WhatsApp appear here once a contact writes in."
                         />
                     ) : (
                         conversations.map((convo) => (
@@ -129,12 +148,16 @@ export function InboxPage() {
                                 </div>
                             )}
 
-                            {isLoadingMessages ? (
-                                <div className="py-6 text-micro font-normal text-ink-3">Loading messages</div>
-                            ) : messages.length === 0 ? (
-                                <EmptyState
-                                    title="No messages in this thread yet"
-                                    body="The first message from this contact will land here."
+                            {isLoadingMessages || messagesError || messages.length === 0 ? (
+                                <ListState
+                                    status={isLoadingMessages ? 'loading' : messagesError ? 'error' : 'empty'}
+                                    noun="messages"
+                                    error={messagesErrorObj}
+                                    onRetry={() => refetchMessages()}
+                                    retrying={messagesFetching}
+                                    rows={4}
+                                    emptyTitle="No messages in this thread yet"
+                                    emptyBody="The first message from this contact will land here."
                                 />
                             ) : (
                                 messages.slice().reverse().map((msg) => {

@@ -11,7 +11,7 @@ import logging
 from typing import List, Optional
 from decimal import Decimal
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from sqlalchemy.dialects import sqlite
 
 from app.models.finance import Invoice, InvoiceItem, Payment, LedgerEntry
@@ -117,6 +117,15 @@ class FinanceRepo:
         # but usually the Service layer accesses them which triggers lazy loading.
         # This is safe because the parent Invoice row is now locked.
         return invoice
+
+    def count_invoices(self, tenant_id: int) -> int:
+        """Counts invoices in a tenant."""
+        return (
+            self.db.query(func.count(Invoice.id))
+            .filter(Invoice.tenant_id == tenant_id)
+            .scalar()
+            or 0
+        )
 
     def list_invoices(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[Invoice]:
         """

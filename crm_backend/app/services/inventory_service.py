@@ -167,6 +167,10 @@ class InventoryService:
     def list_products(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[Product]:
         return self.repo.list_products(tenant_id, skip, limit)
 
+    def count_products(self, tenant_id: int) -> int:
+        """Number of products in the workspace, for the list's total."""
+        return self.repo.count_products(tenant_id)
+
     def _adjust_stock_atomic(
         self, 
         tenant_id: int, 

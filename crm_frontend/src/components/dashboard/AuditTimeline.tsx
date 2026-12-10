@@ -1,7 +1,6 @@
 import { useAuditFeed } from "@/hooks/useAuditFeed"
 import { formatDistanceToNow } from "date-fns"
-import { EmptyState } from "@/components/ui/empty-state"
-import { SkeletonRow } from "@/components/ui/skeleton"
+import { ListState } from "@/components/ui/list-state"
 
 /*
   Recent activity, per DESIGN.md section 7 and 10.
@@ -9,7 +8,8 @@ import { SkeletonRow } from "@/components/ui/skeleton"
   and says what would fill it.
 */
 export function AuditTimeline() {
-    const { data: activities = [], isLoading } = useAuditFeed(10)
+    const { data: activities = [], isLoading, isError, error, isFetching, refetch } = useAuditFeed(10)
+    const status = isLoading ? 'loading' : isError ? 'error' : activities.length === 0 ? 'empty' : 'ready'
 
     return (
         <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
@@ -19,18 +19,16 @@ export function AuditTimeline() {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto">
-                {isLoading ? (
-                    <div className="divide-y divide-line">
-                        {[...Array(5)].map((_, i) => (
-                            <SkeletonRow key={i} lines={2} />
-                        ))}
-                    </div>
-                ) : activities.length === 0 ? (
-                    <EmptyState
-                        title="Nothing has happened today"
-                        body="Changes to contacts, deals and invoices land here."
-                        action={<span className="text-label text-ink-3">View older activity</span>}
-                    />
+                <ListState
+                    status={status}
+                    noun="recent activity"
+                    error={error}
+                    onRetry={() => refetch()}
+                    retrying={isFetching}
+                    rows={5}
+                    emptyTitle="Nothing has happened today"
+                    emptyBody="Changes to contacts, deals and invoices land here."
+                >
                 ) : (
                     <div className="flex flex-col">
                         {activities.map((item, index) => (
@@ -51,7 +49,7 @@ export function AuditTimeline() {
                             </div>
                         ))}
                     </div>
-                )}
+                </ListState>
             </div>
         </div>
     )

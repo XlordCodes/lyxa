@@ -1,13 +1,26 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { LeadOut } from '@/types/crm';
+import { DEFAULT_PAGE_SIZE, readTotal } from '@/lib/pagination';
 import { toast } from 'sonner';
 
-export function useLeads(skip = 0, limit = 100, statuses?: string[], ownerId?: number, createdAfter?: string) {
+export interface PagedLeads {
+    items: LeadOut[];
+    total: number;
+}
+
+export function useLeads(
+    page = 1,
+    pageSize = DEFAULT_PAGE_SIZE,
+    statuses?: string[],
+    ownerId?: number,
+    createdAfter?: string
+) {
+    const skip = (page - 1) * pageSize;
     return useQuery({
-        queryKey: ['leads', skip, limit, statuses, ownerId, createdAfter],
-        queryFn: async (): Promise<LeadOut[]> => {
-            const params = new URLSearchParams({ skip: skip.toString(), limit: limit.toString() });
+        queryKey: ['leads', page, pageSize, statuses, ownerId, createdAfter],
+        queryFn: async (): Promise<PagedLeads> => {
+            const params = new URLSearchParams({ skip: skip.toString(), limit: pageSize.toString() });
             if (statuses && statuses.length > 0) {
                 statuses.forEach(status => params.append('statuses', status));
             }
@@ -18,8 +31,10 @@ export function useLeads(skip = 0, limit = 100, statuses?: string[], ownerId?: n
                 params.append('created_after', createdAfter);
             }
             const response = await api.get<LeadOut[]>(`/leads/?${params.toString()}`);
-            return response.data || [];
+            const items = response.data || [];
+            return { items, total: readTotal(response.headers, items.length) };
         },
+        placeholderData: keepPreviousData,
         staleTime: 1000 * 60 * 2,
         gcTime: 1000 * 60 * 10,
     });
