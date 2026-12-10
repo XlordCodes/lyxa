@@ -19,6 +19,7 @@ from app.models.auth import User
 from app.schemas.role import RoleCreate, RoleOut, UserRoleAssign
 from app.services.rbac_service import RBACService
 from app.core.permissions import require_admin  # Ensures only admins can access
+from app.core.roles import ALL_ROLES, ROLE_DESCRIPTIONS
 
 router = APIRouter()
 
@@ -38,10 +39,14 @@ def create_role(
     current_user: User = Depends(require_admin())
 ):
     """
-    Create a role for this workspace.
+    Create one of the workspace's three roles.
 
-    Restricted to Admins. Note that only admin, member and viewer are checked by
-    the routes; a role created here reads the workspace and writes nothing.
+    Restricted to Admins.
+
+    The name has to be one the routes actually check - admin, member or viewer,
+    from app.core.roles. A role with any other name grants nothing: it reads and
+    writes nothing, so it would look like the invitation worked and then leave
+    the user unable to do anything. Rejected rather than stored.
     """
     if current_user.tenant_id is None:
         raise HTTPException(
@@ -49,10 +54,27 @@ def create_role(
             detail="Roles belong to a workspace.",
         )
 
+    name = (payload.name or "").strip().lower()
+    if name not in ALL_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"'{payload.name}' is not a role this workspace uses. "
+                f"Valid roles: {', '.join(ALL_ROLES)}."
+            ),
+        )
+
+    existing = service.role_repo.get_by_name(name, tenant_id=current_user.tenant_id)
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"This workspace already has the '{name}' role.",
+        )
+
     return service.role_repo.create_role(
-        name=payload.name, 
+        name=name,
         tenant_id=current_user.tenant_id,
-        description=payload.description
+        description=payload.description or ROLE_DESCRIPTIONS[name],
     )
 
 @router.get("/", response_model=List[RoleOut])
