@@ -116,6 +116,31 @@ Write-Host "==> Setup Complete! App live at http://localhost:8000/docs" -Foregro
   * *Root Cause*: Multiple instances attempting to execute `alembic upgrade head` in parallel compete for transactional DDL locks.
   * *Resolution*: Decouple migration execution from service process boot commands. Run migrations strictly via a single entrypoint script or an isolated ephemeral initialization container (`docker compose exec app alembic upgrade head`) prior to scaling worker replicas.
 
+* **A database created before the squashed baseline cannot migrate**:
+  * *Issue*: `alembic upgrade head` stops with
+    `Can't locate revision identified by '0003_roles_backfill'` (or another
+    revision id that does not exist in `crm_backend/alembic/versions/`).
+  * *Root Cause*: The migration history was squashed into one baseline
+    revision (`0001_baseline`). A database that was built by the older chain
+    still carries the old revision id in `alembic_version`, and no revision by
+    that name exists any more, so alembic refuses to run anything. The schema
+    itself is usually fine; only the bookmark is stale.
+  * *Resolution*: Record what the database already contains, then apply the
+    revisions after the baseline:
+
+    ```bash
+    # from crm_backend/
+    alembic stamp 0001_baseline
+    alembic upgrade head
+    ```
+
+    Stamp only after checking that the live schema really matches the
+    baseline (`crm_backend/alembic/expected_schema.sql` is the dump it must
+    produce). Stamping tells alembic to trust the database instead of building
+    it, so stamping a schema that does not match skips the statements that
+    would have fixed it. `alembic/env.py` refuses to run on an unknown stamp
+    and prints these same instructions instead of dying with the raw error.
+
 * **Port Conflict on Host (Port 5432 vs 5433)**:
   * *Issue*: Local PostgreSQL installation on the host machine conflicts with the Docker container.
   * *Resolution*: The local Docker Compose configuration maps PostgreSQL host port `5433` to internal container port `5432`. Ensure `DATABASE_URL` within container networking references host `db:5432`, whereas local host applications/pytest connect to `localhost:5433`.
