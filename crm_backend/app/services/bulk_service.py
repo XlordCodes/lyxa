@@ -247,7 +247,27 @@ class BulkService:
                 break
 
         # 6. Finalize Job
-        job.status = "completed"
+        # "Completed" has to mean the messages went out. A campaign where every
+        # send failed is a failed campaign, not a finished one, and the list
+        # screen shows this status as a green pill: reporting success for a
+        # workspace with no provider configured told the user their campaign had
+        # gone out when nothing had left the building.
+        sent = (
+            self.db.query(BulkMessage)
+            .filter(BulkMessage.job_id == job_id, BulkMessage.status == "sent")
+            .count()
+        )
+        failed = (
+            self.db.query(BulkMessage)
+            .filter(BulkMessage.job_id == job_id, BulkMessage.status == "failed")
+            .count()
+        )
+        if failed and not sent:
+            job.status = "failed"
+        elif failed and sent:
+            job.status = "partial"
+        else:
+            job.status = "completed"
         self.db.commit()
         self.db.refresh(job)
         

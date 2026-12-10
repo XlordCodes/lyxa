@@ -162,7 +162,24 @@ def process_bulk_email_job(self, job_id: int):
                 db.rollback()
                 break
                 
-        job.status = "completed"
+        # Same rule as the WhatsApp runner: a campaign is only "completed" when
+        # the mail actually left. Every send failing is a failed campaign.
+        sent = (
+            db.query(BulkMessage)
+            .filter(BulkMessage.job_id == job_id, BulkMessage.status == "sent")
+            .count()
+        )
+        failed = (
+            db.query(BulkMessage)
+            .filter(BulkMessage.job_id == job_id, BulkMessage.status == "failed")
+            .count()
+        )
+        if failed and not sent:
+            job.status = "failed"
+        elif failed and sent:
+            job.status = "partial"
+        else:
+            job.status = "completed"
         db.commit()
         logger.info(f"Worker: Bulk Email Job {job_id} finished")
         return f"Completed: {job.status}"
