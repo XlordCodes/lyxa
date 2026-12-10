@@ -270,3 +270,35 @@ async def test_another_workspace_cannot_read_the_contact(client, db_session, wor
     headers = _token_for(workspace_users["outsider"])
     res = await client.get(f"/v1/api/contacts/{contact.id}", headers=headers)
     assert res.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Creating a role: only the three names the routes check
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_creating_a_role_rejects_a_name_the_routes_do_not_check(client, workspace_users):
+    headers = _token_for(workspace_users["users"][ROLE_ADMIN])
+
+    res = await client.post(
+        "/v1/api/roles/",
+        json={"name": "auditor", "description": "looks like it works"},
+        headers=headers,
+    )
+    assert res.status_code == 400, res.text
+    # A role nothing checks would look like a successful invite and then leave
+    # the user unable to do anything.
+    assert "auditor" in res.json()["detail"]
+    assert ROLE_MEMBER in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_creating_a_role_this_workspace_already_has_is_a_conflict(client, workspace_users):
+    headers = _token_for(workspace_users["users"][ROLE_ADMIN])
+
+    res = await client.post(
+        "/v1/api/roles/",
+        json={"name": ROLE_VIEWER, "description": "duplicate"},
+        headers=headers,
+    )
+    assert res.status_code == 409, res.text

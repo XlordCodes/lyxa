@@ -209,18 +209,20 @@ async def test_role_endpoint_receives_the_authenticated_user(client: AsyncClient
     """
     admin = _admin_in(db_session, tenant_id=1)
 
+    # The endpoint still resolves the caller from require_admin(), which is what
+    # this test is about: it used to return True and every role route raised
+    # AttributeError on current_user.tenant_id.
+    listed = await client.get("/v1/api/roles/", headers=_headers_for(admin))
+    assert listed.status_code == 200, listed.text
+
+    # A name the routes do not check is refused rather than stored.
     res = await client.post(
         "/v1/api/roles/",
         json={"name": "closer", "description": "Phase 1 RBAC regression"},
         headers=_headers_for(admin),
     )
-
-    assert res.status_code == 201, res.text
-    assert res.json()["name"] == "closer"
-
-    listed = await client.get("/v1/api/roles/", headers=_headers_for(admin))
-    assert listed.status_code == 200, listed.text
-    assert "closer" in [role["name"] for role in listed.json()]
+    assert res.status_code == 400, res.text
+    assert "closer" in res.json()["detail"]
 
 
 @pytest.mark.asyncio
