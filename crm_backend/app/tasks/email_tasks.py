@@ -8,14 +8,49 @@ Decouples the API (fast response) from the SMTP/Resend layer (slow/flaky).
 """
 
 import logging
+import time
+from datetime import datetime, timezone
+
 from app.core.celery_app import celery_app
 from app.database import worker_session
 from app.services.bulk_service import failure_reason
 from app.models.bulk import EmailQueue, BulkJob, BulkMessage
 from app.services.email_service import Emailer, EmailSuppressed
-import time
 
 logger = logging.getLogger(__name__)
+
+def _record_on_invoice(db, email_job, status: str, error: str = None) -> None:
+    """
+    Put the outcome on the invoice this email was about.
+
+    A queue row is the worker's record; the invoice row is the user's. Without
+    this the screen could only ever say "queued", which is what it used to do
+    while claiming "sent".
+    """
+    context = email_job.context or {}
+    invoice_id = context.get("invoice_id") if isinstance(context, dict) else None
+    if not invoice_id:
+        return
+
+    from app.models.finance import Invoice
+
+    invoice = (
+        db.query(Invoice)
+        .filter(Invoice.id == invoice_id, Invoice.tenant_id == email_job.tenant_id)
+        .first()
+    )
+    if invoice is None:
+        logger.warning(
+            f"Email Task: invoice {invoice_id} for email job {email_job.id} is not in "
+            f"tenant {email_job.tenant_id}; outcome not recorded."
+        )
+        return
+
+    invoice.last_email_status = status
+    invoice.last_email_error = error
+    invoice.last_emailed_at = datetime.now(timezone.utc)
+    db.commit()
+
 
 @celery_app.task(name="send_email_task", bind=True, max_retries=3, default_retry_delay=60)
 def send_email_task(self, email_job_id: int):
@@ -53,6 +88,8 @@ def send_email_task(self, email_job_id: int):
             email_job.status = "sent"
             # Reset error log if it succeeded after a retry
             email_job.last_error = None 
+            db.commit()
+            _record_on_invoice(db, email_job, "sent")
             logger.info(f"Email Task: Job {email_job_id} sent successfully.")
             
         except EmailSuppressed as e:
@@ -63,6 +100,7 @@ def send_email_task(self, email_job_id: int):
             email_job.status = "failed"
             email_job.last_error = str(e)
             db.commit()
+            _record_on_invoice(db, email_job, "failed", str(e))
             return
 
         except Exception as e:
@@ -79,6 +117,8 @@ def send_email_task(self, email_job_id: int):
             
             # Commit the attempt count/error before retrying
             db.commit()
+            if email_job.status == "failed":
+                _record_on_invoice(db, email_job, "failed", failure_reason(e))
             
             # Trigger Celery Retry
             raise self.retry(exc=e)

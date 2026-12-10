@@ -39,7 +39,7 @@ from httpx import AsyncClient
 
 from app.main import app
 from app.models.auth import User
-from app.models.bulk import BulkJob
+from app.models.bulk import BulkJob, EmailQueue
 from app.models.chat import ChatMessage, Conversation
 from app.models.crm import Contact, Lead
 from app.models.extensions import MessageStatus
@@ -105,6 +105,15 @@ READ_ROUTE_IDS = [_id(r) for r in READ_ROUTES_WITH_PARAMS]
 # ============================================================================
 
 # Path parameter name -> the value in the workspace's resource set.
+# (method, path) -> the fixture a route's path parameter must point at, when
+# the parameter's name alone is not enough. `job_id` is the case that forced
+# this: the bulk routes read bulk_jobs, and /email/queue/{job_id} reads
+# email_queue, so a fixture keyed on the name alone resolved to a row the
+# handler could not find and the positive control caught it.
+RESOURCE_FOR_ROUTE = {
+    ("GET", "/v1/api/email/queue/{job_id}"): "email_job_id",
+}
+
 RESOURCE_FOR_PARAM = {
     "contact_id": "contact_id",
     "invoice_id": "invoice_id",
@@ -200,7 +209,10 @@ class Workspace:
         self.headers = headers
         self.resources = resources
 
-    def value_for(self, param: str) -> int:
+    def value_for(self, param: str, method: str = "", path: str = "") -> int:
+        key = RESOURCE_FOR_ROUTE.get((method, path))
+        if key is not None and key in self.resources:
+            return self.resources[key]
         return self.resources[RESOURCE_FOR_PARAM[param]]
 
 
@@ -245,9 +257,20 @@ def sweep(db_session, make_workspace_user, headers_for):
     lead = Lead(tenant_id=a.tenant.id, name="A Lead", owner_id=a.user.id)
     conversation = Conversation(tenant_id=a.tenant.id, customer_number="+15550002222")
     job = BulkJob(tenant_id=a.tenant.id, template_name="sweep_template")
-    db_session.add_all([invoice, product, lead, conversation, job])
+    # The email queue is its own table: a queued email id and a bulk job id are
+    # different ids, so the sweep needs one of each.
+    email_job = EmailQueue(
+        tenant_id=a.tenant.id,
+        to_email="sweep@example.com",
+        subject="Sweep",
+        template_name="sweep_template",
+        context={"invoice_id": invoice.id},
+        status="failed",
+        last_error="sweep fixture",
+    )
+    db_session.add_all([invoice, product, lead, conversation, job, email_job])
     db_session.commit()
-    for row in (invoice, product, lead, conversation, job):
+    for row in (invoice, product, lead, conversation, job, email_job):
         db_session.refresh(row)
 
     chat_message = ChatMessage(
@@ -275,6 +298,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "conversation_id": conversation.id,
         "chat_message_id": chat_message.id,
         "job_id": job.id,
+        "email_job_id": email_job.id,
         "user_id": a.user.id,
     }
     return a, b
@@ -318,7 +342,7 @@ async def test_anonymous_request_is_refused(client: AsyncClient, method, path, p
 @pytest.mark.parametrize("method,path,params,body_fields", ROUTES_WITH_PARAMS, ids=PARAM_ROUTE_IDS)
 async def test_foreign_workspace_gets_404(client: AsyncClient, sweep, method, path, params, body_fields):
     a, b = sweep
-    url = _url(path, {name: a.value_for(name) for name in params}, QUERY_FOR.get((method, path)))
+    url = _url(path, {name: a.value_for(name, method, path) for name in params}, QUERY_FOR.get((method, path)))
     body = BODY_FOR.get((method, path))
 
     response = await client.request(method, url, headers=b.headers, json=body)
@@ -340,7 +364,7 @@ async def test_the_owner_can_resolve_the_resource_the_sweep_uses(
     sweep above into a green no-op.
     """
     a, _ = sweep
-    url = _url(path, {name: a.value_for(name) for name in params})
+    url = _url(path, {name: a.value_for(name, method, path) for name in params})
 
     response = await client.request(method, url, headers=a.headers)
 
@@ -407,7 +431,7 @@ async def test_a_foreign_caller_cannot_change_the_other_workspace(client: AsyncC
     before = _snapshot(db_session, a.tenant.id)
 
     for method, path, params, _ in ROUTES_WITH_PARAMS:
-        url = _url(path, {name: a.value_for(name) for name in params}, QUERY_FOR.get((method, path)))
+        url = _url(path, {name: a.value_for(name, method, path) for name in params}, QUERY_FOR.get((method, path)))
         await client.request(method, url, headers=b.headers, json=BODY_FOR.get((method, path)))
 
     after = _snapshot(db_session, a.tenant.id)

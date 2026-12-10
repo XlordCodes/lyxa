@@ -97,6 +97,12 @@ class InvoiceResponse(BaseModel):
     due_date: Optional[datetime]
     created_at: datetime
     updated_at: Optional[datetime]
+
+    # The outcome of the last invoice email, once the worker has run. Null means
+    # nothing has been sent yet, which is different from "sent".
+    last_email_status: Optional[str] = None
+    last_email_error: Optional[str] = None
+    last_emailed_at: Optional[datetime] = None
     
     # Nested relations
     items: List[InvoiceItemResponse] = []

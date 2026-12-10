@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Enum, Numeric, Index, text
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum, Numeric, Index, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from datetime import datetime, timezone
@@ -23,6 +23,13 @@ class Invoice(Base):
     # Status Workflow
     status = Column(String, default="draft", index=True) # draft, sent, paid, overdue, cancelled
     
+    # What happened to the last email someone sent for this invoice. Recorded
+    # because "sent" at queue time is a claim, and the row has to be able to
+    # show the outcome instead of the intention.
+    last_email_status = Column(String, nullable=True)  # sent, failed
+    last_email_error = Column(Text, nullable=True)
+    last_emailed_at = Column(DateTime(timezone=True), nullable=True)
+
     due_date = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
