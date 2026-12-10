@@ -57,6 +57,9 @@ class Settings(BaseSettings):
 
     # --- Observability ---
     SENTRY_DSN: Optional[str] = None
+    # Sentry tags events with this. main.py read settings.ENVIRONMENT, which was
+    # not a field here, so enabling Sentry raised AttributeError at startup.
+    ENVIRONMENT: str = "development"
 
     # --- CORS Configuration ---
     # SECURITY: Whitelist of allowed origins. Defaults to empty list (fail-closed).
