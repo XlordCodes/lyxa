@@ -13,6 +13,7 @@ The central nervous system that orchestrates:
 import logging
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.models import Conversation, ChatMessage
 from app.nlp.simple_nlp import SimpleNLPService
@@ -63,6 +64,13 @@ class ChatService:
 
     # --- Message Ingestion (Webhook / Manual) ---
 
+    def _find_by_message_id(self, tenant_id: int, message_id: str):
+        return (
+            self.db.query(ChatMessage)
+            .filter(ChatMessage.tenant_id == tenant_id, ChatMessage.message_id == message_id)
+            .first()
+        )
+
     def save_incoming(self, tenant_id: int, from_number: str, text: str, message_id: str = None, message_type: str = "text") -> ChatMessage:
         """
         Saves incoming message and triggers the background AI pipeline.
@@ -70,6 +78,14 @@ class ChatService:
         All records are scoped to the tenant.
         """
         try:
+            # Idempotency: Meta retries a delivery it did not get a 200 for, and
+            # a retry must not create a second message or re-run the AI pipeline.
+            if message_id:
+                existing = self._find_by_message_id(tenant_id, message_id)
+                if existing is not None:
+                    logger.info(f"Duplicate delivery for {message_id}; keeping the stored message.")
+                    return existing
+
             convo = self.upsert_conversation(tenant_id, from_number)
             
             # 1. NLP Tagging (Sync - Fast Regex)
@@ -94,9 +110,20 @@ class ChatService:
             # Update conversation timestamp to keep it "Active"
             convo.last_message_at = datetime.now(timezone.utc)
             
-            self.db.commit()
+            try:
+                self.db.commit()
+            except IntegrityError:
+                # Two deliveries raced past the check above. The unique index on
+                # message_id is the real guard; hand back the winner.
+                self.db.rollback()
+                existing = self._find_by_message_id(tenant_id, message_id)
+                if existing is not None:
+                    logger.info(f"Concurrent duplicate delivery for {message_id}; keeping the stored message.")
+                    return existing
+                raise
+
             self.db.refresh(msg)
-            
+
             # 3. Trigger Async AI Pipelines via Celery
             # Returns immediately so Webhook/API doesn't hang
             if message_type == "text":
