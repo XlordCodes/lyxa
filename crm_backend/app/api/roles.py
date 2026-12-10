@@ -41,6 +41,12 @@ def create_role(
     Create a new system role (e.g., 'editor', 'auditor').
     Restricted to Admins.
     """
+    if current_user.tenant_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Roles belong to a workspace.",
+        )
+
     return service.role_repo.create_role(
         name=payload.name, 
         tenant_id=current_user.tenant_id,
@@ -68,9 +74,12 @@ def assign_role_to_user(
     current_user: User = Depends(require_admin())
 ):
     """
-    Assign a role to a specific user.
+    Assign a role to a specific user in the caller's own workspace.
     Example: Make User #5 an 'manager'.
     Restricted to Admins.
+
+    The target user must belong to the caller's workspace; an id from another
+    workspace is reported as not found.
     """
     # 1. Update User Role
     updated_user = service.assign_role_by_name(user_id, payload.role_name, tenant_id=current_user.tenant_id)

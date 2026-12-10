@@ -11,7 +11,7 @@ for the lead-to-deal conversion workflow.
 import logging
 from app.core.event_bus import EventBus
 from app.events.crm_events import DealCreated
-from app.database import SessionLocal
+from app.database import worker_session
 from app.services.audit_service import AuditService
 
 # Setup Logging
@@ -26,7 +26,7 @@ async def handle_deal_created(event: DealCreated) -> None:
     Uses its own DB session since this runs asynchronously outside
     the original request lifecycle.
     """
-    db = SessionLocal()
+    db = worker_session()
     try:
         audit_service = AuditService(db)
 

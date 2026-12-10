@@ -14,7 +14,7 @@ ERROR HANDLING:
 
 import sys
 from sqlalchemy.orm import Session
-from app.database import SessionLocal
+from app.database import worker_session
 from app.services.inventory_service import InventoryService
 from app.schemas.inventory import ProductCreate, StockAdjustment
 from app.models.auth import User, Role
@@ -98,7 +98,7 @@ def seed_inventory():
     Raises:
         Exception: Re-raises any error after rollback for caller to handle.
     """
-    db = SessionLocal()
+    db = worker_session()
     try:
         print("🌱 Starting Inventory Seed...")
         

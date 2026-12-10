@@ -3,7 +3,7 @@ import logging
 import os
 import sys
 from datetime import datetime, timezone, timedelta
-from app.database import SessionLocal
+from app.database import worker_session
 from app.authentication.hashing import hash_password
 from app import models
 from app.models.audit import AuditLog
@@ -46,7 +46,7 @@ def seed():
     Raises:
         SystemExit: On any error, exits with code 1 after rollback.
     """
-    db = SessionLocal()
+    db = worker_session()
     try:
         logger.info("Seeding database...")
 

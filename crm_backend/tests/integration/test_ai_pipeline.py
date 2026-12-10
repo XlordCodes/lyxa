@@ -50,7 +50,7 @@ def test_ai_task_flow(db_session: Session):
     
     # Sentiment is classified by OpenAI now, so patch the classifier itself
     # rather than a local pipeline that no longer exists.
-    with patch("app.tasks.ai_tasks.SessionLocal", return_value=db_session), \
+    with patch("app.tasks.ai_tasks.worker_session", return_value=db_session), \
          patch("app.services.sentiment_service.SentimentService._classify_sentiment", return_value="negative"), \
          patch("app.services.embedding_service.requests.post") as mock_post:
         

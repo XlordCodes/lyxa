@@ -25,7 +25,9 @@ class Role(Base):
     __tablename__ = "roles"
 
     id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(Integer, index=True, nullable=True) # Nullable for potential Global System Roles
+    # Nullable on purpose: these are the global role definitions, seeded once
+    # and shared by every workspace. Tenant-specific roles carry their tenant.
+    tenant_id = Column(Integer, index=True, nullable=True)
     
     name = Column(String, nullable=False) 
     description = Column(String, nullable=True) 
@@ -53,7 +55,9 @@ class User(Base):
     
     # RBAC & Multi-Tenancy
     role_id = Column(Integer, ForeignKey("roles.id"), nullable=True)
-    tenant_id = Column(Integer, index=True, nullable=True)
+    # Every account belongs to exactly one workspace: it is the boundary every
+    # query and every RLS policy is scoped by.
+    tenant_id = Column(Integer, index=True, nullable=False)
 
     created_at = Column(
         DateTime(timezone=True), 

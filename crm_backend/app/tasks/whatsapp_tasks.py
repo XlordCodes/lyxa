@@ -9,7 +9,7 @@ Acts as the bridge between the Message Broker (Redis) and the Domain Service.
 
 import logging
 from app.core.celery_app import celery_app
-from app.database import SessionLocal
+from app.database import worker_session
 from app.services.bulk_service import BulkService
 from app.models.bulk import BulkJob
 
@@ -24,7 +24,7 @@ def process_bulk_whatsapp_job(self, job_id: int):
         job_id (int): ID of the BulkJob to process.
     """
     # Create a new DB session for this specific task execution
-    db = SessionLocal()
+    db = worker_session()
     
     try:
         logger.info(f"Worker: Starting Bulk Job {job_id}")

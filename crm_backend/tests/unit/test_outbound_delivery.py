@@ -243,7 +243,7 @@ def test_retry_worker_resends_whatsapp_from_the_workspace_number(db_session, wor
     db_session.add_all([job, message])
     db_session.commit()
 
-    mocker.patch("app.tasks.retry_tasks.SessionLocal", return_value=SessionShim(db_session))
+    mocker.patch("app.tasks.retry_tasks.worker_session", return_value=SessionShim(db_session))
     post = mocker.patch(
         "app.integrations.whatsapp_client.requests.post",
         return_value=_ok_whatsapp_response("wamid.retry"),
@@ -272,7 +272,7 @@ def test_email_task_sends_with_the_workspaces_resend_key(db_session, workspace, 
     db_session.add(email_job)
     db_session.commit()
 
-    mocker.patch("app.tasks.email_tasks.SessionLocal", return_value=SessionShim(db_session))
+    mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
     # Only the socket-level call is faked: the real Resend client builds the
     # request, and the real Jinja environment renders the template.
     http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
@@ -301,7 +301,7 @@ def test_bulk_email_job_sends_with_the_workspaces_resend_key(db_session, workspa
     db_session.add(BulkMessage(job_id=job.id, to_number="reader@example.com", status="pending"))
     db_session.commit()
 
-    mocker.patch("app.tasks.email_tasks.SessionLocal", return_value=SessionShim(db_session))
+    mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
     mocker.patch("app.tasks.email_tasks.time.sleep")
     http = mocker.patch("resend.request.requests.request", return_value=_ok_resend_response())
 

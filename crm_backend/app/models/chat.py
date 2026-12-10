@@ -13,7 +13,7 @@ class Message(Base):
     __tablename__ = "messages"
 
     id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(Integer, index=True, nullable=True)
+    tenant_id = Column(Integer, index=True, nullable=False)
 
     # Unique WhatsApp Message ID (wamid)
     message_id = Column(String, unique=True, index=True)
