@@ -115,7 +115,14 @@ async def test_webhook_flow_creates_conversation(client: AsyncClient, auth_heade
     assert chat_res.status_code == 200
     
     conversations = chat_res.json()
-    my_convo = next((c for c in conversations if c.get("customer_number") == customer_number), None)
+    # The webhook's sender is bare digits and the stored number is normalised to
+    # E.164, so compare on the normalised form rather than the raw payload.
+    from app.core.phones import normalise_phone
+
+    my_convo = next(
+        (c for c in conversations if c.get("customer_number") == normalise_phone(customer_number)),
+        None,
+    )
     
     assert my_convo is not None, "Webhook did not create a conversation!"
     
@@ -126,3 +133,68 @@ async def test_webhook_flow_creates_conversation(client: AsyncClient, auth_heade
     messages = msg_res.json()
     assert len(messages) > 0
     assert any(m["text"] == "I want to buy a cake" for m in messages)
+
+async def test_the_same_number_in_two_shapes_is_one_thread(
+    client: AsyncClient, auth_headers, db_session, test_user
+):
+    """
+    WhatsApp sends bare digits; the app sends E.164. Both are one person, and
+    they used to land in two conversations, each with half the history.
+    """
+    from app.models.tenant import Tenant
+
+    tenant = db_session.query(Tenant).filter(Tenant.id == test_user.tenant_id).first()
+    tenant.wa_phone_number_id = "9876543210"
+    db_session.commit()
+
+    digits = f"91{uuid.uuid4().int}"[:12]
+    with_plus = f"+{digits}"
+
+    # 1. Inbound, the way the webhook delivers it: no plus.
+    webhook_payload = {
+        "object": "whatsapp_business_account",
+        "entry": [{
+            "id": "987654321",
+            "changes": [{
+                "value": {
+                    "messaging_product": "whatsapp",
+                    "metadata": {"display_phone_number": "9876543210", "phone_number_id": "9876543210"},
+                    "messages": [{
+                        "from": digits,
+                        "id": f"wamid.{uuid.uuid4().hex}",
+                        "timestamp": str(int(time.time())),
+                        "type": "text",
+                        "text": {"body": "inbound half of the story"},
+                    }],
+                },
+                "field": "messages",
+            }],
+        }],
+    }
+    body = json.dumps(webhook_payload).encode("utf-8")
+    signature = hmac.new(settings.WHATSAPP_APP_SECRET.encode(), body, hashlib.sha256).hexdigest()
+    res = await client.post(
+        "/v1/api/webhooks/whatsapp",
+        content=body,
+        headers={"X-Hub-Signature-256": f"sha256={signature}", "Content-Type": "application/json"},
+    )
+    assert res.status_code == 200, res.text
+
+    # 2. The agent's side of it, the way the app sends it: with a plus.
+    res = await client.post(
+        "/v1/api/messages",
+        json={"message_type": "text", "from_number": with_plus, "text": "outbound half"},
+        headers=auth_headers,
+    )
+    assert res.status_code == 201, res.text
+
+    # 3. One conversation, holding both messages.
+    convos = (await client.get("/v1/api/chat/conversations", headers=auth_headers)).json()
+    matching = [c for c in convos if c["customer_number"] in (digits, with_plus)]
+    assert len(matching) == 1, f"one number became {len(matching)} threads: {matching}"
+    assert matching[0]["customer_number"] == with_plus
+
+    detail = await client.get(f"/v1/api/chat/conversations/{matching[0]['id']}", headers=auth_headers)
+    assert detail.status_code == 200, detail.text
+    texts = {m["text"] for m in detail.json()}
+    assert {"inbound half of the story", "outbound half"} <= texts

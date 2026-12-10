@@ -20,6 +20,7 @@ from app.nlp.simple_nlp import SimpleNLPService
 
 # Import task for async processing
 from app.tasks.ai_tasks import process_message_ai
+from app.core.phones import normalise_phone
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +35,12 @@ class ChatService:
         """
         Finds an active conversation (within window) or creates a new one.
         Scoped to tenant to prevent cross-tenant conversation leaks.
+
+        The number is normalised first: the webhook sends bare digits and a
+        client sends E.164, and comparing them raw split one customer into two
+        threads.
         """
+        customer_number = normalise_phone(customer_number)
         now = datetime.now(timezone.utc)
         cutoff = now - timedelta(minutes=window_minutes)
         
@@ -78,6 +84,10 @@ class ChatService:
         All records are scoped to the tenant.
         """
         try:
+            # One spelling of the number for the conversation, the message row
+            # and every later lookup.
+            from_number = normalise_phone(from_number)
+
             # Idempotency: Meta retries a delivery it did not get a 200 for, and
             # a retry must not create a second message or re-run the AI pipeline.
             if message_id:
@@ -156,7 +166,7 @@ class ChatService:
         query = self.db.query(ChatMessage).filter(ChatMessage.tenant_id == tenant_id)
         
         if from_number:
-            query = query.filter(ChatMessage.from_number == from_number)
+            query = query.filter(ChatMessage.from_number == normalise_phone(from_number))
         
         if message_type:
              query = query.filter(ChatMessage.message_type == message_type)
