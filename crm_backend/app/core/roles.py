@@ -20,6 +20,7 @@ from what the routes actually check. Nothing else should hardcode a role name.
 import logging
 from typing import Dict
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.auth import Role
@@ -84,3 +85,87 @@ def seed_workspace_roles(db: Session, tenant_id: int) -> Dict[str, Role]:
 
     logger.info("Seeded roles %s for workspace %s", sorted(seeded), tenant_id)
     return seeded
+
+WORKSPACE_ROLES = (
+    ("admin", "Workspace administrator: users, workspace settings, credentials and billing."),
+    ("member", "Member: everything operational - contacts, leads, deals, conversations, campaigns and finance."),
+    ("viewer", "Viewer: reads the workspace and changes nothing."),
+)
+
+# Role names the application no longer checks.
+RETIRED_ROLES = ("manager", "staff")
+
+
+def backfill_legacy_roles(bind) -> dict:
+    """
+    Give every existing workspace the three roles and move users off the retired
+    names.
+
+    A database that predates the role checks deployed read-only without this: its
+    users could sign in and look, and every write answered 403. The squashed
+    baseline builds a fresh schema, which has no workspaces to backfill, so this
+    is no longer a migration step - it is a one-off for a legacy database, kept
+    here with its tests because the SQL is the same work either way.
+
+    Takes a connection or a session and returns a summary of what it did.
+    """
+    summary = {"roles_created": 0, "users_mapped": 0, "retired_roles_removed": 0}
+
+    # 1. Every workspace gets the three roles. The union covers a workspace row
+    # and a user whose tenant row is missing: either way its users need a role
+    # they can actually use.
+    for name, description in WORKSPACE_ROLES:
+        result = bind.execute(
+            text(
+                """
+                INSERT INTO roles (tenant_id, name, description)
+                SELECT workspace_id, :name, :description
+                FROM (
+                    SELECT id AS workspace_id FROM tenants
+                    UNION
+                    SELECT DISTINCT tenant_id FROM users WHERE tenant_id IS NOT NULL
+                ) AS workspaces
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM roles
+                    WHERE roles.tenant_id = workspaces.workspace_id
+                      AND lower(roles.name) = :name
+                )
+                """
+            ),
+            {"name": name, "description": description},
+        )
+        summary["roles_created"] += result.rowcount or 0
+
+    # 2. Old names and missing roles become 'member' in the user's own workspace.
+    mapped = bind.execute(
+        text(
+            """
+            UPDATE users
+            SET role_id = member.id
+            FROM roles AS member
+            WHERE member.tenant_id = users.tenant_id
+              AND lower(member.name) = 'member'
+              AND (
+                  users.role_id IS NULL
+                  OR users.role_id IN (
+                      SELECT id FROM roles WHERE lower(name) IN ('manager', 'staff')
+                  )
+              )
+            """
+        )
+    )
+    summary["users_mapped"] = mapped.rowcount or 0
+
+    # 3. Drop the retired rows, but only once nothing references them.
+    retired = bind.execute(
+        text(
+            """
+            DELETE FROM roles
+            WHERE lower(name) IN ('manager', 'staff')
+              AND NOT EXISTS (SELECT 1 FROM users WHERE users.role_id = roles.id)
+            """
+        )
+    )
+    summary["retired_roles_removed"] = retired.rowcount or 0
+
+    return summary
