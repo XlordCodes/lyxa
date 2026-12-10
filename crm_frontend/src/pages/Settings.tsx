@@ -94,7 +94,7 @@ export default function Settings() {
     }
   })
 
-  const inviteForm = useForm<z.input<typeof inviteSchema>, any, z.infer<typeof inviteSchema>>({
+  const inviteForm = useForm<z.input<typeof inviteSchema>, object, z.infer<typeof inviteSchema>>({
     resolver: zodResolver(inviteSchema),
     defaultValues: {
       name: '',
@@ -133,8 +133,8 @@ export default function Settings() {
       const updatedUser = await updateProfileMutation.mutateAsync(payload)
       updateUser(updatedUser)
       toast.success('Profile updated successfully')
-    } catch (error: any) {
-      toast.error(error.response?.data?.detail || 'Failed to update profile')
+    } catch (error) {
+      toast.error(apiErrorDetail(error) || 'Failed to update profile')
     }
   }
 
@@ -155,8 +155,8 @@ export default function Settings() {
       await updatePasswordMutation.mutateAsync(payload)
       toast.success('Password updated successfully')
       passwordForm.reset()
-    } catch (error: any) {
-      toast.error(error.response?.data?.detail || 'Failed to update password')
+    } catch (error) {
+      toast.error(apiErrorDetail(error) || 'Failed to update password')
     }
   }
 
@@ -166,8 +166,8 @@ export default function Settings() {
       setTemporaryPassword(response.temporary_password)
       inviteForm.reset()
       toast.success('User invited successfully')
-    } catch (error: any) {
-      toast.error(error.response?.data?.detail || 'Failed to invite user')
+    } catch (error) {
+      toast.error(apiErrorDetail(error) || 'Failed to invite user')
     }
   }
 
@@ -176,15 +176,20 @@ export default function Settings() {
     try {
       // Filter out empty strings so we don't accidentally overwrite existing keys with blanks
       const payload = Object.fromEntries(
-        Object.entries(values).filter(([_, v]) => v !== '')
+        Object.entries(values).filter(([, v]) => v !== '')
       )
       
       await updateTenantCredentialsMutation.mutateAsync({ tenantId: user.tenant_id, data: payload })
       toast.success('Integrations updated successfully')
       integrationsForm.reset()
-    } catch (error: any) {
-      toast.error(error.response?.data?.detail || 'Failed to update integrations')
+    } catch (error) {
+      toast.error(apiErrorDetail(error) || 'Failed to update integrations')
     }
+  }
+
+  const apiErrorDetail = (error: unknown): string | undefined => {
+    const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+    return typeof detail === 'string' ? detail : undefined
   }
 
   const copyToClipboard = (text: string) => {
@@ -398,8 +403,8 @@ export default function Settings() {
                                      try {
                                        await updateUserRoleMutation.mutateAsync({ user_id: teamUser.id, role_name: value })
                                        toast.success(`Role updated to ${value}`)
-                                     } catch (error: any) {
-                                       toast.error(error.response?.data?.detail || 'Failed to update role')
+                                     } catch (error) {
+                                       toast.error(apiErrorDetail(error) || 'Failed to update role')
                                      }
                                    }}
                                    disabled={updateUserRoleMutation.isPending}
@@ -465,8 +470,8 @@ export default function Settings() {
                            await deleteUserMutation.mutateAsync(deleteConfirmOpen)
                            toast.success('User removed from workspace')
                            setDeleteConfirmOpen(null)
-                         } catch (error: any) {
-                           toast.error(error.response?.data?.detail || 'Failed to remove user')
+                         } catch (error) {
+                           toast.error(apiErrorDetail(error) || 'Failed to remove user')
                          }
                        }
                      }}

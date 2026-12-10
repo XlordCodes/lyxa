@@ -64,8 +64,9 @@ export function EmailEditor({ lead }: EmailEditorProps) {
           setSubject('');
           editor.commands.setContent('<p></p>');
         },
-        onError: (err: any) => {
-          toast.error(err.response?.data?.detail || 'Failed to send email');
+        onError: (err: unknown) => {
+          const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+          toast.error(detail || 'Failed to send email');
         }
       }
     );

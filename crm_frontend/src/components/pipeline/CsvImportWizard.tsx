@@ -11,7 +11,7 @@ export function CsvImportWizard() {
     const [open, setOpen] = useState(false);
     const [step, setStep] = useState<1 | 2>(1);
     const [csvFields, setCsvFields] = useState<string[]>([]);
-    const [csvData, setCsvData] = useState<any[]>([]);
+    const [csvData, setCsvData] = useState<Record<string, string>[]>([]);
     
     // Mapping: keys are LeadCreate fields, values are CSV headers
     const [mapping, setMapping] = useState<{ name: string; email: string; phone: string }>({
@@ -29,7 +29,7 @@ export function CsvImportWizard() {
         Papa.parse(file, {
             header: true,
             skipEmptyLines: true,
-            complete: (results: any) => {
+            complete: (results: Papa.ParseResult<Record<string, string>>) => {
                 if (results.meta.fields) {
                     setCsvFields(results.meta.fields);
                     setCsvData(results.data);
