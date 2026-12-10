@@ -85,7 +85,7 @@ function WhatsAppChat({ lead }: { lead: LeadOut }) {
             No messages yet. Send one below!
           </div>
         ) : (
-          sortedMessages.map((msg: any) => {
+          sortedMessages.map((msg) => {
             const isOutgoing = msg.message_type === 'outgoing_text' || msg.from_number === 'system';
             return (
               <div

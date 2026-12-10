@@ -22,7 +22,7 @@ export interface ContactOut {
     name: string;
     email: string | null;
     phone: string | null;
-    custom_fields: Record<string, any> | null;
+    custom_fields: Record<string, unknown> | null;
     tenant_id: number | null;
     owner_id: number;
     created_at: string;

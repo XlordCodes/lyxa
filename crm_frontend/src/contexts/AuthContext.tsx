@@ -26,24 +26,31 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const parseUser = (data: any): User => {
-    // Explicitly extract role_name with full fallback chain
-    // Guarantees role_name is never lost during deserialization
+type RawUser = Partial<User> & {
+    role_name?: string | null;
+    role?: { name?: string } | string | null;
+};
+
+const parseUser = (data: unknown): User => {
+    const raw = data as RawUser;
+
+    // Explicitly extract role_name with full fallback chain.
+    // Guarantees role_name is never lost during deserialization.
     let role_name: string | null = null;
-    
-    if (data.role_name) {
-        role_name = data.role_name;
-    } else if (data.role?.name) {
-        role_name = data.role.name;
-    } else if (data.role) {
-        role_name = data.role;
+
+    if (raw.role_name) {
+        role_name = raw.role_name;
+    } else if (raw.role && typeof raw.role === "object" && raw.role.name) {
+        role_name = raw.role.name;
+    } else if (typeof raw.role === "string") {
+        role_name = raw.role;
     }
-    
+
     return {
-        ...data,
+        ...raw,
         role_name,
-        role: data.role || null
-    };
+        role: typeof raw.role === "object" ? raw.role : null,
+    } as User;
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
