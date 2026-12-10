@@ -19,6 +19,26 @@ import { Button } from "@/components/ui/button"
   hook, because whatever broke may be the provider above it.
 */
 
+/*
+  What a user is allowed to see when something breaks.
+
+  The raw exception is a description of the inside of the app: field names, file
+  shapes, sometimes data. Useful while building, a gift to anyone who can make a
+  crash happen in production. So the message itself is development-only, and a
+  production build shows a reference the user can quote and support can match
+  against the console.
+*/
+const IS_DEV = import.meta.env.DEV
+
+function referenceFor(error: Error): string {
+    let hash = 0
+    const seed = `${error.name}:${error.message}`
+    for (let i = 0; i < seed.length; i += 1) {
+        hash = (hash * 31 + seed.charCodeAt(i)) | 0
+    }
+    return `ERR-${Math.abs(hash).toString(36).toUpperCase().padStart(6, "0").slice(0, 6)}`
+}
+
 interface ErrorBoundaryProps {
     children: ReactNode
     /** Changing this clears the caught error. Routes pass the pathname. */
@@ -52,7 +72,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     componentDidCatch(error: Error, info: ErrorInfo) {
         // The console is where a developer looks; the user gets the panel below.
-        console.error("Screen failed to render:", error, info.componentStack)
+        console.error(
+            `Screen failed to render (${referenceFor(error)}):`,
+            error,
+            info.componentStack
+        )
     }
 
     private retry = () => this.setState({ error: null })
@@ -100,9 +124,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                         Something failed while drawing this page, so nothing is shown. Your data was not
                         changed by this.
                     </p>
-                    <pre className="mt-1 max-w-[560px] overflow-x-auto rounded-sm border border-line bg-panel px-3 py-2 text-left font-mono text-micro text-ink-3">
-                        {error.message}
-                    </pre>
+                    {IS_DEV ? (
+                        <pre className="mt-1 max-w-[560px] overflow-x-auto rounded-sm border border-line bg-panel px-3 py-2 text-left font-mono text-micro text-ink-3">
+                            {error.message}
+                        </pre>
+                    ) : (
+                        <p className="mt-1 font-mono text-micro text-ink-3">
+                            Reference {referenceFor(error)}
+                        </p>
+                    )}
                     <div className="mt-3 flex items-center gap-2">
                         <Button onClick={() => window.location.reload()} className="bg-ink text-white hover:bg-ink/90">
                             <RefreshCw className="mr-1.5 size-3.5" strokeWidth={1.5} />
@@ -131,9 +161,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                     It failed while drawing, so it is showing nothing rather than something wrong. The rest
                     of the app still works: pick another screen from the sidebar, or try this one again.
                 </p>
-                <pre className="mt-1 max-w-[520px] overflow-x-auto rounded-sm border border-line bg-panel px-3 py-2 text-left font-mono text-micro text-ink-3">
-                    {error.message}
-                </pre>
+                {IS_DEV ? (
+                    <pre className="mt-1 max-w-[520px] overflow-x-auto rounded-sm border border-line bg-panel px-3 py-2 text-left font-mono text-micro text-ink-3">
+                        {error.message}
+                    </pre>
+                ) : (
+                    <p className="mt-1 font-mono text-micro text-ink-3">Reference {referenceFor(error)}</p>
+                )}
                 <Button onClick={this.retry} className="mt-2 bg-ink text-white hover:bg-ink/90">
                     <RefreshCw className="mr-1.5 size-3.5" strokeWidth={1.5} />
                     Try this screen again
