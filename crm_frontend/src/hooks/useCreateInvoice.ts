@@ -53,6 +53,8 @@ export function useCreateInvoice() {
                     total_amount: total,
                     currency: newInvoice.currency || 'USD',
                     status: 'draft',
+                    amount_paid: 0,
+                    balance: total,
                     due_date: newInvoice.due_date || null,
                     created_at: new Date().toISOString(),
                     updated_at: null,

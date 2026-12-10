@@ -41,4 +41,7 @@ export interface InvoiceResponse {
     updated_at: string | null;
     items: InvoiceItemResponse[];
     payments: PaymentResponse[];
+    /** Server-computed, so the client never does money arithmetic of its own. */
+    amount_paid: number;
+    balance: number;
 }

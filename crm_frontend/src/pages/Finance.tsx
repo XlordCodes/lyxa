@@ -4,12 +4,14 @@ import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
 import { ListState } from "@/components/ui/list-state"
 import { Pagination } from "@/components/ui/pagination"
 import { useCreateInvoice } from "@/hooks/useCreateInvoice"
+import { useRecordPayment } from "@/hooks/useRecordPayment"
+import { errorMessage } from "@/lib/pagination"
 import { useSendInvoiceEmail } from "@/hooks/useSendInvoiceEmail"
 import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import {
     Sheet,
@@ -42,6 +44,36 @@ export function Finance() {
     const total = data?.total ?? 0;
     const status = isLoading ? 'loading' : isError ? 'error' : invoices.length === 0 ? 'empty' : 'ready';
     const createInvoice = useCreateInvoice()
+    const recordPayment = useRecordPayment()
+    // The invoice whose payment dialog is open, and what happened when it was used.
+    const [payingInvoice, setPayingInvoice] = useState<InvoiceResponse | null>(null)
+    const [paymentAmount, setPaymentAmount] = useState("")
+    const [paymentError, setPaymentError] = useState<string | null>(null)
+
+    const closePaymentDialog = () => {
+        setPayingInvoice(null)
+        setPaymentAmount("")
+        setPaymentError(null)
+    }
+
+    const submitPayment = () => {
+        if (!payingInvoice || recordPayment.isPending) return
+        const amount = Number(paymentAmount)
+        if (!Number.isFinite(amount) || amount <= 0) {
+            setPaymentError("Enter an amount greater than zero.")
+            return
+        }
+        setPaymentError(null)
+        recordPayment.mutate(
+            { invoice_id: payingInvoice.id, amount },
+            {
+                onSuccess: closePaymentDialog,
+                // The server refuses an overpayment and says by how much; that
+                // sentence belongs next to the field, not in a toast.
+                onError: (error) => setPaymentError(errorMessage(error)),
+            }
+        )
+    }
     const sendEmail = useSendInvoiceEmail()
 
     const [isSheetOpen, setIsSheetOpen] = useState(false)
@@ -250,6 +282,8 @@ export function Finance() {
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">INVOICE ID</th>
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT ID</th>
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">AMOUNT</th>
+                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">PAID</th>
+                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">OUTSTANDING</th>
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</th>
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">DUE DATE</th>
                             <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right w-16">ACTIONS</th>
@@ -261,6 +295,10 @@ export function Finance() {
                                     <td className="px-6 py-4 text-[13px] font-medium text-ink">#{(inv.id > 0) ? inv.id : '---'}</td>
                                     <td className="px-6 py-4 text-[13px] text-ink-3">{inv.contact_id}</td>
                                     <td className="px-6 py-4 text-[13px] font-semibold text-ink">{formatCurrency(inv.total_amount, inv.currency)}</td>
+                                    <td className="px-6 py-4 text-[13px] text-ink-2">{formatCurrency(inv.amount_paid ?? 0, inv.currency)}</td>
+                                    <td className={`px-6 py-4 text-[13px] ${Number(inv.balance ?? 0) > 0 ? 'font-medium text-ink' : 'text-ink-3'}`}>
+                                        {formatCurrency(inv.balance ?? 0, inv.currency)}
+                                    </td>
                                     <td className="px-6 py-4">
                                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium
                                             ${inv.status === 'draft' ? 'bg-sunken text-ink-2' :
@@ -280,6 +318,17 @@ export function Finance() {
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end" className="w-40">
                                                 <RoleGuard allowedRoles={['admin', 'manager']}>
+                                                    <DropdownMenuItem
+                                                        onClick={() => {
+                                                            setPayingInvoice(inv)
+                                                            setPaymentAmount(String(inv.balance ?? ""))
+                                                            setPaymentError(null)
+                                                        }}
+                                                        className="text-[13px] cursor-pointer"
+                                                    >
+                                                        <Wallet className="w-3.5 h-3.5 mr-2" />
+                                                        Record payment
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem
                                                         onClick={() => handleSendEmailClick(inv)}
                                                         className="text-[13px] cursor-pointer"
@@ -310,6 +359,53 @@ export function Finance() {
             </div>
 
             {/* Email Recipient Dialog */}
+            {/* Record a payment: the backend could always do this; no screen could
+                reach it, so a partial invoice was a state nobody could create. */}
+            <Dialog open={!!payingInvoice} onOpenChange={(open) => (open ? null : closePaymentDialog())}>
+                <DialogContent className="sm:max-w-[420px]">
+                    <DialogHeader>
+                        <DialogTitle>Record a payment</DialogTitle>
+                        <DialogDescription>
+                            {payingInvoice
+                                ? `Invoice #${payingInvoice.id}, ${formatCurrency(payingInvoice.balance ?? 0, payingInvoice.currency)} outstanding.`
+                                : null}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            submitPayment()
+                        }}
+                    >
+                        <div className="space-y-2 py-4">
+                            <Label htmlFor="payment-amount">Amount</Label>
+                            <Input
+                                id="payment-amount"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={paymentAmount}
+                                onChange={(e) => setPaymentAmount(e.target.value)}
+                                className="h-9"
+                            />
+                            {paymentError ? (
+                                <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                    {paymentError}
+                                </p>
+                            ) : null}
+                        </div>
+                        <DialogFooter className="gap-2">
+                            <Button type="button" variant="ghost" onClick={closePaymentDialog}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={recordPayment.isPending || !paymentAmount.trim()}>
+                                {recordPayment.isPending ? "Recording..." : "Record payment"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
             <Dialog open={emailDialogOpen} onOpenChange={(open) => {
                 setEmailDialogOpen(open)
                 if (!open) { setPendingInvoice(null) }

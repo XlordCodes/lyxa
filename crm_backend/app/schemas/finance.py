@@ -10,7 +10,7 @@ Prioritizes decimal accuracy for monetary values.
 from typing import List, Optional
 from datetime import datetime
 from decimal import Decimal
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, computed_field, field_validator
 
 # --- SHARED BASES ---
 
@@ -103,6 +103,21 @@ class InvoiceResponse(BaseModel):
     payments: List[PaymentResponse] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+    # Computed here, not in the client: two places doing this arithmetic will
+    # eventually disagree, and the disagreement would be about money.
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def amount_paid(self) -> Decimal:
+        total = Decimal("0")
+        for payment in self.payments:
+            total += Decimal(str(payment.amount))
+        return total
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def balance(self) -> Decimal:
+        return Decimal(str(self.total_amount)) - self.amount_paid
 
 class LedgerEntryResponse(BaseModel):
     id: int
