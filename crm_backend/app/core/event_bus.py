@@ -3,42 +3,27 @@
 Module: Event Bus
 Context: Pod B - Module 7 (Async Workflows).
 
-A lightweight, in-memory event bus for decoupling services.
-Allows 'Fire-and-Forget' asynchronous event handling.
+Domain events are dispatched through Celery, not through asyncio tasks in the
+API process.
 
-Architecture Note:
-This module includes a 'Main Loop Bridge' to allow synchronous worker threads
-(e.g., standard FastAPI endpoints) to dispatch events to the main asyncio loop.
+Why: the previous implementation scheduled each handler with
+``asyncio.create_task`` on the main loop, so a deploy, a worker restart or a
+crash between the response and the task silently dropped the work. Celery puts
+the event in Redis first, so it survives a restart and is retried when a worker
+is unavailable.
+
+The bus keeps a registry from event name to event class and handler, which is
+how the Celery task rebuilds the event on the other side. Publishing is now a
+plain synchronous call, so services running in a thread pool no longer need the
+main-loop bridge.
 """
 
-import asyncio
 import logging
-from typing import Callable, Dict, List, Type, TypeVar, Awaitable, Any, Optional
+from typing import Awaitable, Callable, Dict, List, Optional, Type, TypeVar
+
 from pydantic import BaseModel
 
-# Setup Logging
 logger = logging.getLogger("EventBus")
-
-# --- Global Loop Reference (The Bridge) ---
-# This variable holds the reference to the main application event loop.
-# It is set during application startup (see app/main.py).
-_main_loop: Optional[asyncio.AbstractEventLoop] = None
-
-def set_main_loop(loop: asyncio.AbstractEventLoop):
-    """
-    Registers the main application loop. 
-    Called once during startup (lifespan).
-    """
-    global _main_loop
-    _main_loop = loop
-    logger.info("✅ Event Bus: Main event loop registered.")
-
-def get_main_loop() -> Optional[asyncio.AbstractEventLoop]:
-    """
-    Retrieves the main application loop.
-    Used by synchronous services to schedule async tasks safely.
-    """
-    return _main_loop
 
 # --- 1. Base Event Definition ---
 
@@ -49,7 +34,6 @@ class BaseEvent(BaseModel):
     """
     pass
 
-# Generic TypeVar to enforce type safety in subscribers
 EventType = TypeVar("EventType", bound=BaseEvent)
 
 
@@ -57,63 +41,63 @@ EventType = TypeVar("EventType", bound=BaseEvent)
 
 class EventBus:
     """
-    Asynchronous In-Memory Event Bus.
-    Singleton-style usage recommended.
+    Registry of domain events and their handlers, plus the Celery dispatch.
+
+    Handlers stay plain async functions; the Celery task calls them.
     """
+
     def __init__(self):
-        # Maps Event Type -> List of Async Handler Functions
-        self._subscribers: Dict[Type[BaseEvent], List[Callable[[Any], Awaitable[None]]]] = {}
+        self._event_types: Dict[str, Type[BaseEvent]] = {}
+        self._subscribers: Dict[str, List[Callable[[BaseEvent], Awaitable[None]]]] = {}
 
     def subscribe(self, event_type: Type[EventType], handler: Callable[[EventType], Awaitable[None]]):
         """
         Registers a function to handle a specific event type.
-        
-        Args:
-            event_type: The class of the event to listen for (e.g., OrderCreated).
-            handler: An async function that accepts the event instance.
         """
-        if event_type not in self._subscribers:
-            self._subscribers[event_type] = []
-        
-        self._subscribers[event_type].append(handler)
-        logger.info(f"📡 Subscribed '{handler.__name__}' to '{event_type.__name__}'")
+        name = event_type.__name__
+        self._event_types[name] = event_type
+        self._subscribers.setdefault(name, []).append(handler)
+        # Not every callable carries __name__ (functools.partial, mocks).
+        logger.info(f"📡 Subscribed '{getattr(handler, '__name__', repr(handler))}' to '{name}'")
 
-    async def publish(self, event: BaseEvent):
+    def publish(self, event: BaseEvent) -> Optional[str]:
         """
-        Dispatches an event to all registered subscribers.
-        
-        Mechanism: FIRE-AND-FORGET.
-        This method creates background tasks for handlers and returns immediately.
-        It does NOT wait for handlers to finish.
+        Queues the event for a Celery worker and returns immediately.
+
+        Failure to reach the broker is logged, never raised: an event is a side
+        effect and must not roll back the transaction that produced it.
         """
-        event_type = type(event)
-        handlers = self._subscribers.get(event_type, [])
+        name = type(event).__name__
 
-        if not handlers:
-            # No subscribers is a valid state (just debug log it)
-            logger.debug(f"Event '{event_type.__name__}' published but no subscribers found.")
-            return
+        if name not in self._subscribers:
+            logger.debug(f"Event '{name}' published but no subscribers found.")
+            return None
 
-        logger.info(f"📢 Publishing Event: {event_type.__name__} ({len(handlers)} subscribers)")
+        from app.tasks.event_tasks import process_domain_event
 
-        # Schedule each handler as an independent asyncio task.
-        # Note: This uses the CURRENT running loop. If called from a sync thread via
-        # run_coroutine_threadsafe, this correctly schedules on the main loop.
-        for handler in handlers:
-            asyncio.create_task(self._run_handler_safe(handler, event))
-
-    async def _run_handler_safe(self, handler, event):
-        """
-        Wrapper to execute handlers safely.
-        Captures exceptions so one failing handler doesn't crash others or the loop.
-        """
         try:
-            await handler(event)
-        except Exception as e:
-            logger.error(f"❌ Error in handler '{handler.__name__}': {str(e)}")
-            # In a real production system, you would report this to Sentry/Datadog here.
+            process_domain_event.delay(name, event.model_dump(mode="json"))
+        except Exception as exc:
+            logger.error(f"❌ Could not queue event '{name}': {exc}")
+            return None
+
+        logger.info(f"📢 Queued event: {name}")
+        return name
+
+    # --- Lookups used by the worker task ---
+
+    def build_event(self, name: str, payload: dict) -> Optional[BaseEvent]:
+        event_type = self._event_types.get(name)
+        if event_type is None:
+            return None
+        return event_type(**payload)
+
+    def handlers_for(self, name: str) -> List[Callable[[BaseEvent], Awaitable[None]]]:
+        return list(self._subscribers.get(name, []))
+
+    def registered_events(self) -> List[str]:
+        return sorted(self._subscribers)
 
 
 # --- 3. Global Instance ---
-# We use a single global instance for the application lifecycle.
 event_bus = EventBus()

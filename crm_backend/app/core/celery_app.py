@@ -30,6 +30,7 @@ celery_app.conf.imports = [
     "app.tasks.ai_tasks",
     "app.tasks.scheduler",
     "app.tasks.retry_tasks",
+    "app.tasks.event_tasks",
 ]
 
 # 4. Beat Schedule (Periodic Tasks)

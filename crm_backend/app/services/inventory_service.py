@@ -20,7 +20,6 @@ CONCURRENCY HANDLING:
 - Critical for high-concurrency scenarios (Flash Sales, Bulk Operations)
 """
 
-import asyncio
 import logging
 import random
 from typing import List, Optional
@@ -42,7 +41,7 @@ from app.schemas.inventory import ProductCreate, StockAdjustment
 from app.models.inventory import Product
 
 # Event Bus Imports
-from app.core.event_bus import event_bus, get_main_loop
+from app.core.event_bus import event_bus
 from app.events.inventory_events import LowStockEvent, StockAdjustedEvent
 
 logger = logging.getLogger(__name__)
@@ -101,29 +100,14 @@ class InventoryService:
 
     def _publish_event_safe(self, event):
         """
-        Helper: Schedules an async event from a synchronous context.
-        Uses the global main loop to ensure thread safety across AnyIO worker threads.
+        Queue a domain event on Celery.
+
+        Kept as a helper so a failure here can never roll back the business
+        transaction that produced the event.
         """
         try:
-            # Strategy: Use the captured main loop (The Bridge)
-            main_loop = get_main_loop()
-            
-            if main_loop and main_loop.is_running():
-                # Correct way to fire-and-forget from a worker thread to the main loop
-                asyncio.run_coroutine_threadsafe(event_bus.publish(event), main_loop)
-            else:
-                # Fallback: This path is usually taken during Unit Tests where 
-                # the app lifecycle (and thus set_main_loop) hasn't run.
-                # We try to find a loop in the current thread.
-                try:
-                    loop = asyncio.get_event_loop()
-                    loop.create_task(event_bus.publish(event))
-                except RuntimeError:
-                    # No loop at all (common in some synchronous test runners)
-                    logger.warning(f"Could not publish event {type(event).__name__}: No event loop found.")
-
+            event_bus.publish(event)
         except Exception as e:
-            # Event failure should NOT rollback the DB transaction
             logger.error(f"Failed to publish event {type(event).__name__}: {e}")
 
     def create_product(self, tenant_id: int, schema: ProductCreate, user_id: Optional[int] = None) -> Product:

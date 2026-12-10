@@ -13,7 +13,6 @@ SECURITY CONTROLS:
 - State lock on converted leads (prevents editing immutable leads)
 """
 
-import asyncio
 import logging
 from typing import List, Optional
 from fastapi import HTTPException, status
@@ -21,7 +20,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
 # Import Event Bus Bridge
-from app.core.event_bus import event_bus, get_main_loop
+from app.core.event_bus import event_bus
 from datetime import datetime
 
 # Import Models, Schemas, and Events
@@ -417,10 +416,8 @@ class LeadService:
                 seller_id=seller_id
             )
             
-            main_loop = get_main_loop()
-            if main_loop and main_loop.is_running():
-                asyncio.run_coroutine_threadsafe(event_bus.publish(event), main_loop)
-            
+            event_bus.publish(event)
+
             return deal
 
         except SQLAlchemyError as e:
