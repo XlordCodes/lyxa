@@ -17,6 +17,7 @@ without the client tools.
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,11 @@ from sqlalchemy.engine import make_url
 
 from app.core.config import settings
 
-EXPECTED = Path(__file__).resolve().parents[2] / "alembic" / "expected_schema.sql"
+BACKEND = Path(__file__).resolve().parents[2]
+EXPECTED = BACKEND / "alembic" / "expected_schema.sql"
+
+sys.path.insert(0, str(BACKEND / "scripts"))
+from schema_normalise import normalise_dump, server_major  # noqa: E402
 
 
 def test_the_migrations_build_the_expected_schema():
@@ -49,8 +54,21 @@ def test_the_migrations_build_the_expected_schema():
     if result.returncode != 0:
         pytest.skip(f"pg_dump could not read this database: {result.stderr.strip()}")
 
-    expected = EXPECTED.read_text()
-    assert result.stdout == expected, (
+    expected_raw = EXPECTED.read_text()
+    expected_major = server_major(expected_raw)
+    actual_major = server_major(result.stdout)
+    if expected_major and actual_major and expected_major != actual_major:
+        pytest.skip(
+            f"the artifact was dumped from PostgreSQL {expected_major} and this database is "
+            f"{actual_major}; the deparser renders identical views differently across majors "
+            "(redundant table qualification), so a text comparison across majors says nothing "
+            "about the schema. test_schema_matches_models.py is the version-proof guard, and "
+            "scripts/verify_schema.py re-proves the artifact on a matching server."
+        )
+
+    expected = normalise_dump(expected_raw)
+    actual = normalise_dump(result.stdout)
+    assert actual == expected, (
         "The database does not match alembic/expected_schema.sql. Either the "
         "squashed migration changed without the artifact being refreshed, or the "
         "database was built by something else. Run scripts/verify_schema.py to "

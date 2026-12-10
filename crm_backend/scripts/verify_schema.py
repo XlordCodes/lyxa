@@ -29,6 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 
+from schema_normalise import normalise_dump
+
 EXPECTED = Path(__file__).resolve().parents[1] / "alembic" / "expected_schema.sql"
 
 
@@ -114,7 +116,8 @@ def main() -> int:
         else:
             print(f"Kept scratch database {scratch}")
 
-    expected = EXPECTED.read_text()
+    expected = normalise_dump(EXPECTED.read_text())
+    actual = normalise_dump(actual)
     if actual == expected:
         print(f"Schema matches {EXPECTED.relative_to(Path.cwd()) if EXPECTED.is_relative_to(Path.cwd()) else EXPECTED}")
         return 0
