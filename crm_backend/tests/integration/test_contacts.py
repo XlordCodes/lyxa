@@ -102,3 +102,69 @@ async def test_delete_contact(client: AsyncClient, auth_headers):
     # 3. Verify it's gone
     get_res = await client.get(f"/v1/api/contacts/{contact_id}", headers=auth_headers)
     assert get_res.status_code == 404
+
+# -----------------------------------------------------------------------------
+# SORTING: the workspace's order, not the loaded page's
+# -----------------------------------------------------------------------------
+
+async def _seed_contacts(db_session, me, names):
+    from app.models.crm import Contact
+
+    for name in names:
+        db_session.add(
+            Contact(
+                tenant_id=me.tenant_id,
+                name=name,
+                email=f"{name.lower().replace(' ', '.')}@sort.example",
+                owner_id=me.id,
+            )
+        )
+    db_session.commit()
+
+
+async def test_sort_orders_the_workspace_not_the_page(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    Asking for the first five contacts by name must give the five first names
+    in the workspace. Sorting the loaded page instead answered "the first five
+    names, in order", which reads as the same list and is not.
+    """
+    me = make_workspace_user()
+    # Created in an order that is deliberately not alphabetical, so a page
+    # sort and a workspace sort give different answers.
+    await _seed_contacts(
+        db_session,
+        me,
+        ["Zoya Sorted", "Aaron Sorted", "Mira Sorted", "Bela Sorted", "Yusuf Sorted", "Cara Sorted"],
+    )
+
+    res = await client.get(
+        "/v1/api/contacts?limit=3&sort=name&order=asc", headers=headers_for(me)
+    )
+    assert res.status_code == 200, res.text
+    names = [row["name"] for row in res.json()]
+    assert names == ["Aaron Sorted", "Bela Sorted", "Cara Sorted"], names
+
+    res_desc = await client.get(
+        "/v1/api/contacts?limit=3&sort=name&order=desc", headers=headers_for(me)
+    )
+    assert [row["name"] for row in res_desc.json()] == ["Zoya Sorted", "Yusuf Sorted", "Mira Sorted"]
+
+
+async def test_an_unknown_sort_column_falls_back_instead_of_reaching_the_database(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    The sort parameter is an allowlist. A column name nobody vetted must not
+    reach the query, and it must not turn into a 500 either.
+    """
+    me = make_workspace_user()
+    await _seed_contacts(db_session, me, ["Delta Fallback", "Alpha Fallback"])
+
+    for column in ["password_hash", "tenant_id; DROP TABLE contacts", "nope"]:
+        res = await client.get(
+            f"/v1/api/contacts?sort={column}&order=asc", headers=headers_for(me)
+        )
+        assert res.status_code == 200, f"{column}: {res.text}"
+        assert len(res.json()) == 2

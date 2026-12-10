@@ -79,8 +79,24 @@ class ContactService:
             query = query.filter(search)
         return query.scalar() or 0
 
+    # The columns a client may sort on. An allowlist, not a string handed to
+    # getattr: a sort parameter that reaches the database unvetted is an
+    # invitation to order by a column nobody meant to expose.
+    SORTABLE = {
+        "name": Contact.name,
+        "email": Contact.email,
+        "phone": Contact.phone,
+        "created_at": Contact.created_at,
+    }
+
     async def list_contacts(
-        self, tenant_id: int, skip: int = 0, limit: int = 100, q: Optional[str] = None
+        self,
+        tenant_id: int,
+        skip: int = 0,
+        limit: int = 100,
+        q: Optional[str] = None,
+        sort: str = "created_at",
+        order: str = "desc",
     ) -> List[ContactOut]:
         """
         Fetches the workspace's contacts with Read-Through Caching.
@@ -90,7 +106,9 @@ class ContactService:
         visibility boundary, so a shared pipeline is not split into private
         lists. Tenant isolation is the boundary, via the tenant_id filter.
         """
-        cache_key = f"contacts:{tenant_id}:{skip}:{limit}:{q or ''}"
+        column = self.SORTABLE.get((sort or "").lower(), Contact.created_at)
+        descending = (order or "desc").lower() != "asc"
+        cache_key = f"contacts:{tenant_id}:{skip}:{limit}:{q or ''}:{sort}:{order}"
         
         # 1. Try Cache
         cached_data = await get_cache(cache_key)
@@ -109,7 +127,9 @@ class ContactService:
             contacts_query = contacts_query.filter(search)
         contacts = (
             contacts_query
-            .order_by(Contact.created_at.desc())
+            # id breaks ties so a page boundary cannot show one row twice and
+            # skip another, which a sort on a repeated value otherwise allows.
+            .order_by(column.desc() if descending else column.asc(), Contact.id.asc())
             .offset(skip)
             .limit(limit)
             .all()
