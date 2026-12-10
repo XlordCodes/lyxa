@@ -13,6 +13,14 @@ import { toast } from 'sonner';
 
 import { LeadOut, LeadStatus } from '@/types/crm';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import {
     Select,
@@ -156,10 +164,21 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
     const selectedRows = table.getFilteredSelectedRowModel().rows;
     const isSelected = selectedRows.length > 0;
 
+    // Deleting leads used to happen on one click with no question asked, while
+    // removing a single team member asks first. Same class of control, so the
+    // same guard: the destructive one is the one that needs it.
+    const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+
     const handleBulkDelete = async () => {
         const ids = selectedRows.map(r => r.original.id);
-        await bulkDelete.mutateAsync(ids);
-        table.resetRowSelection();
+        try {
+            await bulkDelete.mutateAsync(ids);
+            setDeleteConfirmOpen(false);
+            table.resetRowSelection();
+        } catch {
+            // The hook already reports the failure; the dialog stays open so the
+            // selection is not lost with it.
+        }
     };
 
     const handleBulkStatusChange = async (newStatus: LeadStatus) => {
@@ -193,7 +212,7 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
                             variant="destructive"
                             size="sm"
                             className="h-8 bg-risk-quiet text-risk hover:bg-red-100 border border-red-200 shadow-none px-3"
-                            onClick={handleBulkDelete}
+                            onClick={() => setDeleteConfirmOpen(true)}
                             disabled={bulkDelete.isPending}
                         >
                             <Trash2 className="w-3.5 h-3.5 mr-1.5" />
@@ -202,6 +221,32 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
                     </div>
                 </div>
             )}
+
+            <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete {selectedRows.length === 1 ? 'this lead' : `these ${selectedRows.length} leads`}?</DialogTitle>
+                        <DialogDescription>
+                            {selectedRows.length === 1
+                                ? 'The lead and its history are removed from this workspace.'
+                                : 'The selected leads and their history are removed from this workspace.'}{' '}
+                            This cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:justify-end">
+                        <Button variant="outline" onClick={() => setDeleteConfirmOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={handleBulkDelete}
+                            disabled={bulkDelete.isPending}
+                        >
+                            {bulkDelete.isPending ? 'Deleting…' : 'Delete leads'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <div className="overflow-x-auto">
                 <Table>
