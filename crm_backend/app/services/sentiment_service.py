@@ -14,6 +14,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_excep
 from openai import OpenAI, APIConnectionError, RateLimitError
 
 from app.models import ChatMessage
+from app.core.ai import build_client
 from app.core.config import settings
 from app.services.ai_quota import consume
 
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 class SentimentService:
     def __init__(self, db: Session):
         self.db = db
-        self.client = OpenAI(api_key=settings.OPENAI_API_KEY) if settings.OPENAI_API_KEY else None
+        self.client = build_client()
 
     @retry(
         stop=stop_after_attempt(3),
