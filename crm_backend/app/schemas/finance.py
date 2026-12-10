@@ -39,13 +39,16 @@ class InvoiceCreate(BaseModel):
     negative invoices or credit memos from being created via this endpoint.
     """
     contact_id: int = Field(..., description="ID of the CRM Contact")
-    currency: str = Field(default="USD", min_length=3, max_length=3)
+    # Omitted means "the workspace's currency". It used to default to USD here,
+    # which quietly issued a dollar invoice in a rupee workspace and made the
+    # omission indistinguishable from a deliberate USD.
+    currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
     due_date: Optional[datetime] = None
     items: List[InvoiceItemCreate] = Field(..., min_length=1, description="At least one line item is required")
 
     @field_validator('currency')
     def uppercase_currency(cls, v):
-        return v.upper()
+        return v.upper() if v else v
     
     @field_validator('items')
     def validate_positive_total(cls, v):

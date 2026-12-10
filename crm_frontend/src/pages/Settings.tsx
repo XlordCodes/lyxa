@@ -14,10 +14,12 @@ import { useInviteUser } from '@/hooks/useInviteUser'
 import { useDeleteUser } from '@/hooks/useDeleteUser'
 import { useUpdateUserRole } from '@/hooks/useUpdateUserRole'
 import { useUpdateTenantCredentials } from '@/hooks/useUpdateTenantCredentials'
+import { useUpdateTenant } from '@/hooks/useUpdateTenant'
 import { useTenant } from '@/hooks/useTenant'
 import { isUnauthorized } from '@/lib/failure'
 import { RoleGuard } from '@/components/auth/RoleGuard'
 import { ListState } from '@/components/ui/list-state'
+import { formatMoney } from '@/lib/money'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,6 +30,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ScrollArea } from '@/components/ui/scroll-area'
+
+const workspaceSchema = z.object({
+  currency: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z]{3}$/, 'Use a three-letter code, such as USD or INR')
+    .transform((v) => v.toUpperCase()),
+})
 
 const profileSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -118,6 +128,32 @@ export default function Settings() {
       role_id: 0
     }
   })
+
+  const updateTenantMutation = useUpdateTenant()
+
+  const workspaceForm = useForm<z.infer<typeof workspaceSchema>>({
+    resolver: zodResolver(workspaceSchema),
+    defaultValues: { currency: '' }
+  })
+
+  // Show the workspace's stored currency, and follow it if it changes
+  // somewhere else: the tenant query is the source of truth, not the form.
+  useEffect(() => {
+    if (tenant?.currency) {
+      workspaceForm.reset({ currency: tenant.currency })
+    }
+  }, [tenant?.currency, workspaceForm])
+
+  const onWorkspaceSubmit = async (values: z.infer<typeof workspaceSchema>) => {
+    if (!user?.tenant_id) return
+    try {
+      await updateTenantMutation.mutateAsync({ tenantId: user.tenant_id, currency: values.currency })
+      toast.success(`Workspace currency set to ${values.currency}`)
+    } catch (error) {
+      if (isUnauthorized(error)) return
+      toast.error(apiErrorDetail(error) || 'Could not save the workspace currency')
+    }
+  }
 
   const integrationsForm = useForm<z.infer<typeof integrationsSchema>>({
     resolver: zodResolver(integrationsSchema),
@@ -230,10 +266,11 @@ export default function Settings() {
       <h1 className="text-2xl font-semibold mb-6">Settings</h1>
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
+          <TabsTrigger value="workspace">Workspace</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
         </TabsList>
 
@@ -530,6 +567,52 @@ export default function Settings() {
                  </DialogFooter>
                </DialogContent>
              </Dialog>
+           </RoleGuard>
+         </TabsContent>
+
+         <TabsContent value="workspace">
+           <RoleGuard allowedRoles={['admin']}>
+             <Card>
+               <CardHeader>
+                 <CardTitle>Workspace</CardTitle>
+                 <CardDescription>
+                   Settings that apply to everyone in this workspace.
+                 </CardDescription>
+               </CardHeader>
+               <form onSubmit={workspaceForm.handleSubmit(onWorkspaceSubmit)}>
+                 <CardContent className="space-y-4">
+                   <div className="space-y-2">
+                     <Label htmlFor="workspace_currency">Currency</Label>
+                     <Input
+                       id="workspace_currency"
+                       placeholder="USD"
+                       maxLength={3}
+                       className="w-32 uppercase"
+                       {...workspaceForm.register('currency')}
+                     />
+                     <p className="text-xs text-ink-3">
+                       Three letters, such as USD, EUR, GBP or INR. Deals and inventory
+                       prices are shown in this currency. An invoice keeps the currency it
+                       was issued in.
+                     </p>
+                     {workspaceForm.formState.errors.currency ? (
+                       <p className="text-sm text-red-500">{workspaceForm.formState.errors.currency.message}</p>
+                     ) : null}
+                     <p className="text-xs text-ink-3">
+                       An amount of 1,200.00 will read:{' '}
+                       <span className="font-medium text-ink">
+                         {formatMoney(1200, workspaceForm.watch('currency'))}
+                       </span>
+                     </p>
+                   </div>
+                 </CardContent>
+                 <CardFooter>
+                   <Button type="submit" disabled={updateTenantMutation.isPending}>
+                     {updateTenantMutation.isPending ? 'Saving...' : 'Save Workspace'}
+                   </Button>
+                 </CardFooter>
+               </form>
+             </Card>
            </RoleGuard>
          </TabsContent>
 

@@ -14,7 +14,7 @@ from app.database import get_db
 from app.models.auth import User
 from app.models.tenant import Tenant
 from app.core.permissions import require_admin
-from app.schemas.tenant import TenantCredentialsUpdate, TenantOut
+from app.schemas.tenant import TenantCredentialsUpdate, TenantOut, TenantUpdate
 
 router = APIRouter(prefix="/tenants", tags=["Tenants"])
 
@@ -60,6 +60,47 @@ def update_tenant_credentials(
     response.has_resend_key = bool(tenant.resend_api_key)
     response.has_wa_credentials = bool(tenant.wa_access_token and tenant.wa_phone_number_id)
     
+    return response
+
+
+@router.patch("/{tenant_id}", response_model=TenantOut)
+def update_tenant(
+    tenant_id: int,
+    payload: TenantUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin())
+):
+    """
+    Updates general workspace settings: its name and its currency.
+
+    The currency is what every amount without a code of its own is shown in,
+    so it is a workspace-level decision and only an admin can make it.
+    """
+    if current_user.tenant_id != tenant_id:
+        # 404, not 403: see the note on the credentials route above.
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tenant not found",
+        )
+
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tenant not found"
+        )
+
+    update_data = payload.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(tenant, key, value)
+
+    db.commit()
+    db.refresh(tenant)
+
+    response = TenantOut.model_validate(tenant)
+    response.has_resend_key = bool(tenant.resend_api_key)
+    response.has_wa_credentials = bool(tenant.wa_access_token and tenant.wa_phone_number_id)
+
     return response
 
 

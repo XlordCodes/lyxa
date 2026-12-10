@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.schemas.finance import InvoiceCreate, PaymentCreate
 from app.repos.finance_repo import FinanceRepo
 from app.models.finance import Invoice
+from app.models.tenant import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,16 @@ class FinanceService:
         """
         Calculates totals and persists the invoice + ledger entry atomically.
         """
+        # 0. An invoice with no code of its own is issued in the workspace's
+        # currency. The invoice keeps that code from here on: once issued, its
+        # currency is part of the document and changing the workspace default
+        # must not relabel it.
+        if not schema.currency:
+            tenant = self.db.query(Tenant).filter(Tenant.id == tenant_id).first()
+            schema = schema.model_copy(
+                update={"currency": (tenant.currency if tenant else None) or "USD"}
+            )
+
         # 1. Calculate Total Amount
         # We compute this on the backend to prevent frontend tampering
         # CRITICAL: Use Decimal("0") as start to prevent float arithmetic

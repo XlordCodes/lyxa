@@ -12,6 +12,8 @@ SECURITY NOTE:
   (e.g. "re_****...abc1") instead of the raw key strings.
 """
 
+import re
+
 from pydantic import field_validator, BaseModel, ConfigDict, Field
 from typing import Optional
 from datetime import datetime
@@ -35,12 +37,37 @@ class TenantCreate(TenantBase):
     pass
 
 
+CURRENCY_CODE = re.compile(r"^[A-Z]{3}$")
+
+
 class TenantUpdate(BaseModel):
     """
     Partial-update schema for a Tenant workspace.
     All fields are optional — only supplied fields are patched.
     """
     name: Optional[str] = Field(None, min_length=1)
+    currency: Optional[str] = Field(
+        None,
+        description="ISO 4217 code, three letters, for amounts with no code of their own",
+    )
+
+    @field_validator("currency")
+    @classmethod
+    def normalise_currency(cls, value: Optional[str]) -> Optional[str]:
+        """
+        Accept "inr" and store "INR". Refuse anything that is not three
+        letters: a code the formatter cannot render turns every amount in the
+        workspace into a broken string, and there is no sensible guess to make
+        on the way back.
+        """
+        if value is None:
+            return value
+        code = value.strip().upper()
+        if not CURRENCY_CODE.match(code):
+            raise ValueError(
+                "currency must be a three-letter ISO 4217 code, such as INR or USD"
+            )
+        return code
 
 
 class TenantCredentialsUpdate(BaseModel):
@@ -97,6 +124,7 @@ class TenantOut(TenantBase):
     """
     id: int
     created_at: datetime
+    currency: str = Field("USD", description="Workspace currency, ISO 4217 letters")
 
     # Presence indicators — True means the credential is set, False means empty.
     has_resend_key: bool = Field(False, description="Whether a Resend API key has been configured")

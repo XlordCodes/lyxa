@@ -9,6 +9,7 @@ import { errorMessage } from "@/lib/pagination"
 import api from "@/lib/api"
 import { toast } from "sonner"
 import { useSendInvoiceEmail } from "@/hooks/useSendInvoiceEmail"
+import { useWorkspaceCurrency } from "@/hooks/useWorkspaceCurrency"
 import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -78,10 +79,13 @@ export function Finance() {
         )
     }
     const sendEmail = useSendInvoiceEmail()
+    // A new invoice is issued in the workspace currency unless someone types
+    // another code. The invoice keeps whatever code it was issued with.
+    const workspaceCurrency = useWorkspaceCurrency()
 
     const [isSheetOpen, setIsSheetOpen] = useState(false)
     const [contactId, setContactId] = useState("")
-    const [currency, setCurrency] = useState("USD")
+    const [currency, setCurrency] = useState(workspaceCurrency)
     const [dueDate, setDueDate] = useState("")
     
     // Line items state
@@ -341,7 +345,17 @@ export function Finance() {
                     emptyTitle="No invoices yet"
                     emptyBody="An invoice appears here when you bill a contact from this workspace."
                     emptyAction={
-                        <Button variant="outline" size="sm" onClick={() => setIsSheetOpen(true)}>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                // Start from the workspace currency each time the
+                                // sheet opens, so a code typed for one invoice
+                                // does not quietly become the next one's default.
+                                setCurrency(workspaceCurrency)
+                                setIsSheetOpen(true)
+                            }}
+                        >
                             Create your first invoice
                         </Button>
                     }

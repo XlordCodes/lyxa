@@ -4,6 +4,8 @@ import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
 import { ListState } from "@/components/ui/list-state"
 import { Pagination } from "@/components/ui/pagination"
 import { useCreateProduct } from "@/hooks/useCreateProduct"
+import { useWorkspaceCurrency } from "@/hooks/useWorkspaceCurrency"
+import { formatMoney } from "@/lib/money"
 import { ProductCreate } from "@/types/inventory"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,6 +28,9 @@ export function Inventory() {
     const total = data?.total ?? 0
     const status = isLoading ? 'loading' : isError ? 'error' : products.length === 0 ? 'empty' : 'ready'
     const createProduct = useCreateProduct()
+    // Inventory prices carry no currency of their own: they are in the
+    // workspace's currency.
+    const currency = useWorkspaceCurrency()
 
     const [isSheetOpen, setIsSheetOpen] = useState(false)
     const [sku, setSku] = useState("")
@@ -58,9 +63,7 @@ export function Inventory() {
         }
     }
 
-    const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount)
-    }
+    const formatCurrency = (amount: number) => formatMoney(amount, currency)
 
     return (
         <div className="p-8 max-w-7xl mx-auto w-full">

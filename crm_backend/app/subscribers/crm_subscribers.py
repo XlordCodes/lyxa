@@ -44,11 +44,16 @@ async def handle_deal_created(event: DealCreated) -> None:
         )
 
         # Phase 12: Post to global activity feed
+        # The currency is the workspace's, carried on the event. It used to be
+        # a dollar sign typed into the string, which put a $ in front of a
+        # rupee amount in the feed. A code is printed rather than a symbol
+        # because this process has no symbol table to look one up in.
         if event.seller_id:
-            value_dollars = event.value_cents / 100
+            value_units = event.value_cents / 100
+            code = (event.currency or "USD").upper()
             audit_service.post_activity(
                 user_id=event.seller_id,
-                message=f"Converted lead to deal valued at ${value_dollars:,.2f}",
+                message=f"Converted lead to deal valued at {value_units:,.2f} {code}",
                 category="convert",
             )
 

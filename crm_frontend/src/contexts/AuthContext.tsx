@@ -11,6 +11,8 @@ export interface User {
     role_name?: string | null;
     role?: { name: string } | null;
     created_at: string;
+    /** The workspace currency every amount without a code of its own is shown in. */
+    workspace_currency?: string | null;
 }
 
 interface AuthContextType {
@@ -22,6 +24,7 @@ interface AuthContextType {
     register: (name: string, email: string, password: string) => Promise<void>;
     logout: () => void;
     updateUser: (updatedUser: User) => void;
+    refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -107,10 +110,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(parseUser(updatedUser));
     };
 
+    // Re-read the profile after something that changes it, such as the
+    // workspace currency, so every screen formatting money picks up the new
+    // value without a reload.
+    const refreshUser = async () => {
+        try {
+            const response = await api.get('/auth/users/me');
+            setUser(parseUser(response.data));
+        } catch {
+            // Leave the last known profile in place; the caller surfaces the error.
+        }
+    };
+
     const isAuthenticated = !!user && !!token;
 
     return (
-        <AuthContext.Provider value={{ user, token, isAuthenticated, isLoading, login, register, logout, updateUser }}>
+        <AuthContext.Provider value={{ user, token, isAuthenticated, isLoading, login, register, logout, updateUser, refreshUser }}>
             {children}
         </AuthContext.Provider>
     );

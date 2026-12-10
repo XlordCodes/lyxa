@@ -24,6 +24,8 @@ import {
     CommandSeparator,
 } from "@/components/ui/command"
 import api from "@/lib/api"
+import { formatMoneyFromCents } from "@/lib/money"
+import { useWorkspaceCurrency } from "@/hooks/useWorkspaceCurrency"
 
 /*
   Command palette. With an empty query it is navigation; with a query it is
@@ -48,9 +50,7 @@ interface Hit {
     href: string
 }
 
-function money(cents: number | undefined) {
-    return `$${((cents ?? 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
-}
+
 
 export function CommandSearch() {
     const [open, setOpen] = useState(false)
@@ -61,6 +61,7 @@ export function CommandSearch() {
     const [failure, setFailure] = useState<string | null>(null)
     const [attempt, setAttempt] = useState(0)
     const navigate = useNavigate()
+    const currency = useWorkspaceCurrency()
 
     useEffect(() => {
         const down = (e: KeyboardEvent) => {
@@ -121,7 +122,7 @@ export function CommandSearch() {
                         kind: "deal",
                         id: d.id,
                         title: d.lead?.name || d.lead_name || `Deal #${d.id}`,
-                        detail: money(d.value_cents),
+                        detail: formatMoneyFromCents(d.value_cents, currency),
                         href: `/pipeline?lead=${d.lead_id}`,
                     })
                 }
@@ -142,7 +143,7 @@ export function CommandSearch() {
             })
 
         return () => controller.abort()
-    }, [debounced, attempt])
+    }, [debounced, attempt, currency])
 
     const runCommand = useCallback(
         (command: () => void) => {

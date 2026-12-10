@@ -462,11 +462,18 @@ class LeadService:
             # 6. Publish Domain Event (Fire-and-Forget)
             # Since this Service runs in a ThreadPool (Sync), we must dispatch
             # the event to the Main Asyncio Loop to allow background processing.
+            # A deal carries no currency of its own: its amount is in the
+            # workspace's currency, so that is the code the activity feed and
+            # the audit row show beside it.
+            from app.models.tenant import Tenant
+            tenant = self.db.query(Tenant).filter(Tenant.id == tenant_id).first()
+
             event = DealCreated(
                 tenant_id=tenant_id,
                 deal_id=deal.id,
                 lead_id=lead.id,
                 value_cents=value_cents,
+                currency=(tenant.currency if tenant else None) or "USD",
                 seller_id=seller_id
             )
             
