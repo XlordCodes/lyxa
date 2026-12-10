@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { toast } from 'sonner';
+import { errorMessage } from '@/lib/pagination';
+import { isUnauthorized } from '@/lib/failure';
 
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
@@ -79,14 +80,17 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
             };
             setMessages((prev) => [...prev, aiMsg]);
         },
-        onError: () => {
+        // Inline only. This panel is where the request lived, so the failure
+        // belongs here, in the conversation, where it stays until the next try.
+        // A toast repeating it was a second copy of the same fact.
+        onError: (error) => {
+            if (isUnauthorized(error)) return;
             const errorMsg: ChatMessage = {
                 id: (Date.now() + 1).toString(),
                 role: 'assistant',
-                content: "I could not reach the knowledge base, so nothing was drafted. Try again.",
+                content: `Nothing came back from the assistant, so no answer was produced. ${errorMessage(error)}`,
             };
             setMessages((prev) => [...prev, errorMsg]);
-            toast.error("The assistant could not be reached.");
         }
     });
 
