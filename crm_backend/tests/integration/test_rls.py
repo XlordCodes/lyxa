@@ -38,11 +38,15 @@ def _visible_contact_names(db):
 @pytest.fixture
 def rls_role(db_session):
     """
-    Run the queries as a non-superuser that does not own the tables.
+    Enable the policies, then run the queries as a non-superuser that does not
+    own the tables.
 
     Postgres lets superusers and table owners past row level security, and the
     CI database user is both, so the policies would look inert without this.
+    The policies have to be created while still superuser, hence the order.
     """
+    apply_tenant_rls(db_session.connection(), Base.metadata)
+
     db_session.execute(text("CREATE ROLE rls_test_role NOLOGIN"))
     db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_test_role"))
     db_session.execute(
@@ -50,8 +54,19 @@ def rls_role(db_session):
     )
     db_session.execute(text("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rls_test_role"))
     db_session.execute(text("SET ROLE rls_test_role"))
+
     yield
-    db_session.execute(text("RESET ROLE"))
+
+    # A failed write leaves the transaction aborted, so reset the role only
+    # after clearing that, and never let teardown mask a test result.
+    try:
+        db_session.rollback()
+    except Exception:
+        pass
+    try:
+        db_session.execute(text("RESET ROLE"))
+    except Exception:
+        pass
 
 
 def test_migration_table_list_matches_the_models():
@@ -79,8 +94,6 @@ def test_policies_are_created_for_every_tenant_table(db_session):
 
 
 def test_cross_tenant_reads_are_blocked(db_session, test_user, rls_role):
-    apply_tenant_rls(db_session.connection(), Base.metadata)
-
     db_session.add_all([
         Contact(tenant_id=1, name="Tenant One", phone="+910000000001", owner_id=test_user.id),
         Contact(tenant_id=2, name="Tenant Two", phone="+910000000002", owner_id=test_user.id),
@@ -99,7 +112,6 @@ def test_cross_tenant_reads_are_blocked(db_session, test_user, rls_role):
 
 
 def test_writes_into_another_tenant_are_rejected(db_session, test_user, rls_role):
-    apply_tenant_rls(db_session.connection(), Base.metadata)
     _set_tenant(db_session, 1)
 
     with pytest.raises(Exception):
