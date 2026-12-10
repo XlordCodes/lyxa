@@ -25,6 +25,9 @@ import {
 interface ContactsTableProps {
     contacts: ContactOut[];
     onRowClick?: (contact: ContactOut) => void;
+    /** When the page owns the search, it queries the server instead of filtering a page. */
+    search?: string;
+    onSearchChange?: (value: string) => void;
 }
 
 /*
@@ -32,9 +35,14 @@ interface ContactsTableProps {
   44px rows, hairline dividers, no vertical rules, no zebra, header at label
   size in ink-3 with no fill, numbers and dates tabular.
 */
-export function ContactsTable({ contacts, onRowClick }: ContactsTableProps) {
+export function ContactsTable({ contacts, onRowClick, search, onSearchChange }: ContactsTableProps) {
     const [sorting, setSorting] = useState<SortingState>([]);
-    const [globalFilter, setGlobalFilter] = useState('');
+    const [localFilter, setLocalFilter] = useState('');
+    // Server search wins when the page passes one down: the rows here are
+    // already the matches, so filtering them again would hide results.
+    const controlled = onSearchChange !== undefined;
+    const globalFilter = controlled ? (search ?? '') : localFilter;
+    const setGlobalFilter = controlled ? onSearchChange : setLocalFilter;
 
     const columns = useMemo<ColumnDef<ContactOut>[]>(() => [
         {
@@ -86,7 +94,9 @@ export function ContactsTable({ contacts, onRowClick }: ContactsTableProps) {
     const table = useReactTable({
         data: contacts,
         columns,
-        state: { sorting, globalFilter },
+        // With a server search the rows are already the matches, so the client
+        // filter stays out of the way rather than filtering them twice.
+        state: { sorting, globalFilter: controlled ? '' : globalFilter },
         onSortingChange: setSorting,
         onGlobalFilterChange: setGlobalFilter,
         getCoreRowModel: getCoreRowModel(),

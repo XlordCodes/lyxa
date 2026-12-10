@@ -40,7 +40,8 @@ export function Contacts() {
 
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-    const { data, isLoading, isError, error, isFetching, refetch } = useContacts(page, pageSize);
+    const [search, setSearch] = useState('');
+    const { data, isLoading, isError, error, isFetching, refetch } = useContacts(page, pageSize, search);
     const createContact = useCreateContact();
 
     const contacts = data?.items ?? [];
@@ -167,7 +168,16 @@ export function Contacts() {
                         )
                     }
                 >
-                    <ContactsTable contacts={contacts} onRowClick={(contact) => openContact(contact.id)} />
+                    <ContactsTable
+                        contacts={contacts}
+                        onRowClick={(contact) => openContact(contact.id)}
+                        search={search}
+                        onSearchChange={(value) => {
+                            setSearch(value);
+                            // A new search starts at the first page of its own results.
+                            setPage(1);
+                        }}
+                    />
                 </ListState>
                 {!isError && total > 0 ? (
                     <Pagination

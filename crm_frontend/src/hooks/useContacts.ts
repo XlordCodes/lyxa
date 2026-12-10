@@ -8,12 +8,17 @@ export interface PagedContacts {
     total: number;
 }
 
-export function useContacts(page = 1, pageSize = DEFAULT_PAGE_SIZE) {
+export function useContacts(page = 1, pageSize = DEFAULT_PAGE_SIZE, search = '') {
     const skip = (page - 1) * pageSize;
+    // The search goes to the server. Filtering the rows already in the browser
+    // answered "no matches" for a contact sitting on page 3, which reads as
+    // "this record is gone".
+    const q = search.trim();
+    const query = q ? `&q=${encodeURIComponent(q)}` : '';
     return useQuery({
-        queryKey: ['contacts', page, pageSize],
+        queryKey: ['contacts', page, pageSize, q],
         queryFn: async (): Promise<PagedContacts> => {
-            const response = await api.get<ContactOut[]>(`/contacts?skip=${skip}&limit=${pageSize}`);
+            const response = await api.get<ContactOut[]>(`/contacts?skip=${skip}&limit=${pageSize}${query}`);
             const items = response.data || [];
             return { items, total: readTotal(response.headers, items.length) };
         },
