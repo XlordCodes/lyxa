@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.embedding_service import EmbeddingService
 from app.services.summary_service import SummaryService
+from app.services.chat_service import ChatService
 from app.models import ChatMessage
 from app.core.permissions import require_member, require_viewer
 from app.models.auth import User
@@ -156,6 +157,17 @@ def summarize_conversation(
     Raises:
         HTTPException 500: If the summarization fails.
     """
+    # A conversation that is not in the caller's workspace answers 404 here,
+    # before the LLM call, so the answer is the same as for an id that never
+    # existed and nobody spends a token on it.
+    try:
+        ChatService(db).get_conversation(current_user.tenant_id, cid)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found",
+        )
+
     try:
         svc = SummaryService(db)
         summary = svc.summarize_conversation(current_user.tenant_id, cid)

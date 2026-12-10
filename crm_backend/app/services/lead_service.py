@@ -432,7 +432,12 @@ class LeadService:
             # 1. Fetch Lead (Read)
             lead = self.lead_repo.get(lead_id, tenant_id)
             if not lead:
-                raise ValueError("Lead not found")
+                # 404, not the 400 the route turns ValueError into: a lead in
+                # another workspace has to answer like one that never existed.
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Lead not found",
+                )
 
             # 2. Check Business Rule: Idempotency
             if lead.status == "converted":

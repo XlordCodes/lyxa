@@ -68,6 +68,22 @@ class ChatService:
             .order_by(ChatMessage.created_at.desc())\
             .limit(limit).all()
 
+    def get_conversation(self, tenant_id: int, convo_id: int) -> Conversation:
+        """
+        The conversation, if this workspace owns it.
+
+        Raises ValueError when it does not, so a caller from another workspace
+        gets the same answer as one naming an id that was never used.
+        """
+        convo = (
+            self.db.query(Conversation)
+            .filter(Conversation.id == convo_id, Conversation.tenant_id == tenant_id)
+            .first()
+        )
+        if convo is None:
+            raise ValueError("Conversation not found")
+        return convo
+
     # --- Message Ingestion (Webhook / Manual) ---
 
     def _find_by_message_id(self, tenant_id: int, message_id: str):

@@ -1,0 +1,422 @@
+# tests/integration/test_tenant_sweep.py
+"""
+Module: Tenant and Auth Sweep
+Context: Pod B - Module 4 (RBAC & Security)
+
+Walks the app's own route table and asserts, for every route that declares a
+role, that it refuses:
+
+- a caller with no token at all (401), and
+- a caller holding a valid token from a different workspace (404).
+
+Both run off the route table, so a route added tomorrow is covered without
+anyone remembering to add it here. A route is in scope exactly when it declares
+a RoleChecker, which pairs with tests/unit/test_route_permissions.py: that gate
+fails when a route has neither a role nor an allowlist entry, this sweep fails
+when a role-bearing route lets the wrong caller through. Between them there is
+no route that escapes both.
+
+What a new route has to supply, and what this file says out loud when it does
+not: a fixture for any new path parameter (RESOURCE_FOR_PARAM) and a body for
+any new body field (BODY_FOR). Missing either fails the build with the route
+named, because a sweep is only as wide as its fixtures and silent narrowing is
+how a security test starts lying.
+
+Read-only. The one positive control runs on GET routes only, because a positive
+control on a mutation route would have to perform the mutation; a fingerprint
+taken before and after a full pass proves no cross-tenant request changed
+anything in the other workspace.
+"""
+
+import re
+import uuid
+from urllib.parse import urlencode
+from decimal import Decimal
+
+import pytest
+from fastapi.routing import APIRoute
+from httpx import AsyncClient
+
+from app.main import app
+from app.models.auth import User
+from app.models.bulk import BulkJob
+from app.models.chat import ChatMessage, Conversation
+from app.models.crm import Contact, Lead
+from app.models.extensions import MessageStatus
+from app.models.finance import Invoice, Payment
+from app.models.inventory import Product
+from app.models.tenant import Tenant
+
+pytestmark = pytest.mark.asyncio
+
+
+# ============================================================================
+# THE ROUTE TABLE
+# ============================================================================
+
+def _dependency_names(route: APIRoute) -> set[str]:
+    names: set[str] = set()
+    stack = list(route.dependant.dependencies)
+    while stack:
+        dep = stack.pop()
+        call = getattr(dep, "call", None)
+        if call is not None:
+            names.add(getattr(call, "__qualname__", getattr(call, "__name__", str(call))))
+        stack.extend(getattr(dep, "dependencies", []) or [])
+    return names
+
+
+def _path_params(path: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"{(\w+)}", path))
+
+
+def _body_fields(route: APIRoute) -> tuple[str, ...]:
+    return tuple(field.name for field in route.dependant.body_params)
+
+
+def _authenticated_routes() -> list[tuple[str, str, tuple[str, ...], tuple[str, ...]]]:
+    """(method, path, path params, body fields) for every role-bearing route."""
+    routes = []
+    for route in app.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        if not any("RoleChecker" in name for name in _dependency_names(route)):
+            continue
+        for method in sorted(route.methods):
+            routes.append((method, route.path, _path_params(route.path), _body_fields(route)))
+    return sorted(routes)
+
+
+ROUTES = _authenticated_routes()
+ROUTES_WITH_PARAMS = [r for r in ROUTES if r[2]]
+READ_ROUTES_WITH_PARAMS = [r for r in ROUTES_WITH_PARAMS if r[0] == "GET"]
+
+def _id(route) -> str:
+    return f"{route[0]} {route[1]}"
+
+
+ROUTE_IDS = [_id(r) for r in ROUTES]
+PARAM_ROUTE_IDS = [_id(r) for r in ROUTES_WITH_PARAMS]
+READ_ROUTE_IDS = [_id(r) for r in READ_ROUTES_WITH_PARAMS]
+
+
+# ============================================================================
+# FIXTURES THE SWEEP NEEDS
+# ============================================================================
+
+# Path parameter name -> the value in the workspace's resource set.
+RESOURCE_FOR_PARAM = {
+    "contact_id": "contact_id",
+    "invoice_id": "invoice_id",
+    "product_id": "product_id",
+    "lead_id": "lead_id",
+    "job_id": "job_id",
+    "user_id": "user_id",
+    "convo_id": "conversation_id",
+    "cid": "conversation_id",
+    "message_id": "chat_message_id",
+    "msg_id": "chat_message_id",
+    "tenant_id": "tenant_id",
+}
+
+# (method, path) -> the body the route needs to reach its handler. Only routes
+# that declare body fields appear here; the check below fails on any that does
+# not, so a new mutation route cannot be swept with an empty body and a 422.
+BODY_FOR = {
+    ("PUT", "/v1/api/contacts/{contact_id}"): {"name": "Sweep Write"},
+    ("PATCH", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
+    ("PUT", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
+    ("POST", "/v1/api/inventory/products/{product_id}/adjust"): {"qty": 1, "reason": "sweep"},
+    ("POST", "/v1/api/roles/users/{user_id}/assign"): {"role_name": "member"},
+    ("PATCH", "/v1/api/tenants/{tenant_id}/credentials"): {"wa_phone_number_id": "sweep-number"},
+}
+
+
+# (method, path) -> query values a route requires. Required query parameters
+# are checked below the same way body fields are: a route the sweep cannot
+# reach is a route the sweep is not testing.
+QUERY_FOR = {
+    ("POST", "/v1/api/leads/{lead_id}/convert"): {"value_cents": 1000},
+}
+
+
+def _required_query_fields(route: APIRoute) -> tuple[str, ...]:
+    return tuple(
+        field.name for field in route.dependant.query_params if field.required
+    )
+
+
+def test_every_path_parameter_has_a_fixture():
+    """
+    A path parameter with no fixture would make its route silently untested,
+    so this fails instead of skipping.
+    """
+    missing = [
+        (method, path, param)
+        for method, path, params, _ in ROUTES_WITH_PARAMS
+        for param in params
+        if param not in RESOURCE_FOR_PARAM
+    ]
+    assert not missing, (
+        "These path parameters have no fixture in RESOURCE_FOR_PARAM, so their "
+        "routes are not swept:\n"
+        + "\n".join(f"  {method} {path} -> {{{param}}}" for method, path, param in missing)
+    )
+
+
+def test_every_required_query_parameter_has_a_value():
+    missing = [
+        (method, path, name)
+        for method, path, _, _ in ROUTES_WITH_PARAMS
+        for name in _required_query_fields(_route_for(method, path))
+        if name not in QUERY_FOR.get((method, path), {})
+    ]
+    assert not missing, (
+        "These routes need a query parameter the sweep does not supply, so they "
+        "answer 422 before the handler runs:\n"
+        + "\n".join(f"  {method} {path} -> {name}" for method, path, name in missing)
+    )
+
+
+def test_every_route_with_a_body_has_one_defined():
+    missing = [
+        (method, path)
+        for method, path, _, body_fields in ROUTES_WITH_PARAMS
+        if body_fields and (method, path) not in BODY_FOR
+    ]
+    assert not missing, (
+        "These routes take a request body the sweep does not know how to fill, "
+        "so the handler is never reached:\n"
+        + "\n".join(f"  {method} {path}" for method, path in missing)
+    )
+
+
+class Workspace:
+    """One workspace, its owner, and the resources the sweep points at."""
+
+    def __init__(self, tenant, user, headers, resources):
+        self.tenant = tenant
+        self.user = user
+        self.headers = headers
+        self.resources = resources
+
+    def value_for(self, param: str) -> int:
+        return self.resources[RESOURCE_FOR_PARAM[param]]
+
+
+@pytest.fixture
+def sweep(db_session, make_workspace_user, headers_for):
+    """Workspace A (the owner of the resources) and workspace B (the stranger)."""
+
+    def make_workspace(label: str):
+        tenant = Tenant(name=f"Sweep {label} {uuid.uuid4().hex[:6]}")
+        db_session.add(tenant)
+        db_session.commit()
+        db_session.refresh(tenant)
+        user = make_workspace_user(tenant_id=tenant.id, name=f"{label} Owner")
+        return Workspace(tenant, user, headers_for(user), {})
+
+    a = make_workspace("A")
+    b = make_workspace("B")
+
+    contact = Contact(
+        tenant_id=a.tenant.id,
+        name="A Contact",
+        phone="+15550001111",
+        owner_id=a.user.id,
+    )
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+
+    invoice = Invoice(
+        tenant_id=a.tenant.id,
+        contact_id=contact.id,
+        total_amount=Decimal("100.00"),
+        status="draft",
+    )
+    product = Product(
+        tenant_id=a.tenant.id,
+        sku=f"SWEEP-{uuid.uuid4().hex[:8]}",
+        name="Sweep Widget",
+        price=Decimal("10.00"),
+        stock=5,
+    )
+    lead = Lead(tenant_id=a.tenant.id, name="A Lead", owner_id=a.user.id)
+    conversation = Conversation(tenant_id=a.tenant.id, customer_number="+15550002222")
+    job = BulkJob(tenant_id=a.tenant.id, template_name="sweep_template")
+    db_session.add_all([invoice, product, lead, conversation, job])
+    db_session.commit()
+    for row in (invoice, product, lead, conversation, job):
+        db_session.refresh(row)
+
+    chat_message = ChatMessage(
+        tenant_id=a.tenant.id,
+        conversation_id=conversation.id,
+        from_number="+15550002222",
+        text="hello from the sweep",
+        message_id=f"wamid.{uuid.uuid4().hex}",
+    )
+    db_session.add(chat_message)
+    db_session.commit()
+    db_session.refresh(chat_message)
+
+    # /status/message/{msg_id} reads the status row, not the message, so a
+    # message without one answers 404 for its own workspace too.
+    db_session.add(MessageStatus(message_id=chat_message.id, wa_status="delivered"))
+    db_session.commit()
+
+    a.resources = {
+        "tenant_id": a.tenant.id,
+        "contact_id": contact.id,
+        "invoice_id": invoice.id,
+        "product_id": product.id,
+        "lead_id": lead.id,
+        "conversation_id": conversation.id,
+        "chat_message_id": chat_message.id,
+        "job_id": job.id,
+        "user_id": a.user.id,
+    }
+    return a, b
+
+
+def _route_for(method: str, path: str) -> APIRoute:
+    for route in app.routes:
+        if isinstance(route, APIRoute) and route.path == path and method in route.methods:
+            return route
+    raise AssertionError(f"No route for {method} {path}")
+
+
+def _url(path: str, values: dict[str, int], query: dict | None = None) -> str:
+    url = path.format(**{name: str(value) for name, value in values.items()})
+    if query:
+        url += "?" + urlencode(query)
+    return url
+
+
+# ============================================================================
+# 1. NO TOKEN
+# ============================================================================
+
+@pytest.mark.parametrize("method,path,params,body_fields", ROUTES, ids=ROUTE_IDS)
+async def test_anonymous_request_is_refused(client: AsyncClient, method, path, params, body_fields):
+    # Path values need not exist: authentication is resolved before the handler
+    # and before the body is validated.
+    url = _url(path, {name: 1 for name in params})
+    response = await client.request(method, url)
+
+    assert response.status_code == 401, (
+        f"{method} {path} answered {response.status_code} with no token; "
+        "an unauthenticated caller must be refused with 401"
+    )
+
+
+# ============================================================================
+# 2. A TOKEN FROM ANOTHER WORKSPACE
+# ============================================================================
+
+@pytest.mark.parametrize("method,path,params,body_fields", ROUTES_WITH_PARAMS, ids=PARAM_ROUTE_IDS)
+async def test_foreign_workspace_gets_404(client: AsyncClient, sweep, method, path, params, body_fields):
+    a, b = sweep
+    url = _url(path, {name: a.value_for(name) for name in params}, QUERY_FOR.get((method, path)))
+    body = BODY_FOR.get((method, path))
+
+    response = await client.request(method, url, headers=b.headers, json=body)
+
+    assert response.status_code == 404, (
+        f"{method} {path} answered {response.status_code} to a caller from another "
+        f"workspace holding a real id from workspace {a.tenant.id}; it must be "
+        "indistinguishable from an id that does not exist"
+    )
+
+
+@pytest.mark.parametrize("method,path,params,body_fields", READ_ROUTES_WITH_PARAMS, ids=READ_ROUTE_IDS)
+async def test_the_owner_can_resolve_the_resource_the_sweep_uses(
+    client: AsyncClient, sweep, method, path, params, body_fields
+):
+    """
+    The positive control. Without it, a 404 could mean "refused" or "no such
+    row", and a fixture that quietly stopped matching the model would turn the
+    sweep above into a green no-op.
+    """
+    a, _ = sweep
+    url = _url(path, {name: a.value_for(name) for name in params})
+
+    response = await client.request(method, url, headers=a.headers)
+
+    assert response.status_code != 404, (
+        f"{method} {path} answers 404 to the workspace that owns the resource, so "
+        "the fixture and the handler disagree and the sweep is not testing tenancy"
+    )
+
+
+# ============================================================================
+# 3. NOTHING CHANGED
+# ============================================================================
+
+def _snapshot(db, tenant_id: int) -> dict:
+    """Everything the sweep could touch, as plain comparable values."""
+    db.expire_all()
+    return {
+        "tenant": [
+            (t.id, t.name, t.wa_phone_number_id, t.wa_access_token)
+            for t in db.query(Tenant).filter(Tenant.id == tenant_id)
+        ],
+        "users": [
+            (u.id, u.email, u.role_id, u.name)
+            for u in db.query(User).filter(User.tenant_id == tenant_id).order_by(User.id)
+        ],
+        "contacts": [
+            (c.id, c.name, c.email, c.phone)
+            for c in db.query(Contact).filter(Contact.tenant_id == tenant_id).order_by(Contact.id)
+        ],
+        "invoices": [
+            (i.id, str(i.total_amount), i.status)
+            for i in db.query(Invoice).filter(Invoice.tenant_id == tenant_id).order_by(Invoice.id)
+        ],
+        "payments": [
+            (p.id, str(p.amount))
+            for p in db.query(Payment).filter(Payment.tenant_id == tenant_id).order_by(Payment.id)
+        ],
+        "products": [
+            (p.id, p.sku, str(p.price), p.stock)
+            for p in db.query(Product).filter(Product.tenant_id == tenant_id).order_by(Product.id)
+        ],
+        "leads": [
+            (l.id, l.name, l.status, l.owner_id)
+            for l in db.query(Lead).filter(Lead.tenant_id == tenant_id).order_by(Lead.id)
+        ],
+        "messages": [
+            (m.id, m.text, m.message_id)
+            for m in db.query(ChatMessage).filter(ChatMessage.tenant_id == tenant_id).order_by(ChatMessage.id)
+        ],
+        "jobs": [
+            (j.id, j.status, j.template_name)
+            for j in db.query(BulkJob).filter(BulkJob.tenant_id == tenant_id).order_by(BulkJob.id)
+        ],
+    }
+
+
+async def test_a_foreign_caller_cannot_change_the_other_workspace(client: AsyncClient, sweep, db_session):
+    """
+    Every foreign request in one pass, with the workspace compared before and
+    after. A route that answers the right status and still writes is the failure
+    mode a status assertion alone would miss.
+    """
+    a, b = sweep
+    before = _snapshot(db_session, a.tenant.id)
+
+    for method, path, params, _ in ROUTES_WITH_PARAMS:
+        url = _url(path, {name: a.value_for(name) for name in params}, QUERY_FOR.get((method, path)))
+        await client.request(method, url, headers=b.headers, json=BODY_FOR.get((method, path)))
+
+    after = _snapshot(db_session, a.tenant.id)
+    assert after == before, (
+        "A caller from another workspace changed workspace "
+        f"{a.tenant.id}:\n"
+        + "\n".join(
+            f"  {table}: {before[table]} -> {after[table]}"
+            for table in before
+            if before[table] != after[table]
+        )
+    )

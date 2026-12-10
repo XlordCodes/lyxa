@@ -280,6 +280,10 @@ def convert_lead_to_deal(
     except ValueError as e:
         # Catch business rule violations (e.g. "Lead already converted")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except HTTPException:
+        # The service answers 404 for a lead in another workspace; without this
+        # the catch-all below turned that into a 500 and hid the tenancy answer.
+        raise
     except Exception as e:
         # Catch unexpected server errors
         raise HTTPException(
@@ -292,6 +296,7 @@ def get_lead_timeline(
     lead_id: int,
     limit: int = Query(50, ge=1, le=200),
     audit_service: AuditService = Depends(get_audit_service),
+    service: LeadService = Depends(get_service),
     current_user: User = Depends(require_viewer()),
 ):
     """
@@ -302,6 +307,11 @@ def get_lead_timeline(
     """
     if not current_user.tenant_id:
         return []
+
+    # A lead in another workspace answers 404, the same as one that does not
+    # exist. The log query is already tenant-scoped, so without this the route
+    # answered 200 with an empty list and told the caller their guess was wrong.
+    service.get_lead(current_user.tenant_id, lead_id)
 
     return audit_service.get_lead_timeline(
         lead_id=lead_id,

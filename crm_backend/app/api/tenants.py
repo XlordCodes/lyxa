@@ -31,9 +31,12 @@ def update_tenant_credentials(
     Restricted to Admins, and only for their own workspace.
     """
     if current_user.tenant_id != tenant_id:
+        # Another workspace's tenant answers 404, not 403: a 403 would confirm
+        # that this id belongs to somebody, which is exactly what someone
+        # walking the id space is looking for.
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You can only manage your own workspace.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tenant not found",
         )
 
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
@@ -71,9 +74,10 @@ def get_tenant(
     Restricted to Admins, and only for their own workspace.
     """
     if current_user.tenant_id != tenant_id:
+        # 404, not 403: see the note on the credentials route above.
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You can only manage your own workspace.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tenant not found",
         )
 
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
