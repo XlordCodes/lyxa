@@ -36,7 +36,7 @@ import { SendHorizontal } from 'lucide-react';
 /** One answer, as the backend reports it. */
 interface AskAnswer {
     text: string;
-    status: 'answered' | 'empty' | 'no_match' | 'bad_arguments' | 'error' | 'unavailable';
+    status: 'answered' | 'empty' | 'no_match' | 'bad_arguments' | 'error' | 'unavailable' | 'unverified';
     function?: string | null;
     columns: string[];
     rows: string[][];
@@ -51,6 +51,8 @@ interface AskAnswer {
     dropped?: string[];
     /** What ran, in words a person uses: "your deals", "Priya's activity". */
     label?: string | null;
+    /** Every function behind an advisory answer, in the same words. */
+    tools?: string[];
     /** The context as a sentence about the customer. */
     context_note?: string | null;
     /** One per row: the page that opens that record, where the app has one. */
@@ -121,10 +123,13 @@ function AnswerRows({ answer }: { answer: AskAnswer }) {
 }
 
 function AnswerFooter({ answer }: { answer: AskAnswer }) {
-    if (answer.status !== 'answered' || !answer.label) return null;
+    // Every function that produced a row, not just the one whose rows are shown:
+    // an answer that advises from three lookups says so.
+    const sources = answer.tools?.length ? answer.tools : answer.label ? [answer.label] : [];
+    if (answer.status !== 'answered' || !sources.length) return null;
     return (
         <p className="mt-1.5 text-micro text-ink-3">
-            From <span className="font-medium text-ink-2">{answer.label}</span> ·{' '}
+            From <span className="font-medium text-ink-2">{sources.join(' and ')}</span> ·{' '}
             {answer.row_count} {answer.row_count === 1 ? 'entry' : 'entries'}
         </p>
     );

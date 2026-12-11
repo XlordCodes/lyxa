@@ -251,12 +251,12 @@ async def test_a_follow_up_naming_a_period_does_not_reuse_the_old_dates(
     user, _contacts = _workspace(db_session, make_workspace_user)
     october = {"basis": "won", "date_from": "2026-10-01", "date_to": "2026-10-31"}
 
-    model(tool_call("revenue_for_period", october), says("One deal won in October, 2,500."))
+    model(tool_call("revenue_for_period", october), says("Nothing was won in October."))
     res = await _ask(client, headers_for(user), "how much did we win in October?")
     conversation_id = res.json()["conversation_id"]
 
     # "and last month?" is not October. Submitting October again is refused.
-    model(tool_call("revenue_for_period", october), says("One deal won, 2,500."))
+    model(tool_call("revenue_for_period", october), says("Nothing was won last month."))
     res = await _ask(client, headers_for(user), "and last month?", conversation_id)
 
     body = res.json()
@@ -354,12 +354,13 @@ async def test_a_very_long_conversation_stays_bounded(
     priya = contacts[0]
     conversation_id = None
 
+    words = ["zero", "one", "two", "three", "four", "five"]
     for index in range(6):
-        model(tool_call("contact_timeline", {"contact_id": priya.id}), says(f"Answer {index}."))
+        model(tool_call("contact_timeline", {"contact_id": priya.id}), says(f"Answer {words[index]}."))
         res = await _ask(
             client,
             headers_for(user),
-            f"what have we discussed with Priya Sharma, take {index}?",
+            f"what have we discussed with Priya Sharma, take {['zero','one','two','three','four','five'][index]}?",
             conversation_id,
         )
         assert res.status_code == 200, res.text
@@ -369,8 +370,8 @@ async def test_a_very_long_conversation_stays_bounded(
     await _ask(client, headers_for(user), "which of those is biggest?", conversation_id)
 
     prompt = second.completions.last_system_prompt()
-    assert "take 5" in prompt
-    assert "take 0" not in prompt
+    assert "take five" in prompt
+    assert "take zero" not in prompt
     assert len(prompt) < 4000
 
 

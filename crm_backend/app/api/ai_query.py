@@ -78,8 +78,9 @@ class AskResponse(BaseModel):
     truncated: bool = False
     note: Optional[str] = None
     # What ran, in words a person uses. The function name stays for tracing and
-    # is never shown.
+    # is never shown. An advisory answer names every function it used.
     label: Optional[str] = None
+    tools: List[str] = Field(default_factory=list)
     call_id: Optional[int] = None
     latency_ms: int = 0
     conversation_id: str
@@ -147,6 +148,7 @@ def ask_question(
         truncated=result.truncated,
         note=result.note,
         label=result.label,
+        tools=result.labels,
         call_id=result.call_id,
         latency_ms=result.latency_ms,
         conversation_id=conversation_id,
