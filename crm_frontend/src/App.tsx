@@ -6,6 +6,7 @@ import { QueryProvider } from "./providers/QueryProvider"
 import Login from "./pages/Login"
 import Register from "./pages/Register"
 import Dashboard from "./pages/Dashboard"
+import Deals from "./pages/Deals"
 import Pipeline from "./pages/Pipeline"
 import { Contacts } from "./pages/Contacts"
 import { Finance } from "./pages/Finance"
@@ -30,6 +31,7 @@ function App() {
               <Route path="/" element={<RootLayout />}>
                 <Route index element={<Dashboard />} />
                 <Route path="pipeline" element={<Pipeline />} />
+                <Route path="deals" element={<Deals />} />
                 <Route path="contacts" element={<Contacts />} />
                 <Route path="finance" element={<Finance />} />
                 <Route path="inventory" element={<Inventory />} />

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, Activity, LogOut, Settings as SettingsIcon } from "lucide-react"
+import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, Activity, LogOut, Handshake, Settings as SettingsIcon } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import {
   DropdownMenu,
@@ -78,6 +78,10 @@ export function Sidebar() {
                 <NavLink to="/pipeline" className={({ isActive }) => navRowClass(isActive)}>
                     <Network className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
                     <span>Pipeline</span>
+                </NavLink>
+                <NavLink to="/deals" className={({ isActive }) => navRowClass(isActive)}>
+                    <Handshake className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                    <span>Deals</span>
                 </NavLink>
                 <NavLink to="/inbox" className={({ isActive }) => navRowClass(isActive)}>
                     <Inbox className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
