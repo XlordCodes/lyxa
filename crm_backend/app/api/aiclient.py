@@ -10,7 +10,7 @@ Used for ad-hoc generation tasks not covered by specific services.
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 import openai
-from openai import OpenAI
+from app.core.ai import build_client
 from app.core.permissions import require_member
 from app.core.errors import internal_error
 from app.models import User
@@ -46,13 +46,29 @@ def generate_text(
             headers={"Retry-After": str(e.retry_after)},
         )
 
+    # The shared client, not a fresh one: the SDK default is a 600 second
+    # timeout with two retries, and this route is the one place a hung call
+    # would be invisible to the person waiting for it.
+    client = build_client()
+    if client is None:  # pragma: no cover - guarded by the key check above
+        raise HTTPException(status_code=503, detail="AI Service not configured (Missing API Key).")
+
     try:
-        client = OpenAI(api_key=settings.OPENAI_API_KEY)
-        
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=settings.AI_MODEL,
             messages=[
-                {"role": "system", "content": "You are a helpful CRM assistant."},
+                # The old prompt called this a CRM assistant while it had no
+                # access to the CRM, which is how a model ends up inventing a
+                # revenue figure. It is a general model, and it says so.
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a general-purpose writing assistant. You have no access to "
+                        "the user's CRM records: you cannot see contacts, deals, invoices or "
+                        "revenue, and you must say so plainly if asked about them rather than "
+                        "inventing an answer."
+                    ),
+                },
                 {"role": "user", "content": request.prompt}
             ],
             max_tokens=request.max_tokens,

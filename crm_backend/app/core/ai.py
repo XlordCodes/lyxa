@@ -35,6 +35,7 @@ def build_client() -> Optional[OpenAI]:
 
     return OpenAI(
         api_key=settings.OPENAI_API_KEY,
+        base_url=settings.AI_BASE_URL or None,
         timeout=settings.AI_REQUEST_TIMEOUT_SECONDS,
         max_retries=settings.AI_MAX_RETRIES,
     )

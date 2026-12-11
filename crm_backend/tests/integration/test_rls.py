@@ -83,15 +83,23 @@ def _load_migration(filename, module_name):
     return module
 
 
-def test_the_baseline_covers_every_tenant_table():
+def test_every_tenant_table_ships_with_a_policy(db_session):
     """
-    The baseline carries a static list of tenant tables. A new model with a
-    tenant_id has to be added there, or it ships without a policy.
+    Every model carrying a tenant_id has to be covered by a tenant_isolation
+    policy created by some migration.
+
+    The baseline carries a static list of the tables it creates. A table added
+    later cannot go into that list, because the baseline would then try to
+    apply a policy to a table that does not exist yet when it runs, so the
+    check is against the schema the migrations actually built rather than
+    against one list.
     """
-    module = _load_migration(BASELINE, "baseline_migration")
-    listed = {table for table, _column, _nullable in module.TENANT_TABLES}
     modelled = {name for name, _column in tenant_scoped_tables(Base.metadata)}
-    assert listed == modelled
+    rows = db_session.execute(
+        text("SELECT tablename FROM pg_policies WHERE policyname = 'tenant_isolation'")
+    ).fetchall()
+    with_policy = {row[0] for row in rows}
+    assert modelled <= with_policy, f"no tenant policy on: {sorted(modelled - with_policy)}"
 
 
 def test_the_baseline_agrees_on_which_tenant_columns_may_be_null():

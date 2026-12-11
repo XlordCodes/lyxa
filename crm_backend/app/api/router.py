@@ -37,6 +37,7 @@ from app.api.aiclient import router as llm_router
 from app.api.vector import router as vector_router
 from app.api.chat import router as chat_router
 from app.api.replies import router as replies_router
+from app.api.ai_query import router as ai_query_router
 
 # 6. Operations & Analytics
 from app.api.status import router as status_router
@@ -86,6 +87,7 @@ api_router.include_router(vector_router, prefix="/vector", tags=["AI/Vector"])
 api_router.include_router(chat_router, prefix="/chat", tags=["Chat/NLP"]) 
 
 api_router.include_router(replies_router, prefix="/ai", tags=["AI/Replies"]) 
+api_router.include_router(ai_query_router, prefix="/ai", tags=["AI Query"])
 
 # Ops & Analytics
 api_router.include_router(status_router, prefix="/status", tags=["Reliability"]) 
