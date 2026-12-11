@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -44,8 +45,10 @@ from app.services.ai_tools import ToolError, ToolResult, run_tool, tool_specs
 
 logger = logging.getLogger(__name__)
 
-MAX_MODEL_TURNS = 3
-MAX_TOOL_CALLS = 2
+MAX_MODEL_TURNS = 4
+# Three functions per question, which is enough for "how are we doing on this
+# customer" to pull the timeline, the invoices and the pipeline in one turn.
+MAX_TOOL_CALLS = 3
 NO_MATCH = "NO_MATCH"
 
 SYSTEM_PROMPT = (
@@ -57,12 +60,69 @@ SYSTEM_PROMPT = (
     "- If no function can answer the question, reply with exactly NO_MATCH and nothing else.\n"
     "- When you have results, answer in one or two short sentences using only those rows, "
     "and name the filter or period you used.\n"
+    "- You may explain what the rows mean and suggest what to do next. Every number you "
+    "write must be one the functions returned in this conversation turn: if you need a "
+    "number you did not fetch, call a function for it or leave it out.\n"
+    "- A suggestion is written as a suggestion (\"you could\", \"worth checking\"), never "
+    "as a fact. Never state what a customer will do, only what the rows show.\n"
     "- Amounts are in the workspace's currency. Say so when a row is in another currency.\n"
     "- If the rows are empty, say that nothing matched.\n"
     "- Earlier turns of this conversation may be shown above. They are context, not the "
     "question: if this question names a different customer, period or stage, use the new "
     "one and ignore the earlier value.\n"
 )
+
+UNVERIFIED = (
+    "I could not match a figure in that answer to anything the records returned, so I am not "
+    "giving you the sentence. The rows I did read are below; ask again and I will answer only "
+    "from them."
+)
+
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def _normalise_number(token: str) -> str:
+    return token.replace(",", "").rstrip(".")
+
+
+def _untraceable_numbers(text: str, executed: List[tuple]) -> List[str]:
+    """
+    The figures in the answer that no function returned this turn.
+
+    This is the whole safety property of an answer that is allowed to advise:
+    the model may explain and suggest, but a number it writes has to exist in a
+    result from this turn. Anything else is a number it made up, and one made-up
+    number in a sentence about a customer's money is worse than no answer.
+
+    The haystack is every row, summary, note and row count the tools returned.
+    A figure counts as traced when its digits appear in that haystack, so
+    "2,500.00" in a row traces "2500" in a sentence and vice versa.
+    """
+    haystack = " ".join(
+        json.dumps(
+            {
+                "columns": result.columns,
+                "rows": result.rows,
+                "summary": result.summary,
+                "note": result.note,
+                "row_count": result.row_count,
+            },
+            default=str,
+        )
+        for _, _, result in executed
+    )
+    haystack = _normalise_number(haystack)
+
+    missing: List[str] = []
+    for raw in _NUMBER.findall(text or ""):
+        number = _normalise_number(raw)
+        if not number:
+            continue
+        if re.search(rf"(?<![\d.]){re.escape(number)}(?![\d])", haystack):
+            continue
+        missing.append(raw)
+    return missing
+
 
 CANNOT_ANSWER = (
     "I can only answer questions about this workspace's records, and nothing on my list "
@@ -93,6 +153,10 @@ class AskResult:
     links: List[Optional[str]] = field(default_factory=list)
     # What ran, in a person's words: "your deals", "Priya's activity".
     label: Optional[str] = None
+    # Every function that produced a row this turn, in the order they ran, and
+    # the labels that go with them. An advisory answer names all of them.
+    functions: List[str] = field(default_factory=list)
+    labels: List[str] = field(default_factory=list)
     # The conversation context as one sentence about the customer.
     context_note: Optional[str] = None
 
@@ -445,6 +509,40 @@ def _ask(
             label=result.label,
         )
 
+    if last_text:
+        missing = _untraceable_numbers(last_text, executed)
+        if missing:
+            latency = int((time.monotonic() - started) * 1000)
+            call_id = _record(
+                db,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                conversation_id=conversation_id,
+                question=question,
+                outcome="unverified",
+                function_name=name,
+                arguments=arguments,
+                row_count=result.row_count,
+                error="figures not returned by any function: " + ", ".join(missing[:5]),
+                latency_ms=latency,
+            )
+            return AskResult(
+                text=UNVERIFIED,
+                status="unverified",
+                function=name,
+                arguments=arguments,
+                columns=result.columns,
+                rows=result.rows,
+                row_count=result.row_count,
+                truncated=result.truncated,
+                note=result.note,
+                call_id=call_id,
+                latency_ms=latency,
+                label=result.label,
+                functions=[item[0] for item in executed],
+                labels=[item[2].label or item[0] for item in executed],
+            )
+
     call_id = _record(
         db,
         tenant_id=tenant_id,
@@ -471,4 +569,6 @@ def _ask(
         latency_ms=latency,
         links=list(result.links)[: len(result.rows)],
         label=result.label,
+        functions=[item[0] for item in executed],
+        labels=[item[2].label or item[0] for item in executed],
     )
