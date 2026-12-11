@@ -19,7 +19,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
-from app.models.extensions import MessageEmbedding
+from app.models.embedding import (
+    EMBEDDING_DIMENSIONS,
+    EMBEDDING_MODEL,
+    SOURCE_ACTIVITY,
+    SOURCE_CHAT_MESSAGE,
+    Embedding,
+)
 from app.models import ChatMessage
 from app.core.config import settings
 from app.core.context import get_tenant_id
@@ -79,28 +85,69 @@ class EmbeddingService:
             logger.warning(f"OpenAI API connection failed (attempting retry): {e}")
             raise
 
-    def store_embedding(self, tenant_id: int, message_id: int, vector: List[float], commit: bool = True) -> MessageEmbedding:
+    def store_embedding(self, tenant_id: int, message_id: int, vector: List[float], commit: bool = True) -> Embedding:
         """
-        Save the vector to the database, scoped to tenant.
-        Checks for existing records to ensure idempotency.
+        Save a chat message's vector, scoped to the tenant.
+
+        One row per source: re-embedding updates in place rather than adding a
+        second vector for the same message.
         """
-        existing = self.db.query(MessageEmbedding).filter(
-            MessageEmbedding.message_id == message_id,
-            MessageEmbedding.tenant_id == tenant_id
-        ).first()
-        
+        return self.store_source_embedding(
+            tenant_id=tenant_id,
+            source_type=SOURCE_CHAT_MESSAGE,
+            source_id=message_id,
+            vector=vector,
+            commit=commit,
+        )
+
+    def store_source_embedding(
+        self,
+        tenant_id: int,
+        source_type: str,
+        source_id: int,
+        vector: List[float],
+        commit: bool = True,
+    ) -> Embedding:
+        """Save any source's vector. The table is one row per (workspace, source)."""
+        existing = (
+            self.db.query(Embedding)
+            .filter(
+                Embedding.tenant_id == tenant_id,
+                Embedding.source_type == source_type,
+                Embedding.source_id == source_id,
+            )
+            .first()
+        )
         if existing:
             existing.embedding = vector
+            existing.model = EMBEDDING_MODEL
+            existing.dims = EMBEDDING_DIMENSIONS
             emb = existing
         else:
-            emb = MessageEmbedding(tenant_id=tenant_id, message_id=message_id, embedding=vector)
+            emb = Embedding(
+                tenant_id=tenant_id,
+                source_type=source_type,
+                source_id=source_id,
+                model=EMBEDDING_MODEL,
+                dims=EMBEDDING_DIMENSIONS,
+                embedding=vector,
+            )
             self.db.add(emb)
-        
         if commit:
             self.db.commit()
             self.db.refresh(emb)
-            
         return emb
+
+    def embed_activity(self, tenant_id: int, activity_id: int, text: str, commit: bool = True) -> Embedding:
+        """Embed one captured activity, so retrieval can search every channel."""
+        vector = self.embed_text(text, tenant_id=tenant_id)
+        return self.store_source_embedding(
+            tenant_id=tenant_id,
+            source_type=SOURCE_ACTIVITY,
+            source_id=activity_id,
+            vector=vector,
+            commit=commit,
+        )
 
     def search_similar(self, tenant_id: int, vector: List[float], limit: int = 5):
         """
@@ -108,9 +155,9 @@ class EmbeddingService:
         STRICTLY scoped to tenant to prevent cross-tenant data leakage.
         """
         sql = text("""
-            SELECT message_id, embedding <=> :vec as distance 
-            FROM message_embeddings
-            WHERE tenant_id = :tenant_id
+            SELECT source_id AS message_id, embedding <=> :vec as distance
+            FROM embeddings
+            WHERE tenant_id = :tenant_id AND source_type = 'chat_message'
             ORDER BY distance ASC
             LIMIT :limit
         """)

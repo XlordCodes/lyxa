@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.core.celery_app import celery_app
 from app.database import worker_session
+from app.models.activity import Activity
 from app.models.ingest_key import IngestKey
 from app.services.activity_parsers import parse_ics
 from app.services.activity_service import ActivityError, ActivityService
@@ -118,6 +119,91 @@ def poll_one(session: Session, key: IngestKey, fetch=_fetch) -> int:
         logger.warning("Calendar feed for key %s could not be reached.", key.prefix)
     session.commit()
     return stored
+
+
+def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None) -> int:
+    """
+    Embed sources that have no vector yet.
+
+    Retrieval can only rank what has a vector, so this is what turns a newly
+    captured email into something a meaning-based question can find. It runs in
+    batches and never in the request that captured the message: a slow provider
+    must not make an ingest slow or fail.
+    """
+    from app.models.chat import ChatMessage
+    from app.models.embedding import SOURCE_ACTIVITY, SOURCE_CHAT_MESSAGE, Embedding
+    from app.services.embedding_service import EmbeddingService
+
+    service = EmbeddingService(session)
+    embed = embed or (lambda text: service.embed_text(text, tenant_id=tenant_id))
+
+    embedded = 0
+
+    known_activities = {
+        row[0]
+        for row in session.query(Embedding.source_id)
+        .filter(Embedding.tenant_id == tenant_id, Embedding.source_type == SOURCE_ACTIVITY)
+        .all()
+    }
+    activity_query = session.query(Activity).filter(Activity.tenant_id == tenant_id)
+    if known_activities:
+        activity_query = activity_query.filter(~Activity.id.in_(known_activities))
+    for activity in activity_query.order_by(Activity.id).limit(limit).all():
+        try:
+            vector = embed(activity.body or activity.subject or "")
+        except Exception as exc:
+            logger.warning("Embedding an activity failed: %s", type(exc).__name__)
+            break
+        service.store_source_embedding(
+            tenant_id=tenant_id,
+            source_type=SOURCE_ACTIVITY,
+            source_id=activity.id,
+            vector=vector,
+        )
+        embedded += 1
+
+    known_chats = {
+        row[0]
+        for row in session.query(Embedding.source_id)
+        .filter(Embedding.tenant_id == tenant_id, Embedding.source_type == SOURCE_CHAT_MESSAGE)
+        .all()
+    }
+    chat_query = session.query(ChatMessage).filter(ChatMessage.tenant_id == tenant_id)
+    if known_chats:
+        chat_query = chat_query.filter(~ChatMessage.id.in_(known_chats))
+    for chat in chat_query.order_by(ChatMessage.id).limit(limit).all():
+        try:
+            vector = embed(chat.text or "")
+        except Exception as exc:
+            logger.warning("Embedding a chat message failed: %s", type(exc).__name__)
+            break
+        service.store_source_embedding(
+            tenant_id=tenant_id,
+            source_type=SOURCE_CHAT_MESSAGE,
+            source_id=chat.id,
+            vector=vector,
+        )
+        embedded += 1
+
+    return embedded
+
+
+@celery_app.task(name="embed_missing_sources")
+def embed_missing_sources(per_workspace_limit: int = 50) -> int:
+    """Embed what has no vector yet, workspace by workspace."""
+    from sqlalchemy import distinct
+
+    from app.models.activity import Activity
+
+    session = worker_session()
+    try:
+        tenants = {row[0] for row in session.query(distinct(Activity.tenant_id)).all()}
+        total = 0
+        for tenant_id in tenants:
+            total += embed_missing(session, tenant_id, limit=per_workspace_limit)
+        return total
+    finally:
+        session.close()
 
 
 @celery_app.task(name="poll_calendar_feeds")

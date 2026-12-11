@@ -29,7 +29,8 @@ from .email_template import EmailTemplate
 from .bulk import BulkJob, BulkMessage, EmailQueue
 
 # 5. Extensions
-from .extensions import MessageStatus, MessageEmbedding, ReplySuggestion
+from .extensions import MessageStatus, ReplySuggestion
+from .embedding import Embedding
 
 # 6. Finance (Pod B Module 2)
 from .finance import Invoice, InvoiceItem, Payment, LedgerEntry
@@ -45,7 +46,7 @@ __all__ = [
     "Contact", "Lead", "Deal",
     "Message", "Conversation", "ChatMessage",
     "BulkJob", "BulkMessage", "EmailQueue",
-    "MessageStatus", "MessageEmbedding", "ReplySuggestion",
+    "MessageStatus", "Embedding", "ReplySuggestion",
     "Invoice", "InvoiceItem", "Payment", "LedgerEntry",
     "Product", "StockTransaction",
     "EmailTemplate"

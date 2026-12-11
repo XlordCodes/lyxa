@@ -12,7 +12,7 @@ Verifies that:
 import pytest
 from unittest.mock import MagicMock, patch
 from sqlalchemy.orm import Session
-from app.models import ChatMessage, MessageEmbedding
+from app.models import ChatMessage, Embedding
 from app.services.chat_service import ChatService
 from app.tasks.ai_tasks import process_message_ai
 
@@ -72,7 +72,13 @@ def test_ai_task_flow(db_session: Session):
     assert msg.sentiment.lower() == "negative", "Sentiment should be updated to 'negative'"
 
     # Verify Embedding (Created by EmbeddingService)
-    embedding = db_session.query(MessageEmbedding).filter_by(message_id=msg.id).first()
+    # One embeddings table for every channel now; a chat message's vector is a
+    # row with source_type 'chat_message'.
+    embedding = (
+        db_session.query(Embedding)
+        .filter_by(source_type="chat_message", source_id=msg.id)
+        .first()
+    )
     assert embedding is not None, "Embedding row should be created"
     
     # Verify vector dimensions

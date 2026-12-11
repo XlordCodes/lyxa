@@ -571,68 +571,32 @@ def _unpaid_total(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResu
 
 
 def _search_messages(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResult:
+    """
+    Search every channel at once.
+
+    The retrieval service embeds the query and looks in one table that holds
+    vectors for chat messages and for captured email, calendar, notes and
+    transcripts, so the answer does not depend on which channel the words
+    arrived by. When there is no embedding provider, it falls back to text and
+    the note says so.
+    """
     term = args["query"]
-    like = f"%{term}%"
     limit = _limit(args)
     contact_id = args.get("contact_id")
-    found: List[List[str]] = []
 
-    if contact_id:
-        contact = db.query(Contact).filter(Contact.id == contact_id, Contact.tenant_id == tenant_id).first()
-    else:
-        contact = None
+    from app.services.retrieval_service import RetrievalService
 
-    message_query = db.query(Message).filter(
-        Message.tenant_id == tenant_id, Message.text.ilike(like)
+    result = RetrievalService(db).search(
+        tenant_id=tenant_id, query=term, contact_id=contact_id, limit=limit
     )
-    if contact_id:
-        message_query = message_query.filter(Message.contact_id == contact_id)
-    for message in message_query.order_by(Message.created_at.desc()).limit(limit + 1).all():
-        found.append(
-            [_stamp(message.created_at), "SMS", message.from_number or "—", (message.text or "")[:200]]
-        )
-
-    chat_query = db.query(ChatMessage).filter(
-        ChatMessage.tenant_id == tenant_id, ChatMessage.text.ilike(like)
-    )
-    if contact_id:
-        if contact and contact.phone:
-            chat_query = chat_query.join(
-                Conversation, ChatMessage.conversation_id == Conversation.id
-            ).filter(Conversation.customer_number == contact.phone)
-        else:
-            # A contact with no phone cannot have a WhatsApp conversation here,
-            # so the honest result is nothing rather than every conversation.
-            chat_query = chat_query.filter(ChatMessage.id == -1)
-    for chat in chat_query.order_by(ChatMessage.created_at.desc()).limit(limit + 1).all():
-        found.append([_stamp(chat.created_at), "WhatsApp", chat.from_number or "—", (chat.text or "")[:200]])
-
-    # Captured email, calendar, notes and transcripts. This is the table that
-    # makes the question answerable for anything that did not arrive over a
-    # phone line.
-    activity_query = db.query(Activity).filter(
-        Activity.tenant_id == tenant_id,
-        or_(Activity.body.ilike(like), Activity.subject.ilike(like)),
-    )
-    if contact_id:
-        activity_query = activity_query.filter(Activity.contact_id == contact_id)
-    for activity in activity_query.order_by(Activity.occurred_at.desc()).limit(limit + 1).all():
-        found.append(
-            [
-                _stamp(activity.occurred_at),
-                _channel_label(activity.channel),
-                _activity_sender(activity),
-                (activity.body or "")[:200],
-            ]
-        )
-
-    found.sort(key=lambda row: row[0], reverse=True)
-    out, truncated = _cut(found)
+    summary = f"{len(result.rows)} matches for \u201c{term}\u201d."
+    if result.mode == "text":
+        summary += " Matched on words, not meaning."
     return ToolResult(
         columns=["Date", "Channel", "From", "Message"],
-        rows=out,
-        summary=f"{len(out)} messages containing “{term}”.",
-        truncated=truncated,
+        rows=result.rows,
+        summary=summary,
+        truncated=result.truncated,
     )
 
 
