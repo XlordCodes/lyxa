@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { errorMessage } from '@/lib/pagination';
 import { isUnauthorized } from '@/lib/failure';
+import { useModuleEnabled } from '@/hooks/useModules';
 
 import { Link } from 'react-router-dom';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -155,15 +156,49 @@ interface CommandChatProps {
     compact?: boolean;
 }
 
-const GREETING =
-    "Hello. I answer questions about your records: deals, the pipeline, revenue, contacts, leads, invoices, what is owed, captured messages, and one customer's history. Ask a follow-up and I keep the thread. I read only, so I cannot change anything or send anything.";
+/*
+  What the assistant says it can answer is the workspace's own module list.
 
-function greetingMessage(): ChatMessage {
-    return { id: 'init-msg', role: 'assistant', content: GREETING };
+  A greeting that offers "deals and the pipeline" in a shop that has neither is
+  the same lie as a nav row that 404s, and it is worse here: the placeholder and
+  the greeting are the only things telling a person what to ask.
+*/
+function capabilities(deals: boolean, leads: boolean, finance: boolean, inbox: boolean): string[] {
+    return [
+        'contacts',
+        ...(deals ? ['deals', 'the pipeline', 'revenue'] : []),
+        ...(leads ? ['leads'] : []),
+        ...(finance ? ['invoices', 'what is owed'] : []),
+        ...(inbox ? ['captured messages'] : []),
+        "one customer's history",
+    ];
+}
+
+function greetingText(deals: boolean, leads: boolean, finance: boolean, inbox: boolean): string {
+    return `Hello. I answer questions about your records: ${capabilities(deals, leads, finance, inbox).join(', ')}. Ask a follow-up and I keep the thread. I read only, so I cannot change anything or send anything.`;
+}
+
+function placeholderFor(deals: boolean, leads: boolean, finance: boolean, inbox: boolean): string {
+    // The first two things this workspace actually has, then the customer every
+    // workspace has.
+    const named = capabilities(deals, leads, finance, inbox)
+        .filter((c) => c !== "one customer's history")
+        .slice(0, 2);
+    return `Ask about ${named.join(', ')} or a customer`;
+}
+
+function greetingMessage(text: string): ChatMessage {
+    return { id: 'init-msg', role: 'assistant', content: text };
 }
 
 export function CommandChat({ onExpandedChange, context = null, compact = false }: CommandChatProps) {
-    const [messages, setMessages] = useState<ChatMessage[]>([greetingMessage()]);
+    const dealsOn = useModuleEnabled('deals');
+    const leadsOn = useModuleEnabled('leads');
+    const financeOn = useModuleEnabled('finance');
+    const inboxOn = useModuleEnabled('inbox');
+    const greeting = greetingText(dealsOn, leadsOn, financeOn, inboxOn);
+    const placeholder = placeholderFor(dealsOn, leadsOn, financeOn, inboxOn);
+    const [messages, setMessages] = useState<ChatMessage[]>([greetingMessage(greeting)]);
     // The thread the server handed back, or null before the first answer.
     const [conversationId, setConversationId] = useState<string | null>(null);
     const [inputVal, setInputVal] = useState('');
@@ -234,7 +269,7 @@ export function CommandChat({ onExpandedChange, context = null, compact = false 
     // nothing cannot inherit the last customer by accident.
     const startNewConversation = () => {
         setConversationId(null);
-        setMessages([greetingMessage()]);
+        setMessages([greetingMessage(greeting)]);
         setHasSent(false);
     };
 
@@ -263,7 +298,7 @@ export function CommandChat({ onExpandedChange, context = null, compact = false 
                         <Input
                             value={inputVal}
                             onChange={(e) => setInputVal(e.target.value)}
-                            placeholder="Ask about deals, revenue or a customer"
+                            placeholder={placeholder}
                             disabled={sendMessageMutation.isPending}
                             className="h-8 flex-1"
                         />
@@ -347,7 +382,7 @@ export function CommandChat({ onExpandedChange, context = null, compact = false 
                     <Input
                         value={inputVal}
                         onChange={(e) => setInputVal(e.target.value)}
-                        placeholder="Ask about deals, revenue or a customer"
+                        placeholder={placeholder}
                         disabled={sendMessageMutation.isPending}
                         className="h-8 flex-1"
                     />

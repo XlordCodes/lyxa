@@ -67,9 +67,9 @@ export function CommandSearch() {
     // workspace without them is the same lie as a nav row that 404s.
     const leadsEnabled = useModuleEnabled("leads")
     const dealsEnabled = useModuleEnabled("deals")
-    const placeholder = ["contacts", dealsEnabled ? "deals" : null, leadsEnabled ? "leads" : null]
+    const placeholder = `Search ${["contacts", dealsEnabled ? "deals" : null, leadsEnabled ? "leads" : null]
         .filter(Boolean)
-        .join(", ")
+        .join(", ")}`
 
     useEffect(() => {
         const down = (e: KeyboardEvent) => {
