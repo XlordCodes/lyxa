@@ -89,32 +89,6 @@ MONTHS = (
 ).split()
 WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun".split()
 
-# Words that look like a name (capitalised, three letters or more) but are not
-# one. Kept wide on purpose: every word listed here is a word that will not, by
-# itself, make the context drop a carried customer.
-NOT_A_NAME = set(
-    """
-    the a an and or but if then than that this these those there here
-    what which who whom whose when where why how whether
-    is are was were be been being am do does did doing done have has had
-    i me my mine we us our ours you your yours he him his she her hers it its they them their
-    all any each both more most much many some none other another same such
-    show tell list give find get put make take let see look say said
-    about above after again against before below between by during for from in into
-    of off on onto out over past per since through to under until up with within without
-    last next previous current past recent latest top biggest largest smallest highest lowest
-    month months week weeks quarter quarters year years day days today yesterday tomorrow
-    january february march april may june july august september october november december
-    monday tuesday wednesday thursday friday saturday sunday
-    deal deals pipeline stage stages lead leads contact contacts customer customers
-    invoice invoices revenue cash invoiced won lost open closed paid unpaid overdue draft sent
-    qualified proposal negotiation new
-    message messages sms whatsapp email emails calendar note notes call calls transcript transcripts
-    activity activities value total sum count amount amounts currency owner owners team
-    northstar ai assistant panel please thanks thank ok okay yes no not now also just only
-    still yet ever never again one two three four five six seven eight nine ten
-    """.split()
-)
 
 _ISO = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 _YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
@@ -128,6 +102,10 @@ _PERIOD_WORD = re.compile(
     re.IGNORECASE,
 )
 _NAME_TOKEN = re.compile(r"[A-Za-z][A-Za-z'&.\-]{2,}")
+# Initials: "PS" for Priya Sharma. Two or three capital letters, which the
+# three-letter rule above throws away. Only a contact whose initials match
+# answers to one, so "OK" and "AI" cost a lookup and change nothing.
+_INITIALS = re.compile(r"\b[A-Z]{2,3}\b")
 
 
 class ContextConflict(Exception):
@@ -287,17 +265,21 @@ def name_tokens(question: str) -> List[str]:
     """
     Words in the question that could be a customer's name.
 
-    Capitalised, three letters or more, and not a word from the list of things
-    that are not names. Deliberately generous: a word wrongly treated as a name
-    only costs the model one lookup, because it drops the carried customer.
+    Capitalised, three letters or more. That is the whole filter: whether a
+    word is a person is decided by whether a record answers to it, not by a
+    list of English words. "Which" and "Show" come back as candidates, cost one
+    indexed lookup each, and match nothing. An initial ("PS") and a surname
+    ("Sharma") are candidates on the same terms, which a stoplist could never
+    get right.
     """
     seen: List[str] = []
-    for match in _NAME_TOKEN.finditer(question or ""):
+    text = question or ""
+    for match in list(_NAME_TOKEN.finditer(text)) + list(_INITIALS.finditer(text)):
         word = match.group(0)
         if not word[0].isupper():
             continue
         lowered = word.lower().strip(".,'")
-        if lowered in NOT_A_NAME or lowered in seen:
+        if lowered in seen:
             continue
         seen.append(lowered)
         if len(seen) >= TOKEN_LIMIT:
@@ -309,10 +291,11 @@ def contacts_named(db: Session, tenant_id: int, question: str) -> List[Tuple[int
     """
     Customers in this workspace whose name the question uses.
 
-    Matches the whole name or its first word against the name-like tokens, so
-    "Priya" and "Priya Sharma" both find Priya Sharma. Bounded by a limit: this
-    runs on every follow-up, and a name that is not in the workspace is not
-    found here - the name-like check above covers that case.
+    Matches the whole name, its first word, its last word, or its initials
+    against the name-like tokens, so "Priya", "Sharma", "Priya Sharma" and "PS"
+    all find Priya Sharma. A name nothing here answers to is not found, which
+    is the answer: the caller keeps the carried customer and tells the model the
+    word went nowhere. Bounded by a limit, because this runs on every follow-up.
     """
     tokens = name_tokens(question)
     if not tokens:
@@ -324,6 +307,15 @@ def contacts_named(db: Session, tenant_id: int, question: str) -> List[Tuple[int
             or_(
                 func.lower(Contact.name).in_(tokens),
                 func.lower(func.split_part(Contact.name, " ", 1)).in_(tokens),
+                func.lower(func.split_part(Contact.name, " ", 2)).in_(tokens),
+                # Initials: "PS" for Priya Sharma. One-word names produce a
+                # single letter, which no three-letter token can equal.
+                func.lower(
+                    func.concat(
+                        func.left(func.split_part(Contact.name, " ", 1), 1),
+                        func.left(func.split_part(Contact.name, " ", 2), 1),
+                    )
+                ).in_(tokens),
             ),
         )
         .limit(CONTACT_MATCH_LIMIT)
@@ -370,6 +362,9 @@ class ContextView:
     forbidden_contact_ids: Tuple[int, ...] = ()
     forbidden_period: Optional[CarriedPeriod] = None
     forbidden_stages: Tuple[str, ...] = ()
+    # Name-like words in the question that no contact in this workspace answers
+    # to. Kept rather than acted on: the model asks who is meant.
+    unresolved_names: List[str] = field(default_factory=list)
     # The page the question came from, named for the model.
     page_note: Optional[str] = None
     # The same thing for the person reading: a sentence, not a key-value dump.
@@ -444,20 +439,20 @@ def decide(
             names = ", ".join(row[1] for row in others[:3])
             dropped.append(f"the customer from {page_source}, because this question names {names}")
             kept_contact = None
-        else:
-            # No known customer is named. A capitalised word that is not part of
-            # the carried name is still a reason to stop: it may be a customer
-            # this workspace does not have, and answering about the earlier one
-            # would be answering about somebody else.
-            carried_words = {word.lower() for word in (kept_contact.name or "").split()}
-            strangers = [token for token in name_tokens(question) if token not in carried_words]
-            if strangers:
-                forbidden_contact_ids = (kept_contact.id,)
-                dropped.append(
-                    f"the customer from {page_source}, because this question names something "
-                    "that is not that customer"
-                )
-                kept_contact = None
+
+    # A capitalised word no record answers to does not drop the carried
+    # customer. It is not evidence of a person: it is usually the first word of
+    # the question. The model is told it went nowhere, so it can ask who is
+    # meant rather than answer about the wrong customer.
+    answered = set()
+    for _, name in named_contacts:
+        words = (name or "").split()
+        answered.update(word.lower() for word in words)
+        if words:
+            answered.add("".join(word[0].lower() for word in words))
+    if kept_contact is not None:
+        answered.update(word.lower() for word in (kept_contact.name or "").split())
+    unresolved_names = [token for token in name_tokens(question) if token not in answered]
 
     kept_period = carried.period
     forbidden_period: Optional[CarriedPeriod] = None
@@ -494,6 +489,7 @@ def decide(
         forbidden_contact_ids=forbidden_contact_ids,
         forbidden_period=forbidden_period,
         forbidden_stages=forbidden_stages,
+        unresolved_names=unresolved_names,
         page_note=f"The user is on {page_label}." if page_label else None,
         note=_sentence(kept, page_contact, page_label, dropped),
     )
