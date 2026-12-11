@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { DealOut } from '@/types/crm';
 import { CircleDollarSign, Target, TrendingUp } from 'lucide-react';
 import { formatMoney } from '@/lib/money';
@@ -37,7 +38,11 @@ export function DealsKPI({ deals, total }: DealsKPIProps) {
                 </div>
             </div>
 
-            <div className="bg-panel rounded-md shadow-e1 p-6 flex flex-col justify-between border border-transparent">
+            <Link
+                to="/deals"
+                className="bg-panel rounded-md shadow-e1 p-6 flex flex-col justify-between border border-transparent transition-shadow hover:shadow-e2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                aria-label="Open the deals screen"
+            >
                 <div className="flex items-center gap-3 mb-2">
                     <div className="p-2 bg-positive-quiet rounded-sm text-positive">
                         <Target className="w-5 h-5" />
@@ -47,7 +52,7 @@ export function DealsKPI({ deals, total }: DealsKPIProps) {
                 <div className="text-3xl font-semibold text-ink mt-2">
                     {count}
                 </div>
-            </div>
+            </Link>
 
             <div className="bg-panel rounded-md shadow-e1 p-6 flex flex-col justify-between border border-transparent">
                 <div className="flex items-center gap-3 mb-2">

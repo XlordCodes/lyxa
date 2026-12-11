@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { toast } from 'sonner';
@@ -181,7 +182,15 @@ export default function Deals() {
                     onRetry={() => refetch()}
                     retrying={isFetching}
                     emptyTitle="No deals yet"
-                    emptyBody="A deal is created by converting a lead. Open a lead in Pipeline and convert it."
+                    emptyBody="A deal exists because a lead was converted. That is the only way one is created."
+                    emptyAction={
+                        <Link
+                            to="/pipeline"
+                            className="inline-flex items-center rounded-sm bg-ink px-3 py-1.5 text-micro font-medium text-white hover:bg-ink/90"
+                        >
+                            Go to Pipeline
+                        </Link>
+                    }
                 />
             ) : view === 'board' ? (
                 <DragDropContext onDragEnd={onDragEnd}>

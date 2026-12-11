@@ -2,6 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import api from '@/lib/api'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { ListState } from '@/components/ui/list-state'
+import { Link } from 'react-router-dom'
+import { useDeals } from '@/hooks/useDeals'
+import { formatMoneyFromCents } from '@/lib/money'
+import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency'
 
 /*
   One contact, opened from a URL (?contact=<id>) or from a row.
@@ -35,6 +39,12 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
         enabled: contactId !== null,
         retry: false,
     })
+
+    // The deals this contact is on. A deal names its contact through its lead,
+    // so this is the list the API already resolves rather than a second match.
+    const { data: dealsPage } = useDeals(1, 200)
+    const contactDeals = (dealsPage?.items ?? []).filter((deal) => deal.contact_id === contactId)
+    const currency = useWorkspaceCurrency()
 
     const contact = query.data
     const company = (contact?.custom_fields?.company as string | undefined) || null
@@ -99,6 +109,29 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                                 </div>
                             </dl>
                         )}
+                        <div className="mt-6 border-t border-line pt-4">
+                            <h4 className="text-micro font-medium text-ink-3">Deals</h4>
+                            {contactDeals.length === 0 ? (
+                                <p className="mt-2 text-micro text-ink-2">
+                                    No deals for this contact yet. A deal appears here once a lead linked to this
+                                    contact is converted.
+                                </p>
+                            ) : (
+                                <ul className="mt-2 space-y-1.5">
+                                    {contactDeals.map((deal) => (
+                                        <li key={deal.id} className="flex items-center justify-between text-micro">
+                                            <Link to="/deals" className="text-ink underline decoration-line-strong underline-offset-2 hover:text-ink-2">
+                                                Deal #{deal.id}
+                                            </Link>
+                                            <span className="text-ink-2">
+                                                {formatMoneyFromCents(deal.value_cents, currency)}
+                                                <span className="ml-2 text-ink-3 capitalize">{deal.stage ?? 'new'}</span>
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
                     </ListState>
                     )}
                 </div>

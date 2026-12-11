@@ -33,6 +33,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CommunicationTabs } from './CommunicationTabs';
 import { ContactPicker, PickedContact } from '@/components/contacts/ContactPicker';
+import { Link } from 'react-router-dom';
+import { useDeals } from '@/hooks/useDeals';
 
 interface LeadDrawerProps {
     lead: LeadOut | null;
@@ -46,6 +48,11 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
     const [dealValue, setDealValue] = useState<string>('');
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isPickingContact, setIsPickingContact] = useState(false);
+    // A converted lead has a deal. Reading the deals list to find it keeps the
+    // lead payload unchanged; the row below either links to it or says plainly
+    // that there is none, rather than hiding the section.
+    const { data: dealsPage } = useDeals(1, 200);
+    const dealForLead = (dealsPage?.items ?? []).find((deal) => deal.lead_id === lead?.id) ?? null;
 
     // Phase 11: Fetch dynamic timeline data
     const {
@@ -307,6 +314,21 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                                                 </div>
                                             )}
                                         </div>
+
+                                        {lead.status === 'converted' && (
+                                            <>
+                                                <div className="text-ink-3">Deal</div>
+                                                <div className="text-ink font-medium">
+                                                    {dealForLead ? (
+                                                        <Link to="/deals" className="underline decoration-line-strong underline-offset-2 hover:text-ink-2">
+                                                            Open deal #{dealForLead.id}
+                                                        </Link>
+                                                    ) : (
+                                                        <span className="text-ink-3">No deal on record for this lead</span>
+                                                    )}
+                                                </div>
+                                            </>
+                                        )}
 
                                         <div className="text-ink-3">Created At</div>
                                         <div className="text-ink font-medium">
