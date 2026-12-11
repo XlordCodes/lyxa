@@ -84,7 +84,12 @@ export default function Deals() {
         },
         onMutate: async ({ id, stage }) => {
             await queryClient.cancelQueries({ queryKey: ['deals'] });
+            // Keep what the board looked like, so a refused move can put the
+            // card back. Waiting for a refetch left it sitting in a column the
+            // server had rejected, which is the board telling a lie.
+            const previous = localDeals;
             setLocalDeals((prev) => prev.map((deal) => (deal.id === id ? { ...deal, stage } : deal)));
+            return { previous };
         },
         onSuccess: (updated, { stage }) => {
             // The server's answer is the state: if it stored a different stage
@@ -93,7 +98,8 @@ export default function Deals() {
                 toast.warning(`Deal ${updated.id} is in ${updated.stage}, not ${stage}`);
             }
         },
-        onError: (err) => {
+        onError: (err, _vars, context) => {
+            if (context?.previous) setLocalDeals(context.previous);
             toast.error(apiErrorMessage(err, 'Could not move the deal'));
         },
         onSettled: () => {
