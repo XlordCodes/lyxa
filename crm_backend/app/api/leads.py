@@ -119,7 +119,7 @@ def bulk_import_leads(
     Import a batch of pre-mapped leads into the system.
     """
     try:
-        created_count = service.bulk_create_leads(
+        counts = service.bulk_create_leads(
             tenant_id=current_user.tenant_id,
             owner_id=current_user.id,
             leads_data=payload.leads
@@ -133,7 +133,13 @@ def bulk_import_leads(
             exc,
             message="The import failed and nothing was applied.",
         )
-    return {"status": "success", "imported_count": created_count}
+    # The counts say what happened: rows inserted, rows already here, rows sent.
+    return {
+        "status": "success",
+        "imported_count": counts["created"],
+        "duplicates_skipped": counts["duplicates"],
+        "received": counts["received"],
+    }
 
 @router.post("/bulk-delete", status_code=status.HTTP_200_OK)
 def bulk_delete_leads(

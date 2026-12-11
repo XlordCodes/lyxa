@@ -6,14 +6,27 @@ import { LeadCreate } from '@/types/crm';
 export function useBulkImportLeads() {
     const queryClient = useQueryClient();
 
-    return useMutation<{ status: string; imported_count: number }, Error, { leads: LeadCreate[] }>({
+    return useMutation<
+        { status: string; imported_count: number; duplicates_skipped: number; received: number },
+        Error,
+        { leads: LeadCreate[] }
+    >({
         mutationFn: async (payload) => {
             const response = await api.post('/leads/bulk-import', payload, { timeout: 120000 });
             return response.data;
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['leads'] });
-            toast.success(`Successfully imported ${data.imported_count} leads`);
+            // Say what actually happened: a duplicate is not an import.
+            const imported = data.imported_count;
+            const skipped = data.duplicates_skipped ?? 0;
+            if (skipped > 0) {
+                toast.success(
+                    `Imported ${imported} ${imported === 1 ? 'lead' : 'leads'}, skipped ${skipped} already in this workspace`,
+                );
+            } else {
+                toast.success(`Imported ${imported} ${imported === 1 ? 'lead' : 'leads'}`);
+            }
         },
         onError: (err) => {
             toast.error(err.message || 'Failed to import leads');

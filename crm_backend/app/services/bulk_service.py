@@ -214,6 +214,10 @@ class BulkService:
 
         logger.info(f"Starting execution of Bulk Job {job_id}")
 
+        from app.services.consent_service import ConsentService
+
+        consent_svc = ConsentService(self.db)
+
         while True:
             # 3. Fetch Batch (Limit 50 to balance speed vs risk)
             # We select only 'pending' messages. This acts as a cursor.
@@ -229,6 +233,16 @@ class BulkService:
                 break
 
             for m in msgs:
+                # A campaign is marketing. Without a recorded yes for this
+                # person, the send does not happen: the message is skipped with
+                # the reason on it, so the job reports what it did not send.
+                contact = consent_svc.find_contact(job.tenant_id, m.to_number)
+                if not consent_svc.allows(job.tenant_id, contact.id if contact else None, "whatsapp", "marketing"):
+                    m.status = "skipped"
+                    m.last_error = "no marketing consent for this customer"
+                    logger.info(f"Job {job_id}: skipped {m.to_number}, no marketing consent")
+                    continue
+
                 try:
                     # 4. Send Message (Sync Call)
                     # Relies on the client's internal retry logic for transient network errors.

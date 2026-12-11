@@ -260,7 +260,9 @@ CREATE TABLE public.chat_messages (
     language character varying,
     intent character varying,
     sentiment character varying,
-    created_at timestamp with time zone
+    created_at timestamp with time zone,
+    basis character varying(32),
+    basis_at timestamp with time zone
 );
 
 ALTER TABLE ONLY public.chat_messages FORCE ROW LEVEL SECURITY;
@@ -282,6 +284,47 @@ CREATE SEQUENCE public.chat_messages_id_seq
 --
 
 ALTER SEQUENCE public.chat_messages_id_seq OWNED BY public.chat_messages.id;
+
+--
+-- Name: consent_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.consent_events (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    contact_id integer NOT NULL,
+    channel character varying(16) NOT NULL,
+    purpose character varying(16) NOT NULL,
+    action character varying(16) NOT NULL,
+    basis character varying(32),
+    wording text,
+    actor_id integer,
+    note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_consent_events_action CHECK (((action)::text = ANY ((ARRAY['granted'::character varying, 'revoked'::character varying])::text[]))),
+    CONSTRAINT ck_consent_events_channel CHECK (((channel)::text = ANY ((ARRAY['whatsapp'::character varying, 'email'::character varying, 'sms'::character varying])::text[]))),
+    CONSTRAINT ck_consent_events_purpose CHECK (((purpose)::text = ANY ((ARRAY['enquiry'::character varying, 'service'::character varying, 'marketing'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.consent_events FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: consent_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.consent_events_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: consent_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.consent_events_id_seq OWNED BY public.consent_events.id;
 
 --
 -- Name: contacts; Type: TABLE; Schema: public; Owner: -
@@ -1070,6 +1113,12 @@ ALTER TABLE ONLY public.bulk_messages ALTER COLUMN id SET DEFAULT nextval('publi
 ALTER TABLE ONLY public.chat_messages ALTER COLUMN id SET DEFAULT nextval('public.chat_messages_id_seq'::regclass);
 
 --
+-- Name: consent_events id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consent_events ALTER COLUMN id SET DEFAULT nextval('public.consent_events_id_seq'::regclass);
+
+--
 -- Name: contacts id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1250,6 +1299,13 @@ ALTER TABLE ONLY public.bulk_messages
 
 ALTER TABLE ONLY public.chat_messages
     ADD CONSTRAINT chat_messages_pkey PRIMARY KEY (id);
+
+--
+-- Name: consent_events consent_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consent_events
+    ADD CONSTRAINT consent_events_pkey PRIMARY KEY (id);
 
 --
 -- Name: contacts contacts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1650,6 +1706,18 @@ CREATE UNIQUE INDEX ix_chat_messages_message_id ON public.chat_messages USING bt
 --
 
 CREATE INDEX ix_chat_messages_tenant_id ON public.chat_messages USING btree (tenant_id);
+
+--
+-- Name: ix_consent_events_lookup; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_consent_events_lookup ON public.consent_events USING btree (tenant_id, contact_id, channel, purpose, created_at);
+
+--
+-- Name: ix_consent_events_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_consent_events_tenant_id ON public.consent_events USING btree (tenant_id);
 
 --
 -- Name: ix_contacts_email; Type: INDEX; Schema: public; Owner: -
@@ -2103,6 +2171,20 @@ ALTER TABLE ONLY public.chat_messages
     ADD CONSTRAINT chat_messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id);
 
 --
+-- Name: consent_events consent_events_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consent_events
+    ADD CONSTRAINT consent_events_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: consent_events consent_events_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consent_events
+    ADD CONSTRAINT consent_events_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+
+--
 -- Name: contacts contacts_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2238,6 +2320,12 @@ ALTER TABLE public.bulk_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: consent_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.consent_events ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: contacts; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2362,6 +2450,12 @@ CREATE POLICY tenant_isolation ON public.bulk_jobs USING (((NULLIF(current_setti
 --
 
 CREATE POLICY tenant_isolation ON public.chat_messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: consent_events tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.consent_events USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: contacts tenant_isolation; Type: POLICY; Schema: public; Owner: -

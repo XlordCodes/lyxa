@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from app.integrations.whatsapp_client import whatsapp_client
 from app.core.errors import internal_error
 from app.core.permissions import require_member
+from app.services.consent_service import ConsentRefused, ConsentService
 from app.models.auth import User
 from sqlalchemy.orm import Session
 from app.database import get_db
