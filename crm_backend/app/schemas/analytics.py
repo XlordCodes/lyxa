@@ -19,8 +19,13 @@ class DashboardKPIs(BaseModel):
     """
     total_contacts: int
     total_users: int
-    total_deals: int
-    active_deals: int
+
+    # Deal counts are None in a workspace that does not have the deals module.
+    # Not zero: zero is a claim that the pipeline is empty, and a retailer has
+    # no pipeline to be empty. A screen shows the card when the number is
+    # there and leaves it out when it is not.
+    total_deals: int | None = None
+    active_deals: int | None = None
 
     # Money actually received in the last 30 days, in the workspace currency.
     revenue_last_30_days_cents: int = 0

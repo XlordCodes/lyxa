@@ -4,55 +4,47 @@ from unittest.mock import MagicMock
 
 from app.services.email_service import Emailer
 from app.api.emailer import send_email_handler, EmailPayload
+from app.models.bulk import EmailQueue
 from app.services.bulk_service import BulkService
 from app.integrations.whatsapp_client import whatsapp_client
 
-# --- 1. Test the API Handler (Queuing Logic) ---
-def test_email_handler_queues_job(mocker):
-    """
-    Test that the handler creates a DB record (EmailQueue) instead of sending immediately.
-    """
-    # 1. Mock the BulkService
-    mock_service = mocker.MagicMock(spec=BulkService)
-    mock_email_job = mocker.MagicMock()
-    mock_email_job.id = 123
-    mock_service.create_email_job.return_value = mock_email_job
+# --- 1. The API handler really queues the email ---
+#
+# This used to assert that a mocked BulkService had been called with the right
+# keyword arguments, which is a test of the call, not of the queue: it passed
+# with a handler that created nothing. It now runs the handler against a real
+# session and checks the row that ends up in the queue, which is what the worker
+# and the screen actually read.
+def test_email_handler_queues_a_row_the_worker_can_send(db_session, make_workspace_user, mocker):
+    owner = make_workspace_user()
+    dispatched = mocker.patch("app.api.emailer.send_email_task")
 
-    # 2. Mock Current User
-    mock_user = mocker.MagicMock()
-    mock_user.id = 1
-    mock_user.tenant_id = 1
-
-    # 3. Create Payload
     payload = EmailPayload(
-        to_email="test@test.com", 
-        subject="Welcome", 
-        template_name="welcome.html", 
-        context={"name": "Test"}
+        to_email="test@test.com",
+        subject="Welcome",
+        template_name="welcome.html",
+        context={"name": "Test"},
     )
 
-    mock_task = mocker.patch("app.api.emailer.send_email_task")
-
-    # 4. Call Handler
     result = send_email_handler(
-        data=payload, 
-        service=mock_service, 
-        current_user=mock_user
+        data=payload,
+        service=BulkService(db_session),
+        current_user=owner,
     )
 
-    # 5. Assertions
     assert result["status"] == "queued"
-    assert result["job_id"] == 123
-    
-    mock_service.create_email_job.assert_called_once()
-    
-    # Verify task dispatch
-    mock_task.delay.assert_called_once_with(123)
-    
-    # Verify what was passed to the service
-    call_kwargs = mock_service.create_email_job.call_args
-    assert call_kwargs.kwargs['to_email'] == "test@test.com"
-    assert call_kwargs.kwargs['template_name'] == "welcome.html"
+
+    job = db_session.query(EmailQueue).filter(EmailQueue.id == result["job_id"]).first()
+    assert job is not None, "the handler reported a queued email that does not exist"
+    assert job.tenant_id == owner.tenant_id
+    assert job.to_email == "test@test.com"
+    assert job.subject == "Welcome"
+    assert job.template_name == "welcome.html"
+    assert job.context == {"name": "Test"}
+    assert job.status == "pending"
+
+    # The worker is asked to pick up that exact row, not some other id.
+    dispatched.delay.assert_called_once_with(job.id)
 
 
 # --- 2. Test the Emailer Class (Worker Logic) ---

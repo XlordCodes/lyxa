@@ -93,6 +93,11 @@ class Tool:
     # function's, and it never reaches a screen: "contact_timeline" is our
     # vocabulary, not a salesperson's.
     label: str = "your records"
+    # The module a tool belongs to. None means the assistant may use it in any
+    # workspace: contacts, messages and the timeline are the product, not a
+    # module. A tool whose module is switched off is never offered to the model
+    # and is refused if it asks for it anyway.
+    module: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
@@ -804,6 +809,7 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_list_deals,
         label="your deals",
+        module="deals",
     ),
     Tool(
         name="deals_summary",
@@ -823,6 +829,7 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_deals_summary,
         label="your deals, grouped",
+        module="deals",
     ),
     Tool(
         name="pipeline_value",
@@ -840,6 +847,7 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_pipeline_value,
         label="your open pipeline",
+        module="deals",
     ),
     Tool(
         name="revenue_for_period",
@@ -861,6 +869,7 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_revenue_for_period,
         label="your revenue",
+        module="finance",
     ),
     Tool(
         name="list_contacts",
@@ -901,6 +910,7 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_list_leads,
         label="your leads",
+        module="leads",
     ),
     Tool(
         name="list_invoices",
@@ -926,6 +936,7 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_list_invoices,
         label="your invoices",
+        module="finance",
     ),
     Tool(
         name="unpaid_total",
@@ -943,6 +954,7 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_unpaid_total,
         label="what you are owed",
+        module="finance",
     ),
     Tool(
         name="search_messages",
@@ -964,6 +976,7 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_search_messages,
         label="what was said",
+        module="inbox",
     ),
     Tool(
         name="contact_timeline",
@@ -988,8 +1001,29 @@ TOOL_LIST: List[Tool] = [
 TOOLS: Dict[str, Tool] = {tool.name: tool for tool in TOOL_LIST}
 
 
-def tool_specs() -> List[Dict[str, Any]]:
-    """The function list in the shape the provider expects."""
+def tools_for(db: Session, tenant_id: int) -> List[Tool]:
+    """
+    The tools this workspace can actually use.
+
+    A workspace without deals has no pipeline, so the model is never offered a
+    function that would report on one. Offering it and refusing the call would
+    leave the model describing a pipeline it cannot see, which is the failure
+    this filter exists to prevent.
+    """
+    from app.services.module_service import enabled_modules
+
+    enabled = enabled_modules(db, tenant_id)
+    return [tool for tool in TOOL_LIST if tool.module is None or tool.module in enabled]
+
+
+def tool_specs(db: Session = None, tenant_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    """
+    The function list in the shape the provider expects.
+
+    With a workspace, only that workspace's tools. Without one (a test, a
+    schema dump) every tool, because there is no workspace to ask.
+    """
+    tools = TOOL_LIST if db is None or tenant_id is None else tools_for(db, tenant_id)
     return [
         {
             "type": "function",
@@ -999,7 +1033,7 @@ def tool_specs() -> List[Dict[str, Any]]:
                 "parameters": tool.parameters,
             },
         }
-        for tool in TOOL_LIST
+        for tool in tools
     ]
 
 
@@ -1013,6 +1047,13 @@ def run_tool(name: str, db: Session, tenant_id: int, arguments: Any) -> ToolResu
     tool = TOOLS.get(name)
     if tool is None:
         raise ToolError(f"there is no function called {name}")
+    if tool.module is not None:
+        from app.services.module_service import is_enabled
+
+        if not is_enabled(db, tenant_id, tool.module):
+            # The model should never have been offered this, but a stale
+            # conversation or a hand-written call can still ask for it.
+            raise ToolError("this workspace does not have that module")
     cleaned = validate_arguments(tool, arguments)
     result = tool.handler(db, tenant_id, cleaned)
     # Every result knows what to call itself, so no screen has to print the

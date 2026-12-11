@@ -58,8 +58,6 @@ jobs:
       DATABASE_URL: postgresql://postgres:password123@localhost:5432/crm_test
       REDIS_URL: redis://localhost:6379/0
       REDIS_HOST: localhost
-      CELERY_BROKER_URL: redis://localhost:6379/0
-      CELERY_RESULT_BACKEND: redis://localhost:6379/0
 
       # Dummy secrets so settings validation passes. Never real values.
       ENCRYPTION_KEY: gAAAAABl-x1-y2-z3-ExampleKeyForDevOnly12345=
@@ -72,9 +70,7 @@ jobs:
       DEFAULT_SENDER_EMAIL: test@example.com
       OPENAI_API_KEY: sk-test-dummy-key
 
-      WHATSAPP_TOKEN: test_token
       WHATSAPP_APP_SECRET: test_secret
-      WHATSAPP_PHONE_NUMBER_ID: 123456789
       WHATSAPP_VERIFY_TOKEN: test_verify_token
 
       BACKEND_CORS_ORIGINS: "[]"

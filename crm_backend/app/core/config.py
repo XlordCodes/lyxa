@@ -18,11 +18,6 @@ class Settings(BaseSettings):
     # Used for AES-GCM encryption of sensitive database fields.
     ENCRYPTION_KEY: str
 
-    # --- Celery Configuration ---
-    # Points to the 'redis' service defined in docker-compose
-    CELERY_BROKER_URL: str = "redis://redis:6379/0"
-    CELERY_RESULT_BACKEND: str = "redis://redis:6379/0"
-    
     # --- Redis ---
     REDIS_HOST: str = "redis"
     REDIS_PORT: int = 6379
@@ -33,16 +28,9 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
-    # --- Multi-Tenancy ---
-    # Default tenant ID for webhook processing and system-level operations.
-    # In production, this should be resolved per-phone-number mapping.
-    DEFAULT_TENANT_ID: int = 1
-
     # --- WhatsApp Integration ---
     # Credentials for the Meta Graph API.
     WHATSAPP_APP_SECRET: str
-    WHATSAPP_TOKEN: str
-    WHATSAPP_PHONE_NUMBER_ID: str
     # SECURITY: Required token for webhook verification. No default allowed.
     WHATSAPP_VERIFY_TOKEN: str
     # Where the Cloud API lives. Left at Meta's host in production; a test or a

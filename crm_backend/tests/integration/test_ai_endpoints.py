@@ -4,7 +4,7 @@ An AI that is not configured has not looked at anything.
 
 /ai/replies used to answer 200 with an empty list in that state, which reads as
 "there are no suggestions for this conversation" - a claim about the
-conversation that nothing checked. /ai/generate already answered the same
+conversation that nothing checked. The old raw passthrough answered the same
 situation with a 503 and a sentence saying why.
 """
 

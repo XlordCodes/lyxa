@@ -26,6 +26,7 @@ import {
 import api from "@/lib/api"
 import { formatMoneyFromCents } from "@/lib/money"
 import { useWorkspaceCurrency } from "@/hooks/useWorkspaceCurrency"
+import { useModuleEnabled } from "@/hooks/useModules"
 
 /*
   Command palette. With an empty query it is navigation; with a query it is
@@ -62,6 +63,13 @@ export function CommandSearch() {
     const [attempt, setAttempt] = useState(0)
     const navigate = useNavigate()
     const currency = useWorkspaceCurrency()
+    // Search offers what this workspace has: a placeholder promising deals in a
+    // workspace without them is the same lie as a nav row that 404s.
+    const leadsEnabled = useModuleEnabled("leads")
+    const dealsEnabled = useModuleEnabled("deals")
+    const placeholder = ["contacts", dealsEnabled ? "deals" : null, leadsEnabled ? "leads" : null]
+        .filter(Boolean)
+        .join(", ")
 
     useEffect(() => {
         const down = (e: KeyboardEvent) => {
@@ -95,8 +103,18 @@ export function CommandSearch() {
         const params = { q: debounced, limit: PER_KIND }
         const get = (path: string) => api.get(path, { params, signal: controller.signal })
 
-        Promise.all([get("/contacts"), get("/leads/"), get("/deals/")])
-            .then(([contacts, leads, deals]) => {
+        // Only the modules this workspace has. Asking for a disabled module's
+        // list answers 404, and one rejected request would empty the whole
+        // search instead of the part that is missing.
+        const wanted: string[] = ["/contacts"]
+        if (leadsEnabled) wanted.push("/leads/")
+        if (dealsEnabled) wanted.push("/deals/")
+
+        Promise.all(wanted.map(get))
+            .then((results) => {
+                const contacts = results[0]
+                const leads = leadsEnabled ? results[1] : { data: [] }
+                const deals = dealsEnabled ? results[results.length - 1] : { data: [] }
                 if (controller.signal.aborted) return
                 const next: Hit[] = []
                 for (const c of contacts.data ?? []) {
@@ -164,11 +182,11 @@ export function CommandSearch() {
         <>
             <button
                 onClick={() => setOpen(true)}
-                aria-label="Search contacts, deals and leads, or go to a page"
+                aria-label={`${placeholder}, or go to a page`}
                 className="group flex h-[30px] w-full items-center gap-2 rounded-sm border border-line bg-panel px-2 text-body text-ink-3 transition-colors duration-1 ease-standard hover:border-line-strong hover:text-ink-2 focus-visible:border-accent"
             >
                 <Search className="size-3.5 shrink-0" strokeWidth={1.5} />
-                <span className="flex-1 truncate text-left">Search contacts, deals and leads</span>
+                <span className="flex-1 truncate text-left">{placeholder}</span>
                 <kbd className="rounded-xs border border-line bg-sunken px-1 py-[3px] font-mono text-[10px] leading-none text-ink-3">
                     ⌘K
                 </kbd>

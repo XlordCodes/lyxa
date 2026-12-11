@@ -1,48 +1,131 @@
 # tests/unit/test_event_bus.py
 """
-The event bus now hands events to Celery instead of scheduling asyncio tasks in
-the API process, so these check the queueing contract rather than a callback
-firing in the same process.
+The event bus, checked from publishing to the subscriber running.
+
+Publishing queues the event for a worker; the worker rebuilds it and calls every
+handler. A test that stops at "the queue call was made with these arguments"
+proves the bus can talk to Celery and nothing about whether an event ever
+reaches the code that handles it, so these run the task as well: publish, take
+what the broker was handed, run the real task function on it, and assert the
+subscriber saw the event.
+
+Only the broker is replaced. Everything between `publish` and the handler is the
+code that runs in production.
 """
 
-from unittest.mock import MagicMock
+import asyncio
 
-from app.core.event_bus import EventBus
+import pytest
+
+from app.core.event_bus import EventBus, event_bus
 from app.events.crm_events import DealCreated
+from app.tasks.event_tasks import process_domain_event
 
 
-def _bus_with_handler():
-    bus = EventBus()
-    handler = MagicMock()
+class Broker:
+    """Stands in for Celery's queue: it keeps what was published."""
+
+    def __init__(self):
+        self.messages = []
+
+    def delay(self, name, payload):
+        self.messages.append((name, payload))
+
+    def drain(self):
+        """Run the real task on everything published, the way a worker would."""
+        results = []
+        for name, payload in self.messages:
+            results.append(process_domain_event.run(name, payload))
+        self.messages.clear()
+        return results
+
+
+@pytest.fixture
+def broker(monkeypatch):
+    queue = Broker()
+    monkeypatch.setattr("app.tasks.event_tasks.process_domain_event.delay", queue.delay)
+    return queue
+
+
+@pytest.fixture
+def bus(monkeypatch):
+    """
+    The global registry, with its subscribers saved and put back.
+
+    The worker rebuilds events through the module-level bus, so a private
+    EventBus instance would test a registry nothing reads. What is swapped is
+    only the subscriber list, so the code under test is the real one.
+    """
+    saved_subscribers = {name: list(handlers) for name, handlers in event_bus._subscribers.items()}
+    saved_types = dict(event_bus._event_types)
+    event_bus._subscribers.clear()
+    event_bus._event_types.clear()
+    yield event_bus
+    event_bus._subscribers.clear()
+    event_bus._subscribers.update(saved_subscribers)
+    event_bus._event_types.clear()
+    event_bus._event_types.update(saved_types)
+
+
+def _bus_with(bus, handler):
     bus.subscribe(DealCreated, handler)
     return bus
 
 
-def test_publish_queues_the_event_on_celery(monkeypatch):
-    bus = _bus_with_handler()
-    queued = MagicMock()
-    monkeypatch.setattr("app.tasks.event_tasks.process_domain_event.delay", queued)
+def test_a_published_event_reaches_its_subscriber(bus, broker):
+    seen = []
 
-    event = DealCreated(tenant_id=1, deal_id=2, lead_id=3, value_cents=500)
-    assert bus.publish(event) == "DealCreated"
+    async def handler(event):
+        seen.append(event)
 
-    queued.assert_called_once_with(
-        "DealCreated",
-        {"tenant_id": 1, "deal_id": 2, "lead_id": 3, "value_cents": 500, "seller_id": None, "currency": "USD"},
-    )
+    _bus_with(bus, handler)
+    bus.publish(DealCreated(tenant_id=1, deal_id=2, lead_id=3, value_cents=500))
+
+    assert broker.messages, "the event was never queued"
+    assert broker.drain() == [{"status": "ok", "event": "DealCreated", "handlers": 1}]
+
+    assert len(seen) == 1
+    # The handler receives the event rebuilt from the payload, not the object
+    # that was published: the worker is a different process.
+    assert isinstance(seen[0], DealCreated)
+    assert seen[0].deal_id == 2
+    assert seen[0].value_cents == 500
 
 
-def test_publish_without_subscribers_queues_nothing(monkeypatch):
-    bus = EventBus()
-    queued = MagicMock()
-    monkeypatch.setattr("app.tasks.event_tasks.process_domain_event.delay", queued)
+def test_an_event_nobody_listens_to_is_not_queued(bus, broker):
 
     assert bus.publish(DealCreated(tenant_id=1, deal_id=2, lead_id=3, value_cents=500)) is None
-    queued.assert_not_called()
+    assert broker.messages == []
+
+    # And a worker handed an event name it has no type for says so rather than
+    # failing: an old worker can meet an event from a newer deploy.
+    assert process_domain_event.run(
+        "DealCreated", {"tenant_id": 1, "deal_id": 2, "lead_id": 3, "value_cents": 500}
+    ) == {"status": "ignored", "event": "DealCreated"}
 
 
-def test_a_broker_failure_does_not_raise(monkeypatch):
-    bus = _bus_with_handler()
+def test_a_failing_handler_asks_the_worker_to_retry(bus, broker):
+    attempts = []
+
+    async def handler(event):
+        attempts.append(event.deal_id)
+        raise RuntimeError("downstream is down")
+
+    _bus_with(bus, handler)
+    bus.publish(DealCreated(tenant_id=1, deal_id=2, lead_id=3, value_cents=500))
+
+    # The task raises Celery's Retry so the message is not lost. Without a
+    # broker to retry into, Celery's task object surfaces it as the exception
+    # it wrapped.
+    with pytest.raises(Exception) as raised:
+        process_domain_event.run(*broker.messages[0])
+
+    assert "downstream is down" in str(raised.value)
+    assert attempts == [2]
+
+
+def test_a_broker_failure_does_not_raise(monkeypatch, bus):
+    _bus_with(bus, lambda event: asyncio.sleep(0))
 
     def boom(*_args, **_kwargs):
         raise RuntimeError("broker down")
@@ -53,8 +136,8 @@ def test_a_broker_failure_does_not_raise(monkeypatch):
     assert bus.publish(DealCreated(tenant_id=1, deal_id=2, lead_id=3, value_cents=500)) is None
 
 
-def test_build_event_reconstructs_the_model():
-    bus = _bus_with_handler()
+def test_build_event_reconstructs_the_model(bus):
+    _bus_with(bus, lambda event: asyncio.sleep(0))
     event = bus.build_event(
         "DealCreated",
         {"tenant_id": 1, "deal_id": 2, "lead_id": 3, "value_cents": 500, "seller_id": None, "currency": "USD"},

@@ -28,6 +28,7 @@ from .consent import ConsentEvent
 # 4b. BYON: Email Templates (Pod C - Phase 17)
 from .email_template import EmailTemplate
 from .whatsapp_template import WhatsAppTemplate
+from .workspace_module import WorkspaceModule
 from .bulk import BulkJob, BulkMessage, EmailQueue
 
 # 5. Extensions
@@ -53,4 +54,5 @@ __all__ = [
     "Product", "StockTransaction",
     "EmailTemplate",
     "WhatsAppTemplate",
+    "WorkspaceModule",
 ]
