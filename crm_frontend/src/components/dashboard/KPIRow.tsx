@@ -3,6 +3,7 @@ import { Users, User, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListState } from '@/components/ui/list-state';
 import { formatMoneyFromCents } from '@/lib/money';
+import { Link } from 'react-router-dom';
 
 /*
   KPI row, per DESIGN.md section 7.
@@ -20,11 +21,13 @@ interface KpiCardProps {
   icon: LucideIcon
   /** A short line under the value, used when the number needs a caveat. */
   note?: string
+  /** Where the number lives, when there is a screen that shows it. */
+  to?: string
 }
 
-function KpiCard({ label, value, icon: Icon, note }: KpiCardProps) {
-  return (
-    <div className="rounded-md border border-line bg-panel px-3.5 pb-3 pt-3 shadow-e1">
+function KpiCard({ label, value, icon: Icon, note, to }: KpiCardProps) {
+  const body = (
+    <>
       <div className="flex items-center justify-between">
         <span className="text-micro font-medium text-ink-3">{label}</span>
         <Icon className="size-3.5 text-ink-4" strokeWidth={1.5} />
@@ -33,6 +36,26 @@ function KpiCard({ label, value, icon: Icon, note }: KpiCardProps) {
         {value}
       </div>
       {note ? <div className="mt-1 text-[11px] leading-4 text-ink-4">{note}</div> : null}
+    </>
+  )
+
+  // A number with a screen behind it is a door. A number with nowhere to go
+  // stays a plain card rather than looking clickable and doing nothing.
+  if (to) {
+    return (
+      <Link
+        to={to}
+        aria-label={`Open the screen behind ${label}`}
+        className="rounded-md border border-line bg-panel px-3.5 pb-3 pt-3 shadow-e1 transition-shadow hover:shadow-e2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        {body}
+      </Link>
+    )
+  }
+
+  return (
+    <div className="rounded-md border border-line bg-panel px-3.5 pb-3 pt-3 shadow-e1">
+      {body}
     </div>
   )
 }
@@ -42,6 +65,7 @@ interface KpiMetric {
     value?: string | number
     note?: string
     icon: LucideIcon
+    to?: string
 }
 
 function KpiSkeleton() {
@@ -74,7 +98,7 @@ export function KPIRow() {
         // Deals have no status column yet, so "active" was a claim we could not
         // keep: the number was every deal ever created. Label the count for what
         // it is until the backend can tell an open deal from a closed one.
-        { label: 'Deals', value: data?.total_deals, icon: TrendingUp },
+        { label: 'Deals', value: data?.total_deals, icon: TrendingUp, to: '/deals' },
         {
             // Money received in the window, not the value of deals opened in
             // it. A deal in the pipeline has paid nothing, and this card used
@@ -121,6 +145,7 @@ export function KPIRow() {
                     value={metric.value?.toLocaleString() ?? '—'}
                     note={metric.note}
                     icon={metric.icon}
+                    to={metric.to}
                 />
             ))}
         </div>

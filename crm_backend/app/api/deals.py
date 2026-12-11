@@ -31,18 +31,31 @@ def list_deals(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     q: str | None = Query(None, description="Search the deal's lead: name, email or phone"),
+    lead_id: int | None = Query(None, ge=1, description="Only the deals of this lead"),
+    contact_id: int | None = Query(None, ge=1, description="Only the deals of this contact"),
     service: DealService = Depends(get_service),
     current_user: User = Depends(require_viewer())
 ):
     """
     Get a paginated list of deals for the authenticated user's tenant.
+
+    lead_id and contact_id narrow the list inside the workspace. An id from
+    another workspace is not an error and not a leak: it matches nothing,
+    because the tenant filter is applied either way.
     """
-    set_total(response, service.count_deals(tenant_id=current_user.tenant_id, q=q))
+    set_total(
+        response,
+        service.count_deals(
+            tenant_id=current_user.tenant_id, q=q, lead_id=lead_id, contact_id=contact_id
+        ),
+    )
     return service.list_deals(
         tenant_id=current_user.tenant_id,
         limit=limit,
         skip=skip,
         q=q,
+        lead_id=lead_id,
+        contact_id=contact_id,
     )
 
 

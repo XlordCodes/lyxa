@@ -52,17 +52,28 @@ class DealService:
             deal.contact_name = contact_names.get(linked) if linked else None
         return deals
 
-    def list_deals(self, tenant_id: int, skip: int = 0, limit: int = 100, q: str | None = None) -> List:
+    def list_deals(self, tenant_id: int, skip: int = 0, limit: int = 100, q: str | None = None,
+                   lead_id: int | None = None, contact_id: int | None = None) -> List:
         """
         Lists deals for a specific tenant with pagination.
+
+        lead_id and contact_id narrow the list to one lead, or to the deals of
+        one contact. The screen asks for these instead of filtering a page in
+        the browser, which answers a workspace question with a page answer.
         """
         return self._with_lead_names(
-            self.repo.list_all(tenant_id=tenant_id, skip=skip, limit=limit, q=q)
+            self.repo.list_all(
+                tenant_id=tenant_id, skip=skip, limit=limit, q=q,
+                lead_id=lead_id, contact_id=contact_id,
+            )
         )
 
-    def count_deals(self, tenant_id: int, q: str | None = None) -> int:
+    def count_deals(self, tenant_id: int, q: str | None = None,
+                    lead_id: int | None = None, contact_id: int | None = None) -> int:
         """Number of deals in the workspace, for the list's total."""
-        return self.repo.count_all(tenant_id=tenant_id, q=q)
+        return self.repo.count_all(
+            tenant_id=tenant_id, q=q, lead_id=lead_id, contact_id=contact_id
+        )
 
     def get_deal(self, tenant_id: int, deal_id: int):
         """

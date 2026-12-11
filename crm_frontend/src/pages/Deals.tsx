@@ -1,0 +1,382 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient, useMutation } from '@tanstack/react-query';
+import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
+import { toast } from 'sonner';
+
+import api from '@/lib/api';
+import { DealOut, DealStage } from '@/types/crm';
+import { useDeals } from '@/hooks/useDeals';
+import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency';
+import { formatMoneyFromCents } from '@/lib/money';
+import { ListState } from '@/components/ui/list-state';
+import { Card, CardContent } from '@/components/ui/card';
+import { LayoutGrid, List, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+
+const COLUMNS: { id: DealStage; label: string; rule: string }[] = [
+    { id: 'new', label: 'New', rule: 'bg-data-2' },
+    { id: 'qualified', label: 'Qualified', rule: 'bg-data-4' },
+    { id: 'proposal', label: 'Proposal', rule: 'bg-data-1' },
+    { id: 'negotiation', label: 'Negotiation', rule: 'bg-data-3' },
+    { id: 'won', label: 'Won', rule: 'bg-data-2' },
+    { id: 'lost', label: 'Lost', rule: 'bg-data-4' },
+];
+
+/**
+ * The server's own sentence for a failed request, when it sent one.
+ *
+ * Every mutation on this page reports what happened: the stage a deal is in is
+ * the one the server stored, so a failure that says only "something went wrong"
+ * leaves the board lying about it.
+ */
+function apiErrorMessage(error: unknown, fallback: string): string {
+    const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+    if (typeof detail === 'string' && detail.trim() !== '') return detail;
+    if (Array.isArray(detail)) {
+        const messages = detail
+            .map((item) => (item as { msg?: string })?.msg)
+            .filter((msg): msg is string => typeof msg === 'string');
+        if (messages.length > 0) return messages.join(', ');
+    }
+    if (error instanceof Error && error.message) return error.message;
+    return fallback;
+}
+
+export default function Deals() {
+    const [view, setView] = useState<'board' | 'list'>('board');
+    const { data, isLoading, isError, error, refetch, isFetching } = useDeals(1, 200);
+    const deals = data?.items ?? [];
+    const currency = useWorkspaceCurrency();
+    const queryClient = useQueryClient();
+    const [localDeals, setLocalDeals] = useState<DealOut[]>(deals);
+    // Deleting a deal is irreversible, so it asks first. A trash icon that
+    // removes a record on one click is a mistake waiting for a mis-click.
+    const [pendingDelete, setPendingDelete] = useState<DealOut | null>(null);
+    // Six stages do not fit at this width, so the board scrolls. A stage nobody
+    // can see is a stage that does not exist for the person using it, so the
+    // right edge carries a fade and a way to get there.
+    const boardRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        setLocalDeals(deals);
+    }, [deals]);
+
+    const moveStage = useMutation({
+        mutationFn: async ({ id, stage }: { id: number; stage: DealStage }) => {
+            const response = await api.patch(`/deals/${id}`, { stage });
+            return response.data as DealOut;
+        },
+        onMutate: async ({ id, stage }) => {
+            await queryClient.cancelQueries({ queryKey: ['deals'] });
+            setLocalDeals((prev) => prev.map((deal) => (deal.id === id ? { ...deal, stage } : deal)));
+        },
+        onSuccess: (updated, { stage }) => {
+            // The server's answer is the state: if it stored a different stage
+            // than the one asked for, the card shows what is stored.
+            if (updated?.stage && updated.stage !== stage) {
+                toast.warning(`Deal ${updated.id} is in ${updated.stage}, not ${stage}`);
+            }
+        },
+        onError: (err) => {
+            toast.error(apiErrorMessage(err, 'Could not move the deal'));
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['deals'] });
+        },
+    });
+
+    const removeDeal = useMutation({
+        mutationFn: async (id: number) => {
+            await api.delete(`/deals/${id}`);
+            return id;
+        },
+        onSuccess: (id) => {
+            setLocalDeals((prev) => prev.filter((deal) => deal.id !== id));
+            toast.success(`Deal ${id} deleted`);
+        },
+        onError: (err) => {
+            toast.error(apiErrorMessage(err, 'Could not delete the deal'));
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['deals'] });
+        },
+    });
+
+    const onDragEnd = useCallback((result: DropResult) => {
+        const { destination, source, draggableId } = result;
+        if (!destination) return;
+        if (destination.droppableId === source.droppableId) return;
+        const id = Number(draggableId);
+        if (!Number.isFinite(id)) return;
+        moveStage.mutate({ id, stage: destination.droppableId as DealStage });
+    }, [moveStage]);
+
+    const byStage = useMemo(() => {
+        const map: Record<string, DealOut[]> = {};
+        for (const col of COLUMNS) map[col.id] = [];
+        for (const deal of localDeals) {
+            const stage = deal.stage ?? 'new';
+            if (map[stage]) map[stage].push(deal);
+        }
+        return map;
+    }, [localDeals]);
+
+    const total = useMemo(
+        () => localDeals.reduce((sum, deal) => sum + (deal.value_cents ?? 0), 0),
+        [localDeals],
+    );
+
+    const status = isLoading ? 'loading' : isError ? 'error' : localDeals.length === 0 ? 'empty' : 'ready';
+
+    return (
+        <div className="flex flex-col h-[calc(100vh-64px)] overflow-hidden px-8 pt-8 animate-in fade-in duration-500">
+            <div className="flex items-center justify-between mb-8">
+                <div>
+                    <h1 className="text-2xl font-bold text-ink tracking-tight mb-2">Deals</h1>
+                    <p className="text-ink-3 text-[13px] font-medium tracking-tight">
+                        {localDeals.length} {localDeals.length === 1 ? 'deal' : 'deals'} worth{' '}
+                        {formatMoneyFromCents(total, currency)}
+                    </p>
+                </div>
+                <div className="flex items-center gap-2">
+                    {view === 'board' && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const el = boardRef.current;
+                                if (el) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
+                            }}
+                            className="rounded-md border border-line bg-panel px-2.5 py-1 text-micro font-medium text-ink-3 hover:text-ink"
+                            aria-label="Scroll the board to the last stage, Lost"
+                        >
+                            Lost →
+                        </button>
+                    )}
+                    <div className="flex items-center rounded-md border border-line bg-panel p-0.5">
+                        <button
+                            type="button"
+                            onClick={() => setView('board')}
+                            aria-pressed={view === 'board'}
+                            className={`flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-micro font-medium transition-colors ${view === 'board' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink'}`}
+                        >
+                            <LayoutGrid className="size-3.5" strokeWidth={1.5} />
+                            Board
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setView('list')}
+                            aria-pressed={view === 'list'}
+                            className={`flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-micro font-medium transition-colors ${view === 'list' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink'}`}
+                        >
+                            <List className="size-3.5" strokeWidth={1.5} />
+                            List
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {status !== 'ready' ? (
+                <ListState
+                    status={status}
+                    noun="deals"
+                    error={error}
+                    onRetry={() => refetch()}
+                    retrying={isFetching}
+                    emptyTitle="No deals yet"
+                    emptyBody="A deal exists because a lead was converted. That is the only way one is created."
+                    emptyAction={
+                        <Link
+                            to="/pipeline"
+                            className="inline-flex items-center rounded-sm bg-ink px-3 py-1.5 text-micro font-medium text-white hover:bg-ink/90"
+                        >
+                            Go to Pipeline
+                        </Link>
+                    }
+                />
+            ) : view === 'board' ? (
+                <DragDropContext onDragEnd={onDragEnd}>
+                    <div className="relative min-h-0 flex-1">
+                    <div ref={boardRef} className="flex gap-6 h-full overflow-x-auto pb-4 pr-16">
+                        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-canvas to-transparent" />
+                        {COLUMNS.map((col) => (
+                            <Droppable key={col.id} droppableId={col.id}>
+                                {(provided, snapshot) => (
+                                    <div
+                                        ref={provided.innerRef}
+                                        {...provided.droppableProps}
+                                        className={`flex min-w-[240px] max-w-[280px] flex-1 flex-col gap-2 rounded-md transition-colors ${snapshot.isDraggingOver ? 'bg-sunken/60' : ''}`}
+                                    >
+                                        <div className={`h-0.5 w-full rounded-full ${col.rule}`} />
+                                        <div className="flex items-center justify-between px-0.5 pt-1.5">
+                                            <h3 className="text-body font-medium text-ink">{col.label}</h3>
+                                            <span className="text-micro font-normal text-ink-3">
+                                                {byStage[col.id].length}
+                                            </span>
+                                        </div>
+                                        <div className="flex flex-col gap-3 flex-1">
+                                            {byStage[col.id].length === 0 ? (
+                                                <div className="flex h-20 items-center justify-center rounded-md border border-dashed border-line">
+                                                    <span className="text-micro font-normal text-ink-3">Drop a deal here</span>
+                                                </div>
+                                            ) : (
+                                                byStage[col.id].map((deal, index) => (
+                                                    <Draggable key={deal.id} draggableId={String(deal.id)} index={index}>
+                                                        {(dragProvided, dragSnapshot) => (
+                                                            <div
+                                                                ref={dragProvided.innerRef}
+                                                                {...dragProvided.draggableProps}
+                                                                {...dragProvided.dragHandleProps}
+                                                            >
+                                                                <DealCard deal={deal} currency={currency} isDragging={dragSnapshot.isDragging} />
+                                                            </div>
+                                                        )}
+                                                    </Draggable>
+                                                ))
+                                            )}
+                                            {provided.placeholder}
+                                        </div>
+                                    </div>
+                                )}
+                            </Droppable>
+                        ))}
+                    </div>
+                    </div>
+                </DragDropContext>
+            ) : (
+                <div className="overflow-auto rounded-md border border-line bg-panel">
+                    <table className="w-full text-sm">
+                        <thead className="bg-canvas">
+                            <tr className="border-b border-line">
+                                {['Deal', 'Lead', 'Contact', 'Stage', 'Value', ''].map((heading) => (
+                                    <th key={heading} className="px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3">
+                                        {heading}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {localDeals.map((deal) => (
+                                <tr key={deal.id} className="border-b border-line last:border-0 hover:bg-canvas">
+                                    <td className="px-6 py-3 font-medium text-ink">#{deal.id}</td>
+                                    <td className="px-6 py-3 text-ink">{deal.lead_name || `Lead #${deal.lead_id}`}</td>
+                                    <td className="px-6 py-3">
+                                        {deal.contact_name ? (
+                                            <span className="text-ink">{deal.contact_name}</span>
+                                        ) : (
+                                            <span className="text-ink-3">No contact linked</span>
+                                        )}
+                                    </td>
+                                    <td className="px-6 py-3">
+                                        <StageSelect
+                                            value={(deal.stage ?? 'new') as DealStage}
+                                            onChange={(stage) => moveStage.mutate({ id: deal.id, stage })}
+                                        />
+                                    </td>
+                                    <td className="px-6 py-3 text-ink">{formatMoneyFromCents(deal.value_cents, currency)}</td>
+                                    <td className="px-6 py-3 text-right">
+                                        <button
+                                            type="button"
+                                            aria-label={`Delete deal ${deal.id}`}
+                                            onClick={() => setPendingDelete(deal)}
+                                            disabled={removeDeal.isPending}
+                                            className="rounded-sm p-1 text-ink-3 hover:bg-sunken hover:text-ink disabled:opacity-50"
+                                        >
+                                            <Trash2 className="size-3.5" strokeWidth={1.5} />
+                                        </button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            <Dialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
+                <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="text-ink">Delete this deal?</DialogTitle>
+                        <DialogDescription className="text-ink-3">
+                            {pendingDelete
+                                ? `Deal #${pendingDelete.id} for ${pendingDelete.lead_name || `lead #${pendingDelete.lead_id}`} will be removed. This cannot be undone.`
+                                : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button variant="ghost" onClick={() => setPendingDelete(null)} className="h-9">
+                            Cancel
+                        </Button>
+                        <Button
+                            onClick={() => {
+                                if (pendingDelete) removeDeal.mutate(pendingDelete.id);
+                                setPendingDelete(null);
+                            }}
+                            disabled={removeDeal.isPending}
+                            className="h-9 bg-ink text-white hover:bg-ink/90"
+                        >
+                            {removeDeal.isPending ? 'Deleting...' : 'Delete deal'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </div>
+    );
+}
+
+function DealCard({ deal, currency, isDragging }: { deal: DealOut; currency: string; isDragging: boolean }) {
+    return (
+        <Card className={`gap-0 border-line bg-panel py-0 ${isDragging ? 'shadow-e2' : 'shadow-e1'}`}>
+            <CardContent className="flex flex-col gap-0.5 p-3">
+                <div className="text-body font-medium text-ink line-clamp-1">
+                    {deal.lead_name || `Lead #${deal.lead_id}`}
+                </div>
+                {/* A deal with no contact says so. A blank reads like a bug. */}
+                <div className="truncate text-micro font-normal text-ink-3">
+                    {deal.contact_name || 'No contact linked'}
+                </div>
+                <div className="mt-1.5 flex items-center justify-between">
+                    <span className="text-micro font-medium text-ink-2">
+                        {formatMoneyFromCents(deal.value_cents, currency)}
+                    </span>
+                    <span className="text-micro font-normal text-ink-4">#{deal.id}</span>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+/**
+ * Moving a deal by keyboard, and on the list view where there is nothing to
+ * drag. The board also accepts a drag; both call the same endpoint.
+ */
+function StageSelect({ value, onChange }: { value: DealStage; onChange: (stage: DealStage) => void }) {
+    return (
+        <Select value={value} onValueChange={(next) => onChange(next as DealStage)}>
+            <SelectTrigger className="h-7 w-[130px] border-none bg-sunken text-[11px] font-semibold uppercase text-ink-2 shadow-none focus:ring-0">
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="border-none py-1 shadow-e2">
+                {COLUMNS.map((col) => (
+                    <SelectItem key={col.id} value={col.id} className="cursor-pointer text-xs capitalize">
+                        {col.label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}
