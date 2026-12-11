@@ -381,7 +381,7 @@ The token sheet the previews are rendered from is `preview/tokens.css`. The Tail
 
 What has to go, in order:
 
-1. The Material-3 block in `index.css` (`--color-inverse-surface`, `--color-on-primary-fixed`, `--color-surface-tint` and the rest) and the duplicate copy in `layout.html`. It shadows the shadcn variables and produces two different `--color-primary` values in one file.
+1. The Material-3 block in `index.css` (`--color-inverse-surface`, `--color-on-primary-fixed`, `--color-surface-tint` and the rest). It shadows the shadcn variables and produces two different `--color-primary` values in one file. The original palette it was copied from is kept for reference in `docs/design/layout-reference.html`, which is a record only: not built, not served, not imported.
 2. The shadcn HSL variables that duplicate the new names, and `--primary: 0 0% 9%`, once `--color-ink` owns that job.
 3. `text-[10px] uppercase tracking-widest` on the sidebar group labels, replaced by the `micro` group label.
 4. `grayscale` on the sidebar avatar.
