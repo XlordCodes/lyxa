@@ -14,7 +14,7 @@ Security Note:
 - Enforces strict Multi-Tenant isolation via UniqueConstraints.
 """
 
-from sqlalchemy import Column, Index, Integer, String, DateTime, ForeignKey, JSON, func, UniqueConstraint
+from sqlalchemy import Column, ForeignKeyConstraint, Index, Integer, String, DateTime, ForeignKey, JSON, func, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.database import Base
@@ -79,6 +79,10 @@ class Contact(Base):
     __table_args__ = (
         UniqueConstraint('tenant_id', 'email', name='uq_contact_tenant_email'),
         UniqueConstraint('tenant_id', 'phone', name='uq_contact_tenant_phone'),
+        # The reference target for leads.contact_id: a contact identified
+        # inside its workspace, which is what makes the lead's foreign key
+        # tenant-scoped rather than merely id-scoped.
+        UniqueConstraint('tenant_id', 'id', name='uq_contacts_tenant_id_id'),
     )
 
 
@@ -98,9 +102,25 @@ class Lead(Base):
     status = Column(String, default="new", index=True) # new, contacted, qualified, converted
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    
+
+    # The contact this lead is, when someone said so. Nullable on purpose: a
+    # lead that names no contact is a real thing, and guessing the link from an
+    # email or a phone number merges two people the first time one is shared.
+    contact_id = Column(Integer, nullable=True)
+
     # Ownership for RBAC
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+
+    __table_args__ = (
+        # The tenant is part of the reference, so a lead cannot point at
+        # another workspace's contact even if the application layer is bypassed.
+        ForeignKeyConstraint(
+            ["tenant_id", "contact_id"],
+            ["contacts.tenant_id", "contacts.id"],
+            name="fk_leads_contact_same_tenant",
+        ),
+        Index("ix_leads_contact_id", "contact_id"),
+    )
     
     # Relationships
     owner = relationship("app.models.auth.User")

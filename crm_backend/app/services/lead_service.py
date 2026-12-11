@@ -121,6 +121,10 @@ class LeadService:
                 detail="Invalid owner_id: User belongs to another tenant."
             )
         
+        # A contact that is not in this workspace is the caller's mistake, and
+        # the answer names it rather than blaming the database.
+        self._assert_contact_in_workspace(tenant_id, getattr(data, "contact_id", None))
+
         # All validations passed - create the lead
         lead = self.lead_repo.create(tenant_id, owner_id, data)
 
@@ -143,7 +147,7 @@ class LeadService:
 
         self.db.commit()
         self.db.refresh(lead)
-        return lead
+        return self._with_contact_names([lead])[0]
 
     def bulk_create_leads(self, tenant_id: int, owner_id: int, leads_data: List[LeadCreate]) -> int:
         """
@@ -159,6 +163,7 @@ class LeadService:
                 name=lead.name,
                 email=lead.email,
                 phone=lead.phone,
+                contact_id=getattr(lead, "contact_id", None),
                 status="new"
             )
             for lead in leads_data
@@ -179,6 +184,35 @@ class LeadService:
         self.db.commit()
 
         return count
+
+    def _assert_contact_in_workspace(self, tenant_id: int, contact_id) -> None:
+        """A contact outside the workspace is a 400 that says which id."""
+        if contact_id is None:
+            return
+        from app.models.crm import Contact
+
+        exists = (
+            self.db.query(Contact.id)
+            .filter(Contact.id == contact_id, Contact.tenant_id == tenant_id)
+            .first()
+        )
+        if not exists:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"No contact with id {contact_id} in this workspace.",
+            )
+
+    def _with_contact_names(self, leads: List[Lead]) -> List[Lead]:
+        """Attach each lead's contact name, when it has one."""
+        from app.models.crm import Contact
+
+        ids = {lead.contact_id for lead in leads if lead.contact_id}
+        if not ids:
+            return leads
+        names = dict(self.db.query(Contact.id, Contact.name).filter(Contact.id.in_(ids)).all())
+        for lead in leads:
+            lead.contact_name = names.get(lead.contact_id)
+        return leads
 
     def list_leads(
         self, 
@@ -201,15 +235,15 @@ class LeadService:
         Returns:
             List[Lead]: A list of lead objects.
         """
-        return self.lead_repo.list_all(
-            tenant_id=tenant_id, 
-            limit=limit, 
+        return self._with_contact_names(self.lead_repo.list_all(
+            tenant_id=tenant_id,
+            limit=limit,
             skip=skip,
             statuses=statuses,
             owner_id=owner_id,
             q=q,
             created_after=created_after
-        )
+        ))
     
     def get_lead(self, tenant_id: int, lead_id: int) -> Lead:
         """
@@ -224,7 +258,7 @@ class LeadService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Lead not found"
             )
-        return lead
+        return self._with_contact_names([lead])[0]
 
     def count_leads(
         self,
@@ -305,11 +339,15 @@ class LeadService:
                     detail="Invalid owner_id: User does not belong to this workspace."
                 )
 
+        # A contact outside the workspace is refused before anything is written.
+        if "contact_id" in updates:
+            self._assert_contact_in_workspace(tenant_id, updates.get("contact_id"))
+
         # 4. Capture before-state for audit diff (Phase 11)
         # phone belongs here: it is the field a wrong number gets corrected in,
         # and leaving it out dropped the correction silently while the request
         # returned 200.
-        allowed_fields = {'name', 'email', 'status', 'phone', 'owner_id'}
+        allowed_fields = {'name', 'email', 'status', 'phone', 'owner_id', 'contact_id'}
         changes: dict = {}
         for key, value in updates.items():
             if key in allowed_fields:
@@ -340,7 +378,7 @@ class LeadService:
         self.db.refresh(lead)
         
         logger.info(f"Updated lead {lead_id} for tenant {tenant_id}")
-        return lead
+        return self._with_contact_names([lead])[0]
         
     def bulk_delete_leads(self, tenant_id: int, lead_ids: List[int]) -> int:
         """
@@ -483,6 +521,15 @@ class LeadService:
             
             event_bus.publish(event)
 
+            # The converted deal is returned to the caller, so it names the lead
+            # and the contact behind it rather than only ids.
+            deal.lead_name = lead.name
+            deal.contact_id = lead.contact_id
+            if lead.contact_id:
+                from app.models.crm import Contact
+
+                contact = self.db.query(Contact.name).filter(Contact.id == lead.contact_id).first()
+                deal.contact_name = contact[0] if contact else None
             return deal
 
         except SQLAlchemyError as e:

@@ -509,7 +509,8 @@ CREATE TABLE public.leads (
     phone character varying,
     status character varying,
     created_at timestamp with time zone DEFAULT now(),
-    owner_id integer NOT NULL
+    owner_id integer NOT NULL,
+    contact_id integer
 );
 
 ALTER TABLE ONLY public.leads FORCE ROW LEVEL SECURITY;
@@ -1333,6 +1334,14 @@ ALTER TABLE ONLY public.contacts
 
 
 --
+-- Name: contacts uq_contacts_tenant_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contacts
+    ADD CONSTRAINT uq_contacts_tenant_id_id UNIQUE (tenant_id, id);
+
+
+--
 -- Name: products uq_product_tenant_sku; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1679,6 +1688,13 @@ CREATE INDEX ix_invoices_tenant_id ON public.invoices USING btree (tenant_id);
 
 
 --
+-- Name: ix_leads_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_leads_contact_id ON public.leads USING btree (contact_id);
+
+
+--
 -- Name: ix_leads_email; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1992,6 +2008,14 @@ ALTER TABLE ONLY public.deals
 
 ALTER TABLE ONLY public.email_templates
     ADD CONSTRAINT email_templates_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: leads fk_leads_contact_same_tenant; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT fk_leads_contact_same_tenant FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id);
 
 
 --

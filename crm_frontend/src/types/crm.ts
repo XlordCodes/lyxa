@@ -9,12 +9,17 @@ export interface LeadOut {
     created_at: string;
     tenant_id: number;
     owner_id: number;
+    /** The contact this lead is, when someone linked one. Null means nobody did. */
+    contact_id?: number | null;
+    contact_name?: string | null;
 }
 
 export interface LeadUpdate {
     name?: string;
     email?: string;
     status?: LeadStatus;
+    phone?: string;
+    contact_id?: number | null;
 }
 
 export interface ContactOut {
@@ -28,6 +33,8 @@ export interface ContactOut {
     created_at: string;
 }
 
+export type DealStage = "new" | "qualified" | "proposal" | "negotiation" | "won" | "lost";
+
 export interface DealOut {
     id: number;
     lead_id: number;
@@ -35,6 +42,11 @@ export interface DealOut {
     seller_id: number | null;
     tenant_id: number;
     created_at: string;
+    stage?: DealStage;
+    lead_name?: string | null;
+    /** Read through the lead: the deal has no contact of its own. */
+    contact_id?: number | null;
+    contact_name?: string | null;
 }
 
 // --- Create DTOs (mirrors backend Pydantic schemas) ---
@@ -49,4 +61,5 @@ export interface LeadCreate {
     name: string;
     email?: string;
     phone?: string;
+    contact_id?: number;
 }

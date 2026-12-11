@@ -32,6 +32,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CommunicationTabs } from './CommunicationTabs';
+import { ContactPicker, PickedContact } from '@/components/contacts/ContactPicker';
 
 interface LeadDrawerProps {
     lead: LeadOut | null;
@@ -44,6 +45,7 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
     const queryClient = useQueryClient();
     const [dealValue, setDealValue] = useState<string>('');
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [isPickingContact, setIsPickingContact] = useState(false);
 
     // Phase 11: Fetch dynamic timeline data
     const {
@@ -71,6 +73,28 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
         onError: () => {
             toast.error('Failed to update lead status');
         }
+    });
+
+    // Link this lead to a contact, or clear the link. The server refuses a
+    // contact from another workspace and says which id it refused, so that
+    // message is what the person sees rather than a generic failure.
+    const linkContactMutation = useMutation({
+        mutationFn: async (contact: PickedContact | null) => {
+            if (!lead) throw new Error("No lead selected");
+            const response = await api.patch(`/leads/${lead.id}`, {
+                contact_id: contact ? contact.id : null,
+            });
+            return response.data as LeadOut;
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: ['leads'] });
+            toast.success(data.contact_name ? `Linked to ${data.contact_name}` : 'Contact link cleared');
+            setIsPickingContact(false);
+            if (data) onLeadUpdate(data);
+        },
+        onError: (error: unknown) => {
+            toast.error(apiErrorMessage(error, 'Could not change the contact link'));
+        },
     });
 
     // Convert Deal Mutation
@@ -223,12 +247,69 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                             <TabsContent value="details" className="m-0 space-y-6 outline-none">
                                 <div className="space-y-4">
                                     <h4 className="text-sm font-semibold text-ink tracking-tight">Lead Information</h4>
-                                    <div className="grid grid-cols-3 gap-y-4 gap-x-4 text-sm">
+                                    <div className="grid grid-cols-[128px_1fr] gap-y-4 gap-x-4 text-sm">
                                         <div className="text-ink-3">Pipeline Stage</div>
-                                        <div className="col-span-2 text-ink capitalize font-medium">{lead.status}</div>
+                                        <div className="text-ink capitalize font-medium">{lead.status}</div>
+
+                                        <div className="text-ink-3">Customer Contact</div>
+                                        <div>
+                                            {isPickingContact ? (
+                                                <div className="space-y-2">
+                                                    <ContactPicker
+                                                        value={null}
+                                                        onChange={(picked) => linkContactMutation.mutate(picked)}
+                                                        disabled={linkContactMutation.isPending}
+                                                        hint="Optional. Choose the contact this lead is."
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setIsPickingContact(false)}
+                                                        className="text-[12px] text-ink-3 hover:text-ink"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            ) : lead.contact_name ? (
+                                                <div className="flex items-center gap-3">
+                                                    <span className="text-ink font-medium">{lead.contact_name}</span>
+                                                    {lead.status !== 'converted' && (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setIsPickingContact(true)}
+                                                                className="text-[12px] text-ink-3 hover:text-ink"
+                                                            >
+                                                                Change
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => linkContactMutation.mutate(null)}
+                                                                disabled={linkContactMutation.isPending}
+                                                                className="text-[12px] text-ink-3 hover:text-ink disabled:opacity-50"
+                                                            >
+                                                                Remove
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center gap-3">
+                                                    <span className="text-ink-3">No contact linked</span>
+                                                    {lead.status !== 'converted' && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setIsPickingContact(true)}
+                                                            className="text-[12px] text-ink-3 hover:text-ink"
+                                                        >
+                                                            Link a contact
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
 
                                         <div className="text-ink-3">Created At</div>
-                                        <div className="col-span-2 text-ink font-medium">
+                                        <div className="text-ink font-medium">
                                             {format(new Date(lead.created_at), 'MMM d, yyyy h:mm a')}
                                         </div>
                                     </div>
@@ -276,6 +357,25 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
             </SheetContent>
         </Sheet>
     );
+}
+
+/**
+ * The server's own sentence for a failed request, when it sent one.
+ *
+ * A toast that only says "something went wrong" hides the one thing the person
+ * needs: which field was refused and why.
+ */
+function apiErrorMessage(error: unknown, fallback: string): string {
+    const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+    if (typeof detail === 'string' && detail.trim() !== '') return detail;
+    if (Array.isArray(detail)) {
+        const messages = detail
+            .map((item) => (item as { msg?: string })?.msg)
+            .filter((msg): msg is string => typeof msg === 'string');
+        if (messages.length > 0) return messages.join(', ');
+    }
+    if (error instanceof Error && error.message) return error.message;
+    return fallback;
 }
 
 /**
