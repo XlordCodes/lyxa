@@ -5,6 +5,7 @@
 -- Dumped from database version 16.2
 -- Dumped by pg_dump version 16.2
 
+
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
@@ -65,6 +66,48 @@ CREATE SEQUENCE public.activity_feed_id_seq
 --
 
 ALTER SEQUENCE public.activity_feed_id_seq OWNED BY public.activity_feed.id;
+
+
+--
+-- Name: ai_calls; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ai_calls (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    user_id integer,
+    question text NOT NULL,
+    function_name character varying(64),
+    arguments jsonb,
+    row_count integer,
+    outcome character varying(32) NOT NULL,
+    model character varying(64),
+    error text,
+    latency_ms integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.ai_calls FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: ai_calls_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ai_calls_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: ai_calls_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.ai_calls_id_seq OWNED BY public.ai_calls.id;
 
 
 --
@@ -957,6 +1000,13 @@ ALTER TABLE ONLY public.activity_feed ALTER COLUMN id SET DEFAULT nextval('publi
 
 
 --
+-- Name: ai_calls id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_calls ALTER COLUMN id SET DEFAULT nextval('public.ai_calls_id_seq'::regclass);
+
+
+--
 -- Name: audit_logs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1123,6 +1173,14 @@ ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_
 
 ALTER TABLE ONLY public.activity_feed
     ADD CONSTRAINT activity_feed_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ai_calls ai_calls_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_calls
+    ADD CONSTRAINT ai_calls_pkey PRIMARY KEY (id);
 
 
 --
@@ -1384,6 +1442,34 @@ CREATE INDEX ix_activity_feed_id ON public.activity_feed USING btree (id);
 --
 
 CREATE INDEX ix_activity_feed_user_id ON public.activity_feed USING btree (user_id);
+
+
+--
+-- Name: ix_ai_calls_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ai_calls_id ON public.ai_calls USING btree (id);
+
+
+--
+-- Name: ix_ai_calls_tenant_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ai_calls_tenant_created ON public.ai_calls USING btree (tenant_id, created_at);
+
+
+--
+-- Name: ix_ai_calls_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ai_calls_tenant_id ON public.ai_calls USING btree (tenant_id);
+
+
+--
+-- Name: ix_ai_calls_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ai_calls_user_id ON public.ai_calls USING btree (user_id);
 
 
 --
@@ -1955,6 +2041,14 @@ ALTER TABLE ONLY public.activity_feed
 
 
 --
+-- Name: ai_calls ai_calls_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ai_calls
+    ADD CONSTRAINT ai_calls_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: audit_logs audit_logs_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2099,6 +2193,12 @@ ALTER TABLE ONLY public.users
 
 
 --
+-- Name: ai_calls; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ai_calls ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: audit_logs; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2199,6 +2299,13 @@ ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.stock_transactions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ai_calls tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.ai_calls USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: audit_logs tenant_isolation; Type: POLICY; Schema: public; Owner: -

@@ -10,22 +10,95 @@ import { Button } from '@/components/ui/button';
 import { AiTag } from '@/components/ui/ai-tag';
 import { SendHorizontal } from 'lucide-react';
 
-interface ChatMessage {
-    id: string;
-    role: 'user' | 'assistant';
-    content: string;
-}
-
 /*
   Assistant panel, per DESIGN.md section 8.
   Answers are text, not bubbles: a micro speaker label above each turn.
   Nothing here auto-sends anything to a customer, and the failure copy names
   what did not happen.
 
-  The copy says what this is: POST /generate is a plain model call with no
-  retrieval behind it. It cannot query the CRM, summarise leads from records, or
-  draft from them, so the panel must not claim it can. Honest now, capable later.
+  What it is now: POST /ai/ask runs one of ten read-only functions over this
+  workspace's records and answers from the rows it got back. The rows are shown
+  under the answer, with the function that produced them, because a number a
+  person cannot trace is a number they have to take on trust.
+
+  The panel says which of the four things happened, in words that match the
+  code: answered, nothing matched, no function fitted, or the call failed.
 */
+
+/** One answer, as the backend reports it. */
+interface AskAnswer {
+    text: string;
+    status: 'answered' | 'empty' | 'no_match' | 'bad_arguments' | 'error' | 'unavailable';
+    function?: string | null;
+    columns: string[];
+    rows: string[][];
+    row_count: number;
+    truncated: boolean;
+    note?: string | null;
+}
+
+interface ChatMessage {
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+    answer?: AskAnswer;
+}
+
+/** How many rows fit under an answer before the rest is a link, not a table. */
+const ROWS_SHOWN = 4;
+
+function AnswerRows({ answer }: { answer: AskAnswer }) {
+    if (!answer.columns.length || !answer.rows.length) return null;
+    const shown = answer.rows.slice(0, ROWS_SHOWN);
+    const hidden = answer.rows.length - shown.length;
+
+    return (
+        <div className="mt-2 rounded-md border border-line">
+            <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-micro">
+                    <thead>
+                        <tr className="border-b border-line text-left text-ink-3">
+                            {answer.columns.map((column) => (
+                                <th key={column} className="whitespace-nowrap px-2 py-1.5 font-medium">
+                                    {column}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {shown.map((row, index) => (
+                            <tr key={index} className={index ? 'border-t border-line' : undefined}>
+                                {row.map((cell, cellIndex) => (
+                                    <td key={cellIndex} className="px-2 py-1.5 align-top text-ink-2">
+                                        {cell}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            {(hidden > 0 || answer.truncated) && (
+                <p className="border-t border-line px-2 py-1.5 text-micro text-ink-3">
+                    {hidden > 0 ? `${hidden} more row${hidden === 1 ? '' : 's'} not shown. ` : ''}
+                    {answer.truncated ? 'The list was capped, so this is not all of it.' : ''}
+                </p>
+            )}
+        </div>
+    );
+}
+
+function AnswerFooter({ answer }: { answer: AskAnswer }) {
+    if (answer.status !== 'answered' || !answer.function) return null;
+    return (
+        <p className="mt-1.5 text-micro text-ink-3">
+            From <span className="font-medium text-ink-2">{answer.function}</span> ·{' '}
+            {answer.row_count} row{answer.row_count === 1 ? '' : 's'}
+            {answer.note ? ` · ${answer.note}` : ''}
+        </p>
+    );
+}
+
 interface CommandChatProps {
     /** Told when the panel goes from a greeting to a conversation, and back. */
     onExpandedChange?: (expanded: boolean) => void;
@@ -37,7 +110,7 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
             id: 'init-msg',
             role: 'assistant',
             content:
-                "Hello. I am the Northstar AI, and I want to be straight about what I am: a general assistant, not a CRM one. I cannot read your contacts, deals or revenue, and I cannot send anything. Ask me something else and I will answer from what I know.",
+                "Hello. I answer questions about your records: deals, the pipeline, revenue, contacts, leads, invoices, what is owed, captured messages, and one customer's history. I read only, so I cannot change anything or send anything.",
         }
     ]);
     const [inputVal, setInputVal] = useState('');
@@ -62,8 +135,8 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
         mutationFn: async (messageText: string) => {
             // A model answer takes longer than a page load; give it room, but
             // not forever.
-            const response = await api.post('/generate', { prompt: messageText }, { timeout: 45000 });
-            return response.data;
+            const response = await api.post('/ai/ask', { question: messageText }, { timeout: 45000 });
+            return response.data as AskAnswer;
         },
         onMutate: async (messageText) => {
             // Optimistically add user message
@@ -77,11 +150,12 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
             setInputVal('');
         },
         onSuccess: (data) => {
-            // Append assistant response
+            // Append assistant response, with the rows it came from.
             const aiMsg: ChatMessage = {
                 id: (Date.now() + 1).toString(),
                 role: 'assistant',
-                content: data.text || "I processed your request, but received an empty response."
+                content: data.text || 'The assistant returned an empty answer.',
+                answer: data
             };
             setMessages((prev) => [...prev, aiMsg]);
         },
@@ -112,19 +186,19 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                     <h3 className="text-body font-semibold text-ink">Northstar AI</h3>
                     <AiTag />
                     <span className="ml-auto text-micro font-normal text-ink-3">
-                        General model · no CRM access
+                        Reads your records · read only
                     </span>
                 </div>
                 <div className="px-3.5 pb-2.5 pt-1">
                     <p className="text-micro text-ink-3">
-                        Answers come from a general model, not from your records. It cannot read your CRM or
-                        send anything yet.
+                        Answers come from your records, and every answer shows the rows behind it.
+                        It cannot change anything or send anything.
                     </p>
                     <form onSubmit={handleSend} className="mt-2 flex items-center gap-2">
                         <Input
                             value={inputVal}
                             onChange={(e) => setInputVal(e.target.value)}
-                            placeholder="Ask anything. It has no CRM access yet"
+                            placeholder="Ask about deals, revenue or a customer"
                             disabled={sendMessageMutation.isPending}
                             className="h-8 flex-1"
                         />
@@ -150,7 +224,7 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                 <h3 className="text-body font-semibold text-ink">Northstar AI</h3>
                 <AiTag />
                 <span className="ml-auto text-micro font-normal text-ink-3">
-                    General model · no CRM access
+                    Reads your records · read only
                 </span>
             </div>
 
@@ -165,6 +239,8 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                             <p className={`text-body leading-5 whitespace-pre-wrap ${msg.role === 'user' ? 'text-ink-2' : 'text-ink'}`}>
                                 {msg.content}
                             </p>
+                            {msg.answer && <AnswerRows answer={msg.answer} />}
+                            {msg.answer && <AnswerFooter answer={msg.answer} />}
                         </div>
                     ))}
 
@@ -192,7 +268,7 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                     <Input
                         value={inputVal}
                         onChange={(e) => setInputVal(e.target.value)}
-                        placeholder="Ask anything. It has no CRM access yet"
+                        placeholder="Ask about deals, revenue or a customer"
                         disabled={sendMessageMutation.isPending}
                         className="h-8 flex-1"
                     />

@@ -71,6 +71,15 @@ class Settings(BaseSettings):
     # workspace cannot drain the key for everyone. Raise it per deployment with
     # AI_DAILY_REQUEST_QUOTA; 0 disables the limiter.
     AI_DAILY_REQUEST_QUOTA: int = 200
+    # The model every AI path uses. gpt-4o-mini was the pinned choice until
+    # OpenAI marked it deprecated; this is a current small model with function
+    # calling and a lower per-token price. One setting, so a model change is a
+    # deployment change rather than a hunt through the code.
+    AI_MODEL: str = "gpt-6-luna"
+    # Where the model API lives. Left unset in production so the SDK uses its
+    # own host; a local harness or a test points it at a stub, which is how the
+    # whole ask path can be exercised without spending tokens or needing a key.
+    AI_BASE_URL: Optional[str] = None
 
     # --- Observability ---
     SENTRY_DSN: Optional[str] = None

@@ -16,6 +16,7 @@ from .auth import User, Role
 
 # 3. Audit & Activity (Pod B Module 3)
 from .audit import AuditLog, ActivityFeed
+from .ai_call import AiCall
 
 # 4. CRM & Communication (Pod A & Pod B Module 1)
 from .crm import Contact, Lead, Deal
@@ -37,7 +38,7 @@ from .inventory import Product, StockTransaction
 # Export for Alembic
 __all__ = [
     "Base",
-    "User", "Role", "Tenant", 
+    "User", "Role", "Tenant", "AiCall", 
     "AuditLog", "ActivityFeed",
     "Contact", "Lead", "Deal",
     "Message", "Conversation", "ChatMessage",

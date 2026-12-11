@@ -181,7 +181,7 @@ async def test_generate_route_spends_the_workspace_quota(client, auth_headers, f
     limit(2)
     openai_client = _fake_openai()
 
-    with patch("app.api.aiclient.OpenAI", return_value=openai_client):
+    with patch("app.api.aiclient.build_client", return_value=openai_client):
         first = await client.post(
             "/v1/api/generate", json={"prompt": "hi"}, headers=auth_headers
         )
@@ -213,7 +213,7 @@ async def test_generate_route_still_refuses_when_redis_is_down(client, auth_head
     monkeypatch.setattr("app.core.cache._sync_client", broken)
     openai_client = _fake_openai()
 
-    with patch("app.api.aiclient.OpenAI", return_value=openai_client):
+    with patch("app.api.aiclient.build_client", return_value=openai_client):
         response = await client.post(
             "/v1/api/generate", json={"prompt": "hi"}, headers=auth_headers
         )
