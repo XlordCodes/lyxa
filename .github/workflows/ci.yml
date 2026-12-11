@@ -90,6 +90,12 @@ jobs:
           cache: "pip"
           cache-dependency-path: crm_backend/requirements.txt
 
+      - name: Install the PostgreSQL client tools
+        # The schema tests dump the database with pg_dump and now fail rather
+        # than skip when it is missing. The runner image happens to ship it;
+        # installing it here means the guard does not depend on that.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip

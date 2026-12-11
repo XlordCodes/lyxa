@@ -9,9 +9,17 @@ or constraint is found in production. The checked-in dump is the schema as it wa
 proven identical to the chain it replaced, and this test re-proves it against the
 database the suite is running on - which CI builds with `alembic upgrade head`.
 
-Skipped when pg_dump is not installed; scripts/verify_schema.py does the same
-check by building a throwaway database, and is the one to run on a machine
-without the client tools.
+A missing pg_dump is a failure, not a skip. It used to skip, and a skip reports
+green for a comparison that never happened: this test passed locally for a day
+while the migration it was meant to guard had added a table no model described.
+Install the client tools (`apt-get install -y postgresql-client`, or
+`brew install libpq` and put its bin on PATH) or run
+scripts/verify_schema.py, which builds a throwaway database instead of dumping
+the one the suite uses.
+
+The one remaining skip is a server-major mismatch, which is not a missing
+prerequisite: a text comparison across majors says nothing either way, and the
+reason it says nothing is printed with the skip.
 """
 
 import os
@@ -34,7 +42,13 @@ from schema_normalise import normalise_dump, server_major  # noqa: E402
 
 def test_the_migrations_build_the_expected_schema():
     if shutil.which("pg_dump") is None:
-        pytest.skip("pg_dump is not installed")
+        pytest.fail(
+            "pg_dump is not installed, so the schema was not compared against "
+            "alembic/expected_schema.sql. Install the PostgreSQL client tools "
+            "(`apt-get install -y postgresql-client`, or `brew install libpq` and add "
+            "its bin to PATH) and run the suite again. This fails rather than skips "
+            "because a skip here reports success for a check that never ran."
+        )
 
     url = make_url(settings.DATABASE_URL)
     args = ["pg_dump", "--schema-only", "--no-owner", "--no-privileges"]
@@ -52,7 +66,10 @@ def test_the_migrations_build_the_expected_schema():
 
     result = subprocess.run(args + ["-d", url.database], capture_output=True, text=True, env=env)
     if result.returncode != 0:
-        pytest.skip(f"pg_dump could not read this database: {result.stderr.strip()}")
+        pytest.fail(
+            "pg_dump is installed but could not read this database, so the schema was "
+            f"not compared: {result.stderr.strip()}"
+        )
 
     expected_raw = EXPECTED.read_text()
     expected_major = server_major(expected_raw)

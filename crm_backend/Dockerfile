@@ -9,9 +9,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /code
 
 # 1. Install system dependencies
+# postgresql-client is for the suite, not the app: the schema tests dump the
+# database with pg_dump and fail without it rather than skipping.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
+    postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Install Python dependencies

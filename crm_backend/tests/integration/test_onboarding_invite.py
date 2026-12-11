@@ -107,7 +107,11 @@ async def test_another_workspaces_role_cannot_be_invited_into_this_one(client, d
     first_owner = db_session.query(User).filter(User.email == first["email"]).one()
     foreign_role = db_session.query(Role).filter(Role.id == first_owner.role_id).one()
     if foreign_role.tenant_id is None:
-        pytest.skip("the owner was bound to a shared global role; nothing tenant-scoped to try")
+        pytest.fail(
+            "Registration bound the owner to a shared global role, so this test has no "
+            "tenant-scoped role to try to steal and would assert nothing. That is a "
+            "fixture or registration defect, not a reason to report the case as covered."
+        )
 
     res = await client.post(
         "/v1/api/auth/users/invite",

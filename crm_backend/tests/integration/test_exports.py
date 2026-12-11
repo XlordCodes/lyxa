@@ -107,6 +107,7 @@ async def test_export_needs_a_session(client: AsyncClient):
         assert res.status_code == 401, (path, res.status_code)
 
 
+@pytest.mark.asyncio
 async def test_a_name_that_looks_like_a_formula_is_exported_as_text(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):

@@ -45,6 +45,14 @@ graph TD
 ### Prerequisites
 - Docker Engine 20.10+ & Docker Compose v2.0+
 - Python 3.11+ (for non-containerized local execution/pytest)
+- PostgreSQL client tools (`pg_dump`) on PATH for the backend suite. The schema
+  tests compare the database against `alembic/expected_schema.sql`; without
+  `pg_dump` they **fail** rather than skip, because a skip reported green for a
+  comparison that never ran. `apt-get install -y postgresql-client`, or
+  `brew install libpq` and add its `bin` to PATH.
+- The test database must be at the latest revision before the suite runs:
+  `cd crm_backend && DATABASE_URL=... alembic upgrade head`. The suite reads the
+  schema the migrations build and does not build it for you.
 
 ### One-Touch Shell Bootstrap Script
 
@@ -165,8 +173,8 @@ DATABASE_URL=... python scripts/verify_schema.py
 
 It builds a throwaway database with `alembic upgrade head`, dumps it, and diffs
 the dump against the checked-in file; any difference fails. The suite runs the
-same comparison against the database it is testing (`pg_dump` on PATH; it skips
-if the client tools are missing). Edit the squashed migration and you either
+same comparison against the database it is testing (`pg_dump` on PATH; it fails,
+not skips, if the client tools are missing). Edit the squashed migration and you either
 refresh the artifact deliberately or the build tells you that you changed the
 schema.
 
