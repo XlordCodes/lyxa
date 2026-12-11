@@ -318,6 +318,43 @@ CREATE SEQUENCE public.contacts_id_seq
 ALTER SEQUENCE public.contacts_id_seq OWNED BY public.contacts.id;
 
 --
+-- Name: conversation_merges; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conversation_merges (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    customer_number character varying NOT NULL,
+    kept_conversation_id integer NOT NULL,
+    merged_conversation_id integer NOT NULL,
+    message_ids integer[] NOT NULL,
+    kept_last_message_at timestamp with time zone,
+    merged_created_at timestamp with time zone,
+    merged_last_message_at timestamp with time zone,
+    merged_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.conversation_merges FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: conversation_merges_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.conversation_merges_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: conversation_merges_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.conversation_merges_id_seq OWNED BY public.conversation_merges.id;
+
+--
 -- Name: conversations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1031,6 +1068,12 @@ ALTER TABLE ONLY public.chat_messages ALTER COLUMN id SET DEFAULT nextval('publi
 ALTER TABLE ONLY public.contacts ALTER COLUMN id SET DEFAULT nextval('public.contacts_id_seq'::regclass);
 
 --
+-- Name: conversation_merges id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversation_merges ALTER COLUMN id SET DEFAULT nextval('public.conversation_merges_id_seq'::regclass);
+
+--
 -- Name: conversations id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1206,6 +1249,13 @@ ALTER TABLE ONLY public.chat_messages
 
 ALTER TABLE ONLY public.contacts
     ADD CONSTRAINT contacts_pkey PRIMARY KEY (id);
+
+--
+-- Name: conversation_merges conversation_merges_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversation_merges
+    ADD CONSTRAINT conversation_merges_pkey PRIMARY KEY (id);
 
 --
 -- Name: conversations conversations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1616,6 +1666,12 @@ CREATE INDEX ix_contacts_phone ON public.contacts USING btree (phone);
 --
 
 CREATE INDEX ix_contacts_tenant_id ON public.contacts USING btree (tenant_id);
+
+--
+-- Name: ix_conversation_merges_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_conversation_merges_tenant_id ON public.conversation_merges USING btree (tenant_id);
 
 --
 -- Name: ix_conversations_customer_number; Type: INDEX; Schema: public; Owner: -
@@ -2174,6 +2230,12 @@ ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contacts ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: conversation_merges; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conversation_merges ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: conversations; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2292,6 +2354,12 @@ CREATE POLICY tenant_isolation ON public.chat_messages USING (((NULLIF(current_s
 --
 
 CREATE POLICY tenant_isolation ON public.contacts USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: conversation_merges tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.conversation_merges USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: conversations tenant_isolation; Type: POLICY; Schema: public; Owner: -
