@@ -10,7 +10,7 @@ SECURITY: All endpoints require JWT authentication.
 """
 
 import logging
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Literal
 from fastapi import APIRouter, HTTPException, status, Depends
 from pydantic import BaseModel, Field
 
@@ -34,6 +34,28 @@ WHATSAPP_UNCERTAIN = (
 )
 
 router = APIRouter()
+
+
+def _require_consent(db: Session, tenant_id: int, to_number: str, purpose: str) -> None:
+    """
+    Refuse the send without a basis. A refusal, not a warning.
+
+    A number with no contact is a conversation, not a customer: there is nobody
+    to have consented, so only an enquiry reply is possible, and that is the
+    route's own business to justify. Everything else needs a recorded yes.
+    """
+    service = ConsentService(db)
+    contact = service.find_contact(tenant_id, to_number)
+    if contact is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "No customer record for this number, so there is no consent to send under. "
+                "Their own message can be answered from the inbox; a new send needs a customer."
+            ),
+        )
+    if not service.allows(tenant_id, contact.id, "whatsapp", purpose):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(ConsentRefused("whatsapp", purpose, contact.id)))
 logger = logging.getLogger(__name__)
 
 
@@ -73,12 +95,24 @@ class WhatsAppTemplateSendIn(BaseModel):
     # Flexible list for template variables (text, currency, etc.)
     parameters: Optional[List[Any]] = Field(default=None, description="List of variable values for the template body")
 
+    # What this message is for. Templates are usually marketing; a template that
+    # carries a bill or a dispatch note is service. The send is refused without a
+    # record for the purpose.
+    purpose: Literal["enquiry", "service", "marketing"] = Field(
+        default="service",
+        description="Why this message is being sent; the send is refused without consent for it",
+    )
+
 class WhatsAppTextSendIn(BaseModel):
     """
     Request schema for sending a plain text message.
     """
     to_number: str = Field(..., description="Target WhatsApp number (e.g., '15550123456')")
     message: str = Field(..., description="The message content to send")
+    purpose: Literal["enquiry", "service", "marketing"] = Field(
+        default="service",
+        description="Why this message is being sent; the send is refused without consent for it",
+    )
 
 @router.post("/whatsapp/send-template", status_code=status.HTTP_200_OK)
 async def send_whatsapp_template(
@@ -110,6 +144,8 @@ async def send_whatsapp_template(
         creds = whatsapp_credentials(db, current_user.tenant_id)
     except CredentialsNotConfigured as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+    _require_consent(db, current_user.tenant_id, payload.to, payload.purpose)
 
     try:
         # Delegate to the integration client
@@ -150,6 +186,8 @@ async def send_whatsapp_text(
             creds = whatsapp_credentials(db, current_user.tenant_id)
         except CredentialsNotConfigured as e:
             raise HTTPException(status_code=400, detail=str(e))
+
+        _require_consent(db, current_user.tenant_id, payload.to_number, payload.purpose)
 
         response = await whatsapp_client.send_text_message(
             phone_number_id=creds.phone_number_id,

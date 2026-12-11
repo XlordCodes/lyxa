@@ -32,6 +32,7 @@ from app.core.config import settings
 # --- Service Imports ---
 from app.services.chat_service import ChatService
 from app.services.status_service import StatusService 
+from app.services.consent_service import ConsentService, is_stop_message
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -361,8 +362,24 @@ async def whatsapp_webhook(
                                 text_body = text_body[:MAX_TEXT_LENGTH]
                             
                             # Save to DB (ChatService handles Contact lookup logic)
-                            chat_svc.save_incoming(webhook_tenant_id, sender, text_body, message_id=wamid)
+                            stored = chat_svc.save_incoming(webhook_tenant_id, sender, text_body, message_id=wamid)
                             logger.info(f"📩 Saved message {wamid} from {sender}")
+
+                            # Why we may hold this, and whether it is somebody
+                            # asking to be left alone.
+                            consent_svc = ConsentService(db)
+                            consent_svc.record_inbound_enquiry(webhook_tenant_id, sender, stored)
+
+                            if is_stop_message(text_body):
+                                contact = consent_svc.find_contact(webhook_tenant_id, sender)
+                                if contact is not None:
+                                    consent_svc.revoke_everywhere(
+                                        webhook_tenant_id,
+                                        contact.id,
+                                        note="the customer sent STOP on WhatsApp",
+                                    )
+                                    logger.info(f"🛑 Marketing consent revoked for contact {contact.id}")
+                            db.commit()
                         
                         # Future: Add handlers for other message types (image, audio, etc.)
                         elif msg.type in {'image', 'audio', 'video', 'document'}:

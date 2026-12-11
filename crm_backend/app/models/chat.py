@@ -83,6 +83,11 @@ class ChatMessage(Base):
     
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+    # Why we are allowed to hold this message. Set to 'implied_inbound' when the
+    # webhook stores it, so the conversation is auditable from its first message.
+    basis = Column(String(32), nullable=True)
+    basis_at = Column(DateTime(timezone=True), nullable=True)
+
     # --- Relationships ---
     
     # 2. Delivery Status (One-to-Many)
