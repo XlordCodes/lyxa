@@ -40,7 +40,7 @@ class SentimentService:
             return "neutral"
 
         response = self.client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=settings.AI_MODEL,
             messages=[
                 {
                     "role": "system",

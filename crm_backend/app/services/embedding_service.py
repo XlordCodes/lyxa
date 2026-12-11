@@ -33,7 +33,13 @@ from app.services.ai_quota import consume
 
 logger = logging.getLogger(__name__)
 
-OPENAI_EMBED_URL = "https://api.openai.com/v1/embeddings"
+# Follows AI_BASE_URL when it is set, so a local OpenAI-compatible server can
+# serve embeddings too. Hard-coding the OpenAI host here is exactly the kind of
+# assumption that makes "swap the model" a code change.
+def _embed_url() -> str:
+    base = (settings.AI_BASE_URL or "https://api.openai.com/v1").rstrip("/")
+    return f"{base}/embeddings"
+
 
 class EmbeddingService:
     def __init__(self, db: Session):
@@ -68,7 +74,7 @@ class EmbeddingService:
         }
 
         try:
-            response = requests.post(OPENAI_EMBED_URL, json=payload, headers=headers, timeout=20)
+            response = requests.post(_embed_url(), json=payload, headers=headers, timeout=20)
             
             if response.status_code != 200:
                 logger.error(f"OpenAI API Error: {response.text}")
