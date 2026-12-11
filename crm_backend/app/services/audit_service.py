@@ -35,13 +35,13 @@ class AuditService:
         skip: int = 0
     ) -> list[AuditLog]:
         """
-        Retrieves audit logs scoped to tenant via User join.
+        Retrieves audit logs scoped to their own tenant.
+
+        Filtered on the row's tenant_id, not on the actor's: a system action has
+        no actor, and joining the user hid those rows from the workspace they
+        belong to.
         """
-        query = self.db.query(AuditLog).join(
-            User, AuditLog.actor_id == User.id
-        ).filter(
-            User.tenant_id == tenant_id
-        )
+        query = self.db.query(AuditLog).filter(AuditLog.tenant_id == tenant_id)
         if entity:
             query = query.filter(AuditLog.entity == entity)
 
@@ -53,11 +53,6 @@ class AuditService:
             .all()
         )
 
-    def get_activity(self, user_id: int, limit: int = 20) -> list[ActivityFeed]:
-        """
-        Fetches recent activity for a specific user.
-        """
-        return self.activity_repo.recent_for_user(user_id=user_id, limit=limit)
 
     def get_smart_feed(
         self,

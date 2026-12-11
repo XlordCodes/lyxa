@@ -956,6 +956,8 @@ CREATE TABLE public.tenants (
     currency character varying(3) DEFAULT 'USD'::character varying NOT NULL,
     message_retention_days integer,
     ai_context_ttl_hours integer DEFAULT 24 NOT NULL,
+    activity_retention_days integer,
+    CONSTRAINT ck_tenants_activity_retention_positive CHECK (((activity_retention_days IS NULL) OR (activity_retention_days >= 1))),
     CONSTRAINT ck_tenants_ai_context_ttl_positive CHECK (((ai_context_ttl_hours >= 1) AND (ai_context_ttl_hours <= 8760))),
     CONSTRAINT ck_tenants_message_retention_positive CHECK (((message_retention_days IS NULL) OR (message_retention_days >= 1)))
 );

@@ -46,6 +46,12 @@ const workspaceSchema = z.object({
     .refine((v) => v === '' || (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 3650), {
       message: 'Use a whole number of days between 1 and 3650, or leave it empty',
     }),
+  activity_retention_days: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 3650), {
+      message: 'Use a whole number of days between 1 and 3650, or leave it empty',
+    }),
   ai_context_ttl_hours: z
     .string()
     .trim()
@@ -148,7 +154,7 @@ export default function Settings() {
 
   const workspaceForm = useForm<z.infer<typeof workspaceSchema>>({
     resolver: zodResolver(workspaceSchema),
-    defaultValues: { currency: '', message_retention_days: '', ai_context_ttl_hours: '24' }
+    defaultValues: { currency: '', message_retention_days: '', activity_retention_days: '', ai_context_ttl_hours: '24' }
   })
 
   // Show the workspace's stored currency, and follow it if it changes
@@ -159,10 +165,12 @@ export default function Settings() {
         currency: tenant.currency,
         message_retention_days:
           tenant.message_retention_days == null ? '' : String(tenant.message_retention_days),
+        activity_retention_days:
+          tenant.activity_retention_days == null ? '' : String(tenant.activity_retention_days),
         ai_context_ttl_hours: String(tenant.ai_context_ttl_hours ?? 24),
       })
     }
-  }, [tenant?.currency, tenant?.message_retention_days, tenant?.ai_context_ttl_hours, workspaceForm])
+  }, [tenant?.currency, tenant?.message_retention_days, tenant?.activity_retention_days, tenant?.ai_context_ttl_hours, workspaceForm])
 
   const onWorkspaceSubmit = async (values: z.infer<typeof workspaceSchema>) => {
     if (!user?.tenant_id) return
@@ -172,6 +180,8 @@ export default function Settings() {
         currency: values.currency,
         message_retention_days:
           values.message_retention_days === '' ? null : Number(values.message_retention_days),
+        activity_retention_days:
+          values.activity_retention_days === '' ? null : Number(values.activity_retention_days),
         ai_context_ttl_hours: Number(values.ai_context_ttl_hours),
       })
       toast.success(
@@ -657,6 +667,29 @@ export default function Settings() {
                      {workspaceForm.formState.errors.message_retention_days ? (
                        <p className="text-sm text-red-500">
                          {workspaceForm.formState.errors.message_retention_days.message}
+                       </p>
+                     ) : null}
+                   </div>
+                   <div className="space-y-2">
+                     <Label htmlFor="activity_retention_days">Keep captured activity for</Label>
+                     <div className="flex items-center gap-2">
+                       <Input
+                         id="activity_retention_days"
+                         inputMode="numeric"
+                         placeholder="Forever"
+                         className="w-32"
+                         {...workspaceForm.register('activity_retention_days')}
+                       />
+                       <span className="text-sm text-ink-3">days</span>
+                     </div>
+                     <p className="text-xs text-ink-3">
+                       Email, calendar events, pasted notes, calls and transcripts. Leave empty to
+                       keep everything. Measured from when the thing happened, so an old email
+                       forwarded today counts as old.
+                     </p>
+                     {workspaceForm.formState.errors.activity_retention_days ? (
+                       <p className="text-sm text-red-500">
+                         {workspaceForm.formState.errors.activity_retention_days.message}
                        </p>
                      ) : null}
                    </div>

@@ -59,6 +59,15 @@ class TenantUpdate(BaseModel):
             "The nightly prune deletes messages older than this."
         ),
     )
+    activity_retention_days: Optional[int] = Field(
+        None,
+        ge=1,
+        le=3650,
+        description=(
+            "How long to keep captured activity (email, calendar, notes, calls), in days. "
+            "Null keeps it forever. Measured from when the thing happened."
+        ),
+    )
     ai_context_ttl_hours: Optional[int] = Field(
         None,
         ge=1,
@@ -146,6 +155,10 @@ class TenantOut(TenantBase):
     message_retention_days: Optional[int] = Field(
         None,
         description="Days of WhatsApp history this workspace keeps. Null means forever.",
+    )
+    activity_retention_days: Optional[int] = Field(
+        None,
+        description="Days of captured activity this workspace keeps. Null means forever.",
     )
     ai_context_ttl_hours: int = Field(
         24,

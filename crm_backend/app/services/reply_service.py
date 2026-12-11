@@ -20,6 +20,16 @@ from app.services.ai_quota import consume
 
 logger = logging.getLogger(__name__)
 
+
+class AIProviderFailed(Exception):
+    """
+    The provider was asked and did not answer.
+
+    Raised rather than returned as an empty list: an empty list is a claim about
+    the conversation ("there is nothing to suggest"), and a failed call knows
+    nothing about the conversation. The route turns this into a 503 that says so.
+    """
+
 class ReplyService:
     def __init__(self, db: Session):
         self.db = db
@@ -100,11 +110,17 @@ class ReplyService:
                 max_tokens=200
             )
             
-            content = response.choices[0].message.content.strip()
+            content = (response.choices[0].message.content or "").strip()
 
         except Exception as e:
+            # The call was made and failed. Saying "no suggestions" here would be
+            # a claim about the conversation that nothing checked.
             logger.error(f"AI Generation failed: {e}")
-            return []
+            raise AIProviderFailed(str(e)) from e
+
+        if not content:
+            # A provider that answers with nothing has not answered the question.
+            raise AIProviderFailed("the provider returned an empty completion")
 
         # 4. Parse and Save
         lines = [line.strip().lstrip("- ").lstrip("123. ") for line in content.split("\n") if line.strip()]

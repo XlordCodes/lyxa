@@ -156,20 +156,6 @@ class EmbeddingService:
             logger.warning("Hosted embedding failed (%s); embedding locally instead.", type(exc).__name__)
             return local_embedding.embed(text), local_embedding.MODEL_NAME, local_embedding.DIMS
 
-    def store_embedding(self, tenant_id: int, message_id: int, vector: List[float], commit: bool = True) -> Embedding:
-        """
-        Save a chat message's vector, scoped to the tenant.
-
-        One row per source: re-embedding updates in place rather than adding a
-        second vector for the same message.
-        """
-        return self.store_source_embedding(
-            tenant_id=tenant_id,
-            source_type=SOURCE_CHAT_MESSAGE,
-            source_id=message_id,
-            vector=vector,
-            commit=commit,
-        )
 
     def store_source_embedding(
         self,
@@ -213,18 +199,6 @@ class EmbeddingService:
             self.db.refresh(emb)
         return emb
 
-    def embed_activity(self, tenant_id: int, activity_id: int, text: str, commit: bool = True) -> Embedding:
-        """Embed one captured activity, so retrieval can search every channel."""
-        vector, model, dims = self.embed_one(text, tenant_id=tenant_id)
-        return self.store_source_embedding(
-            tenant_id=tenant_id,
-            source_type=SOURCE_ACTIVITY,
-            source_id=activity_id,
-            vector=vector,
-            model=model,
-            dims=dims,
-            commit=commit,
-        )
 
     def search_similar(self, tenant_id: int, vector: List[float], limit: int = 5):
         """

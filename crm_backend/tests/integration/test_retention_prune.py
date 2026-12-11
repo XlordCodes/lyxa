@@ -181,3 +181,100 @@ async def test_the_window_is_set_through_the_workspace_settings(
         headers=headers_for(me),
     )
     assert bad.status_code == 422, bad.text
+
+
+def test_activity_retention_prunes_captured_activities_and_their_vectors(db_session, make_workspace_user):
+    """
+    The message window covered WhatsApp only. Email, calendar and pasted notes
+    were kept forever with no way to set a window.
+    """
+    from app.models.activity import Activity
+    from app.models.embedding import SOURCE_ACTIVITY
+
+    me = make_workspace_user()
+    tenant = db_session.get(Tenant, me.tenant_id)
+    tenant.activity_retention_days = 30
+    db_session.commit()
+
+    old = Activity(
+        tenant_id=me.tenant_id,
+        channel="email",
+        direction="inbound",
+        occurred_at=datetime.now(timezone.utc) - timedelta(days=90),
+        body="an old email",
+    )
+    recent = Activity(
+        tenant_id=me.tenant_id,
+        channel="calendar",
+        direction="inbound",
+        occurred_at=datetime.now(timezone.utc) - timedelta(days=2),
+        body="a meeting this week",
+    )
+    db_session.add_all([old, recent])
+    db_session.commit()
+    db_session.refresh(old)
+    db_session.refresh(recent)
+    old_id, recent_id = old.id, recent.id
+
+    db_session.add(
+        Embedding(
+            tenant_id=me.tenant_id,
+            source_type=SOURCE_ACTIVITY,
+            source_id=old_id,
+            embedding=_vector(1.0),
+        )
+    )
+    db_session.commit()
+
+    from app.tasks.retention_tasks import prune_activities
+
+    removed = prune_activities(db_session, tenant)
+    db_session.expire_all()
+
+    assert removed["activities"] == 1, removed
+    assert removed["embeddings"] == 1
+    assert db_session.query(Activity).filter(Activity.id == old_id).count() == 0
+    assert db_session.query(Embedding).filter(Embedding.source_id == old_id).count() == 0
+    assert db_session.query(Activity).filter(Activity.id == recent_id).count() == 1
+
+
+def test_activity_retention_is_off_unless_a_workspace_sets_it(db_session, make_workspace_user):
+    from app.models.activity import Activity
+
+    me = make_workspace_user()
+    tenant = db_session.get(Tenant, me.tenant_id)
+    assert tenant.activity_retention_days is None
+
+    ancient = Activity(
+        tenant_id=me.tenant_id,
+        channel="note",
+        direction="inbound",
+        occurred_at=datetime.now(timezone.utc) - timedelta(days=900),
+        body="an old note",
+    )
+    db_session.add(ancient)
+    db_session.commit()
+    db_session.refresh(ancient)
+    ancient_id = ancient.id
+
+    from app.tasks.retention_tasks import prune_activities
+
+    removed = prune_activities(db_session, tenant)
+
+    assert removed.get("skipped") == "no activity window"
+    assert db_session.query(Activity).filter(Activity.id == ancient_id).count() == 1
+
+
+@pytest.mark.asyncio
+async def test_the_activity_window_is_set_through_the_workspace_settings(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    me = make_workspace_user()
+
+    res = await client.patch(
+        f"/v1/api/tenants/{me.tenant_id}",
+        json={"activity_retention_days": 180},
+        headers=headers_for(me),
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["activity_retention_days"] == 180

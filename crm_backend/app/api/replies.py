@@ -14,7 +14,9 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.core.errors import internal_error
 from app.services.sentiment_service import SentimentService
-from app.services.reply_service import ReplyService
+from app.services.reply_service import AIProviderFailed, ReplyService
+from app.services.ai_quota import AIQuotaExceeded
+from app.services.audit_service import AuditService
 from app.services.chat_service import ChatService
 from app.models import ChatMessage, User
 from app.core.permissions import require_member
@@ -104,7 +106,7 @@ def suggest_replies(convo_id: int, db: Session = Depends(get_db), current_user: 
 
     try:
         suggestions = svc.suggest_replies(current_user.tenant_id, convo_id)
-        
+
         # Serialize the SQLAlchemy objects to a JSON-compatible list
         return [
             {
@@ -114,7 +116,34 @@ def suggest_replies(convo_id: int, db: Session = Depends(get_db), current_user: 
             } 
             for s in suggestions
         ]
-        
+
+    except AIQuotaExceeded as e:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(e),
+            headers={"Retry-After": str(e.retry_after)},
+        )
+
+    except AIProviderFailed as e:
+        # The provider was asked and did not answer. An empty list here would
+        # read as "there is nothing to suggest", which nothing checked.
+        AuditService(db).log_event(
+            actor_id=current_user.id,
+            entity="Conversation",
+            entity_id=convo_id,
+            action="ai_replies_failed",
+            changes={},
+            meta={"reason": "the AI provider failed", "error": str(e)[:500]},
+            tenant_id=current_user.tenant_id,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "The AI service could not answer just now, so there are no suggestions. "
+                "Nothing was sent. Try again in a moment."
+            ),
+        )
+
     except Exception as e:
         # Catch-all for AI provider errors, network timeouts, or DB locking issues.
         # The cause goes to the log under the request id, never to the caller.

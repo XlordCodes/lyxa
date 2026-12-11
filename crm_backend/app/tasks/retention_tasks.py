@@ -28,9 +28,10 @@ from sqlalchemy.orm import Session
 
 from app.core.celery_app import celery_app
 from app.database import worker_session
+from app.models.activity import Activity
 from app.models.ai_call import AiCall
 from app.models.chat import ChatMessage, Conversation
-from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
+from app.models.embedding import SOURCE_ACTIVITY, SOURCE_CHAT_MESSAGE, Embedding
 from app.models.extensions import MessageStatus, ReplySuggestion
 from app.models.tenant import Tenant
 
@@ -139,9 +140,78 @@ def prune_all(db: Session) -> dict:
             logger.error(f"Retention prune failed for workspace {tenant.id}: {exc}")
             results.append({"tenant_id": tenant.id, "error": str(exc)})
 
+    activity_tenants = (
+        db.query(Tenant)
+        .filter(Tenant.activity_retention_days.isnot(None))
+        .all()
+    )
+    activity_results = []
+    for tenant in activity_tenants:
+        try:
+            counts = prune_activities(db, tenant)
+            activity_results.append(counts)
+            logger.info(f"Activity retention for workspace {tenant.id}: {counts}")
+        except Exception as exc:  # one broken workspace must not stop the rest
+            db.rollback()
+            logger.error(f"Activity retention failed for workspace {tenant.id}: {exc}")
+            activity_results.append({"tenant_id": tenant.id, "error": str(exc)})
+
     total = sum(r.get("messages", 0) for r in results)
-    logger.info(f"Retention prune finished: {total} message(s) across {len(results)} workspace(s)")
-    return {"workspaces": results, "messages_removed": total}
+    activities = sum(r.get("activities", 0) for r in activity_results)
+    logger.info(
+        f"Retention prune finished: {total} message(s) and {activities} activity row(s) "
+        f"across {len(results)} + {len(activity_results)} workspace(s)"
+    )
+    return {
+        "workspaces": results,
+        "activity_workspaces": activity_results,
+        "messages_removed": total,
+        "activities_removed": activities,
+    }
+
+
+def prune_activities(db: Session, tenant: Tenant, now: datetime | None = None) -> dict:
+    """
+    Delete one workspace's captured activity older than its window.
+
+    Measured from ``occurred_at``, the date the thing happened: an email from two
+    years ago forwarded today is two years old, and a workspace that keeps a year
+    should not keep it because it arrived this morning. The vector built from
+    each activity goes with it.
+    """
+    days = tenant.activity_retention_days
+    if not days:
+        return {"tenant_id": tenant.id, "skipped": "no activity window"}
+
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=days)
+
+    activity_ids = [
+        row[0]
+        for row in db.query(Activity.id)
+        .filter(Activity.tenant_id == tenant.id, Activity.occurred_at < cutoff)
+        .all()
+    ]
+    removed = {"tenant_id": tenant.id, "cutoff": cutoff.isoformat(), "activities": 0, "embeddings": 0}
+    if not activity_ids:
+        return removed
+
+    removed["embeddings"] = (
+        db.query(Embedding)
+        .filter(
+            Embedding.tenant_id == tenant.id,
+            Embedding.source_type == SOURCE_ACTIVITY,
+            Embedding.source_id.in_(activity_ids),
+        )
+        .delete(synchronize_session=False)
+    )
+    removed["activities"] = (
+        db.query(Activity)
+        .filter(Activity.tenant_id == tenant.id, Activity.id.in_(activity_ids))
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return removed
 
 
 def expire_ai_context(db: Session, now: datetime | None = None) -> dict:

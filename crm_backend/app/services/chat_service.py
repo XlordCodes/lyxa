@@ -195,8 +195,23 @@ class ChatService:
         return query.order_by(ChatMessage.created_at.desc()).limit(limit).all()
 
     def delete_message(self, tenant_id: int, message_id: int):
-        """Hard delete a message, scoped to tenant."""
+        """
+        Hard delete a message and the vector built from it, scoped to tenant.
+
+        The vector had no foreign key to the message, so deleting the message
+        left it behind: an orphan that search could still rank and nothing could
+        reach. Deleting a row means deleting what was derived from it.
+        """
         msg = self.get_message(tenant_id, message_id)
+
+        from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
+
+        self.db.query(Embedding).filter(
+            Embedding.tenant_id == tenant_id,
+            Embedding.source_type == SOURCE_CHAT_MESSAGE,
+            Embedding.source_id == msg.id,
+        ).delete(synchronize_session=False)
+
         self.db.delete(msg)
         self.db.commit()
 
