@@ -50,9 +50,7 @@ class ReplySuggestion(Base):
     __tablename__ = "reply_suggestions"
 
     id = Column(Integer, primary_key=True, index=True)
-    # SET NULL, not CASCADE: erasure blanks the text and keeps the row, and a
-    # cascade deleted the row before there was anything to blank.
-    message_id = Column(Integer, ForeignKey("chat_messages.id", ondelete="SET NULL"))
+    message_id = Column(Integer, ForeignKey("chat_messages.id", ondelete="CASCADE"))
     
     suggestion = Column(Text)
     rank = Column(Integer, default=1)
