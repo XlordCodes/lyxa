@@ -315,7 +315,7 @@ async def test_consent_for_another_workspaces_contact_is_a_404(
 
 
 def test_a_bulk_job_skips_recipients_without_marketing_consent(
-    db_session, make_workspace_user
+    db_session, make_workspace_user, monkeypatch
 ):
     """
     A campaign is marketing. Per recipient, not per job: one person's yes does
@@ -347,8 +347,9 @@ def test_a_bulk_job_skips_recipients_without_marketing_consent(
     ])
     db_session.commit()
 
-    # The provider call is not what this test is about; make it fail loudly if
-    # it is reached for the customer who never consented.
+    # The provider call is not what this test is about. It is patched through
+    # monkeypatch, not assigned, so it is put back: a direct assignment here left
+    # the fake in place and broke three later tests that do not expect it.
     import app.services.bulk_service as bulk_module
 
     sent_to = []
@@ -357,7 +358,7 @@ def test_a_bulk_job_skips_recipients_without_marketing_consent(
         sent_to.append(kwargs["to_number"])
         return {"messages": [{"id": "wamid.bulk"}]}
 
-    bulk_module.whatsapp_client.send_template_sync = _send
+    monkeypatch.setattr(bulk_module.whatsapp_client, "send_template_sync", _send)
 
     BulkService(db_session).run_job(job.id)
 
