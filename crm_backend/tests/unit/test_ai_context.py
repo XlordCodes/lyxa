@@ -49,13 +49,21 @@ def _view(question, *, carried=None, named=(), turns=()):
 
 # --- what counts as a name -------------------------------------------------
 
-def test_a_capitalised_word_that_is_not_a_common_word_is_a_name():
-    assert name_tokens("What about Priya Sharma?") == ["priya", "sharma"]
+def test_the_capitalised_words_of_a_question_are_its_candidates():
+    # "What" is a candidate now too. It matches no contact, so it costs one
+    # lookup and changes nothing.
+    assert name_tokens("What about Priya Sharma?") == ["what", "priya", "sharma"]
 
 
-def test_the_question_words_and_the_workspace_words_are_not_names():
-    assert name_tokens("Which of those is biggest?") == []
-    assert name_tokens("Show me the unpaid invoices for the Northstar team") == []
+def test_every_capitalised_word_is_a_candidate():
+    """
+    There is no English stoplist any more, on the user's instruction: "you cant
+    expect the user to type the name with initials anyways. the ai cant break
+    the query down?" A question word is a candidate, costs one indexed lookup,
+    matches nothing, and the carried customer survives it.
+    """
+    assert name_tokens("Which of those is biggest?") == ["which"]
+    assert name_tokens("Show me the unpaid invoices for the Northstar team") == ["show", "northstar"]
 
 
 def test_a_company_name_with_an_ampersand_yields_its_words():
@@ -130,17 +138,27 @@ def test_a_question_that_names_another_customer_drops_the_earlier_one():
         view.guard("contact_timeline", {"contact_id": 2})
 
 
-def test_a_name_this_workspace_does_not_have_also_drops_the_earlier_one():
+def test_a_name_this_workspace_does_not_have_keeps_the_carried_customer():
     """
-    The customer named may not be in the workspace at all. Answering about the
-    earlier one instead would be answering about somebody else.
+    Overruled by the user, correctly. A capitalised word is not evidence of a
+    person, and a name no record answers to does not make the earlier customer
+    the wrong one. It is reported instead, so the model asks who is meant.
     """
     view = _view("what about Ravi?", carried=Carried(contact=PRIYA))
 
-    assert view.kept.contact is None
-    assert view.forbidden_contact_ids == (2,)
-    with pytest.raises(ContextConflict):
-        view.guard("contact_timeline", {"contact_id": 2})
+    assert view.kept.contact is not None
+    assert view.kept.contact.id == PRIYA.id
+    assert view.forbidden_contact_ids == ()
+    assert "ravi" in view.unresolved_names
+    view.guard("contact_timeline", {"contact_id": 2})
+
+
+def test_a_word_that_resolves_to_a_contact_is_not_reported_as_unresolved():
+    view = _view("and Priya?", carried=Carried(contact=PRIYA), named=[(2, "Priya Sharma")])
+
+    assert view.kept.contact is not None
+    assert "priya" not in view.unresolved_names
+    assert "sharma" not in view.unresolved_names
 
 
 def test_a_customer_carried_from_a_turn_that_named_no_one_is_never_invented():
