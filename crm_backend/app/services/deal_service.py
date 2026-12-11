@@ -9,6 +9,7 @@ Wraps the DealRepo to provide a proper service layer for the API router.
 
 from typing import List, Optional
 from sqlalchemy.orm import Session
+from app.models.crm import Lead
 from app.repos.deal_repo import DealRepo
 
 
@@ -17,11 +18,23 @@ class DealService:
         self.db = db
         self.repo = DealRepo(db)
 
+    def _with_lead_names(self, deals: List) -> List:
+        """Attach each deal's lead name, so a row can say whose deal it is."""
+        ids = {deal.lead_id for deal in deals if deal.lead_id}
+        if not ids:
+            return deals
+        names = dict(self.db.query(Lead.id, Lead.name).filter(Lead.id.in_(ids)).all())
+        for deal in deals:
+            deal.lead_name = names.get(deal.lead_id)
+        return deals
+
     def list_deals(self, tenant_id: int, skip: int = 0, limit: int = 100, q: str | None = None) -> List:
         """
         Lists deals for a specific tenant with pagination.
         """
-        return self.repo.list_all(tenant_id=tenant_id, skip=skip, limit=limit, q=q)
+        return self._with_lead_names(
+            self.repo.list_all(tenant_id=tenant_id, skip=skip, limit=limit, q=q)
+        )
 
     def count_deals(self, tenant_id: int, q: str | None = None) -> int:
         """Number of deals in the workspace, for the list's total."""
@@ -31,4 +44,51 @@ class DealService:
         """
         Fetches a single deal by ID, scoped to tenant.
         """
-        return self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
+        deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
+        return self._with_lead_names([deal])[0] if deal else None
+
+    def create_deal(self, tenant_id: int, schema, seller_id: int):
+        """
+        Opens a deal by hand. The lead has to be in this workspace: a deal
+        pointing at somebody else's lead is a 404 waiting to happen.
+        """
+        lead = (
+            self.db.query(Lead)
+            .filter(Lead.id == schema.lead_id, Lead.tenant_id == tenant_id)
+            .first()
+        )
+        if not lead:
+            raise ValueError(f"No lead with id {schema.lead_id} in this workspace.")
+
+        deal = self.repo.create(
+            tenant_id=tenant_id,
+            lead_id=schema.lead_id,
+            value_cents=schema.value_cents,
+            seller_id=schema.seller_id or seller_id,
+            stage=schema.stage,
+        )
+        return self._with_lead_names([deal])[0]
+
+    def update_deal(self, tenant_id: int, deal_id: int, schema):
+        """
+        Changes what was given and leaves the rest alone. Returns None when the
+        deal is not in this workspace, so the route can say 404.
+        """
+        deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
+        if not deal:
+            return None
+        updated = self.repo.update(
+            deal,
+            value_cents=schema.value_cents,
+            stage=schema.stage,
+            seller_id=schema.seller_id,
+        )
+        return self._with_lead_names([updated])[0]
+
+    def delete_deal(self, tenant_id: int, deal_id: int) -> bool:
+        """True when it was there and is now gone; False when it was never here."""
+        deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
+        if not deal:
+            return False
+        self.repo.delete(deal)
+        return True

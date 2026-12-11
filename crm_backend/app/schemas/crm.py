@@ -7,7 +7,7 @@ Ensures strict typing and validation for API requests and responses.
 """
 
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Literal
 from datetime import datetime
 from enum import Enum
 import re
@@ -174,13 +174,38 @@ class PromoteRequest(BaseModel):
     value_cents: int = Field(..., gt=0, description="Deal value in cents")
     seller_id: Optional[int] = Field(None, description="ID of the user assigned to this deal")
 
+# The stages a deal can be in. The database enforces the same set with a CHECK
+# constraint, so this list and that constraint have to change together.
+DEAL_STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")
+
+DealStage = Literal["new", "qualified", "proposal", "negotiation", "won", "lost"]
+
+
+class DealCreate(BaseModel):
+    """A deal someone opens by hand, rather than by converting a lead."""
+    lead_id: int = Field(..., description="The lead this deal belongs to")
+    value_cents: int = Field(default=0, ge=0, description="Deal value in cents")
+    stage: DealStage = Field(default="new")
+    seller_id: Optional[int] = Field(default=None, description="Defaults to you")
+
+
+class DealUpdate(BaseModel):
+    """Any subset of the writable fields. Omitted means unchanged."""
+    value_cents: Optional[int] = Field(default=None, ge=0)
+    stage: Optional[DealStage] = None
+    seller_id: Optional[int] = None
+
+
 class DealOut(BaseModel):
     """Response model for Deal details."""
     id: int
     lead_id: int
     value_cents: int
+    stage: str = "new"
     seller_id: Optional[int] = None
     created_at: datetime
     tenant_id: int
+    # Whose deal it is, in words. A row that prints an id tells nobody anything.
+    lead_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)

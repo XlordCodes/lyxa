@@ -339,3 +339,173 @@ async def test_deal_seller_attribution(client: AsyncClient, auth_headers, test_u
 
     deal_data = convert_res.json()
     assert deal_data["seller_id"] == test_user.id
+
+
+# =============================================================================
+# CRUD BY HAND: create, move the stage, delete
+#
+# A deal used to exist only as a side effect of converting a lead, and nothing
+# could move it afterwards. These tests drive the endpoints the deals screen
+# uses, and each one reads the state back rather than trusting the response.
+# =============================================================================
+
+async def _make_lead(client, auth_headers, name="Deal Lead"):
+    lead_res = await client.post(
+        "/v1/api/leads/",
+        json={"name": f"{name} {uuid.uuid4().hex[:6]}", "email": f"{uuid.uuid4().hex[:6]}@test.com"},
+        headers=auth_headers,
+    )
+    assert lead_res.status_code == 201, lead_res.text
+    return lead_res.json()["id"]
+
+
+async def test_create_deal_by_hand(client: AsyncClient, auth_headers, test_user, db_session):
+    """A deal created through the API is a deal in the database, with its lead named."""
+    from app.models.crm import Deal
+
+    lead_id = await _make_lead(client, auth_headers)
+
+    res = await client.post(
+        "/v1/api/deals/",
+        json={"lead_id": lead_id, "value_cents": 123400, "stage": "qualified"},
+        headers=auth_headers,
+    )
+    assert res.status_code == 201, res.text
+    body = res.json()
+    assert body["stage"] == "qualified"
+    assert body["value_cents"] == 123400
+    assert body["seller_id"] == test_user.id, "the seller defaults to the caller"
+    assert body["lead_name"], "a deal row names its lead"
+
+    stored = db_session.query(Deal).filter(Deal.id == body["id"]).one()
+    assert stored.stage == "qualified"
+    assert stored.tenant_id == test_user.tenant_id
+
+
+async def test_create_deal_for_a_lead_in_another_workspace_is_refused(
+    client: AsyncClient, auth_headers, db_session, make_workspace_user
+):
+    """A lead that is not ours is a 400 naming it, not a 500 from the foreign key."""
+    from app.models.crm import Lead
+
+    other = make_workspace_user(name="Other Owner")
+    theirs = Lead(
+        tenant_id=other.tenant_id, name="Their Lead", owner_id=other.id, status="new"
+    )
+    db_session.add(theirs)
+    db_session.commit()
+    db_session.refresh(theirs)
+
+    res = await client.post(
+        "/v1/api/deals/",
+        json={"lead_id": theirs.id, "value_cents": 1000},
+        headers=auth_headers,
+    )
+    assert res.status_code == 400
+    assert str(theirs.id) in res.json()["error"]["message"]
+
+
+async def test_moving_a_deal_to_another_stage_is_stored(client: AsyncClient, auth_headers, db_session):
+    """The stage the board shows is the stage in the row."""
+    from app.models.crm import Deal
+
+    lead_id = await _make_lead(client, auth_headers)
+    created = await client.post(
+        "/v1/api/deals/", json={"lead_id": lead_id, "value_cents": 5000}, headers=auth_headers
+    )
+    deal_id = created.json()["id"]
+
+    res = await client.patch(
+        f"/v1/api/deals/{deal_id}", json={"stage": "negotiation"}, headers=auth_headers
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["stage"] == "negotiation"
+
+    db_session.expire_all()
+    assert db_session.query(Deal).filter(Deal.id == deal_id).one().stage == "negotiation"
+
+    won = await client.patch(
+        f"/v1/api/deals/{deal_id}", json={"stage": "won"}, headers=auth_headers
+    )
+    assert won.status_code == 200
+    db_session.expire_all()
+    assert db_session.query(Deal).filter(Deal.id == deal_id).one().stage == "won"
+
+
+async def test_a_stage_outside_the_set_is_refused_with_the_list(client: AsyncClient, auth_headers):
+    lead_id = await _make_lead(client, auth_headers)
+    created = await client.post(
+        "/v1/api/deals/", json={"lead_id": lead_id}, headers=auth_headers
+    )
+    deal_id = created.json()["id"]
+
+    res = await client.patch(
+        f"/v1/api/deals/{deal_id}", json={"stage": "banana"}, headers=auth_headers
+    )
+    assert res.status_code == 422
+    message = res.json()["error"]["fields"][0]["message"]
+    assert "negotiation" in message, "the refusal names what is allowed"
+
+
+async def test_a_value_that_is_not_a_number_is_refused(client: AsyncClient, auth_headers):
+    lead_id = await _make_lead(client, auth_headers)
+    created = await client.post(
+        "/v1/api/deals/", json={"lead_id": lead_id}, headers=auth_headers
+    )
+    deal_id = created.json()["id"]
+
+    for bad in ("not a number", -100):
+        res = await client.patch(
+            f"/v1/api/deals/{deal_id}", json={"value_cents": bad}, headers=auth_headers
+        )
+        assert res.status_code == 422, f"{bad!r} was accepted: {res.text}"
+
+
+async def test_deleting_a_deal_twice_says_so(client: AsyncClient, auth_headers, db_session):
+    """The second delete is a 404 that says the deal is gone, not a quiet 204."""
+    from app.models.crm import Deal
+
+    lead_id = await _make_lead(client, auth_headers)
+    created = await client.post(
+        "/v1/api/deals/", json={"lead_id": lead_id}, headers=auth_headers
+    )
+    deal_id = created.json()["id"]
+
+    first = await client.delete(f"/v1/api/deals/{deal_id}", headers=auth_headers)
+    assert first.status_code == 204
+    db_session.expire_all()
+    assert db_session.query(Deal).filter(Deal.id == deal_id).first() is None
+
+    second = await client.delete(f"/v1/api/deals/{deal_id}", headers=auth_headers)
+    assert second.status_code == 404
+    assert second.json()["error"]["message"] == "Deal not found"
+
+
+async def test_another_workspace_cannot_move_or_delete_a_deal(
+    client: AsyncClient, auth_headers, db_session, make_workspace_user
+):
+    from app.models.crm import Deal
+
+    lead_id = await _make_lead(client, auth_headers)
+    created = await client.post(
+        "/v1/api/deals/", json={"lead_id": lead_id, "value_cents": 900}, headers=auth_headers
+    )
+    deal_id = created.json()["id"]
+
+    other = make_workspace_user(name="Other Owner")
+    token = create_access_token(
+        data={"sub": other.email, "id": other.id, "tenant_id": other.tenant_id},
+        expires_delta=timedelta(minutes=30),
+    )
+    headers_b = {"Authorization": f"Bearer {token}"}
+
+    patched = await client.patch(
+        f"/v1/api/deals/{deal_id}", json={"stage": "won"}, headers=headers_b
+    )
+    assert patched.status_code == 404
+    deleted = await client.delete(f"/v1/api/deals/{deal_id}", headers=headers_b)
+    assert deleted.status_code == 404
+
+    db_session.expire_all()
+    stored = db_session.query(Deal).filter(Deal.id == deal_id).one()
+    assert stored.stage == "new", "their attempt changed nothing"
