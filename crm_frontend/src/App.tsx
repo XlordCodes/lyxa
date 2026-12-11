@@ -13,6 +13,7 @@ import { Finance } from "./pages/Finance"
 import { Inventory } from "./pages/Inventory"
 import { InboxPage } from "./pages/InboxPage"
 import { Campaigns } from "./pages/Campaigns"
+import { Templates } from "./pages/Templates"
 import Settings from "./pages/Settings"
 
 import { SessionExpiredGate } from "@/components/auth/SessionExpiredGate"
@@ -37,6 +38,7 @@ function App() {
                 <Route path="inventory" element={<Inventory />} />
                 <Route path="inbox" element={<InboxPage />} />
                 <Route path="campaigns" element={<Campaigns />} />
+                <Route path="templates" element={<Templates />} />
                 <Route path="settings" element={<Settings />} />
               </Route>
             </Route>
