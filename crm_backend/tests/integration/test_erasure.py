@@ -1,0 +1,193 @@
+# tests/integration/test_erasure.py
+"""
+Erasing one customer's messages, and only theirs.
+
+A tenant's customers have erasure rights under India's DPDP Act. What has to
+hold: the erasure removes every message artefact for that customer in that
+workspace, leaves every other customer and every other workspace untouched,
+needs an admin, and leaves a record that it happened. A retry finds nothing and
+says so rather than failing.
+"""
+
+import uuid
+from datetime import datetime, timezone
+
+import pytest
+from httpx import AsyncClient
+
+from app.models.audit import AuditLog
+from app.models.bulk import BulkJob, BulkMessage
+from app.models.chat import ChatMessage, Conversation, Message
+from app.models.crm import Contact
+from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
+from app.models.extensions import MessageStatus, ReplySuggestion
+
+pytestmark = pytest.mark.asyncio
+
+
+def _vector(seed: float) -> list:
+    return [seed] + [0.0] * 1535
+
+
+def _customer(db, user, name: str, phone: str):
+    contact = Contact(tenant_id=user.tenant_id, name=name, phone=phone, owner_id=user.id)
+    db.add(contact)
+    db.commit()
+    db.refresh(contact)
+
+    convo = Conversation(tenant_id=user.tenant_id, customer_number=phone)
+    db.add(convo)
+    db.commit()
+    db.refresh(convo)
+
+    messages = []
+    for index, body in enumerate(["do you ship to Pune?", "and to Chennai?"]):
+        message = ChatMessage(
+            tenant_id=user.tenant_id,
+            conversation_id=convo.id,
+            from_number=phone,
+            text=body,
+            message_id=f"wamid.{uuid.uuid4().hex}",
+            created_at=datetime.now(timezone.utc),
+        )
+        db.add(message)
+        db.commit()
+        db.refresh(message)
+        messages.append(message)
+
+    db.add(MessageStatus(message_id=messages[0].id, wa_status="delivered"))
+    db.add(ReplySuggestion(message_id=messages[0].id, suggestion="Yes, Tuesday.", rank=1))
+    db.add(
+        Embedding(
+            tenant_id=user.tenant_id,
+            source_type=SOURCE_CHAT_MESSAGE,
+            source_id=messages[0].id,
+            embedding=_vector(1.0),
+        )
+    )
+    job = BulkJob(tenant_id=user.tenant_id, template_name="stock_update")
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    db.add(BulkMessage(job_id=job.id, to_number=phone, status="sent"))
+    db.add(
+        Message(
+            tenant_id=user.tenant_id,
+            message_id=f"legacy.{uuid.uuid4().hex}",
+            from_number=phone,
+            text="legacy row",
+            contact_id=contact.id,
+        )
+    )
+    db.commit()
+    return contact, convo, messages
+
+
+async def test_erasing_a_customer_removes_their_messages_and_nobody_elses(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    me = make_workspace_user()
+    target, convo, messages = _customer(db_session, me, "Erase Me", "+919400000001")
+    keep, keep_convo, keep_messages = _customer(db_session, me, "Keep Me", "+919400000002")
+    # Bulk deletes expire the loaded rows; keep the ids before the request.
+    target_message_id = messages[0].id
+    convo_id = convo.id
+    keep_convo_id = keep_convo.id
+    keep_message_id = keep_messages[0].id
+    target_id = target.id
+
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    removed = res.json()["removed"]
+    assert removed["messages"] == 2, removed
+    assert removed["conversations"] == 1, removed
+    assert removed["statuses"] == 1, removed
+    assert removed["suggestions"] == 1, removed
+    assert removed["embeddings"] == 1, removed
+    assert removed["bulk_messages"] == 1, removed
+    assert removed["legacy_messages"] == 1, removed
+
+    db_session.expire_all()
+    assert db_session.query(ChatMessage).filter(ChatMessage.conversation_id == convo_id).count() == 0
+    assert db_session.query(Conversation).filter(Conversation.id == convo_id).count() == 0
+    assert db_session.query(MessageStatus).filter(MessageStatus.message_id == target_message_id).count() == 0
+    assert db_session.query(ReplySuggestion).filter(ReplySuggestion.message_id == target_message_id).count() == 0
+    assert db_session.query(Embedding).filter(Embedding.source_id == target_message_id).count() == 0
+    assert db_session.query(BulkMessage).filter(BulkMessage.to_number == "+919400000001").count() == 0
+    assert db_session.query(Message).filter(Message.contact_id == target_id).count() == 0
+
+    # The other customer in the same workspace is untouched.
+    assert db_session.query(ChatMessage).filter(ChatMessage.conversation_id == keep_convo_id).count() == 2
+    assert db_session.query(Conversation).filter(Conversation.id == keep_convo_id).count() == 1
+    assert db_session.query(MessageStatus).filter(MessageStatus.message_id == keep_message_id).count() == 1
+
+    # The contact record itself stays: erasing messages is not deleting a contact.
+    assert db_session.query(Contact).filter(Contact.id == target_id).count() == 1
+
+
+async def test_the_erasure_is_recorded_in_the_audit_log(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    me = make_workspace_user()
+    target, _, _ = _customer(db_session, me, "Logged", "+919400000003")
+
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+
+    db_session.expire_all()
+    log = (
+        db_session.query(AuditLog)
+        .filter(
+            AuditLog.tenant_id == me.tenant_id,
+            AuditLog.entity == "Contact",
+            AuditLog.entity_id == target.id,
+            AuditLog.action == "erase_messages",
+        )
+        .first()
+    )
+    assert log is not None, "an erasure with no audit row cannot be shown to anyone"
+    assert log.meta["removed"]["messages"] == 2
+
+
+async def test_erasing_twice_finds_nothing_the_second_time(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    me = make_workspace_user()
+    target, _, _ = _customer(db_session, me, "Twice", "+919400000004")
+
+    first = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(me))
+    second = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(me))
+
+    assert first.status_code == 200 and second.status_code == 200
+    assert second.json()["removed"]["messages"] == 0
+    assert second.json()["removed"]["conversations"] == 0
+
+
+async def test_a_member_cannot_erase(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    from app.core.roles import ROLE_MEMBER
+
+    me = make_workspace_user()
+    member = make_workspace_user(role=ROLE_MEMBER, tenant_id=me.tenant_id, name="Member")
+    target, _, _ = _customer(db_session, me, "Protected", "+919400000005")
+
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(member))
+    assert res.status_code == 403, res.text
+
+    db_session.expire_all()
+    assert db_session.query(ChatMessage).filter(ChatMessage.from_number == "+919400000005").count() == 2
+
+
+async def test_another_workspaces_customer_is_not_found(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    mine = make_workspace_user()
+    theirs = make_workspace_user(name="Other")
+    their_customer, _, _ = _customer(db_session, theirs, "Theirs", "+919400000006")
+
+    res = await client.delete(f"/v1/api/privacy/customers/{their_customer.id}", headers=headers_for(mine))
+    assert res.status_code == 404, res.text
+
+    db_session.expire_all()
+    assert db_session.query(ChatMessage).filter(ChatMessage.tenant_id == theirs.tenant_id).count() == 2

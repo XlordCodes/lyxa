@@ -50,6 +50,15 @@ class TenantUpdate(BaseModel):
         None,
         description="ISO 4217 code, three letters, for amounts with no code of their own",
     )
+    message_retention_days: Optional[int] = Field(
+        None,
+        ge=1,
+        le=3650,
+        description=(
+            "How long to keep WhatsApp messages, in days. Null keeps them forever. "
+            "The nightly prune deletes messages older than this."
+        ),
+    )
 
     @field_validator("currency")
     @classmethod
@@ -125,6 +134,10 @@ class TenantOut(TenantBase):
     id: int
     created_at: datetime
     currency: str = Field("USD", description="Workspace currency, ISO 4217 letters")
+    message_retention_days: Optional[int] = Field(
+        None,
+        description="Days of WhatsApp history this workspace keeps. Null means forever.",
+    )
 
     # Presence indicators — True means the credential is set, False means empty.
     has_resend_key: bool = Field(False, description="Whether a Resend API key has been configured")

@@ -60,6 +60,19 @@ class Tenant(Base):
     wa_phone_number_id = Column(String, nullable=True, index=True)
     wa_business_account_id = Column(String, nullable=True)
 
+    # -------------------------------------------------------------------------
+    # Message retention
+    # How long this workspace keeps WhatsApp messages, in days. NULL means keep
+    # them forever, which is the default: a workspace that has not decided
+    # should not lose history to a default it never chose.
+    #
+    # A tenant's customers have erasure rights under India's DPDP Act, and a
+    # workspace that keeps conversations indefinitely has no way to meet them.
+    # The nightly prune reads this column; the erasure endpoint does not need
+    # it, because erasing one person is not a retention question.
+    # -------------------------------------------------------------------------
+    message_retention_days = Column(Integer, nullable=True)
+
     # --- BYON credentials: encrypted at rest ---
     # The columns store Fernet tokens. Everything outside this class reads and
     # writes the plain value through these properties, so no caller changes.

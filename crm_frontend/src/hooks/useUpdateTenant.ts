@@ -6,10 +6,11 @@ interface TenantUpdateInput {
   tenantId: number
   currency?: string
   name?: string
+  message_retention_days?: number | null
 }
 
 /**
- * Update workspace settings (currently its currency and name).
+ * Update workspace settings: its currency, name and message retention.
  *
  * After a currency change the profile is refetched as well: the code lives on
  * /auth/users/me, so every screen that formats money picks up the new one
