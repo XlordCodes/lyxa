@@ -21,6 +21,12 @@ What is carried:
   second copy of the workspace's records sitting in a prompt.
 - the entities those arguments resolved: one customer, one period, one stage.
 
+The page the user is looking at is the same kind of thing: a deal page means a
+deal, its lead and that lead's customer, and a question asked from there about
+"them" means that customer. It is resolved here from the record, never from what
+the client said the record was - the client sends a type and an id, and this
+looks both up in the caller's workspace.
+
 Carrying an entity forward makes it an argument to the next question, so it is
 validated like one.
 
@@ -50,7 +56,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.ai_call import AiCall
-from app.models.crm import Contact
+from app.models.crm import Contact, Deal, Lead
 from app.schemas.crm import DEAL_STAGES
 
 # How much of the conversation is in play. Four turns is enough for "and last
@@ -360,10 +366,12 @@ class ContextView:
     block: str
     carried_labels: List[str] = field(default_factory=list)
     dropped_labels: List[str] = field(default_factory=list)
-    # Carried values the question rules out. Submitting one is refused.
-    forbidden_contact_id: Optional[int] = None
+    # Carried or on-screen values the question rules out. Submitting one is refused.
+    forbidden_contact_ids: Tuple[int, ...] = ()
     forbidden_period: Optional[CarriedPeriod] = None
     forbidden_stages: Tuple[str, ...] = ()
+    # The page the question came from, named for the model.
+    page_note: Optional[str] = None
 
     def guard(self, function_name: str, arguments: Dict[str, Any]) -> None:
         """
@@ -374,9 +382,9 @@ class ContextView:
         """
         arguments = arguments or {}
 
-        if self.forbidden_contact_id is not None:
+        if self.forbidden_contact_ids:
             submitted = arguments.get("contact_id")
-            if submitted == self.forbidden_contact_id:
+            if submitted in self.forbidden_contact_ids:
                 raise ContextConflict(
                     "that question names a different customer, so the one from earlier "
                     "in this conversation does not apply"
@@ -406,6 +414,8 @@ def decide(
     turns: Sequence[Turn],
     carried: Carried,
     named_contacts: Sequence[Tuple[int, str]],
+    page_contact: Optional[CarriedContact] = None,
+    page_label: Optional[str] = None,
 ) -> ContextView:
     """
     Work out what the new question leaves standing.
@@ -414,16 +424,23 @@ def decide(
     checks is the order of the risk - a customer named differently is the one
     that puts the wrong person's records under an answer.
     """
-    kept_contact = carried.contact
+    # The page beats an earlier turn: what someone is looking at now is what
+    # they are asking about.
+    kept_contact = page_contact or carried.contact
+    page_source = "the page you are on" if page_contact is not None else "earlier in this conversation"
     dropped: List[str] = list(carried.dropped)
-    forbidden_contact_id: Optional[int] = None
+    forbidden_contact_ids: Tuple[int, ...] = ()
+    if page_contact is not None and carried.contact is not None and carried.contact.id != page_contact.id:
+        dropped.append("the customer from earlier in this conversation, because the page is a different one")
+        # The page supersedes it, so a call that still uses it is refused.
+        forbidden_contact_ids = (carried.contact.id,)
 
     if kept_contact is not None:
         others = [row for row in named_contacts if row[0] != kept_contact.id]
         if others:
-            forbidden_contact_id = kept_contact.id
+            forbidden_contact_ids = (kept_contact.id,)
             names = ", ".join(row[1] for row in others[:3])
-            dropped.append(f"the earlier customer, because this question names {names}")
+            dropped.append(f"the customer from {page_source}, because this question names {names}")
             kept_contact = None
         else:
             # No known customer is named. A capitalised word that is not part of
@@ -433,10 +450,10 @@ def decide(
             carried_words = {word.lower() for word in (kept_contact.name or "").split()}
             strangers = [token for token in name_tokens(question) if token not in carried_words]
             if strangers:
-                forbidden_contact_id = kept_contact.id
+                forbidden_contact_ids = (kept_contact.id,)
                 dropped.append(
-                    "the earlier customer, because this question names something that "
-                    "is not that customer"
+                    f"the customer from {page_source}, because this question names something "
+                    "that is not that customer"
                 )
                 kept_contact = None
 
@@ -458,7 +475,8 @@ def decide(
     kept = Carried(contact=kept_contact, period=kept_period, stages=kept_stages)
     labels: List[str] = []
     if kept_contact is not None:
-        labels.append(f"customer: {kept_contact.name} (contact_id {kept_contact.id})")
+        prefix = "on this page" if page_contact is not None and kept_contact.id == page_contact.id else "customer"
+        labels.append(f"{prefix}: {kept_contact.name} (contact_id {kept_contact.id})")
     if kept_period is not None:
         labels.append(f"period: {kept_period.label()}")
     if kept_stages:
@@ -471,9 +489,10 @@ def decide(
         block="",
         carried_labels=labels,
         dropped_labels=dropped,
-        forbidden_contact_id=forbidden_contact_id,
+        forbidden_contact_ids=forbidden_contact_ids,
         forbidden_period=forbidden_period,
         forbidden_stages=forbidden_stages,
+        page_note=f"The user is on {page_label}." if page_label else None,
     )
     view.block = render_block(view)
     return view
@@ -501,25 +520,28 @@ def render_block(view: ContextView) -> str:
     A turn is kept only while the block fits, so a conversation with long
     questions cannot grow the prompt without limit.
     """
-    if not view.turns and not view.carried_labels:
+    if not view.turns and not view.carried_labels and not view.page_note:
         return ""
 
-    lines: List[str] = []
     turns = list(view.turns)
-    while turns:
-        body: List[str] = ["Earlier in this conversation, oldest first:"]
-        for index, turn in enumerate(turns, start=1):
-            question = " ".join((turn.question or "").split())[:QUESTION_CHARS]
-            if turn.function_name:
-                ran = f"{turn.function_name}({_render_arguments(turn.arguments)})"
-                if turn.row_count is not None:
-                    ran += f", {turn.row_count} row{'s' if turn.row_count != 1 else ''}"
-            else:
-                ran = turn.outcome
-            body.append(f'{index}. Q: "{question}" -> {ran}')
+    while True:
+        body: List[str] = []
+        if view.page_note:
+            body.extend([view.page_note, ""])
+        if turns:
+            body.append("Earlier in this conversation, oldest first:")
+            for index, turn in enumerate(turns, start=1):
+                question = " ".join((turn.question or "").split())[:QUESTION_CHARS]
+                if turn.function_name:
+                    ran = f"{turn.function_name}({_render_arguments(turn.arguments)})"
+                    if turn.row_count is not None:
+                        ran += f", {turn.row_count} row{'s' if turn.row_count != 1 else ''}"
+                else:
+                    ran = turn.outcome
+                body.append(f'{index}. Q: "{question}" -> {ran}')
         if view.carried_labels:
             body.append("")
-            body.append("Resolved earlier and still in play, unless this question says otherwise:")
+            body.append("In play for this question, unless the question says otherwise:")
             body.extend(f"- {label}" for label in view.carried_labels)
         body.append("")
         body.append(
@@ -528,15 +550,87 @@ def render_block(view: ContextView) -> str:
             "ignore the ones above and use the new one."
         )
         text = "\n".join(body)
-        if len(text) <= BLOCK_CHARS or len(turns) == 1:
+        if len(text) <= BLOCK_CHARS or len(turns) <= 1:
             return text[:BLOCK_CHARS]
         turns = turns[1:]
-    return ""
 
 
 # ---------------------------------------------------------------------------
 # Loading
 # ---------------------------------------------------------------------------
+
+PAGE_TYPES = ("contact", "lead", "deal")
+
+
+def page_contact(
+    db: Session, tenant_id: int, page_type: str, page_id: int
+) -> Tuple[Optional[CarriedContact], Optional[str], Optional[str]]:
+    """
+    The customer behind the page the user is on.
+
+    A contact page is the contact. A lead page is the lead's customer. A deal
+    page is the customer behind the deal's lead, which is what makes "what did
+    they say about pricing" work from a deal without naming anyone.
+
+    Returns the customer, a label for the page, and the reason there is no
+    customer when there is none. The record is looked up in the caller's
+    workspace: a type and an id from the client are a claim about a record, and
+    this is where the claim is checked.
+    """
+    if page_type not in PAGE_TYPES:
+        return None, None, f"a page type this assistant does not know ({page_type})"
+
+    if page_type == "contact":
+        row = (
+            db.query(Contact.id, Contact.name)
+            .filter(Contact.tenant_id == tenant_id, Contact.id == page_id)
+            .first()
+        )
+        if row is None:
+            return None, None, f"contact {page_id} is not in this workspace"
+        return CarriedContact(id=row.id, name=row.name or f"contact {row.id}"), f"contact {row.id}", None
+
+    if page_type == "lead":
+        row = (
+            db.query(Lead.id, Lead.name, Lead.contact_id)
+            .filter(Lead.tenant_id == tenant_id, Lead.id == page_id)
+            .first()
+        )
+        if row is None:
+            return None, None, f"lead {page_id} is not in this workspace"
+        label = f"lead {row.id} ({row.name})"
+        if not row.contact_id:
+            return None, label, f"lead {row.id} has no customer attached"
+        contact = (
+            db.query(Contact.id, Contact.name)
+            .filter(Contact.tenant_id == tenant_id, Contact.id == row.contact_id)
+            .first()
+        )
+        if contact is None:
+            return None, label, f"the customer on lead {row.id} is no longer in this workspace"
+        return CarriedContact(id=contact.id, name=contact.name or f"contact {contact.id}"), label, None
+
+    # deal: the customer behind its lead.
+    row = (
+        db.query(Deal.id, Deal.lead_id, Lead.contact_id, Lead.name)
+        .join(Lead, Deal.lead_id == Lead.id)
+        .filter(Deal.tenant_id == tenant_id, Deal.id == page_id, Lead.tenant_id == tenant_id)
+        .first()
+    )
+    if row is None:
+        return None, None, f"deal {page_id} is not in this workspace"
+    label = f"deal {row.id}"
+    if not row.contact_id:
+        return None, label, f"the lead behind deal {row.id} has no customer attached"
+    contact = (
+        db.query(Contact.id, Contact.name)
+        .filter(Contact.tenant_id == tenant_id, Contact.id == row.contact_id)
+        .first()
+    )
+    if contact is None:
+        return None, label, f"the customer behind deal {row.id} is no longer in this workspace"
+    return CarriedContact(id=contact.id, name=contact.name or f"contact {contact.id}"), label, None
+
 
 def load_turns(
     db: Session,
@@ -587,17 +681,39 @@ def build(
     user_id: Optional[int],
     conversation_id: Optional[str],
     question: str,
+    page_type: Optional[str] = None,
+    page_id: Optional[int] = None,
 ) -> ContextView:
     """Everything the ask service needs about the conversation, for one question."""
     turns = load_turns(db, tenant_id=tenant_id, user_id=user_id, conversation_id=conversation_id)
     carried = resolve(db, tenant_id, carried_from_turns(turns))
-    named = contacts_named(db, tenant_id, question) if carried.contact is not None else []
+
+    page: Optional[CarriedContact] = None
+    page_label: Optional[str] = None
+    page_dropped: Optional[str] = None
+    if page_type and page_id:
+        page, page_label, page_dropped = page_contact(db, tenant_id, page_type, page_id)
+        if page is None and page_dropped:
+            carried = Carried(
+                contact=carried.contact,
+                period=carried.period,
+                stages=carried.stages,
+                dropped=carried.dropped + (f"the page you are on: {page_dropped}",),
+            )
+
+    named = (
+        contacts_named(db, tenant_id, question)
+        if (page or carried.contact) is not None
+        else []
+    )
     return decide(
         question,
         conversation_id=conversation_id,
         turns=turns,
         carried=carried,
         named_contacts=named,
+        page_contact=page,
+        page_label=page_label,
     )
 
 

@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { LeadOut, LeadStatus, LeadUpdate } from '@/types/crm';
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { askAbout } from '@/components/ai/AskPanel';
+import { Sparkles } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -152,6 +154,15 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                                 <div className="text-sm text-ink-3 mt-1">
                                     {lead.email || 'No email provided'}
                                 </div>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="mt-3"
+                                    onClick={() => askAbout({ type: 'lead', id: lead.id })}
+                                >
+                                    <Sparkles className="size-3" /> Ask about this lead
+                                </Button>
                             </div>
 
                             {lead.status === 'converted' ? (

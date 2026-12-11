@@ -89,6 +89,8 @@ class AskResult:
     # a person can see what the answer assumed, rather than guessing at it.
     carried: List[str] = field(default_factory=list)
     dropped: List[str] = field(default_factory=list)
+    # One per row: where that record lives, or None when it has no page.
+    links: List[Optional[str]] = field(default_factory=list)
 
 
 def _error_text(exc: Exception) -> str:
@@ -149,6 +151,8 @@ def ask(
     user_id: Optional[int],
     question: str,
     conversation_id: Optional[str] = None,
+    page_type: Optional[str] = None,
+    page_id: Optional[int] = None,
     client=None,
 ) -> AskResult:
     """
@@ -163,13 +167,15 @@ def ask(
     as it was before this existed.
     """
     view: Optional[ContextView] = None
-    if conversation_id:
+    if conversation_id or (page_type and page_id):
         view = ai_context.build(
             db,
             tenant_id=tenant_id,
             user_id=user_id,
             conversation_id=conversation_id,
             question=question,
+            page_type=page_type,
+            page_id=page_id,
         )
 
     result = _ask(
@@ -457,4 +463,5 @@ def _ask(
         note=result.note,
         call_id=call_id,
         latency_ms=latency,
+        links=list(result.links)[: len(result.rows)],
     )

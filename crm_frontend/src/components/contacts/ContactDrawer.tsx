@@ -3,6 +3,9 @@ import api from '@/lib/api'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { ListState } from '@/components/ui/list-state'
 import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { askAbout } from '@/components/ai/AskPanel'
+import { Sparkles } from 'lucide-react'
 import { useDeals } from '@/hooks/useDeals'
 import { formatMoneyFromCents } from '@/lib/money'
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency'
@@ -61,6 +64,17 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                     <SheetDescription className="text-micro text-ink-3">
                         {contact?.email || contact?.phone || ' '}
                     </SheetDescription>
+                    {contactId !== null && !notFound && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="mt-3"
+                            onClick={() => askAbout({ type: 'contact', id: contactId })}
+                        >
+                            <Sparkles className="size-3" /> Ask about this contact
+                        </Button>
+                    )}
                 </SheetHeader>
 
                 <div className="mt-4">

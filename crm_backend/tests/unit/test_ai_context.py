@@ -17,6 +17,7 @@ import pytest
 
 from app.services.ai_context import (
     BLOCK_CHARS,
+    CarriedContact,
     Carried,
     CarriedContact,
     CarriedPeriod,
@@ -102,7 +103,7 @@ def test_a_question_that_names_nobody_keeps_the_customer():
 
     assert view.kept.contact == PRIYA
     assert view.carried_labels == ["customer: Priya Sharma (contact_id 2)"]
-    assert view.forbidden_contact_id is None
+    assert view.forbidden_contact_ids == ()
     view.guard("contact_timeline", {"contact_id": 2})  # no refusal
 
 
@@ -122,7 +123,7 @@ def test_a_question_that_names_another_customer_drops_the_earlier_one():
 
     assert view.kept.contact is None
     assert view.carried_labels == []
-    assert view.forbidden_contact_id == 2
+    assert view.forbidden_contact_ids == (2,)
     assert "Anand Textiles" in view.dropped_labels[0]
 
     with pytest.raises(ContextConflict):
@@ -137,7 +138,7 @@ def test_a_name_this_workspace_does_not_have_also_drops_the_earlier_one():
     view = _view("what about Ravi?", carried=Carried(contact=PRIYA))
 
     assert view.kept.contact is None
-    assert view.forbidden_contact_id == 2
+    assert view.forbidden_contact_ids == (2,)
     with pytest.raises(ContextConflict):
         view.guard("contact_timeline", {"contact_id": 2})
 
@@ -145,7 +146,7 @@ def test_a_name_this_workspace_does_not_have_also_drops_the_earlier_one():
 def test_a_customer_carried_from_a_turn_that_named_no_one_is_never_invented():
     view = _view("and last month?", carried=Carried(period=OCTOBER))
     assert view.kept.contact is None
-    assert view.forbidden_contact_id is None
+    assert view.forbidden_contact_ids == ()
 
 
 # --- carrying a period -----------------------------------------------------
@@ -271,3 +272,57 @@ def test_a_period_that_is_not_a_date_carries_nothing():
 def test_a_stage_that_is_not_one_of_the_workspace_stages_is_ignored():
     turns = [_turn("deals", "list_deals", {"stage": ["won", "invented"]})]
     assert carried_from_turns(turns).stages == ("won",)
+
+
+# --- the page the question came from ---------------------------------------
+
+def test_a_page_customer_is_carried_into_the_question():
+    view = decide(
+        "what did they say about pricing?",
+        conversation_id=None,
+        turns=[],
+        carried=Carried(),
+        named_contacts=[],
+        page_contact=PRIYA,
+        page_label="contact 2",
+    )
+
+    assert view.kept.contact == PRIYA
+    assert view.carried_labels == ["on this page: Priya Sharma (contact_id 2)"]
+    assert view.page_note == "The user is on contact 2."
+    assert "contact_id 2" in view.block
+    view.guard("contact_timeline", {"contact_id": 2})
+
+
+def test_the_page_beats_a_customer_carried_from_an_earlier_turn():
+    view = decide(
+        "and the invoices?",
+        conversation_id="conv-1",
+        turns=[],
+        carried=Carried(contact=CarriedContact(id=9, name="Earlier Person")),
+        named_contacts=[],
+        page_contact=PRIYA,
+        page_label="contact 2",
+    )
+
+    assert view.kept.contact == PRIYA
+    assert any("page is a different one" in reason for reason in view.dropped_labels)
+    with pytest.raises(ContextConflict):
+        view.guard("contact_timeline", {"contact_id": 9})
+
+
+def test_a_question_that_names_another_customer_drops_the_page_customer():
+    view = decide(
+        "what about Anand Textiles?",
+        conversation_id=None,
+        turns=[],
+        carried=Carried(),
+        named_contacts=[(3, "Anand Textiles")],
+        page_contact=PRIYA,
+        page_label="contact 2",
+    )
+
+    assert view.kept.contact is None
+    assert view.forbidden_contact_ids == (2,)
+    with pytest.raises(ContextConflict):
+        view.guard("contact_timeline", {"contact_id": 2})
