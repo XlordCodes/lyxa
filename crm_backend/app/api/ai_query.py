@@ -77,6 +77,9 @@ class AskResponse(BaseModel):
     row_count: int = 0
     truncated: bool = False
     note: Optional[str] = None
+    # What ran, in words a person uses. The function name stays for tracing and
+    # is never shown.
+    label: Optional[str] = None
     call_id: Optional[int] = None
     latency_ms: int = 0
     conversation_id: str
@@ -84,6 +87,8 @@ class AskResponse(BaseModel):
     # One entry per row: the page that record opens, or null where the app has
     # no page for it. Never a link to something the caller cannot already see.
     links: List[Optional[str]] = Field(default_factory=list)
+    # The context, as a sentence about the customer rather than a dump of keys.
+    context_note: Optional[str] = None
     dropped: List[str] = Field(default_factory=list)
 
 
@@ -141,10 +146,12 @@ def ask_question(
         row_count=result.row_count,
         truncated=result.truncated,
         note=result.note,
+        label=result.label,
         call_id=result.call_id,
         latency_ms=result.latency_ms,
         conversation_id=conversation_id,
         carried=result.carried,
         dropped=result.dropped,
         links=result.links,
+        context_note=result.context_note,
     )

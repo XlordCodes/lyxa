@@ -49,6 +49,10 @@ interface AskAnswer {
     carried?: string[];
     /** What this question ruled out, so it is visibly not being reused. */
     dropped?: string[];
+    /** What ran, in words a person uses: "your deals", "Priya's activity". */
+    label?: string | null;
+    /** The context as a sentence about the customer. */
+    context_note?: string | null;
     /** One per row: the page that opens that record, where the app has one. */
     links?: (string | null)[];
 }
@@ -117,28 +121,21 @@ function AnswerRows({ answer }: { answer: AskAnswer }) {
 }
 
 function AnswerFooter({ answer }: { answer: AskAnswer }) {
-    if (answer.status !== 'answered' || !answer.function) return null;
+    if (answer.status !== 'answered' || !answer.label) return null;
     return (
         <p className="mt-1.5 text-micro text-ink-3">
-            From <span className="font-medium text-ink-2">{answer.function}</span> ·{' '}
-            {answer.row_count} row{answer.row_count === 1 ? '' : 's'}
-            {answer.note ? ` · ${answer.note}` : ''}
+            From <span className="font-medium text-ink-2">{answer.label}</span> ·{' '}
+            {answer.row_count} {answer.row_count === 1 ? 'entry' : 'entries'}
         </p>
     );
 }
 
 /** What the answer inherited from earlier in the conversation, and what it did not. */
 function ContextLine({ answer }: { answer: AskAnswer }) {
-    const carried = answer.carried ?? [];
-    const dropped = answer.dropped ?? [];
-    if (!carried.length && !dropped.length) return null;
-
-    return (
-        <p className="mt-1 text-micro text-ink-3">
-            {carried.length > 0 && <>Continuing with {carried.join(' · ')}. </>}
-            {dropped.length > 0 && <>Not reused: {dropped.join('; ')}. </>}
-        </p>
-    );
+    // The server writes this as a sentence about the customer. The panel does
+    // not assemble it from keys: "contact_id 2" is our word, not the reader's.
+    if (!answer.context_note) return null;
+    return <p className="mt-1 text-micro text-ink-3">{answer.context_note}</p>;
 }
 
 interface CommandChatProps {
@@ -146,6 +143,11 @@ interface CommandChatProps {
     onExpandedChange?: (expanded: boolean) => void;
     /** The record the question is being asked from, if any. */
     context?: { type: 'contact' | 'lead' | 'deal'; id: number } | null;
+    /**
+     * In a narrow panel there is no room for three header items. The header
+     * then carries the name, the tag and one control, and nothing else.
+     */
+    compact?: boolean;
 }
 
 const GREETING =
@@ -155,7 +157,7 @@ function greetingMessage(): ChatMessage {
     return { id: 'init-msg', role: 'assistant', content: GREETING };
 }
 
-export function CommandChat({ onExpandedChange, context = null }: CommandChatProps) {
+export function CommandChat({ onExpandedChange, context = null, compact = false }: CommandChatProps) {
     const [messages, setMessages] = useState<ChatMessage[]>([greetingMessage()]);
     // The thread the server handed back, or null before the first answer.
     const [conversationId, setConversationId] = useState<string | null>(null);
@@ -278,12 +280,14 @@ export function CommandChat({ onExpandedChange, context = null }: CommandChatPro
     return (
         <div className="mx-auto flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
             {/* Header: the model's plain name, its tag, and what it can read */}
-            <div className="flex h-[42px] shrink-0 items-center gap-2 border-b border-line py-0 pl-3.5 pr-14">
-                <h3 className="whitespace-nowrap text-body font-semibold text-ink">Northstar AI</h3>
+            <div className="flex h-[42px] min-w-0 shrink-0 items-center gap-2 border-b border-line py-0 pl-3.5 pr-12">
+                <h3 className="shrink-0 whitespace-nowrap text-body font-semibold text-ink">Northstar AI</h3>
                 <AiTag />
-                <span className="ml-auto hidden whitespace-nowrap text-micro font-normal text-ink-3 sm:inline">
-                    Reads your records · read only
-                </span>
+                {!compact && (
+                    <span className="ml-auto truncate text-micro font-normal text-ink-3">
+                        Reads your records · read only
+                    </span>
+                )}
                 {conversationId && (
                     <Button
                         type="button"
@@ -292,7 +296,7 @@ export function CommandChat({ onExpandedChange, context = null }: CommandChatPro
                         onClick={startNewConversation}
                         disabled={sendMessageMutation.isPending}
                     >
-                        New conversation
+                        {compact ? 'New' : 'New conversation'}
                     </Button>
                 )}
             </div>

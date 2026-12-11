@@ -70,6 +70,9 @@ class ToolResult:
     summary: str
     truncated: bool = False
     note: Optional[str] = None
+    # The human name for what ran, when the rows make a better one than the
+    # tool's own label ("Priya's activity" rather than "this customer's activity").
+    label: Optional[str] = None
     # One entry per row: the page in this app that opens that record, or None
     # where there is no page for it. A row never links somewhere the reader
     # cannot already go.
@@ -86,6 +89,10 @@ class Tool:
     description: str
     parameters: Dict[str, Any]
     handler: Callable[[Session, int, Dict[str, Any]], ToolResult]
+    # What a person calls this, in words they use. The name above is the
+    # function's, and it never reaches a screen: "contact_timeline" is our
+    # vocabulary, not a salesperson's.
+    label: str = "your records"
 
 
 # ---------------------------------------------------------------------------
@@ -203,6 +210,24 @@ _CHANNEL_LABELS = {
 
 def _channel_label(channel: Optional[str]) -> str:
     return _CHANNEL_LABELS.get((channel or "").lower(), (channel or "Message").title())
+
+
+def _sender_name(db: Session, tenant_id: int, contact: Contact, activity: Activity) -> str:
+    """
+    Who the activity was with, in words.
+
+    The address on a message is an email or a phone number: real data, but not
+    something a person reads at a glance. When it is the customer's own address
+    it becomes their name, which is the only thing the column needs to say.
+    """
+    sender = _activity_sender(activity)
+    if not sender or sender == "—":
+        return "—"
+    if contact.email and sender.lower() == contact.email.lower():
+        return contact.name
+    if contact.phone and sender.replace(" ", "") == contact.phone:
+        return contact.name
+    return sender
 
 
 def _activity_sender(activity: Activity) -> str:
@@ -581,6 +606,36 @@ def _unpaid_total(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResu
     )
 
 
+def _name_the_senders(db: Session, tenant_id: int, rows: List[List[str]]) -> List[List[str]]:
+    """
+    Replace an address with the customer's name, where the address is theirs.
+
+    A row that says "+919800000002" makes the reader translate; a row that says
+    "Priya Sharma" does not. An address that matches no customer is left alone,
+    because it is then the best label there is.
+    """
+    addresses = {row[2] for row in rows if len(row) > 2 and row[2] and row[2] != "—"}
+    if not addresses:
+        return rows
+    names: Dict[str, str] = {}
+    for contact in (
+        db.query(Contact)
+        .filter(
+            Contact.tenant_id == tenant_id,
+            or_(Contact.phone.in_(addresses), Contact.email.in_(addresses)),
+        )
+        .all()
+    ):
+        if contact.phone:
+            names[contact.phone] = contact.name
+        if contact.email:
+            names[contact.email] = contact.name
+    return [
+        [row[0], row[1], names.get(row[2], row[2]) if len(row) > 2 else "", row[3]]
+        for row in rows
+    ]
+
+
 def _search_messages(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResult:
     """
     Search every channel at once.
@@ -600,11 +655,12 @@ def _search_messages(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolR
     result = RetrievalService(db).search(
         tenant_id=tenant_id, query=term, contact_id=contact_id, limit=limit
     )
+    result.rows = _name_the_senders(db, tenant_id, result.rows)
     summary = f"{len(result.rows)} matches for \u201c{term}\u201d."
     if result.mode == "text":
         summary += " Matched on words, not meaning."
     return ToolResult(
-        columns=["Date", "Channel", "From", "Message"],
+        columns=["Date", "Channel", "Who", "Message"],
         rows=result.rows,
         summary=summary,
         truncated=result.truncated,
@@ -629,11 +685,12 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
         .filter(Deal.tenant_id == tenant_id, Lead.contact_id == contact_id)
         .all()
     )
+    owners = _owner_names(db, tenant_id, [deal.seller_id for deal, _lead in deals if deal.seller_id])
     for deal, _lead in deals:
         entries.append(
             (
                 deal.created_at,
-                ["Deal", f"{deal.stage} · {_money(deal.value_cents or 0)}", f"Deal {deal.id}"],
+                ["Deal", f"{deal.stage} · {_money(deal.value_cents or 0)}", owners.get(deal.seller_id, "—")],
             )
         )
 
@@ -648,7 +705,7 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
                 [
                     "Invoice",
                     f"{invoice.status or 'draft'} · {_amount(invoice.total_amount)} {invoice.currency or ''}".strip(),
-                    f"Invoice {invoice.id}",
+                    f"due {invoice.due_date.date().isoformat()}" if invoice.due_date else "—",
                 ],
             )
         )
@@ -658,7 +715,12 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
         .filter(Message.tenant_id == tenant_id, Message.contact_id == contact_id)
         .all()
     ):
-        entries.append((message.created_at, ["SMS", (message.text or "")[:160], message.from_number or ""]))
+        entries.append(
+            (
+                message.created_at,
+                ["SMS", (message.text or "")[:160], f"from {contact.name}" if (message.from_number or "") == (contact.phone or "") else f"to {contact.name}"],
+            )
+        )
 
     if contact.phone:
         for chat in (
@@ -667,7 +729,16 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
             .filter(ChatMessage.tenant_id == tenant_id, Conversation.customer_number == contact.phone)
             .all()
         ):
-            entries.append((chat.created_at, ["WhatsApp", (chat.text or "")[:160], chat.from_number or ""]))
+            entries.append(
+                (
+                    chat.created_at,
+                    [
+                        "WhatsApp",
+                        (chat.text or "")[:160],
+                        f"from {contact.name}" if (chat.from_number or "") == (contact.phone or "") else f"to {contact.name}",
+                    ],
+                )
+            )
 
     for activity in (
         db.query(Activity)
@@ -680,7 +751,7 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
                 [
                     _channel_label(activity.channel),
                     (activity.subject or (activity.body or "")[:160] or "(no subject)"),
-                    _activity_sender(activity),
+                    _sender_name(db, tenant_id, contact, activity),
                 ],
             )
         )
@@ -692,8 +763,9 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
     ]
     out, truncated = _cut(out)
     return ToolResult(
-        columns=["Date", "Kind", "What", "Detail"],
+        columns=["Date", "Kind", "What", "Who or when"],
         rows=out,
+        label=f"{contact.name}'s activity",
         summary=f"{len(out)} entries for {contact.name}.",
         truncated=truncated,
     )
@@ -731,6 +803,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_list_deals,
+        label="your deals",
     ),
     Tool(
         name="deals_summary",
@@ -749,6 +822,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_deals_summary,
+        label="your deals, grouped",
     ),
     Tool(
         name="pipeline_value",
@@ -765,6 +839,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_pipeline_value,
+        label="your open pipeline",
     ),
     Tool(
         name="revenue_for_period",
@@ -785,6 +860,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_revenue_for_period,
+        label="your revenue",
     ),
     Tool(
         name="list_contacts",
@@ -803,6 +879,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_list_contacts,
+        label="your contacts",
     ),
     Tool(
         name="list_leads",
@@ -823,6 +900,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_list_leads,
+        label="your leads",
     ),
     Tool(
         name="list_invoices",
@@ -847,6 +925,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_list_invoices,
+        label="your invoices",
     ),
     Tool(
         name="unpaid_total",
@@ -863,6 +942,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_unpaid_total,
+        label="what you are owed",
     ),
     Tool(
         name="search_messages",
@@ -883,6 +963,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_search_messages,
+        label="what was said",
     ),
     Tool(
         name="contact_timeline",
@@ -900,6 +981,7 @@ TOOL_LIST: List[Tool] = [
             "additionalProperties": False,
         },
         handler=_contact_timeline,
+        label="this customer's activity",
     ),
 ]
 
@@ -932,4 +1014,9 @@ def run_tool(name: str, db: Session, tenant_id: int, arguments: Any) -> ToolResu
     if tool is None:
         raise ToolError(f"there is no function called {name}")
     cleaned = validate_arguments(tool, arguments)
-    return tool.handler(db, tenant_id, cleaned)
+    result = tool.handler(db, tenant_id, cleaned)
+    # Every result knows what to call itself, so no screen has to print the
+    # function's name to say where an answer came from.
+    if result.label is None:
+        result.label = tool.label
+    return result

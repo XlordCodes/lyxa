@@ -83,10 +83,10 @@ export function AskPanel() {
         <Sheet open={open} onOpenChange={setOpen}>
             <SheetContent
                 side="right"
-                className="flex w-full flex-col gap-0 border-l border-line bg-panel p-0 sm:w-[460px] sm:max-w-lg"
+                className="flex w-full flex-col gap-0 border-l border-line bg-panel p-0 sm:w-[460px] sm:max-w-[460px]"
             >
                 <SheetTitle className="sr-only">Ask about your records</SheetTitle>
-                <CommandChat context={context} />
+                <CommandChat context={context} compact />
             </SheetContent>
         </Sheet>
     )

@@ -91,6 +91,10 @@ class AskResult:
     dropped: List[str] = field(default_factory=list)
     # One per row: where that record lives, or None when it has no page.
     links: List[Optional[str]] = field(default_factory=list)
+    # What ran, in a person's words: "your deals", "Priya's activity".
+    label: Optional[str] = None
+    # The conversation context as one sentence about the customer.
+    context_note: Optional[str] = None
 
 
 def _error_text(exc: Exception) -> str:
@@ -191,6 +195,7 @@ def ask(
     if view is not None:
         result.carried = list(view.carried_labels)
         result.dropped = list(view.dropped_labels)
+        result.context_note = view.note
     return result
 
 
@@ -437,6 +442,7 @@ def _ask(
             note=result.note,
             call_id=call_id,
             latency_ms=latency,
+            label=result.label,
         )
 
     call_id = _record(
@@ -464,4 +470,5 @@ def _ask(
         call_id=call_id,
         latency_ms=latency,
         links=list(result.links)[: len(result.rows)],
+        label=result.label,
     )
