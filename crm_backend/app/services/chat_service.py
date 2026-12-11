@@ -89,6 +89,35 @@ class ChatService:
             raise ValueError("Conversation not found")
         return convo
 
+    def last_inbound_at(self, tenant_id: int, customer_number: str) -> Optional[datetime]:
+        """
+        When this customer last messaged the workspace, or None if they never have.
+
+        WhatsApp only allows a free-form message within 24 hours of the
+        customer's own last message. That window is measured from their inbound
+        message and not from our reply, so this reads the newest row that came
+        from them and ignores everything the workspace sent.
+
+        The number is normalised the same way every other lookup does it: the
+        webhook stores bare digits and the UI sends E.164, and the two spellings
+        of one customer must answer the same question.
+        """
+        if not customer_number:
+            return None
+
+        number = normalise_phone(customer_number)
+        row = (
+            self.db.query(ChatMessage.created_at)
+            .filter(
+                ChatMessage.tenant_id == tenant_id,
+                ChatMessage.from_number == number,
+                ChatMessage.message_type != "outgoing_text",
+            )
+            .order_by(ChatMessage.created_at.desc())
+            .first()
+        )
+        return row[0] if row else None
+
     # --- Message Ingestion (Webhook / Manual) ---
 
     def _find_by_message_id(self, tenant_id: int, message_id: str):

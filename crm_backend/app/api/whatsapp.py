@@ -10,12 +10,13 @@ SECURITY: All endpoints require JWT authentication.
 """
 
 import logging
-from typing import Optional, List, Any, Literal
+from datetime import datetime, timedelta, timezone
+from typing import Optional, List, Any, Dict, Literal
 from fastapi import APIRouter, HTTPException, status, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 # Import the unified client we just created
-from app.integrations.whatsapp_client import whatsapp_client
+from app.integrations.whatsapp_client import WhatsAppAPIError, whatsapp_client
 from app.core.errors import internal_error
 from app.core.permissions import require_member
 from app.services.consent_service import ConsentRefused, ConsentService
@@ -25,6 +26,10 @@ from app.database import get_db
 from app.services.channel_credentials import (
     CredentialsNotConfigured,
     whatsapp_credentials,
+)
+from app.services.whatsapp_template_service import (
+    TemplateError,
+    WhatsAppTemplateService,
 )
 
 # The send call can fail after the provider already accepted the message, so the
@@ -57,6 +62,39 @@ def _require_consent(db: Session, tenant_id: int, to_number: str, purpose: str) 
         )
     if not service.allows(tenant_id, contact.id, "whatsapp", purpose):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(ConsentRefused("whatsapp", purpose, contact.id)))
+
+
+#: How long after the customer's own last message a free-form reply is allowed.
+CUSTOMER_SERVICE_WINDOW = timedelta(hours=24)
+
+WINDOW_CLOSED = (
+    "This customer has not messaged in the last 24 hours, so WhatsApp only allows "
+    "an approved template until they do. Send a template, or wait for their next message."
+)
+
+
+def _require_open_window(db: Session, tenant_id: int, to_number: str) -> None:
+    """
+    Refuse a free-form message outside WhatsApp's 24-hour service window.
+
+    Meta enforces this itself and answers with an error the sender cannot act
+    on. The workspace already holds the customer's messages, so the answer is
+    available before the network call: no inbound message in the last 24 hours
+    means only a template can reach them.
+    """
+    from app.services.chat_service import ChatService
+
+    last_inbound = ChatService(db).last_inbound_at(tenant_id, to_number)
+    if last_inbound is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=WINDOW_CLOSED)
+
+    if last_inbound.tzinfo is None:
+        last_inbound = last_inbound.replace(tzinfo=timezone.utc)
+
+    if datetime.now(timezone.utc) - last_inbound > CUSTOMER_SERVICE_WINDOW:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=WINDOW_CLOSED)
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -65,6 +103,44 @@ class WhatsAppStatusOut(BaseModel):
 
     configured: bool
     reason: Optional[str] = None
+
+
+class WhatsAppTemplateIn(BaseModel):
+    """A template as the workspace writes it, before Meta has seen it."""
+
+    name: str = Field(..., description="Lower case letters, digits and underscores")
+    language: str = Field(default="en_US", description="Language code, e.g. en_US")
+    category: str = Field(..., description="MARKETING, UTILITY or AUTHENTICATION")
+    components: List[Dict[str, Any]] = Field(
+        ...,
+        description="Meta's component objects: a BODY is required, with example values for any {{n}} variable",
+    )
+
+
+class WhatsAppTemplateOut(BaseModel):
+    """A template, with what Meta last said about it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    language: str
+    category: str
+    status: str
+    components: List[Dict[str, Any]]
+    meta_template_id: Optional[str] = None
+    rejection_reason: Optional[str] = None
+    submitted_at: Optional[datetime] = None
+    last_synced_at: Optional[datetime] = None
+
+
+class TemplateSyncOut(BaseModel):
+    checked: int
+    updated: int
+
+
+def _template_error(exc: TemplateError) -> HTTPException:
+    return HTTPException(status_code=exc.status_code, detail=str(exc))
 
 
 @router.get("/whatsapp/status", response_model=WhatsAppStatusOut)
@@ -84,6 +160,79 @@ def whatsapp_status(
     except CredentialsNotConfigured as e:
         return WhatsAppStatusOut(configured=False, reason=str(e))
     return WhatsAppStatusOut(configured=True)
+
+@router.get("/whatsapp/templates", response_model=List[WhatsAppTemplateOut])
+def list_whatsapp_templates(
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
+):
+    """
+    This workspace's templates, with the status Meta reports and, when it
+    refused one, Meta's reason in its own words.
+    """
+    return WhatsAppTemplateService(db).list(current_user.tenant_id)
+
+
+@router.post(
+    "/whatsapp/templates",
+    response_model=WhatsAppTemplateOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_whatsapp_template(
+    payload: WhatsAppTemplateIn,
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
+):
+    """
+    Write a template draft.
+
+    Nothing is sent to Meta here: a draft is a thing a person reviews before it
+    costs a review cycle. Submit it when it reads right.
+    """
+    try:
+        return WhatsAppTemplateService(db).create_draft(
+            tenant_id=current_user.tenant_id,
+            name=payload.name,
+            category=payload.category,
+            components=payload.components,
+            language=payload.language,
+            user_id=current_user.id,
+        )
+    except TemplateError as exc:
+        raise _template_error(exc)
+
+
+@router.post("/whatsapp/templates/sync", response_model=TemplateSyncOut)
+async def sync_whatsapp_templates(
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
+):
+    """
+    Read the workspace's templates back from Meta.
+
+    Approval is not instant, so this is what turns PENDING into APPROVED or
+    REJECTED. It updates only the templates this workspace created.
+    """
+    try:
+        return await WhatsAppTemplateService(db).sync(current_user.tenant_id)
+    except TemplateError as exc:
+        raise _template_error(exc)
+
+
+@router.post("/whatsapp/templates/{template_id}/submit", response_model=WhatsAppTemplateOut)
+async def submit_whatsapp_template(
+    template_id: int,
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
+):
+    """
+    Submit a draft, or a rejected template after editing it, to Meta for review.
+    """
+    try:
+        return await WhatsAppTemplateService(db).submit(current_user.tenant_id, template_id)
+    except TemplateError as exc:
+        raise _template_error(exc)
+
 
 class WhatsAppTemplateSendIn(BaseModel):
     """
@@ -148,6 +297,23 @@ async def send_whatsapp_template(
 
     _require_consent(db, current_user.tenant_id, payload.to, payload.purpose)
 
+    # A template this workspace has registered has to be approved before it can
+    # be sent. One it has not registered is left to Meta: workspaces that were
+    # sending before templates were stored here keep working, and Meta still
+    # refuses anything it does not know.
+    registered = WhatsAppTemplateService(db).find(
+        current_user.tenant_id, payload.template_name, payload.language_code
+    )
+    if registered is not None and registered.status != "APPROVED":
+        reason = registered.rejection_reason or "Meta has not approved it yet."
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Template '{registered.name}' is {registered.status}, so WhatsApp will not "
+                f"deliver it. {reason}"
+            ),
+        )
+
     try:
         # Delegate to the integration client
         # Note: The client handles authentication and URL construction
@@ -165,6 +331,13 @@ async def send_whatsapp_template(
             "provider_response": response
         }
         
+    except WhatsAppAPIError as e:
+        # Meta's own sentence, because it is the only thing that says what to
+        # fix. A refusal is the caller's to correct; anything else is ours.
+        logger.warning("WhatsApp refused the template send: %s (code %s)", e.message, e.code)
+        if e.status_code is not None and 400 <= e.status_code < 500:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=e.message)
+        raise internal_error("send WhatsApp template", e, message=WHATSAPP_UNCERTAIN)
     except Exception as e:
         logger.error(f"WhatsApp API Error: {str(e)}")
         raise internal_error(
@@ -189,6 +362,7 @@ async def send_whatsapp_text(
             raise HTTPException(status_code=400, detail=str(e))
 
         _require_consent(db, current_user.tenant_id, payload.to_number, payload.purpose)
+        _require_open_window(db, current_user.tenant_id, payload.to_number)
 
         response = await whatsapp_client.send_text_message(
             phone_number_id=creds.phone_number_id,
@@ -231,6 +405,11 @@ async def send_whatsapp_text(
         }
     except HTTPException:
         raise
+    except WhatsAppAPIError as e:
+        logger.warning("WhatsApp refused the text send: %s (code %s)", e.message, e.code)
+        if e.status_code is not None and 400 <= e.status_code < 500:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=e.message)
+        raise internal_error("send WhatsApp text", e, message=WHATSAPP_UNCERTAIN)
     except Exception as e:
         logger.error(f"WhatsApp API Error: {str(e)}")
         raise internal_error(
