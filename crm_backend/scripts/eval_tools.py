@@ -33,7 +33,6 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -193,166 +192,14 @@ def score(client, model: str, questions=QUESTIONS) -> Tuple[int, int, List[Dict[
     return passed, len(questions), misses
 
 
-# --- the Jev router --------------------------------------------------------
-#
-# Jev is a decision model, not a chat model: it answers a typed question with a
-# choice and a probability per option, which is exactly the "which of the ten
-# functions" step with nothing to parse. It is called through the Decisions API
-# rather than chat completions, so it is its own mode here rather than a flag on
-# the model name.
-#
-# Request shape: POST {base}/alpha/decisions with state and questions.
-# Answer shape: answers.<question> = {type: "choice", choice, probabilities,
-# confidence}.
-
-JEV_MODEL = "typesafe/jev-1.14"
-JEV_BASE_URL = "https://openrouter.ai/api"
-NO_MATCH = "NO_MATCH"
-
-# A near-tie is a router guessing: the top two options are close enough that a
-# small change in wording would flip the answer.
-NEAR_TIE_MARGIN = 0.10
-
-
-def _criteria() -> Dict[str, str]:
-    """The options Jev chooses between: the ten functions, plus no function."""
-    from app.services.ai_tools import TOOLS
-
-    options = {name: tool.description for name, tool in TOOLS.items()}
-    options[NO_MATCH] = (
-        "None of these. The question is not about deals, contacts, leads, invoices, "
-        "what is owed, captured messages or one customer's history."
-    )
-    return options
-
-
-def ask_router(
-    question: str,
-    base_url: str = JEV_BASE_URL,
-    model: str = JEV_MODEL,
-    api_key: Optional[str] = None,
-    post=requests.post,
-) -> Tuple[Optional[str], Dict[str, float]]:
-    """One question to the router. Returns (chosen option, probabilities)."""
-    payload = {
-        "model": model,
-        "state": [f"A person using a CRM typed: {question}"],
-        "questions": {
-            "function": {
-                "type": "choice",
-                "instructions": "Which function answers this question?",
-                "criteria": _criteria(),
-            }
-        },
-    }
-    response = post(
-        f"{base_url.rstrip('/')}/alpha/decisions",
-        json=payload,
-        headers={"Authorization": f"Bearer {api_key or os.environ.get('OPENROUTER_API_KEY', '')}"},
-        timeout=30,
-    )
-    if response.status_code != 200:
-        raise RuntimeError(f"decisions API answered {response.status_code}: {response.text[:160]}")
-    body = response.json()
-    answer = (body.get("answers") or {}).get("function") or {}
-    choice = answer.get("choice")
-    probabilities = answer.get("probabilities") or {}
-    return choice, {str(k): float(v) for k, v in probabilities.items()}
-
-
-def score_router(
-    base_url: str = JEV_BASE_URL,
-    model: str = JEV_MODEL,
-    api_key: Optional[str] = None,
-    questions=QUESTIONS,
-    post=requests.post,
-) -> Tuple[int, int, List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Score the router on the function choice, and flag the near-ties."""
-    passed = 0
-    misses: List[Dict[str, Any]] = []
-    ties: List[Dict[str, Any]] = []
-
-    for question, expected_function, _ in questions:
-        wanted = expected_function or NO_MATCH
-        try:
-            choice, probabilities = ask_router(
-                question, base_url=base_url, model=model, api_key=api_key, post=post
-            )
-        except Exception as exc:
-            misses.append(
-                {
-                    "question": question,
-                    "expected": wanted,
-                    "got": f"error: {type(exc).__name__}",
-                    "why": str(exc)[:160],
-                }
-            )
-            continue
-
-        ranked = sorted(probabilities.items(), key=lambda item: item[1], reverse=True)
-        if len(ranked) >= 2 and (ranked[0][1] - ranked[1][1]) < NEAR_TIE_MARGIN:
-            ties.append(
-                {
-                    "question": question,
-                    "top": ranked[0][0],
-                    "top_probability": round(ranked[0][1], 3),
-                    "second": ranked[1][0],
-                    "second_probability": round(ranked[1][1], 3),
-                    "expected": wanted,
-                }
-            )
-
-        if choice == wanted:
-            passed += 1
-        else:
-            misses.append(
-                {
-                    "question": question,
-                    "expected": wanted,
-                    "got": choice or "no choice",
-                    "why": f"top probability {round(ranked[0][1], 3) if ranked else 'n/a'}",
-                }
-            )
-    return passed, len(questions), misses, ties
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--router", choices=("llm", "jev"), default="llm", help="Which kind of model is being scored")
-    parser.add_argument("--base-url", help="An OpenAI-compatible endpoint, e.g. http://127.0.0.1:11434/v1 (llm) or https://openrouter.ai/api (jev)")
-    parser.add_argument("--model", help=f"The model name, e.g. qwen2.5:7b, or {JEV_MODEL}")
+    parser.add_argument("--base-url", required=True, help="An OpenAI-compatible endpoint, e.g. http://127.0.0.1:11434/v1")
+    parser.add_argument("--model", required=True, help="The model name that endpoint expects")
     parser.add_argument("--api-key", default=os.environ.get("OPENAI_API_KEY", "not-needed"))
     parser.add_argument("--verbose", action="store_true", help="Print every miss with what it chose instead")
     parser.add_argument("--json", action="store_true", help="Print the result as JSON")
     args = parser.parse_args()
-
-    if args.router == "jev":
-        base_url = args.base_url or JEV_BASE_URL
-        model = args.model or JEV_MODEL
-        passed, total, misses, ties = score_router(
-            base_url=base_url, model=model, api_key=args.api_key
-        )
-        if args.json:
-            print(json.dumps({"router": "jev", "model": model, "base_url": base_url,
-                              "passed": passed, "total": total, "misses": misses,
-                              "near_ties": ties}, indent=2))
-        else:
-            print(f"{model} at {base_url} (router mode: function choice only, arguments not scored)")
-            print(f"score: {passed}/{total} ({round(100 * passed / total)}%)")
-            if ties:
-                print(f"near-ties: {len(ties)} (top two within {NEAR_TIE_MARGIN})")
-                for tie in ties:
-                    print(f"  ? {tie['question']}")
-                    print(f"      {tie['top']} {tie['top_probability']} vs {tie['second']} {tie['second_probability']} (expected {tie['expected']})")
-            if misses:
-                print(f"misses: {len(misses)}")
-                for miss in misses:
-                    print(f"  - {miss['question']}")
-                    print(f"      expected {miss['expected']}, got {miss['got']} ({miss['why']})")
-        return 0 if passed == total else 1
-
-    if not args.base_url or not args.model:
-        parser.error("--base-url and --model are required for --router llm")
 
     from openai import OpenAI
 
