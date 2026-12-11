@@ -23,10 +23,12 @@ list of workspaces with a window is itself the work.
 import logging
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.celery_app import celery_app
 from app.database import worker_session
+from app.models.ai_call import AiCall
 from app.models.chat import ChatMessage, Conversation
 from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
 from app.models.extensions import MessageStatus, ReplySuggestion
@@ -140,6 +142,53 @@ def prune_all(db: Session) -> dict:
     total = sum(r.get("messages", 0) for r in results)
     logger.info(f"Retention prune finished: {total} message(s) across {len(results)} workspace(s)")
     return {"workspaces": results, "messages_removed": total}
+
+
+def expire_ai_context(db: Session, now: datetime | None = None) -> dict:
+    """
+    Clear the personal half of every assistant call past its window.
+
+    The audit half stays: tenant, user, function, arguments shape (the keys, in
+    the row's outcome), row count, latency and outcome are what make an answer
+    traceable. The question text, the arguments themselves and the error text go,
+    because they are the customer's words and the records they named.
+    """
+    now = now or datetime.now(timezone.utc)
+    cleared = (
+        db.query(AiCall)
+        .filter(
+            AiCall.expires_at.isnot(None),
+            AiCall.expires_at <= now,
+            AiCall.personal_expired_at.is_(None),
+            or_(
+                AiCall.question.isnot(None),
+                AiCall.arguments.isnot(None),
+                AiCall.error.isnot(None),
+            ),
+        )
+        .update(
+            {
+                AiCall.question: None,
+                AiCall.arguments: None,
+                AiCall.error: None,
+                AiCall.personal_expired_at: now,
+            },
+            synchronize_session=False,
+        )
+    )
+    db.commit()
+    logger.info(f"Assistant context expiry: cleared {cleared} row(s) as of {now.isoformat()}")
+    return {"rows_cleared": cleared, "as_of": now.isoformat()}
+
+
+@celery_app.task(name="expire_ai_context")
+def expire_ai_context_task() -> dict:
+    """Once a day, alongside the retention prune."""
+    db = worker_session()
+    try:
+        return expire_ai_context(db)
+    finally:
+        db.close()
 
 
 @celery_app.task(name="prune_messages_past_retention")

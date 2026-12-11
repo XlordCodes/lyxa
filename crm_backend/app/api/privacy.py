@@ -7,9 +7,9 @@ route that meets them: admin only, tenant scoped, and it writes an audit log
 entry so the tenant can show the erasure happened.
 
 What it deletes and what it leaves is documented on ErasureService. The short
-version: the messages, their conversation, the receipts, the AI's suggested
-replies and the vectors go; the contact record and the deals and invoices that
-point at it stay, because those are the business's records of its own work and
+version: the messages, their conversation, the receipts and the vectors go, the
+AI's suggested replies have their text blanked, and the contact record and the
+deals and invoices that point at it stay, because those are the business's records of its own work and
 deleting a contact has consequences across the CRM that the operator should
 choose deliberately (``DELETE /contacts/{id}`` already does that step).
 """
@@ -35,7 +35,8 @@ def erase_customer(
     """
     Erase every message this workspace holds for one customer.
 
-    Answers with the number of rows removed from each table. A second call
+    Answers with the number of rows removed from each table, and the number of
+    suggested replies whose text was blanked. A second call
     removes nothing and says so, which is what an operator retrying a failed
     request needs to see.
     """

@@ -32,6 +32,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -39,11 +40,16 @@ from sqlalchemy.orm import Session
 from app.core.ai import build_client
 from app.core.config import settings
 from app.models.ai_call import AiCall
+from app.models.tenant import Tenant
 from app.services import ai_context
 from app.services.ai_context import ContextConflict, ContextView
 from app.services.ai_tools import ToolError, ToolResult, run_tool, tool_specs
 
 logger = logging.getLogger(__name__)
+
+# How long a conversation's context lives by default, in hours. A workspace can
+# change it; this is what a workspace that never decided gets.
+DEFAULT_CONTEXT_TTL_HOURS = 24
 
 MAX_MODEL_TURNS = 4
 # Three functions per question, which is enough for "how are we doing on this
@@ -173,6 +179,15 @@ def _error_text(exc: Exception) -> str:
     return f"{type(exc).__name__}: {str(exc)[:200]}"
 
 
+def _context_expiry(db: Session, tenant_id: int):
+    """When this conversation's personal half may be cleared."""
+    hours = DEFAULT_CONTEXT_TTL_HOURS
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if tenant is not None and tenant.ai_context_ttl_hours:
+        hours = tenant.ai_context_ttl_hours
+    return datetime.now(timezone.utc) + timedelta(hours=hours)
+
+
 def _record(
     db: Session,
     *,
@@ -187,8 +202,18 @@ def _record(
     error: Optional[str] = None,
     latency_ms: Optional[int] = None,
 ) -> Optional[int]:
-    """Write the call record. A failure here never fails the answer."""
+    """
+    Write the call record. A failure here never fails the answer.
+
+    The row carries two lifetimes. The audit of what the system did - tenant,
+    user, function, arguments shape, row count, latency, outcome - does not
+    expire. The personal half - the question text, its arguments and the error
+    text - expires ``ai_context_ttl_hours`` after the last question in this
+    conversation, so a conversation in use keeps its context and an idle one
+    stops being able to answer "and last month?" about somebody's records.
+    """
     try:
+        expires_at = _context_expiry(db, tenant_id)
         call = AiCall(
             tenant_id=tenant_id,
             user_id=user_id,
@@ -201,8 +226,17 @@ def _record(
             model=settings.AI_MODEL,
             error=error,
             latency_ms=latency_ms,
+            expires_at=expires_at,
         )
         db.add(call)
+        db.flush()
+        if conversation_id:
+            # The window runs from the last question, so asking again moves the
+            # whole conversation's expiry forward rather than only this row's.
+            db.query(AiCall).filter(
+                AiCall.tenant_id == tenant_id,
+                AiCall.conversation_id == conversation_id,
+            ).update({AiCall.expires_at: expires_at}, synchronize_session=False)
         db.commit()
         db.refresh(call)
         return call.id
