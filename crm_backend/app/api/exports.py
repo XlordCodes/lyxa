@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
+from app.core.module_gate import require_module
 from app.core.permissions import require_viewer
 from app.services.contact_service import ContactService
 from app.services.deal_service import DealService
@@ -163,7 +164,7 @@ async def export_contacts(
 # --- Leads ----------------------------------------------------------------
 
 
-@router.get("/leads/export")
+@router.get("/leads/export", dependencies=[Depends(require_module("leads"))])
 def export_leads(
     statuses: Optional[List[str]] = Query(default=None, alias="statuses"),
     owner_id: Optional[int] = Query(default=None),
@@ -203,7 +204,7 @@ def export_leads(
 # --- Deals ----------------------------------------------------------------
 
 
-@router.get("/deals/export")
+@router.get("/deals/export", dependencies=[Depends(require_module("deals"))])
 def export_deals(
     q: Optional[str] = Query(None, description="Search the deal's lead: name, email or phone"),
     current_user: User = Depends(require_viewer()),
@@ -236,7 +237,7 @@ def export_deals(
 # --- Invoices -------------------------------------------------------------
 
 
-@router.get("/finance/invoices/export")
+@router.get("/finance/invoices/export", dependencies=[Depends(require_module("finance"))])
 def export_invoices(
     current_user: User = Depends(require_viewer()),
     db: Session = Depends(get_db),

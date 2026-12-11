@@ -96,7 +96,7 @@ def suggest_replies(convo_id: int, db: Session = Depends(get_db), current_user: 
 
     # An AI that is not configured has not looked at anything. Answering 200
     # with an empty list told the caller "no suggestions", which is a claim
-    # about the conversation that nothing here checked. /ai/generate already
+    # about the conversation that nothing here checked. A raw passthrough already
     # answers this case with a 503 and the same sentence.
     if not svc.client:
         raise HTTPException(

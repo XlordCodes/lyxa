@@ -204,6 +204,23 @@ def _resolved_workspace(db: Session, secret: Optional[str]):
         apply_tenant_context(db)
 
 
+def _refuse_without_activity(tenant_id: int, db: Session) -> None:
+    """
+    Capture is the activity module, and this route has no user to ask.
+
+    Every other route learns the workspace from a token and checks the module in
+    a dependency. A forwarded email arrives with a workspace key and no user, so
+    the check happens here, once the key has named the workspace.
+    """
+    from app.services.module_service import is_enabled
+
+    if not is_enabled(db, tenant_id, "activity"):
+        raise HTTPException(
+            status_code=404,
+            detail="This workspace does not have the Activity capture module.",
+        )
+
+
 def _html_to_text(html: str) -> str:
     return _HTML_TAG.sub(" ", html or "").replace("&nbsp;", " ").strip()
 
@@ -277,7 +294,8 @@ async def ingest_email(request: Request, db: Session = Depends(get_identity_db))
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    with _resolved_workspace(db, secret):
+    with _resolved_workspace(db, secret) as resolved:
+        _refuse_without_activity(resolved.tenant_id, db)
         row, created = _capture_email(db, item)
     return {"id": row.id, "created": created, "channel": row.channel, "contact_id": row.contact_id}
 
@@ -315,7 +333,8 @@ async def ingest_calendar(request: Request, db: Session = Depends(get_identity_d
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     stored = []
-    with _resolved_workspace(db, secret):
+    with _resolved_workspace(db, secret) as resolved:
+        _refuse_without_activity(resolved.tenant_id, db)
         service = ActivityService(db)
         try:
             for event in events:

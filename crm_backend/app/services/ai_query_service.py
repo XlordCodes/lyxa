@@ -335,7 +335,7 @@ def _ask(
             response = client.chat.completions.create(
                 model=settings.AI_MODEL,
                 messages=messages,
-                tools=tool_specs(),
+                tools=tool_specs(db, tenant_id),
                 tool_choice="auto",
                 temperature=0,
                 max_tokens=400,

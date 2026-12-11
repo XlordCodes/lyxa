@@ -39,12 +39,20 @@ def get_dashboard_kpis(
         .filter(User.tenant_id == tenant_id)\
         .scalar() or 0
     
-    total_deals = db.query(func.count(Deal.id))\
-        .filter(Deal.tenant_id == tenant_id)\
-        .scalar() or 0
-    
-    # Deal status column not implemented yet - return safe defaults
-    active_deals = total_deals
+    # The pipeline numbers belong to the deals module. Without it they are not
+    # reported at all, rather than reported as zero.
+    from app.services.module_service import is_enabled
+
+    has_deals = is_enabled(db, tenant_id, "deals")
+    if has_deals:
+        total_deals = db.query(func.count(Deal.id))\
+            .filter(Deal.tenant_id == tenant_id)\
+            .scalar() or 0
+        # Deal status column not implemented yet - return safe defaults
+        active_deals = total_deals
+    else:
+        total_deals = None
+        active_deals = None
 
     # "Revenue, 30 days" is money received in the window, not the value of the
     # deals that were opened in it. A deal in the pipeline has paid nothing;

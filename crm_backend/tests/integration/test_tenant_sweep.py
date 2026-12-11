@@ -116,6 +116,15 @@ RESOURCE_FOR_ROUTE = {
     ("GET", "/v1/api/email/queue/{job_id}"): "email_job_id",
 }
 
+# Routes whose path parameter names something global rather than a row in one
+# workspace. A caller from another workspace is not asking about workspace A's
+# record here: they are changing their own workspace's module, so 200 is the
+# right answer and there is nothing to leak. Listed by hand so a new route has to
+# be thought about rather than inherit an exemption.
+NOT_WORKSPACE_SCOPED = {
+    ("PATCH", "/v1/api/modules/{module}"),
+}
+
 RESOURCE_FOR_PARAM = {
     "contact_id": "contact_id",
     "invoice_id": "invoice_id",
@@ -131,6 +140,9 @@ RESOURCE_FOR_PARAM = {
     "tenant_id": "tenant_id",
     "key_id": "ingest_key_id",
     "template_id": "whatsapp_template_id",
+    # A module name is a word from a closed list, not an id: the value is a
+    # string, and it names the same module in every workspace.
+    "module": "module_name",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -152,6 +164,8 @@ BODY_FOR = {
     },
     ("PATCH", "/v1/api/tenants/{tenant_id}"): {"currency": "EUR"},
     ("PUT", "/v1/api/ingest-keys/{key_id}/feed"): {"feed_url": "https://93.184.216.34/feed.ics"},
+    ("PATCH", "/v1/api/modules/{module}"): {"enabled": False},
+    ("POST", "/v1/api/modules/profile"): {"profile": "retail"},
     ("POST", "/v1/api/whatsapp/templates"): {
         "name": "sweep_template",
         "language": "en_US",
@@ -360,6 +374,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "user_id": a.user.id,
         "ingest_key_id": ingest_key.id,
         "whatsapp_template_id": template.id,
+        "module_name": "deals",
     }
     return a, b
 
@@ -406,6 +421,16 @@ async def test_foreign_workspace_gets_404(client: AsyncClient, sweep, method, pa
     body = BODY_FOR.get((method, path))
 
     response = await client.request(method, url, headers=b.headers, json=body)
+
+    if (method, path) in NOT_WORKSPACE_SCOPED:
+        # The parameter is a module name, and the route acts on the caller's own
+        # workspace: nothing of A's is reachable through it.
+        assert response.status_code in (200, 403), (
+            f"{method} {path} answered {response.status_code}; a foreign caller may "
+            "change their own modules, or be refused for their role, but must not "
+            "reach workspace A's"
+        )
+        return
 
     assert response.status_code == 404, (
         f"{method} {path} answered {response.status_code} to a caller from another "

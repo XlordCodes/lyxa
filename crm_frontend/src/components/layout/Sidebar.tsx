@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useHealth } from "@/hooks/useHealth"
+import { useModuleEnabled } from "@/hooks/useModules"
 import { SystemQueuesSheet } from "@/components/layout/SystemQueuesSheet"
 import { useAuth } from "@/contexts/AuthContext"
 import { RoleGuard } from "@/components/auth/RoleGuard"
@@ -48,6 +49,13 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 export function Sidebar() {
     const { data: healthStatus = 'up' } = useHealth();
     const { user, logout } = useAuth();
+    // A module the workspace does not have is not in the sidebar at all: a
+    // disabled row would be an invitation to a 404.
+    const inbox = useModuleEnabled('inbox');
+    const deals = useModuleEnabled('deals');
+    const finance = useModuleEnabled('finance');
+    const inventory = useModuleEnabled('inventory');
+    const campaigns = useModuleEnabled('campaigns');
     const navigate = useNavigate();
 
     const handleLogout = () => {
@@ -75,39 +83,53 @@ export function Sidebar() {
                     <Users className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
                     <span>Contacts</span>
                 </NavLink>
-                <NavLink to="/pipeline" className={({ isActive }) => navRowClass(isActive)}>
-                    <Network className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                    <span>Pipeline</span>
-                </NavLink>
-                <NavLink to="/deals" className={({ isActive }) => navRowClass(isActive)}>
-                    <Handshake className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                    <span>Deals</span>
-                </NavLink>
-                <NavLink to="/inbox" className={({ isActive }) => navRowClass(isActive)}>
-                    <Inbox className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                    <span>Inbox</span>
-                </NavLink>
+                {deals ? (
+                    <>
+                        <NavLink to="/pipeline" className={({ isActive }) => navRowClass(isActive)}>
+                            <Network className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                            <span>Pipeline</span>
+                        </NavLink>
+                        <NavLink to="/deals" className={({ isActive }) => navRowClass(isActive)}>
+                            <Handshake className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                            <span>Deals</span>
+                        </NavLink>
+                    </>
+                ) : null}
+                {inbox ? (
+                    <NavLink to="/inbox" className={({ isActive }) => navRowClass(isActive)}>
+                        <Inbox className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                        <span>Inbox</span>
+                    </NavLink>
+                ) : null}
             </nav>
 
             <RoleGuard allowedRoles={['admin', 'manager']}>
                 <GroupLabel>Operations</GroupLabel>
                 <nav className="flex flex-col gap-px">
-                    <NavLink to="/finance" className={({ isActive }) => navRowClass(isActive)}>
-                        <DollarSign className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Finance</span>
-                    </NavLink>
-                    <NavLink to="/inventory" className={({ isActive }) => navRowClass(isActive)}>
-                        <Package className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Inventory</span>
-                    </NavLink>
-                    <NavLink to="/campaigns" className={({ isActive }) => navRowClass(isActive)}>
-                        <Megaphone className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Campaigns</span>
-                    </NavLink>
-                    <NavLink to="/templates" className={({ isActive }) => navRowClass(isActive)}>
-                        <MessageSquareText className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Templates</span>
-                    </NavLink>
+                    {finance ? (
+                        <NavLink to="/finance" className={({ isActive }) => navRowClass(isActive)}>
+                            <DollarSign className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                            <span>Finance</span>
+                        </NavLink>
+                    ) : null}
+                    {inventory ? (
+                        <NavLink to="/inventory" className={({ isActive }) => navRowClass(isActive)}>
+                            <Package className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                            <span>Inventory</span>
+                        </NavLink>
+                    ) : null}
+                    {campaigns ? (
+                        <>
+                            <NavLink to="/campaigns" className={({ isActive }) => navRowClass(isActive)}>
+                                <Megaphone className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                                <span>Campaigns</span>
+                            </NavLink>
+                            <NavLink to="/templates" className={({ isActive }) => navRowClass(isActive)}>
+                                <MessageSquareText className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                                <span>Templates</span>
+                            </NavLink>
+                        </>
+                    ) : null}
                 </nav>
             </RoleGuard>
 

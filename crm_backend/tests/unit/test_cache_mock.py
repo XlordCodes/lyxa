@@ -1,63 +1,104 @@
 # tests/unit/test_cache_mock.py
-import pytest
-import json
-from unittest.mock import AsyncMock, patch
-from app.core.cache import get_cache, set_cache
+"""
+The cache's contract, checked through a fake Redis that actually stores things.
 
-# Mark all tests as asyncio since the cache functions are async
+These used to assert that a mock had been called: "redis.get was called once"
+passes whether or not get_cache parses the value, and passes just as well if the
+function is replaced by `return None`. Each test here now fails if the code under
+it is removed, because it checks what came back rather than who was spoken to.
+
+The fake client is deliberately a small object with the four methods the module
+uses, not a Mock: a store that remembers what was written is what makes "write
+then read" an assertion about the cache rather than about a call log.
+"""
+
+import json
+
+import pytest
+
+from app.core import cache
+
 pytestmark = pytest.mark.asyncio
 
-async def test_get_cache_hit():
-    """
-    Test that get_cache correctly parses JSON data from Redis.
-    We MOCK Redis so we don't need a real connection.
-    """
-    # 1. Create a fake Redis client
-    mock_redis = AsyncMock()
-    
-    # 2. Configure behavior: "When .get() is called, return this JSON string"
-    mock_redis.get.return_value = json.dumps({"status": "cached_success"})
-    
-    # 3. Patch the real redis_client used inside app.core.cache
-    # Note: We must patch the object WHERE IT IS IMPORTED/USED, not where it is defined.
-    with patch("app.core.cache.redis_client", mock_redis):
-        result = await get_cache("test_key")
-    
-    # 4. Verify results
-    assert result == {"status": "cached_success"}
-    
-    # 5. Verify interaction
-    mock_redis.get.assert_called_once_with("test_key")
 
-async def test_get_cache_miss():
-    """
-    Test behavior when Redis returns None (cache miss).
-    """
-    mock_redis = AsyncMock()
-    # Simulate Redis returning None (key not found)
-    mock_redis.get.return_value = None
-    
-    with patch("app.core.cache.redis_client", mock_redis):
-        result = await get_cache("missing_key")
-        
-    assert result is None
-    mock_redis.get.assert_called_once_with("missing_key")
+class FakeRedis:
+    """Enough of a Redis for the cache module: get, set, keys, delete, incr, expire."""
 
-async def test_set_cache_failure():
+    def __init__(self):
+        self.store = {}
+        self.expiries = {}
+
+    async def get(self, key):
+        return self.store.get(key)
+
+    async def set(self, key, value, ex=None):
+        self.store[key] = value
+        if ex is not None:
+            self.expiries[key] = ex
+
+    async def keys(self, pattern):
+        prefix = pattern.rstrip("*")
+        return [key for key in self.store if key.startswith(prefix)]
+
+    async def delete(self, *keys):
+        for key in keys:
+            self.store.pop(key, None)
+
+    async def incr(self, key):
+        self.store[key] = str(int(self.store.get(key, "0")) + 1)
+        return int(self.store[key])
+
+    async def expire(self, key, seconds):
+        self.expiries[key] = seconds
+
+
+class BrokenRedis(FakeRedis):
+    """A cache that is up but answers every call with an error."""
+
+    async def get(self, key):
+        raise ConnectionError("redis is down")
+
+    async def set(self, key, value, ex=None):
+        raise ConnectionError("redis is down")
+
+
+@pytest.fixture
+def fake_redis(monkeypatch):
+    client = FakeRedis()
+    monkeypatch.setattr(cache, "redis_client", client)
+    return client
+
+
+async def test_a_value_written_to_the_cache_reads_back(fake_redis):
+    await cache.set_cache("greeting", {"status": "cached_success"}, expire=30)
+
+    assert await cache.get_cache("greeting") == {"status": "cached_success"}
+    # The expiry the caller asked for is the one the cache was given.
+    assert fake_redis.expiries["greeting"] == 30
+
+
+async def test_a_key_that_was_never_written_reads_as_nothing(fake_redis):
+    assert await cache.get_cache("missing_key") is None
+
+
+async def test_a_broken_cache_logs_and_still_answers(monkeypatch, caplog):
+    monkeypatch.setattr(cache, "redis_client", BrokenRedis())
+
+    with caplog.at_level("ERROR", logger=cache.logger.name):
+        await cache.set_cache("key", {"anything": True})
+        assert await cache.get_cache("key") is None
+
+    # A cache that cannot answer must not take the request with it, and the
+    # reason has to reach the log or nobody can tell an outage from a miss.
+    assert "Redis SET error" in caplog.text
+    assert "Redis GET error" in caplog.text
+
+
+async def test_a_stored_value_is_json_not_a_repr(fake_redis):
     """
-    Test that our code gracefully handles Redis downtime during a SET operation.
-    It should log the error but NOT crash the application.
+    What is stored has to be JSON, because a second process with a different
+    object graph is what reads it back.
     """
-    mock_redis = AsyncMock()
-    # Simulate a crash/exception when .set() is called
-    mock_redis.set.side_effect = Exception("Redis Connection Refused")
-    
-    with patch("app.core.cache.redis_client", mock_redis):
-        # This should log an error internally but NOT raise an exception to the caller
-        try:
-            await set_cache("key", "data")
-        except Exception as e:
-            pytest.fail(f"set_cache raised an exception unexpectedly: {e}")
-        
-    # If we reached here without crashing, the test passed.
-    mock_redis.set.assert_called_once()
+    await cache.set_cache("contact", {"id": 7, "name": "Asha"})
+
+    assert json.loads(fake_redis.store["contact"]) == {"id": 7, "name": "Asha"}

@@ -95,10 +95,15 @@ export function KPIRow() {
     const metrics: KpiMetric[] = [
         { label: 'Total contacts', value: data?.total_contacts, icon: Users },
         { label: 'Team members', value: data?.total_users, icon: User },
+        // The deals card exists only when the workspace has the deals module:
+        // the API reports null rather than zero, because zero would say the
+        // pipeline is empty and a retailer has no pipeline at all.
         // Deals have no status column yet, so "active" was a claim we could not
         // keep: the number was every deal ever created. Label the count for what
         // it is until the backend can tell an open deal from a closed one.
-        { label: 'Deals', value: data?.total_deals, icon: TrendingUp, to: '/deals' },
+        ...(data?.total_deals === null || data?.total_deals === undefined
+            ? []
+            : [{ label: 'Deals', value: data.total_deals, icon: TrendingUp, to: '/deals' } as KpiMetric]),
         {
             // Money received in the window, not the value of deals opened in
             // it. A deal in the pipeline has paid nothing, and this card used

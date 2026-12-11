@@ -16,6 +16,7 @@ import { Campaigns } from "./pages/Campaigns"
 import { Templates } from "./pages/Templates"
 import Settings from "./pages/Settings"
 
+import { ModuleRoute } from "@/components/layout/ModuleRoute"
 import { SessionExpiredGate } from "@/components/auth/SessionExpiredGate"
 import { Toaster } from "@/components/ui/sonner"
 
@@ -31,14 +32,14 @@ function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<RootLayout />}>
                 <Route index element={<Dashboard />} />
-                <Route path="pipeline" element={<Pipeline />} />
-                <Route path="deals" element={<Deals />} />
+                <Route path="pipeline" element={<ModuleRoute module="deals"><Pipeline /></ModuleRoute>} />
+                <Route path="deals" element={<ModuleRoute module="deals"><Deals /></ModuleRoute>} />
                 <Route path="contacts" element={<Contacts />} />
-                <Route path="finance" element={<Finance />} />
-                <Route path="inventory" element={<Inventory />} />
-                <Route path="inbox" element={<InboxPage />} />
-                <Route path="campaigns" element={<Campaigns />} />
-                <Route path="templates" element={<Templates />} />
+                <Route path="finance" element={<ModuleRoute module="finance"><Finance /></ModuleRoute>} />
+                <Route path="inventory" element={<ModuleRoute module="inventory"><Inventory /></ModuleRoute>} />
+                <Route path="inbox" element={<ModuleRoute module="inbox"><InboxPage /></ModuleRoute>} />
+                <Route path="campaigns" element={<ModuleRoute module="campaigns"><Campaigns /></ModuleRoute>} />
+                <Route path="templates" element={<ModuleRoute module="campaigns"><Templates /></ModuleRoute>} />
                 <Route path="settings" element={<Settings />} />
               </Route>
             </Route>

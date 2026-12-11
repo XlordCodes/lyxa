@@ -177,48 +177,22 @@ def _fake_openai():
 
 
 @pytest.mark.asyncio
-async def test_generate_route_spends_the_workspace_quota(client, auth_headers, fake_redis, limit):
-    limit(2)
-    openai_client = _fake_openai()
-
-    with patch("app.api.aiclient.build_client", return_value=openai_client):
-        first = await client.post(
-            "/v1/api/generate", json={"prompt": "hi"}, headers=auth_headers
-        )
-        second = await client.post(
-            "/v1/api/generate", json={"prompt": "hi"}, headers=auth_headers
-        )
-        third = await client.post(
-            "/v1/api/generate", json={"prompt": "hi"}, headers=auth_headers
-        )
-
-    assert first.status_code == 200
-    assert second.status_code == 200
-    assert third.status_code == 429
-    assert "Retry-After" in third.headers
-    assert "AI calls for today" in third.json()["detail"]
-    # The refused call never reached the provider.
-    assert openai_client.chat.completions.create.call_count == 2
-
-
-@pytest.mark.asyncio
-async def test_generate_route_still_refuses_when_redis_is_down(client, auth_headers, monkeypatch, limit):
+def test_a_broken_counter_lets_the_call_through(monkeypatch, limit):
     """
-    Fails open on Redis, not on the provider: a broken counter lets the call
-    through rather than taking the route down.
+    Redis down must not take an AI route down with it.
+
+    The counter is a spending guard, not an authorisation check: refusing every
+    request because the counter cannot be read would turn a cache outage into a
+    product outage. This asserts the guard's own behaviour rather than a route's,
+    which is where the decision lives.
     """
     limit(1)
     broken = MagicMock()
     broken.incr.side_effect = ConnectionError("redis is down")
     monkeypatch.setattr("app.core.cache._sync_client", broken)
-    openai_client = _fake_openai()
 
-    with patch("app.api.aiclient.build_client", return_value=openai_client):
-        response = await client.post(
-            "/v1/api/generate", json={"prompt": "hi"}, headers=auth_headers
-        )
-
-    assert response.status_code == 200
+    # No exception: the call is allowed when the counter cannot answer.
+    assert consume(tenant_id=11) is None
 
 
 # ---------------------------------------------------------------------------

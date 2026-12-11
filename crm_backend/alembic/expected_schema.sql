@@ -1114,6 +1114,39 @@ CREATE SEQUENCE public.whatsapp_templates_id_seq
 ALTER SEQUENCE public.whatsapp_templates_id_seq OWNED BY public.whatsapp_templates.id;
 
 --
+-- Name: workspace_modules; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.workspace_modules (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    module character varying(32) NOT NULL,
+    enabled boolean NOT NULL,
+    updated_by integer,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.workspace_modules FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: workspace_modules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.workspace_modules_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: workspace_modules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.workspace_modules_id_seq OWNED BY public.workspace_modules.id;
+
+--
 -- Name: activities id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1292,6 +1325,12 @@ ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_
 --
 
 ALTER TABLE ONLY public.whatsapp_templates ALTER COLUMN id SET DEFAULT nextval('public.whatsapp_templates_id_seq'::regclass);
+
+--
+-- Name: workspace_modules id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workspace_modules ALTER COLUMN id SET DEFAULT nextval('public.workspace_modules_id_seq'::regclass);
 
 --
 -- Name: activities activities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1553,6 +1592,13 @@ ALTER TABLE ONLY public.whatsapp_templates
     ADD CONSTRAINT uq_whatsapp_templates_name_language UNIQUE (tenant_id, name, language);
 
 --
+-- Name: workspace_modules uq_workspace_modules_tenant_module; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workspace_modules
+    ADD CONSTRAINT uq_workspace_modules_tenant_module UNIQUE (tenant_id, module);
+
+--
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1565,6 +1611,13 @@ ALTER TABLE ONLY public.users
 
 ALTER TABLE ONLY public.whatsapp_templates
     ADD CONSTRAINT whatsapp_templates_pkey PRIMARY KEY (id);
+
+--
+-- Name: workspace_modules workspace_modules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workspace_modules
+    ADD CONSTRAINT workspace_modules_pkey PRIMARY KEY (id);
 
 --
 -- Name: ix_activities_id; Type: INDEX; Schema: public; Owner: -
@@ -2185,6 +2238,12 @@ CREATE INDEX ix_users_tenant_id ON public.users USING btree (tenant_id);
 CREATE INDEX ix_whatsapp_templates_tenant_id ON public.whatsapp_templates USING btree (tenant_id);
 
 --
+-- Name: ix_workspace_modules_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_workspace_modules_tenant_id ON public.workspace_modules USING btree (tenant_id);
+
+--
 -- Name: uq_payment_tenant_reference; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2364,6 +2423,13 @@ ALTER TABLE ONLY public.users
 
 ALTER TABLE ONLY public.whatsapp_templates
     ADD CONSTRAINT whatsapp_templates_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: workspace_modules workspace_modules_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workspace_modules
+    ADD CONSTRAINT workspace_modules_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
 -- Name: activities; Type: ROW SECURITY; Schema: public; Owner: -
@@ -2648,6 +2714,12 @@ CREATE POLICY tenant_isolation ON public.users USING (((NULLIF(current_setting('
 CREATE POLICY tenant_isolation ON public.whatsapp_templates USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
+-- Name: workspace_modules tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.workspace_modules USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
 -- Name: tenants; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2664,6 +2736,12 @@ ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.whatsapp_templates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: workspace_modules; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.workspace_modules ENABLE ROW LEVEL SECURITY;
 
 --
 -- PostgreSQL database dump complete

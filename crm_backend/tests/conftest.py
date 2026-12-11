@@ -13,8 +13,6 @@ load_dotenv()
 # 2. Override Redis configuration for local testing BEFORE importing app modules
 # This prevents connection errors when running tests on Windows (where Redis hostname "redis" doesn't resolve)
 os.environ["REDIS_HOST"] = "localhost"
-os.environ["CELERY_BROKER_URL"] = "redis://localhost:6379/0"
-os.environ["CELERY_RESULT_BACKEND"] = "redis://localhost:6379/0"
 
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy import create_engine, inspect as sa_inspect, text
@@ -59,7 +57,6 @@ def override_redis_config():
     confirms the override was applied.
     """
     print(f"INFO: Redis configuration overridden for tests - Host: {settings.REDIS_HOST}, Port: {settings.REDIS_PORT}")
-    print(f"INFO: Celery Broker: {settings.CELERY_BROKER_URL}")
     yield
 
 @pytest.fixture(scope="session", autouse=True)

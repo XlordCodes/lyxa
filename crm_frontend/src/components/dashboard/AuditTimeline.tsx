@@ -27,7 +27,7 @@ export function AuditTimeline() {
                     retrying={isFetching}
                     rows={5}
                     emptyTitle="Nothing has happened today"
-                    emptyBody="Changes to contacts, deals and invoices land here."
+                    emptyBody="Changes to records land here."
                 >
                     <div className="flex flex-col">
                         {activities.map((item, index) => (
