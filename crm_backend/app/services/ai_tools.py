@@ -577,8 +577,8 @@ def _search_messages(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolR
     The retrieval service embeds the query and looks in one table that holds
     vectors for chat messages and for captured email, calendar, notes and
     transcripts, so the answer does not depend on which channel the words
-    arrived by. When there is no embedding provider, it falls back to text and
-    the note says so.
+    arrived by. It ranks by vector with a provider or without one, and the note
+    says which path it took.
     """
     term = args["query"]
     limit = _limit(args)
@@ -597,6 +597,7 @@ def _search_messages(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolR
         rows=result.rows,
         summary=summary,
         truncated=result.truncated,
+        note=result.note,
     )
 
 
