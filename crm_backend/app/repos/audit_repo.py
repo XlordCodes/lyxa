@@ -44,9 +44,11 @@ class AuditRepo:
         """
         Retrieves a paginated list of audit logs based on filters.
         
-        SECURITY: tenant_id is a required parameter to enforce multi-tenancy.
-        Since AuditLog does not have a tenant_id column, we join with the User table
-        to filter by the user's tenant membership.
+        SECURITY: tenant_id is a required parameter to enforce multi-tenancy,
+        and it is read from the row itself. This used to join the User table and
+        filter on the actor's tenant, which quietly dropped every system action:
+        an audit row with no actor (a scheduled prune, a failed AI call with no
+        user behind it) never appeared in the tenant's own audit view.
         
         Args:
             tenant_id (int): The tenant context for multi-tenancy enforcement.
@@ -59,13 +61,9 @@ class AuditRepo:
         Returns:
             List[AuditLog]: List of audit log entries for the tenant.
         """
-        # Join with User table to enforce tenant isolation
-        # AuditLog does not have tenant_id, so we filter via the actor's tenant
-        query = self.db.query(AuditLog).join(
-            User, AuditLog.actor_id == User.id
-        ).filter(
-            User.tenant_id == tenant_id
-        )
+        # The row carries its own tenant. Joining the actor instead hid every
+        # row whose actor is null, which is every automated action.
+        query = self.db.query(AuditLog).filter(AuditLog.tenant_id == tenant_id)
 
         if entity:
             query = query.filter(AuditLog.entity == entity)

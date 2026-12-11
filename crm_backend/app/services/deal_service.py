@@ -75,12 +75,6 @@ class DealService:
             tenant_id=tenant_id, q=q, lead_id=lead_id, contact_id=contact_id
         )
 
-    def get_deal(self, tenant_id: int, deal_id: int):
-        """
-        Fetches a single deal by ID, scoped to tenant.
-        """
-        deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
-        return self._with_lead_names([deal])[0] if deal else None
 
     def create_deal(self, tenant_id: int, schema, seller_id: int):
         """

@@ -84,6 +84,17 @@ class Tenant(Base):
     # -------------------------------------------------------------------------
     ai_context_ttl_hours = Column(Integer, nullable=False, server_default="24")
 
+    # -------------------------------------------------------------------------
+    # Activity retention
+    # How long captured activity is kept, in days: email, calendar, pasted notes,
+    # calls, transcripts. NULL means forever, the default, for the same reason
+    # the message window defaults to forever.
+    #
+    # Measured from occurred_at, the date the thing happened, so an old email
+    # forwarded today is as old as it is.
+    # -------------------------------------------------------------------------
+    activity_retention_days = Column(Integer, nullable=True)
+
     # --- BYON credentials: encrypted at rest ---
     # The columns store Fernet tokens. Everything outside this class reads and
     # writes the plain value through these properties, so no caller changes.

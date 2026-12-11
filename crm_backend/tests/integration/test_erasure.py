@@ -192,3 +192,33 @@ async def test_another_workspaces_customer_is_not_found(
 
     db_session.expire_all()
     assert db_session.query(ChatMessage).filter(ChatMessage.tenant_id == theirs.tenant_id).count() == 2
+
+
+async def test_deleting_one_message_takes_its_vector_with_it(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    The vector has no foreign key to the message, so nothing cascaded.
+
+    A deleted message used to leave its embedding behind: unreachable from the
+    message, still rankable by search.
+    """
+    me = make_workspace_user()
+    contact, convo, messages = _customer(db_session, me, "One Message", "+919400000007")
+    message_id = messages[0].id
+
+    assert (
+        db_session.query(Embedding)
+        .filter(Embedding.source_id == message_id, Embedding.source_type == SOURCE_CHAT_MESSAGE)
+        .count()
+        == 1
+    )
+
+    res = await client.delete(f"/v1/api/messages/{message_id}", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+
+    db_session.expire_all()
+    assert db_session.query(ChatMessage).filter(ChatMessage.id == message_id).count() == 0
+    assert (
+        db_session.query(Embedding).filter(Embedding.source_id == message_id).count() == 0
+    ), "the vector outlived the message it was built from"

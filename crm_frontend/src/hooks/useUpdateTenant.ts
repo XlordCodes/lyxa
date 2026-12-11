@@ -7,6 +7,7 @@ interface TenantUpdateInput {
   currency?: string
   name?: string
   message_retention_days?: number | null
+  activity_retention_days?: number | null
   ai_context_ttl_hours?: number | null
 }
 

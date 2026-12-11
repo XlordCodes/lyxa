@@ -14,6 +14,18 @@ from app.services.audit_service import AuditService
 from app.repos.inventory_repo import InventoryRepo
 
 class WorkflowService:
+    """
+    Invoice-paid side effects.
+
+    NOT WIRED. ``process_invoice_payment`` deducts stock when an invoice is paid,
+    and nothing calls it: the live payment path is FinanceService.process_payment,
+    which records the payment, updates the invoice and writes the ledger, and does
+    not touch inventory.
+
+    It is kept rather than deleted because it encodes a business rule that is a
+    decision, not a bug: whether stock moves when an invoice is issued or when it
+    is paid differs by business. The choice belongs to whoever runs the workspace.
+    """
     def __init__(self, db: Session):
         self.db = db
         self.audit = AuditService(db)
