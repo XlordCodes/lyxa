@@ -39,6 +39,7 @@ from typing import Any, Callable, Dict, List, Optional
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.models.activity import Activity
 from app.models.auth import User
 from app.models.chat import ChatMessage, Conversation, Message
 from app.models.crm import Contact, Deal, Lead
@@ -185,6 +186,33 @@ def _stamp(value: Optional[datetime]) -> str:
 def _currency(db: Session, tenant_id: int) -> str:
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     return ((tenant.currency if tenant else None) or "USD").upper()
+
+
+_CHANNEL_LABELS = {
+    "email": "Email",
+    "calendar": "Calendar",
+    "note": "Note",
+    "transcript": "Transcript",
+    "whatsapp": "WhatsApp",
+}
+
+
+def _channel_label(channel: Optional[str]) -> str:
+    return _CHANNEL_LABELS.get((channel or "").lower(), (channel or "Message").title())
+
+
+def _activity_sender(activity: Activity) -> str:
+    """The counterparty on an activity, or the channel when there is none."""
+    for person in activity.participants or []:
+        if not isinstance(person, dict):
+            continue
+        role = str(person.get("role") or "").lower()
+        if role in ("from", "organizer") and person.get("address"):
+            return str(person["address"])
+    for person in activity.participants or []:
+        if isinstance(person, dict) and person.get("address"):
+            return str(person["address"])
+    return "—"
 
 
 def _limit(args: Dict[str, Any]) -> int:
@@ -579,6 +607,25 @@ def _search_messages(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolR
     for chat in chat_query.order_by(ChatMessage.created_at.desc()).limit(limit + 1).all():
         found.append([_stamp(chat.created_at), "WhatsApp", chat.from_number or "—", (chat.text or "")[:200]])
 
+    # Captured email, calendar, notes and transcripts. This is the table that
+    # makes the question answerable for anything that did not arrive over a
+    # phone line.
+    activity_query = db.query(Activity).filter(
+        Activity.tenant_id == tenant_id,
+        or_(Activity.body.ilike(like), Activity.subject.ilike(like)),
+    )
+    if contact_id:
+        activity_query = activity_query.filter(Activity.contact_id == contact_id)
+    for activity in activity_query.order_by(Activity.occurred_at.desc()).limit(limit + 1).all():
+        found.append(
+            [
+                _stamp(activity.occurred_at),
+                _channel_label(activity.channel),
+                _activity_sender(activity),
+                (activity.body or "")[:200],
+            ]
+        )
+
     found.sort(key=lambda row: row[0], reverse=True)
     out, truncated = _cut(found)
     return ToolResult(
@@ -645,6 +692,22 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
             .all()
         ):
             entries.append((chat.created_at, ["WhatsApp", (chat.text or "")[:160], chat.from_number or ""]))
+
+    for activity in (
+        db.query(Activity)
+        .filter(Activity.tenant_id == tenant_id, Activity.contact_id == contact_id)
+        .all()
+    ):
+        entries.append(
+            (
+                activity.occurred_at,
+                [
+                    _channel_label(activity.channel),
+                    (activity.subject or (activity.body or "")[:160] or "(no subject)"),
+                    _activity_sender(activity),
+                ],
+            )
+        )
 
     entries.sort(key=lambda item: item[0] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
     out = [
@@ -828,9 +891,10 @@ TOOL_LIST: List[Tool] = [
     Tool(
         name="search_messages",
         description=(
-            "Search the text of messages already captured in the workspace (SMS and WhatsApp). "
-            "Use for 'what did they say about ...', 'find the message about ...'. "
-            "Email and calls are not captured, so this cannot answer about those."
+            "Search the text of everything captured in the workspace: SMS, WhatsApp, email, "
+            "calendar events, notes and call transcripts. Use for 'what did they say about ...', "
+            "'find the message about ...', 'what did they ask for on the call'. "
+            "Only what has been captured is searchable; nothing is read from a mailbox."
         ),
         parameters={
             "type": "object",
@@ -847,8 +911,9 @@ TOOL_LIST: List[Tool] = [
     Tool(
         name="contact_timeline",
         description=(
-            "Everything recorded about one customer in date order: their deals, invoices, SMS and "
-            "WhatsApp messages. Use for 'tell me about this customer', 'what is the history here'."
+            "Everything recorded about one customer in date order: their deals, invoices, SMS, "
+            "WhatsApp messages, emails, meetings, notes and transcripts. Use for 'tell me about "
+            "this customer', 'what is the history here', 'what have we discussed with them'."
         ),
         parameters={
             "type": "object",
