@@ -51,8 +51,13 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
     // A converted lead has a deal. Reading the deals list to find it keeps the
     // lead payload unchanged; the row below either links to it or says plainly
     // that there is none, rather than hiding the section.
-    const { data: dealsPage } = useDeals(1, 200);
-    const dealForLead = (dealsPage?.items ?? []).find((deal) => deal.lead_id === lead?.id) ?? null;
+    const { data: dealsPage } = useDeals(
+        1,
+        5,
+        { leadId: lead?.id },
+        typeof lead?.id === 'number',
+    );
+    const dealForLead = dealsPage?.items?.[0] ?? null;
 
     // Phase 11: Fetch dynamic timeline data
     const {

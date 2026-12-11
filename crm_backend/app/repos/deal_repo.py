@@ -88,10 +88,31 @@ class DealRepo:
             or_(Lead.name.ilike(pattern), Lead.email.ilike(pattern), Lead.phone.ilike(pattern))
         )
 
-    def count_all(self, tenant_id: int, q=None) -> int:
+    def _apply_scope(self, query, lead_id=None, contact_id=None):
+        """
+        Narrows to one lead, or to the deals of one contact.
+
+        The contact is read through the lead, which is where the link lives, and
+        both filters are applied on top of the tenant filter rather than instead
+        of it: an id from another workspace narrows to nothing, it never widens.
+        """
+        if lead_id is not None:
+            query = query.filter(Deal.lead_id == lead_id)
+        if contact_id is not None:
+            query = query.filter(
+                Deal.lead_id.in_(
+                    self.db.query(Lead.id).filter(
+                        Lead.tenant_id == Deal.tenant_id, Lead.contact_id == contact_id
+                    )
+                )
+            )
+        return query
+
+    def count_all(self, tenant_id: int, q=None, lead_id=None, contact_id=None) -> int:
         """Counts deals in a tenant."""
         query = self.db.query(func.count(Deal.id)).filter(Deal.tenant_id == tenant_id)
         query = self._apply_search(query, q)
+        query = self._apply_scope(query, lead_id=lead_id, contact_id=contact_id)
         return query.scalar() or 0
 
     def update(self, deal: Deal, **fields) -> Deal:
@@ -107,7 +128,8 @@ class DealRepo:
         self.db.delete(deal)
         self.db.commit()
 
-    def list_all(self, tenant_id: int, limit: int = 100, skip: int = 0, q=None) -> List[Deal]:
+    def list_all(self, tenant_id: int, limit: int = 100, skip: int = 0, q=None,
+                 lead_id=None, contact_id=None) -> List[Deal]:
         """
         Lists deals for a specific tenant, ordered by creation date (newest first).
         
@@ -121,6 +143,7 @@ class DealRepo:
         """
         query = self.db.query(Deal).filter(Deal.tenant_id == tenant_id)
         query = self._apply_search(query, q)
+        query = self._apply_scope(query, lead_id=lead_id, contact_id=contact_id)
         return (
             query
             .order_by(desc(Deal.created_at))

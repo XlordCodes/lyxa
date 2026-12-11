@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
@@ -68,6 +68,10 @@ export default function Deals() {
     // Deleting a deal is irreversible, so it asks first. A trash icon that
     // removes a record on one click is a mistake waiting for a mis-click.
     const [pendingDelete, setPendingDelete] = useState<DealOut | null>(null);
+    // Six stages do not fit at this width, so the board scrolls. A stage nobody
+    // can see is a stage that does not exist for the person using it, so the
+    // right edge carries a fade and a way to get there.
+    const boardRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         setLocalDeals(deals);
@@ -151,6 +155,19 @@ export default function Deals() {
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
+                    {view === 'board' && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const el = boardRef.current;
+                                if (el) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
+                            }}
+                            className="rounded-md border border-line bg-panel px-2.5 py-1 text-micro font-medium text-ink-3 hover:text-ink"
+                            aria-label="Scroll the board to the last stage, Lost"
+                        >
+                            Lost →
+                        </button>
+                    )}
                     <div className="flex items-center rounded-md border border-line bg-panel p-0.5">
                         <button
                             type="button"
@@ -194,7 +211,9 @@ export default function Deals() {
                 />
             ) : view === 'board' ? (
                 <DragDropContext onDragEnd={onDragEnd}>
-                    <div className="flex gap-6 h-full overflow-x-auto pb-4">
+                    <div className="relative min-h-0 flex-1">
+                    <div ref={boardRef} className="flex gap-6 h-full overflow-x-auto pb-4 pr-16">
+                        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-canvas to-transparent" />
                         {COLUMNS.map((col) => (
                             <Droppable key={col.id} droppableId={col.id}>
                                 {(provided, snapshot) => (
@@ -236,6 +255,7 @@ export default function Deals() {
                                 )}
                             </Droppable>
                         ))}
+                    </div>
                     </div>
                 </DragDropContext>
             ) : (

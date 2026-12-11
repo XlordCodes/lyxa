@@ -42,8 +42,8 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
 
     // The deals this contact is on. A deal names its contact through its lead,
     // so this is the list the API already resolves rather than a second match.
-    const { data: dealsPage } = useDeals(1, 200)
-    const contactDeals = (dealsPage?.items ?? []).filter((deal) => deal.contact_id === contactId)
+    const { data: dealsPage } = useDeals(1, 50, { contactId: contactId ?? undefined }, contactId !== null)
+    const contactDeals = dealsPage?.items ?? []
     const currency = useWorkspaceCurrency()
 
     const contact = query.data

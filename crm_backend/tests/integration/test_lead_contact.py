@@ -296,3 +296,83 @@ async def test_deleting_a_contact_unlinks_its_leads(client: AsyncClient, auth_he
     fetched = await client.get(f"/v1/api/leads/{lead['id']}", headers=auth_headers)
     assert fetched.status_code == 200
     assert fetched.json()["name"] == lead["name"]
+
+
+# =============================================================================
+# Narrowing the deals list to one lead or one contact
+# =============================================================================
+
+
+async def test_deals_can_be_narrowed_to_one_lead(client: AsyncClient, auth_headers):
+    """
+    The screen asks the server for one lead's deals instead of filtering a page.
+
+    A page answer to a workspace question is right until the day the lead's deal
+    is on page two and the section silently disappears.
+    """
+    contact = await _make_contact(client, auth_headers, name="Scoped Contact")
+    lead = await _make_lead(client, auth_headers, contact_id=contact["id"])
+    other = await _make_lead(client, auth_headers)
+
+    mine = await client.post(
+        f"/v1/api/leads/{lead['id']}/convert", params={"value_cents": 4200}, headers=auth_headers
+    )
+    assert mine.status_code == 200, mine.text
+    theirs = await client.post(
+        f"/v1/api/leads/{other['id']}/convert", params={"value_cents": 9900}, headers=auth_headers
+    )
+    assert theirs.status_code == 200, theirs.text
+
+    res = await client.get(f"/v1/api/deals/?lead_id={lead['id']}", headers=auth_headers)
+    assert res.status_code == 200, res.text
+    ids = [deal["id"] for deal in res.json()]
+    assert ids == [mine.json()["id"]], f"lead_id returned {ids}"
+
+    by_contact = await client.get(f"/v1/api/deals/?contact_id={contact['id']}", headers=auth_headers)
+    assert by_contact.status_code == 200, by_contact.text
+    contact_ids = [deal["id"] for deal in by_contact.json()]
+    assert contact_ids == [mine.json()["id"]], f"contact_id returned {contact_ids}"
+
+
+async def test_deals_narrowed_by_another_workspaces_id_return_nothing(
+    client: AsyncClient, auth_headers, db_session, make_workspace_user
+):
+    """
+    A foreign id narrows to nothing. It is not a 500 and not somebody else's deals.
+    """
+    from app.models.crm import Contact, Deal, Lead
+
+    other = make_workspace_user(name="Other Workspace")
+    foreign_contact = Contact(
+        tenant_id=other.tenant_id,
+        name="Theirs",
+        email=f"f_{uuid.uuid4().hex[:6]}@example.com",
+        phone=_phone(),
+        owner_id=other.id,
+    )
+    db_session.add(foreign_contact)
+    db_session.commit()
+    db_session.refresh(foreign_contact)
+
+    foreign_lead = Lead(
+        tenant_id=other.tenant_id, name="Their Lead", owner_id=other.id,
+        contact_id=foreign_contact.id,
+    )
+    db_session.add(foreign_lead)
+    db_session.commit()
+    db_session.refresh(foreign_lead)
+
+    db_session.add(
+        Deal(tenant_id=other.tenant_id, lead_id=foreign_lead.id, value_cents=123456, seller_id=other.id)
+    )
+    db_session.commit()
+
+    by_lead = await client.get(f"/v1/api/deals/?lead_id={foreign_lead.id}", headers=auth_headers)
+    assert by_lead.status_code == 200, by_lead.text
+    assert by_lead.json() == [], "another workspace's lead id returned deals"
+
+    by_contact = await client.get(
+        f"/v1/api/deals/?contact_id={foreign_contact.id}", headers=auth_headers
+    )
+    assert by_contact.status_code == 200, by_contact.text
+    assert by_contact.json() == [], "another workspace's contact id returned deals"

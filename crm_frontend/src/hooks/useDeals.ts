@@ -8,17 +8,37 @@ export interface PagedDeals {
     total: number;
 }
 
-export function useDeals(page = 1, pageSize = DEFAULT_PAGE_SIZE) {
+export interface DealScope {
+    /** Only this lead's deals. */
+    leadId?: number;
+    /** Only the deals of this contact, read through their leads. */
+    contactId?: number;
+}
+
+export function useDeals(
+    page = 1,
+    pageSize = DEFAULT_PAGE_SIZE,
+    scope: DealScope = {},
+    enabled = true,
+) {
     const skip = (page - 1) * pageSize;
+    // The narrowing happens on the server. Filtering a loaded page in the
+    // browser answers "this lead has no deal" for a deal that exists on page
+    // two, which is the kind of wrong that looks like an empty section.
+    const params = new URLSearchParams({ skip: String(skip), limit: String(pageSize) });
+    if (scope.leadId !== undefined) params.set('lead_id', String(scope.leadId));
+    if (scope.contactId !== undefined) params.set('contact_id', String(scope.contactId));
+
     return useQuery({
-        queryKey: ['deals', page, pageSize],
+        queryKey: ['deals', page, pageSize, scope.leadId ?? null, scope.contactId ?? null],
         queryFn: async (): Promise<PagedDeals> => {
-            const response = await api.get<DealOut[]>(`/deals/?skip=${skip}&limit=${pageSize}`);
+            const response = await api.get<DealOut[]>(`/deals/?${params.toString()}`);
             const items = response.data || [];
             return { items, total: readTotal(response.headers, items.length) };
         },
         placeholderData: keepPreviousData,
         staleTime: 1000 * 60 * 5,
         gcTime: 1000 * 60 * 15,
+        enabled,
     });
 }
