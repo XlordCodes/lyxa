@@ -184,7 +184,10 @@ def test_search_messages_reaches_captured_email(db_session, make_workspace_user)
 
     assert result.row_count == 1
     assert result.rows[0][1] == "Email"
-    assert contact.email in result.rows[0][2]
+    # The sender is the customer, so the row says their name: an address in a
+    # column is a number the reader has to translate.
+    assert result.rows[0][2] == contact.name
+    assert result.label == "what was said"
 
 
 def test_contact_timeline_includes_a_captured_transcript(db_session, make_workspace_user):
