@@ -375,3 +375,37 @@ def auth_headers(test_user):
         expires_delta=timedelta(minutes=30),
     )
     return {"Authorization": f"Bearer {access_token}"}
+
+
+def pytest_collection_modifyitems(config, items):
+    """
+    An async test with no asyncio mark never runs, and pytest calls it a skip.
+
+    asyncio_mode is strict here, so an `async def test_...` without
+    @pytest.mark.asyncio (or a file-level pytestmark) is skipped with "async def
+    function and no async plugin installed" - a line that reads like a plugin
+    problem, in a run that otherwise says 553 passed. One such test sat in
+    test_exports.py for a day: the CSV formula-injection guard it asserted had
+    never executed.
+
+    Collection fails here instead, naming the tests. Fix the mark; do not
+    suppress this.
+    """
+    import inspect
+
+    unmarked = [
+        item
+        for item in items
+        if inspect.iscoroutinefunction(getattr(item, "function", None))
+        and item.get_closest_marker("asyncio") is None
+    ]
+    if unmarked:
+        names = "\n  ".join(item.nodeid for item in unmarked)
+        raise pytest.UsageError(
+            "These async tests have no asyncio mark, so pytest would skip them "
+            "silently and the run would report success for assertions that never "
+            "ran:\n  "
+            + names
+            + "\nAdd @pytest.mark.asyncio to each, or a module-level "
+            "`pytestmark = pytest.mark.asyncio`."
+        )
