@@ -168,9 +168,14 @@ class ConsentService:
         normalised = normalise_phone(number) if number else None
         if not normalised:
             return None
+        # Contacts created before phone normalisation hold whatever was typed,
+        # so both spellings are looked for: the normalised one and the raw one.
         return (
             self.db.query(Contact)
-            .filter(Contact.tenant_id == tenant_id, Contact.phone == normalised)
+            .filter(
+                Contact.tenant_id == tenant_id,
+                Contact.phone.in_({normalised, number}),
+            )
             .first()
         )
 
