@@ -4,6 +4,7 @@ import api from '@/lib/api';
 import { errorMessage } from '@/lib/pagination';
 import { isUnauthorized } from '@/lib/failure';
 
+import { Link } from 'react-router-dom';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,8 @@ interface AskAnswer {
     carried?: string[];
     /** What this question ruled out, so it is visibly not being reused. */
     dropped?: string[];
+    /** One per row: the page that opens that record, where the app has one. */
+    links?: (string | null)[];
 }
 
 interface ChatMessage {
@@ -79,15 +82,27 @@ function AnswerRows({ answer }: { answer: AskAnswer }) {
                         </tr>
                     </thead>
                     <tbody>
-                        {shown.map((row, index) => (
-                            <tr key={index} className={index ? 'border-t border-line' : undefined}>
-                                {row.map((cell, cellIndex) => (
-                                    <td key={cellIndex} className="px-2 py-1.5 align-top text-ink-2">
-                                        {cell}
-                                    </td>
-                                ))}
-                            </tr>
-                        ))}
+                        {shown.map((row, index) => {
+                            // A row that names a record opens it. The link comes from
+                            // the server, which only builds one where the app has a
+                            // page and the reader can already reach it.
+                            const href = answer.links?.[index] ?? null;
+                            return (
+                                <tr key={index} className={index ? 'border-t border-line' : undefined}>
+                                    {row.map((cell, cellIndex) => (
+                                        <td key={cellIndex} className="px-2 py-1.5 align-top text-ink-2">
+                                            {cellIndex === 0 && href ? (
+                                                <Link to={href} className="text-accent underline-offset-4 hover:underline">
+                                                    {cell}
+                                                </Link>
+                                            ) : (
+                                                cell
+                                            )}
+                                        </td>
+                                    ))}
+                                </tr>
+                            );
+                        })}
                     </tbody>
                 </table>
             </div>
@@ -129,6 +144,8 @@ function ContextLine({ answer }: { answer: AskAnswer }) {
 interface CommandChatProps {
     /** Told when the panel goes from a greeting to a conversation, and back. */
     onExpandedChange?: (expanded: boolean) => void;
+    /** The record the question is being asked from, if any. */
+    context?: { type: 'contact' | 'lead' | 'deal'; id: number } | null;
 }
 
 const GREETING =
@@ -138,7 +155,7 @@ function greetingMessage(): ChatMessage {
     return { id: 'init-msg', role: 'assistant', content: GREETING };
 }
 
-export function CommandChat({ onExpandedChange }: CommandChatProps) {
+export function CommandChat({ onExpandedChange, context = null }: CommandChatProps) {
     const [messages, setMessages] = useState<ChatMessage[]>([greetingMessage()]);
     // The thread the server handed back, or null before the first answer.
     const [conversationId, setConversationId] = useState<string | null>(null);
@@ -164,11 +181,10 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
         mutationFn: async (messageText: string) => {
             // A model answer takes longer than a page load; give it room, but
             // not forever.
-            const response = await api.post(
-                '/ai/ask',
-                conversationId ? { question: messageText, conversation_id: conversationId } : { question: messageText },
-                { timeout: 45000 }
-            );
+            const body: Record<string, unknown> = { question: messageText };
+            if (conversationId) body.conversation_id = conversationId;
+            if (context) body.context = context;
+            const response = await api.post('/ai/ask', body, { timeout: 45000 });
             return response.data as AskAnswer;
         },
         onMutate: async (messageText) => {

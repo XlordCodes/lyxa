@@ -41,10 +41,27 @@ logger = logging.getLogger(__name__)
 
 
 CONVERSATION_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+PAGE_TYPES = ("contact", "lead", "deal")
+
+
+class PageContext(BaseModel):
+    """
+    The record the question was asked from: a type and an id, nothing more.
+
+    The client cannot send a name, a filter or a customer id of its own: it says
+    which page it is on, and the server looks that record up in the caller's
+    workspace. A stale or foreign id resolves to nothing and is reported as not
+    used, rather than quietly becoming context for somebody else's records.
+    """
+
+    type: str = Field(..., max_length=16)
+    id: int = Field(..., ge=1)
 
 
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=2000)
+    # The page the question was asked from, if any.
+    context: Optional[PageContext] = None
     # The panel's conversation, if it has one. Absent means this question stands
     # alone, which is what every question did before the panel kept a thread.
     conversation_id: Optional[str] = Field(None, max_length=64)
@@ -64,6 +81,9 @@ class AskResponse(BaseModel):
     latency_ms: int = 0
     conversation_id: str
     carried: List[str] = Field(default_factory=list)
+    # One entry per row: the page that record opens, or null where the app has
+    # no page for it. Never a link to something the caller cannot already see.
+    links: List[Optional[str]] = Field(default_factory=list)
     dropped: List[str] = Field(default_factory=list)
 
 
@@ -94,12 +114,21 @@ def ask_question(
     if conversation_id is None:
         conversation_id = secrets.token_hex(12)
 
+    page_type = None
+    page_id = None
+    if payload.context is not None:
+        if payload.context.type not in PAGE_TYPES:
+            raise HTTPException(status_code=422, detail="That is not a page this assistant can read.")
+        page_type, page_id = payload.context.type, payload.context.id
+
     result = ask(
         db,
         tenant_id=current_user.tenant_id,
         user_id=current_user.id,
         question=payload.question.strip(),
         conversation_id=conversation_id,
+        page_type=page_type,
+        page_id=page_id,
     )
 
     return AskResponse(
@@ -117,4 +146,5 @@ def ask_question(
         conversation_id=conversation_id,
         carried=result.carried,
         dropped=result.dropped,
+        links=result.links,
     )

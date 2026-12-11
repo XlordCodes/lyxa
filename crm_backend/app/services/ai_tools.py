@@ -70,6 +70,10 @@ class ToolResult:
     summary: str
     truncated: bool = False
     note: Optional[str] = None
+    # One entry per row: the page in this app that opens that record, or None
+    # where there is no page for it. A row never links somewhere the reader
+    # cannot already go.
+    links: List[Optional[str]] = field(default_factory=list)
 
     @property
     def row_count(self) -> int:
@@ -452,10 +456,15 @@ def _list_contacts(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolRes
         [c.name, c.email or "—", c.phone or "—", str(counts.get(c.id, 0)), _stamp(c.created_at)]
         for c in contacts
     ]
+    # The contacts page opens one contact with ?contact=<id>, so a row can go
+    # there. Built here rather than in the panel: the server knows which record
+    # the row is, and a row that links nowhere is a row nobody can act on.
+    links: List[Optional[str]] = [f"/contacts?contact={c.id}" for c in contacts]
     out, truncated = _cut(out)
     return ToolResult(
         columns=["Contact", "Email", "Phone", "Deals", "Added"],
         rows=out,
+        links=links,
         summary=f"{len(out)} contacts" + (f" matching “{search}”" if search else "") + ".",
         truncated=truncated,
     )
@@ -486,10 +495,12 @@ def _list_leads(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResult
         ]
         for lead in leads
     ]
+    links: List[Optional[str]] = [f"/pipeline?lead={lead.id}" for lead in leads]
     out, truncated = _cut(out)
     return ToolResult(
         columns=["Lead", "Status", "Owner", "Contact", "Added"],
         rows=out,
+        links=links,
         summary=f"{len(out)} leads"
         + (f" with status {args['status']}" if args.get("status") else "")
         + ".",

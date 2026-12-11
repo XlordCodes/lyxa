@@ -2,6 +2,7 @@ import { Outlet, useLocation } from "react-router-dom"
 import { Sidebar } from "./Sidebar"
 import { Header } from "./Header"
 import { ErrorBoundary } from "@/components/ui/error-boundary"
+import { AskPanel } from "@/components/ai/AskPanel"
 
 /*
   Shell, per DESIGN.md section 6.
@@ -22,6 +23,9 @@ export function RootLayout() {
                     </ErrorBoundary>
                 </main>
             </div>
+            {/* The assistant is reachable from every page: Ctrl/Cmd + J, or a
+                record screen handing over what it is showing. */}
+            <AskPanel />
         </div>
     )
 }
