@@ -10,11 +10,19 @@ is nothing here that can change a record, and the route depends on
 ``require_viewer`` because reading is all it does.
 
 The tenant comes from the authenticated user and is handed to the query service
-directly. The request body has one field, the question: there is no tenant, no
-filter and no function name a caller can supply.
+directly. The request body has the question and, optionally, the id of the
+conversation it belongs to: there is no tenant, no filter, no function name and
+no history a caller can supply.
+
+The conversation id is opaque and the server mints it. The client holds it and
+nothing else, because the turns behind it are read from ``ai_calls`` on the
+server. A client that could send the history could also invent it, and the
+assistant would then be answering from a past nobody had.
 """
 
 import logging
+import re
+import secrets
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -32,8 +40,14 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
+CONVERSATION_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=2000)
+    # The panel's conversation, if it has one. Absent means this question stands
+    # alone, which is what every question did before the panel kept a thread.
+    conversation_id: Optional[str] = Field(None, max_length=64)
 
 
 class AskResponse(BaseModel):
@@ -48,6 +62,9 @@ class AskResponse(BaseModel):
     note: Optional[str] = None
     call_id: Optional[int] = None
     latency_ms: int = 0
+    conversation_id: str
+    carried: List[str] = Field(default_factory=list)
+    dropped: List[str] = Field(default_factory=list)
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -71,11 +88,18 @@ def ask_question(
             headers={"Retry-After": str(e.retry_after)},
         )
 
+    conversation_id = payload.conversation_id
+    if conversation_id is not None and not CONVERSATION_ID.match(conversation_id):
+        raise HTTPException(status_code=422, detail="That conversation id is not one this server issues.")
+    if conversation_id is None:
+        conversation_id = secrets.token_hex(12)
+
     result = ask(
         db,
         tenant_id=current_user.tenant_id,
         user_id=current_user.id,
         question=payload.question.strip(),
+        conversation_id=conversation_id,
     )
 
     return AskResponse(
@@ -90,4 +114,7 @@ def ask_question(
         note=result.note,
         call_id=result.call_id,
         latency_ms=result.latency_ms,
+        conversation_id=conversation_id,
+        carried=result.carried,
+        dropped=result.dropped,
     )

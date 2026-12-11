@@ -22,6 +22,11 @@ does not cover, and no way to tell a wrong answer from a stale one.
 
 ``arguments`` holds what the model asked for, after validation, so a wrong
 answer can be reproduced exactly.
+
+``conversation_id`` groups consecutive questions asked in one panel session, so
+a follow-up can be answered with the earlier turns in play. It is an opaque id
+the server mints: the client holds it and nothing else, because the history it
+stands for is rebuilt here rather than sent by the caller.
 """
 
 from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text
@@ -45,6 +50,10 @@ class AiCall(Base):
     arguments = Column(JSONB, nullable=True)
     row_count = Column(Integer, nullable=True)
 
+    # The panel session this question was asked in, if any. Null for a question
+    # asked on its own, which stays exactly as independent as it was before.
+    conversation_id = Column(String(64), nullable=True)
+
     outcome = Column(String(32), nullable=False)
     model = Column(String(64), nullable=True)
     error = Column(Text, nullable=True)
@@ -54,4 +63,5 @@ class AiCall(Base):
 
     __table_args__ = (
         Index("ix_ai_calls_tenant_created", "tenant_id", "created_at"),
+        Index("ix_ai_calls_tenant_conversation", "tenant_id", "conversation_id", "created_at"),
     )

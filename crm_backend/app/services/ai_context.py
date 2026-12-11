@@ -1,0 +1,608 @@
+# app/services/ai_context.py
+"""
+Module: AI Conversation Context
+Context: Pod C - AI Access.
+
+A follow-up ("and last month?", "which of those is biggest?", "what did they
+say about the price?") only works if the question before it is still in play.
+The panel had none of that: every question was independent.
+
+The window is rebuilt on the server, from ``ai_calls`` - the row the assistant
+already writes for every question. The client never sends the conversation, only
+an opaque conversation id; the turns, the functions and the arguments stay here.
+That is the whole reason this reads a table instead of a request field: a client
+that could send the history could also invent it.
+
+What is carried:
+
+- the last few questions, with the function each one ran and the arguments it
+  ran with. Not the rows: the arguments are enough to run the same call again
+  and read the rows, so a follow-up sees the data it is asking about without a
+  second copy of the workspace's records sitting in a prompt.
+- the entities those arguments resolved: one customer, one period, one stage.
+
+Carrying an entity forward makes it an argument to the next question, so it is
+validated like one.
+
+- On the way in: the customer must still exist in this tenant, the dates must
+  still parse, the stage must still be a stage. Anything that fails is dropped,
+  never repaired.
+- On the way out: if the new question names a different customer, period or
+  stage, the carried one is not offered to the model at all, and if the model
+  submits it anyway the call is refused rather than answered about the wrong
+  record. That check does not depend on the model following an instruction; it
+  is enforced on the arguments.
+
+The rule is one-sided on purpose: a doubt drops the entity. A dropped entity
+costs one extra lookup. A stale one answers a question about somebody else, in
+a confident sentence, with the wrong rows under it.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session
+
+from app.models.ai_call import AiCall
+from app.models.crm import Contact
+from app.schemas.crm import DEAL_STAGES
+
+# How much of the conversation is in play. Four turns is enough for "and last
+# month?" after "and the one before that?", and small enough that the block
+# stays a paragraph rather than a transcript.
+TURN_LIMIT = 4
+QUESTION_CHARS = 180
+ARGUMENT_CHARS = 120
+BLOCK_CHARS = 1400
+CONTACT_MATCH_LIMIT = 5
+TOKEN_LIMIT = 14
+
+# Outcomes whose arguments were executed, so they describe something the user
+# asked about. A refused call resolved nothing and carries nothing.
+CARRYING_OUTCOMES = ("answered", "empty")
+
+# Argument names that hold a period, per function. The pair is kept as it was
+# written so a resubmission of the same window can be recognised exactly.
+PERIOD_FIELDS: Dict[str, Tuple[str, str]] = {
+    "revenue_for_period": ("date_from", "date_to"),
+    "list_deals": ("created_from", "created_to"),
+    "deals_summary": ("created_from", "created_to"),
+    "list_leads": ("created_from", "created_to"),
+    "list_invoices": ("due_after", "due_before"),
+}
+
+MONTHS = (
+    "january february march april may june july august september october november december "
+    "jan feb mar apr may jun jul aug sep sept oct nov dec"
+).split()
+WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun".split()
+
+# Words that look like a name (capitalised, three letters or more) but are not
+# one. Kept wide on purpose: every word listed here is a word that will not, by
+# itself, make the context drop a carried customer.
+NOT_A_NAME = set(
+    """
+    the a an and or but if then than that this these those there here
+    what which who whom whose when where why how whether
+    is are was were be been being am do does did doing done have has had
+    i me my mine we us our ours you your yours he him his she her hers it its they them their
+    all any each both more most much many some none other another same such
+    show tell list give find get put make take let see look say said
+    about above after again against before below between by during for from in into
+    of off on onto out over past per since through to under until up with within without
+    last next previous current past recent latest top biggest largest smallest highest lowest
+    month months week weeks quarter quarters year years day days today yesterday tomorrow
+    january february march april may june july august september october november december
+    monday tuesday wednesday thursday friday saturday sunday
+    deal deals pipeline stage stages lead leads contact contacts customer customers
+    invoice invoices revenue cash invoiced won lost open closed paid unpaid overdue draft sent
+    qualified proposal negotiation new
+    message messages sms whatsapp email emails calendar note notes call calls transcript transcripts
+    activity activities value total sum count amount amounts currency owner owners team
+    northstar ai assistant panel please thanks thank ok okay yes no not now also just only
+    still yet ever never again one two three four five six seven eight nine ten
+    """.split()
+)
+
+_ISO = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+_YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
+_PERIOD_WORD = re.compile(
+    r"\b(?:last|this|next|previous|past|current|ytd|q[1-4]|today|yesterday|tomorrow|"
+    r"week|weeks|month|months|quarter|quarters|year|years|fortnight|weekend|"
+    + "|".join(MONTHS)
+    + "|"
+    + "|".join(WEEKDAYS)
+    + r")\b",
+    re.IGNORECASE,
+)
+_NAME_TOKEN = re.compile(r"[A-Za-z][A-Za-z'&.\-]{2,}")
+
+
+class ContextConflict(Exception):
+    """
+    The model tried to apply a carried entity to a question that names a
+    different one. The message is shown to the user.
+    """
+
+
+@dataclass(frozen=True)
+class Turn:
+    question: str
+    function_name: Optional[str]
+    arguments: Dict[str, Any]
+    outcome: str
+    row_count: Optional[int]
+    created_at: Optional[datetime]
+
+
+@dataclass(frozen=True)
+class CarriedContact:
+    id: int
+    name: str
+
+
+@dataclass(frozen=True)
+class CarriedPeriod:
+    start_field: Optional[str]
+    start: Optional[str]
+    end_field: Optional[str]
+    end: Optional[str]
+
+    def label(self) -> str:
+        if self.start and self.end:
+            return f"{self.start} to {self.end}"
+        if self.start:
+            return f"on or after {self.start}"
+        return f"on or before {self.end}"
+
+    def pairs(self) -> List[Tuple[str, str]]:
+        out = []
+        if self.start_field and self.start:
+            out.append((self.start_field, self.start))
+        if self.end_field and self.end:
+            out.append((self.end_field, self.end))
+        return out
+
+
+@dataclass(frozen=True)
+class Carried:
+    """What earlier turns resolved, before the new question is taken into account."""
+
+    contact: Optional[CarriedContact] = None
+    period: Optional[CarriedPeriod] = None
+    stages: Tuple[str, ...] = ()
+    dropped: Tuple[str, ...] = ()
+
+
+# ---------------------------------------------------------------------------
+# Reading the arguments back
+# ---------------------------------------------------------------------------
+
+def _as_day(value: Any) -> Optional[str]:
+    """A date argument as YYYY-MM-DD, or None when it is not one."""
+    if not isinstance(value, str) or not _ISO.fullmatch(value.strip()):
+        return None
+    try:
+        return date.fromisoformat(value.strip()).isoformat()
+    except ValueError:
+        return None
+
+
+def _period_from(function_name: Optional[str], arguments: Dict[str, Any]) -> Optional[CarriedPeriod]:
+    fields = PERIOD_FIELDS.get(function_name or "")
+    if not fields:
+        return None
+    start_field, end_field = fields
+    start = _as_day(arguments.get(start_field))
+    end = _as_day(arguments.get(end_field))
+    if not start and not end:
+        return None
+    return CarriedPeriod(
+        start_field=start_field if start else None,
+        start=start,
+        end_field=end_field if end else None,
+        end=end,
+    )
+
+
+def _stages_from(arguments: Dict[str, Any]) -> Tuple[str, ...]:
+    raw = arguments.get("stage")
+    if not isinstance(raw, list):
+        return ()
+    return tuple(value for value in raw if value in DEAL_STAGES)
+
+
+def carried_from_turns(turns: Sequence[Turn]) -> Carried:
+    """
+    The entities the most recent turns resolved, newest first wins.
+
+    Nothing is checked against the database here: that is ``resolve``'s job, so
+    this stays a pure function over the recorded arguments.
+    """
+    contact: Optional[CarriedContact] = None
+    period: Optional[CarriedPeriod] = None
+    stages: Tuple[str, ...] = ()
+
+    for turn in reversed(turns):
+        arguments = turn.arguments or {}
+        if contact is None:
+            candidate = arguments.get("contact_id")
+            if isinstance(candidate, int) and not isinstance(candidate, bool) and candidate > 0:
+                contact = CarriedContact(id=candidate, name="")
+        if period is None:
+            period = _period_from(turn.function_name, arguments)
+        if not stages:
+            stages = _stages_from(arguments)
+
+    return Carried(contact=contact, period=period, stages=stages)
+
+
+def resolve(db: Session, tenant_id: int, carried: Carried) -> Carried:
+    """
+    Check what was carried against this workspace, and drop what no longer holds.
+
+    A customer that has since been deleted, a period that is not a date, a stage
+    that is not in the list: all dropped, and the reason is kept so the answer
+    can say what it did not use.
+    """
+    dropped: List[str] = []
+
+    contact = carried.contact
+    if contact is not None:
+        row = (
+            db.query(Contact.id, Contact.name)
+            .filter(Contact.tenant_id == tenant_id, Contact.id == contact.id)
+            .first()
+        )
+        if row is None:
+            dropped.append(f"customer id {contact.id} is no longer in this workspace")
+            contact = None
+        else:
+            contact = CarriedContact(id=row.id, name=row.name or f"contact {row.id}")
+
+    stages = tuple(stage for stage in carried.stages if stage in DEAL_STAGES)
+    if carried.stages and len(stages) != len(carried.stages):
+        dropped.append("a deal stage that is not one of the workspace's stages")
+
+    return Carried(contact=contact, period=carried.period, stages=stages, dropped=tuple(dropped))
+
+
+# ---------------------------------------------------------------------------
+# Reading the new question
+# ---------------------------------------------------------------------------
+
+def name_tokens(question: str) -> List[str]:
+    """
+    Words in the question that could be a customer's name.
+
+    Capitalised, three letters or more, and not a word from the list of things
+    that are not names. Deliberately generous: a word wrongly treated as a name
+    only costs the model one lookup, because it drops the carried customer.
+    """
+    seen: List[str] = []
+    for match in _NAME_TOKEN.finditer(question or ""):
+        word = match.group(0)
+        if not word[0].isupper():
+            continue
+        lowered = word.lower().strip(".,'")
+        if lowered in NOT_A_NAME or lowered in seen:
+            continue
+        seen.append(lowered)
+        if len(seen) >= TOKEN_LIMIT:
+            break
+    return seen
+
+
+def contacts_named(db: Session, tenant_id: int, question: str) -> List[Tuple[int, str]]:
+    """
+    Customers in this workspace whose name the question uses.
+
+    Matches the whole name or its first word against the name-like tokens, so
+    "Priya" and "Priya Sharma" both find Priya Sharma. Bounded by a limit: this
+    runs on every follow-up, and a name that is not in the workspace is not
+    found here - the name-like check above covers that case.
+    """
+    tokens = name_tokens(question)
+    if not tokens:
+        return []
+    rows = (
+        db.query(Contact.id, Contact.name)
+        .filter(
+            Contact.tenant_id == tenant_id,
+            or_(
+                func.lower(Contact.name).in_(tokens),
+                func.lower(func.split_part(Contact.name, " ", 1)).in_(tokens),
+            ),
+        )
+        .limit(CONTACT_MATCH_LIMIT)
+        .all()
+    )
+    return [(row.id, row.name or f"contact {row.id}") for row in rows]
+
+
+def mentions_period(question: str) -> bool:
+    """
+    Whether the question says which period it means.
+
+    Any date, year, month, weekday or "last month"-shaped phrase counts. It does
+    not have to be understood: if the question names a period, the carried one
+    is not the period being asked about.
+    """
+    text = question or ""
+    return bool(_ISO.search(text) or _YEAR.search(text) or _PERIOD_WORD.search(text))
+
+
+def mentions_stages(question: str) -> Tuple[str, ...]:
+    """The deal stages the question names, in the order they are listed."""
+    text = f" {re.sub(r'[^a-z]+', ' ', (question or '').lower())} "
+    return tuple(stage for stage in DEAL_STAGES if f" {stage} " in text)
+
+
+# ---------------------------------------------------------------------------
+# The decision
+# ---------------------------------------------------------------------------
+
+@dataclass
+class ContextView:
+    """
+    What survives into this question, and what the model may not do with it.
+    """
+
+    conversation_id: Optional[str]
+    turns: List[Turn]
+    kept: Carried
+    block: str
+    carried_labels: List[str] = field(default_factory=list)
+    dropped_labels: List[str] = field(default_factory=list)
+    # Carried values the question rules out. Submitting one is refused.
+    forbidden_contact_id: Optional[int] = None
+    forbidden_period: Optional[CarriedPeriod] = None
+    forbidden_stages: Tuple[str, ...] = ()
+
+    def guard(self, function_name: str, arguments: Dict[str, Any]) -> None:
+        """
+        Refuse a call that applies an entity this question ruled out.
+
+        This is the enforcement half: the prompt tells the model not to use a
+        superseded customer, and this makes it true even when it does.
+        """
+        arguments = arguments or {}
+
+        if self.forbidden_contact_id is not None:
+            submitted = arguments.get("contact_id")
+            if submitted == self.forbidden_contact_id:
+                raise ContextConflict(
+                    "that question names a different customer, so the one from earlier "
+                    "in this conversation does not apply"
+                )
+
+        if self.forbidden_period is not None:
+            for field_name, value in self.forbidden_period.pairs():
+                if arguments.get(field_name) == value:
+                    raise ContextConflict(
+                        "that question names a different period, so the dates from earlier "
+                        "in this conversation do not apply"
+                    )
+
+        if self.forbidden_stages:
+            submitted = arguments.get("stage")
+            if isinstance(submitted, list) and tuple(submitted) == tuple(self.forbidden_stages):
+                raise ContextConflict(
+                    "that question names a different stage, so the stage from earlier "
+                    "in this conversation does not apply"
+                )
+
+
+def decide(
+    question: str,
+    *,
+    conversation_id: Optional[str],
+    turns: Sequence[Turn],
+    carried: Carried,
+    named_contacts: Sequence[Tuple[int, str]],
+) -> ContextView:
+    """
+    Work out what the new question leaves standing.
+
+    Pure: everything it needs about the database is passed in. The order of the
+    checks is the order of the risk - a customer named differently is the one
+    that puts the wrong person's records under an answer.
+    """
+    kept_contact = carried.contact
+    dropped: List[str] = list(carried.dropped)
+    forbidden_contact_id: Optional[int] = None
+
+    if kept_contact is not None:
+        others = [row for row in named_contacts if row[0] != kept_contact.id]
+        if others:
+            forbidden_contact_id = kept_contact.id
+            names = ", ".join(row[1] for row in others[:3])
+            dropped.append(f"the earlier customer, because this question names {names}")
+            kept_contact = None
+        else:
+            # No known customer is named. A capitalised word that is not part of
+            # the carried name is still a reason to stop: it may be a customer
+            # this workspace does not have, and answering about the earlier one
+            # would be answering about somebody else.
+            carried_words = {word.lower() for word in (kept_contact.name or "").split()}
+            strangers = [token for token in name_tokens(question) if token not in carried_words]
+            if strangers:
+                forbidden_contact_id = kept_contact.id
+                dropped.append(
+                    "the earlier customer, because this question names something that "
+                    "is not that customer"
+                )
+                kept_contact = None
+
+    kept_period = carried.period
+    forbidden_period: Optional[CarriedPeriod] = None
+    if kept_period is not None and mentions_period(question):
+        forbidden_period = kept_period
+        dropped.append(f"the earlier period ({kept_period.label()}), because this question names a period")
+        kept_period = None
+
+    kept_stages = carried.stages
+    forbidden_stages: Tuple[str, ...] = ()
+    named_stages = mentions_stages(question)
+    if kept_stages and named_stages and set(named_stages) != set(kept_stages):
+        forbidden_stages = kept_stages
+        dropped.append(f"the earlier stage ({', '.join(kept_stages)}), because this question names a stage")
+        kept_stages = ()
+
+    kept = Carried(contact=kept_contact, period=kept_period, stages=kept_stages)
+    labels: List[str] = []
+    if kept_contact is not None:
+        labels.append(f"customer: {kept_contact.name} (contact_id {kept_contact.id})")
+    if kept_period is not None:
+        labels.append(f"period: {kept_period.label()}")
+    if kept_stages:
+        labels.append(f"stage: {', '.join(kept_stages)}")
+
+    view = ContextView(
+        conversation_id=conversation_id,
+        turns=list(turns),
+        kept=kept,
+        block="",
+        carried_labels=labels,
+        dropped_labels=dropped,
+        forbidden_contact_id=forbidden_contact_id,
+        forbidden_period=forbidden_period,
+        forbidden_stages=forbidden_stages,
+    )
+    view.block = render_block(view)
+    return view
+
+
+def _render_arguments(arguments: Dict[str, Any]) -> str:
+    parts = []
+    for key in sorted(arguments or {}):
+        value = arguments[key]
+        if isinstance(value, (list, tuple)):
+            rendered = "[" + ", ".join(str(item) for item in value) + "]"
+        elif isinstance(value, bool):
+            rendered = "true" if value else "false"
+        else:
+            rendered = str(value)
+        parts.append(f"{key}={rendered}")
+    text = ", ".join(parts) or "no arguments"
+    return text[:ARGUMENT_CHARS]
+
+
+def render_block(view: ContextView) -> str:
+    """
+    The paragraph the model sees. Bounded, and trimmed from the oldest turn.
+
+    A turn is kept only while the block fits, so a conversation with long
+    questions cannot grow the prompt without limit.
+    """
+    if not view.turns and not view.carried_labels:
+        return ""
+
+    lines: List[str] = []
+    turns = list(view.turns)
+    while turns:
+        body: List[str] = ["Earlier in this conversation, oldest first:"]
+        for index, turn in enumerate(turns, start=1):
+            question = " ".join((turn.question or "").split())[:QUESTION_CHARS]
+            if turn.function_name:
+                ran = f"{turn.function_name}({_render_arguments(turn.arguments)})"
+                if turn.row_count is not None:
+                    ran += f", {turn.row_count} row{'s' if turn.row_count != 1 else ''}"
+            else:
+                ran = turn.outcome
+            body.append(f'{index}. Q: "{question}" -> {ran}')
+        if view.carried_labels:
+            body.append("")
+            body.append("Resolved earlier and still in play, unless this question says otherwise:")
+            body.extend(f"- {label}" for label in view.carried_labels)
+        body.append("")
+        body.append(
+            "To see the rows behind an earlier answer, call the same function with the same "
+            "arguments again. If this question names a different customer, period or stage, "
+            "ignore the ones above and use the new one."
+        )
+        text = "\n".join(body)
+        if len(text) <= BLOCK_CHARS or len(turns) == 1:
+            return text[:BLOCK_CHARS]
+        turns = turns[1:]
+    return ""
+
+
+# ---------------------------------------------------------------------------
+# Loading
+# ---------------------------------------------------------------------------
+
+def load_turns(
+    db: Session,
+    *,
+    tenant_id: int,
+    user_id: Optional[int],
+    conversation_id: Optional[str],
+    limit: int = TURN_LIMIT,
+) -> List[Turn]:
+    """
+    The last few turns of this conversation, oldest first.
+
+    Scoped to the caller's workspace and user, so an id guessed or reused from
+    somewhere else reads nothing rather than someone else's questions.
+    """
+    if not conversation_id:
+        return []
+    rows = (
+        db.query(AiCall)
+        .filter(
+            AiCall.tenant_id == tenant_id,
+            AiCall.user_id == user_id,
+            AiCall.conversation_id == conversation_id,
+            AiCall.outcome.in_(CARRYING_OUTCOMES),
+        )
+        .order_by(AiCall.created_at.desc(), AiCall.id.desc())
+        .limit(limit)
+        .all()
+    )
+    turns = [
+        Turn(
+            question=row.question or "",
+            function_name=row.function_name,
+            arguments=row.arguments if isinstance(row.arguments, dict) else {},
+            outcome=row.outcome,
+            row_count=row.row_count,
+            created_at=row.created_at,
+        )
+        for row in reversed(rows)
+    ]
+    return turns
+
+
+def build(
+    db: Session,
+    *,
+    tenant_id: int,
+    user_id: Optional[int],
+    conversation_id: Optional[str],
+    question: str,
+) -> ContextView:
+    """Everything the ask service needs about the conversation, for one question."""
+    turns = load_turns(db, tenant_id=tenant_id, user_id=user_id, conversation_id=conversation_id)
+    carried = resolve(db, tenant_id, carried_from_turns(turns))
+    named = contacts_named(db, tenant_id, question) if carried.contact is not None else []
+    return decide(
+        question,
+        conversation_id=conversation_id,
+        turns=turns,
+        carried=carried,
+        named_contacts=named,
+    )
+
+
+def render_for_record(view: ContextView) -> Optional[str]:
+    """A one-line note of what was carried, for the ai_calls row. Never the rows."""
+    if not view.carried_labels:
+        return None
+    return json.dumps({"carried": view.carried_labels, "dropped": view.dropped_labels}, default=str)

@@ -23,6 +23,13 @@ import { SendHorizontal } from 'lucide-react';
 
   The panel says which of the four things happened, in words that match the
   code: answered, nothing matched, no function fitted, or the call failed.
+
+  It keeps a thread. The server mints a conversation id, hands it back with the
+  first answer, and the panel sends it with the next question, so "and last
+  month?" or "which of those is biggest?" has something to refer to. The id is
+  all the panel holds: the turns behind it are read on the server, and what
+  carried into an answer is shown under it, because a context a person cannot
+  see is a context they cannot correct.
 */
 
 /** One answer, as the backend reports it. */
@@ -35,6 +42,12 @@ interface AskAnswer {
     row_count: number;
     truncated: boolean;
     note?: string | null;
+    /** The thread this answer belongs to. Sent with the next question. */
+    conversation_id?: string | null;
+    /** What earlier turns left in play, in words, for the reader to check. */
+    carried?: string[];
+    /** What this question ruled out, so it is visibly not being reused. */
+    dropped?: string[];
 }
 
 interface ChatMessage {
@@ -99,20 +112,36 @@ function AnswerFooter({ answer }: { answer: AskAnswer }) {
     );
 }
 
+/** What the answer inherited from earlier in the conversation, and what it did not. */
+function ContextLine({ answer }: { answer: AskAnswer }) {
+    const carried = answer.carried ?? [];
+    const dropped = answer.dropped ?? [];
+    if (!carried.length && !dropped.length) return null;
+
+    return (
+        <p className="mt-1 text-micro text-ink-3">
+            {carried.length > 0 && <>Continuing with {carried.join(' · ')}. </>}
+            {dropped.length > 0 && <>Not reused: {dropped.join('; ')}. </>}
+        </p>
+    );
+}
+
 interface CommandChatProps {
     /** Told when the panel goes from a greeting to a conversation, and back. */
     onExpandedChange?: (expanded: boolean) => void;
 }
 
+const GREETING =
+    "Hello. I answer questions about your records: deals, the pipeline, revenue, contacts, leads, invoices, what is owed, captured messages, and one customer's history. Ask a follow-up and I keep the thread. I read only, so I cannot change anything or send anything.";
+
+function greetingMessage(): ChatMessage {
+    return { id: 'init-msg', role: 'assistant', content: GREETING };
+}
+
 export function CommandChat({ onExpandedChange }: CommandChatProps) {
-    const [messages, setMessages] = useState<ChatMessage[]>([
-        {
-            id: 'init-msg',
-            role: 'assistant',
-            content:
-                "Hello. I answer questions about your records: deals, the pipeline, revenue, contacts, leads, invoices, what is owed, captured messages, and one customer's history. I read only, so I cannot change anything or send anything.",
-        }
-    ]);
+    const [messages, setMessages] = useState<ChatMessage[]>([greetingMessage()]);
+    // The thread the server handed back, or null before the first answer.
+    const [conversationId, setConversationId] = useState<string | null>(null);
     const [inputVal, setInputVal] = useState('');
     const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -135,7 +164,11 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
         mutationFn: async (messageText: string) => {
             // A model answer takes longer than a page load; give it room, but
             // not forever.
-            const response = await api.post('/ai/ask', { question: messageText }, { timeout: 45000 });
+            const response = await api.post(
+                '/ai/ask',
+                conversationId ? { question: messageText, conversation_id: conversationId } : { question: messageText },
+                { timeout: 45000 }
+            );
             return response.data as AskAnswer;
         },
         onMutate: async (messageText) => {
@@ -150,6 +183,7 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
             setInputVal('');
         },
         onSuccess: (data) => {
+            if (data.conversation_id) setConversationId(data.conversation_id);
             // Append assistant response, with the rows it came from.
             const aiMsg: ChatMessage = {
                 id: (Date.now() + 1).toString(),
@@ -172,6 +206,14 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
             setMessages((prev) => [...prev, errorMsg]);
         }
     });
+
+    // A new thread: the server has nothing to carry, so a question that names
+    // nothing cannot inherit the last customer by accident.
+    const startNewConversation = () => {
+        setConversationId(null);
+        setMessages([greetingMessage()]);
+        setHasSent(false);
+    };
 
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
@@ -226,6 +268,17 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                 <span className="ml-auto text-micro font-normal text-ink-3">
                     Reads your records · read only
                 </span>
+                {conversationId && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={startNewConversation}
+                        disabled={sendMessageMutation.isPending}
+                    >
+                        New conversation
+                    </Button>
+                )}
             </div>
 
             {/* Answers */}
@@ -241,6 +294,7 @@ export function CommandChat({ onExpandedChange }: CommandChatProps) {
                             </p>
                             {msg.answer && <AnswerRows answer={msg.answer} />}
                             {msg.answer && <AnswerFooter answer={msg.answer} />}
+                            {msg.answer && <ContextLine answer={msg.answer} />}
                         </div>
                     ))}
 

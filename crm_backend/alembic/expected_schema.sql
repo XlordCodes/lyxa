@@ -104,7 +104,8 @@ CREATE TABLE public.ai_calls (
     model character varying(64),
     error text,
     latency_ms integer,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    conversation_id character varying(64)
 );
 
 ALTER TABLE ONLY public.ai_calls FORCE ROW LEVEL SECURITY;
@@ -1447,6 +1448,12 @@ CREATE INDEX ix_activity_feed_user_id ON public.activity_feed USING btree (user_
 --
 
 CREATE INDEX ix_ai_calls_id ON public.ai_calls USING btree (id);
+
+--
+-- Name: ix_ai_calls_tenant_conversation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ai_calls_tenant_conversation ON public.ai_calls USING btree (tenant_id, conversation_id, created_at);
 
 --
 -- Name: ix_ai_calls_tenant_created; Type: INDEX; Schema: public; Owner: -
