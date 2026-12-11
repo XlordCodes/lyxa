@@ -1071,6 +1071,49 @@ CREATE VIEW public.v_avg_response AS
   GROUP BY conversation_id;
 
 --
+-- Name: whatsapp_templates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.whatsapp_templates (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(512) NOT NULL,
+    language character varying(16) DEFAULT 'en_US'::character varying NOT NULL,
+    category character varying(16) NOT NULL,
+    status character varying(16) DEFAULT 'DRAFT'::character varying NOT NULL,
+    components json NOT NULL,
+    meta_template_id character varying(64),
+    rejection_reason text,
+    submitted_at timestamp with time zone,
+    last_synced_at timestamp with time zone,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_whatsapp_templates_category CHECK (((category)::text = ANY ((ARRAY['MARKETING'::character varying, 'UTILITY'::character varying, 'AUTHENTICATION'::character varying])::text[]))),
+    CONSTRAINT ck_whatsapp_templates_status CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'PAUSED'::character varying, 'DISABLED'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.whatsapp_templates FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: whatsapp_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.whatsapp_templates_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: whatsapp_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.whatsapp_templates_id_seq OWNED BY public.whatsapp_templates.id;
+
+--
 -- Name: activities id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1243,6 +1286,12 @@ ALTER TABLE ONLY public.tenants ALTER COLUMN id SET DEFAULT nextval('public.tena
 --
 
 ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
+
+--
+-- Name: whatsapp_templates id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_templates ALTER COLUMN id SET DEFAULT nextval('public.whatsapp_templates_id_seq'::regclass);
 
 --
 -- Name: activities activities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1497,11 +1546,25 @@ ALTER TABLE ONLY public.roles
     ADD CONSTRAINT uq_role_tenant_name UNIQUE (tenant_id, name);
 
 --
+-- Name: whatsapp_templates uq_whatsapp_templates_name_language; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_templates
+    ADD CONSTRAINT uq_whatsapp_templates_name_language UNIQUE (tenant_id, name, language);
+
+--
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+--
+-- Name: whatsapp_templates whatsapp_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_templates
+    ADD CONSTRAINT whatsapp_templates_pkey PRIMARY KEY (id);
 
 --
 -- Name: ix_activities_id; Type: INDEX; Schema: public; Owner: -
@@ -2116,6 +2179,12 @@ CREATE INDEX ix_users_id ON public.users USING btree (id);
 CREATE INDEX ix_users_tenant_id ON public.users USING btree (tenant_id);
 
 --
+-- Name: ix_whatsapp_templates_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_whatsapp_templates_tenant_id ON public.whatsapp_templates USING btree (tenant_id);
+
+--
 -- Name: uq_payment_tenant_reference; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2288,6 +2357,13 @@ ALTER TABLE ONLY public.stock_transactions
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id);
+
+--
+-- Name: whatsapp_templates whatsapp_templates_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_templates
+    ADD CONSTRAINT whatsapp_templates_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
 -- Name: activities; Type: ROW SECURITY; Schema: public; Owner: -
@@ -2566,6 +2642,12 @@ CREATE POLICY tenant_isolation ON public.tenants USING (((NULLIF(current_setting
 CREATE POLICY tenant_isolation ON public.users USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
+-- Name: whatsapp_templates tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.whatsapp_templates USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
 -- Name: tenants; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2576,6 +2658,12 @@ ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: whatsapp_templates; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.whatsapp_templates ENABLE ROW LEVEL SECURITY;
 
 --
 -- PostgreSQL database dump complete

@@ -47,6 +47,7 @@ from app.models.finance import Invoice, Payment
 from app.models.ingest_key import IngestKey
 from app.models.inventory import Product
 from app.models.tenant import Tenant
+from app.models.whatsapp_template import WhatsAppTemplate
 
 pytestmark = pytest.mark.asyncio
 
@@ -129,6 +130,7 @@ RESOURCE_FOR_PARAM = {
     "msg_id": "chat_message_id",
     "tenant_id": "tenant_id",
     "key_id": "ingest_key_id",
+    "template_id": "whatsapp_template_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -150,6 +152,12 @@ BODY_FOR = {
     },
     ("PATCH", "/v1/api/tenants/{tenant_id}"): {"currency": "EUR"},
     ("PUT", "/v1/api/ingest-keys/{key_id}/feed"): {"feed_url": "https://93.184.216.34/feed.ics"},
+    ("POST", "/v1/api/whatsapp/templates"): {
+        "name": "sweep_template",
+        "language": "en_US",
+        "category": "UTILITY",
+        "components": [{"type": "BODY", "text": "Sweep body"}],
+    },
 }
 
 
@@ -319,6 +327,20 @@ def sweep(db_session, make_workspace_user, headers_for):
     db_session.commit()
     db_session.refresh(ingest_key)
 
+    # A template in workspace A, so submit refuses a caller from workspace B.
+    template = WhatsAppTemplate(
+        tenant_id=a.tenant.id,
+        name="sweep_template",
+        language="en_US",
+        category="UTILITY",
+        status="DRAFT",
+        components=[{"type": "BODY", "text": "Sweep body"}],
+        created_by=a.user.id,
+    )
+    db_session.add(template)
+    db_session.commit()
+    db_session.refresh(template)
+
     # /status/message/{msg_id} reads the status row, not the message, so a
     # message without one answers 404 for its own workspace too.
     db_session.add(MessageStatus(message_id=chat_message.id, wa_status="delivered"))
@@ -337,6 +359,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "email_job_id": email_job.id,
         "user_id": a.user.id,
         "ingest_key_id": ingest_key.id,
+        "whatsapp_template_id": template.id,
     }
     return a, b
 

@@ -5,21 +5,121 @@ Context: Pod C - Integrations
 
 Unified client for interacting with the WhatsApp Cloud API.
 Provides both Synchronous (for Celery) and Asynchronous (for FastAPI) methods.
-Includes automatic retries for network resilience.
+
+Three things this client owns, because they are properties of the provider and
+not of any one caller:
+
+- **Rate limiting.** Meta answers a burst with 429 and a Retry-After header.
+  Retrying through that answer without reading the header is how a workspace
+  gets its number throttled harder, so the wait comes from the header when it is
+  there, and backs off exponentially when it is not. Bounded attempts either way.
+- **Meta's error text.** A refusal from Meta carries a code and a sentence a
+  person can act on ("template does not exist", "outside the 24 hour window").
+  That sentence is kept on ``WhatsAppAPIError`` instead of being flattened into
+  an HTTP status the caller has to guess about.
+- **Nothing else.** The 24-hour customer service window is enforced in the send
+  routes, where the workspace's own history is available; this client only
+  speaks to Meta.
 """
 
+import asyncio
 import logging
+import time
+from typing import Any, Optional
+
 import httpx
 import requests
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+#: How many times one call may be attempted when Meta says 429.
+MAX_ATTEMPTS = 3
+
+#: A Retry-After longer than this is not worth holding a worker for; the caller
+#: gets the error instead, and the retry queue owns the wait.
+MAX_RETRY_WAIT_SECONDS = 30
+
+#: Meta's Graph API version. One place, so a bump is one edit.
+GRAPH_VERSION = "v17.0"
+
+
+class WhatsAppAPIError(Exception):
+    """
+    Meta refused the call, or could not be reached in a way worth reporting.
+
+    ``code`` and ``message`` are Meta's own; ``status_code`` is what the provider
+    answered with, or None when the call never completed.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        code: Optional[int] = None,
+        status_code: Optional[int] = None,
+        retry_after: Optional[float] = None,
+    ):
+        super().__init__(message)
+        self.message = message
+        self.code = code
+        self.status_code = status_code
+        self.retry_after = retry_after
+
+
+def retry_after_seconds(headers: Any, attempt: int) -> float:
+    """
+    How long to wait before the next attempt.
+
+    The header wins when Meta sends one, because it is Meta's own answer about
+    its own rate limit. Without it, exponential backoff: 2s, then 4s.
+    """
+    raw = None
+    try:
+        raw = headers.get("Retry-After") if headers is not None else None
+    except Exception:  # a Mock, a list, anything that is not a mapping
+        raw = None
+
+    if raw is not None:
+        try:
+            return max(0.0, min(float(raw), MAX_RETRY_WAIT_SECONDS))
+        except (TypeError, ValueError):
+            pass
+
+    return float(min(2 ** attempt, MAX_RETRY_WAIT_SECONDS))
+
+
+def _meta_error(payload: Any, status_code: Optional[int]) -> WhatsAppAPIError:
+    """Read Meta's error envelope into an exception."""
+    error = {}
+    if isinstance(payload, dict):
+        error = payload.get("error") or {}
+    if not isinstance(error, dict):
+        error = {}
+
+    message = (
+        error.get("error_user_msg")
+        or error.get("message")
+        or f"WhatsApp answered {status_code}."
+    )
+    code = error.get("code")
+    try:
+        code = int(code) if code is not None else None
+    except (TypeError, ValueError):
+        code = None
+    return WhatsAppAPIError(message=str(message), code=code, status_code=status_code)
+
 
 class WhatsAppClient:
     """
     Wrapper for WhatsApp Cloud API.
     """
+
+    #: Patched in tests so a backoff does not cost the suite real seconds.
+    _sleep = staticmethod(time.sleep)
+    _async_sleep = staticmethod(asyncio.sleep)
+
     def __init__(self):
         # We no longer load global credentials in init for BYON support.
         pass
@@ -27,7 +127,10 @@ class WhatsAppClient:
     def _get_base_url(self, phone_number_id: str) -> str:
         # The host is a setting so the send path can be pointed at a stub in
         # tests and staging. Production leaves it at Meta's.
-        return f"{settings.WHATSAPP_GRAPH_BASE_URL}/v17.0/{phone_number_id}/messages"
+        return f"{settings.WHATSAPP_GRAPH_BASE_URL}/{GRAPH_VERSION}/{phone_number_id}/messages"
+
+    def _get_waba_url(self, waba_id: str) -> str:
+        return f"{settings.WHATSAPP_GRAPH_BASE_URL}/{GRAPH_VERSION}/{waba_id}/message_templates"
 
     def _get_headers(self, access_token: str) -> dict:
         return {
@@ -57,6 +160,88 @@ class WhatsAppClient:
             }
         }
 
+    # --- the two transports -------------------------------------------------
+
+    def _post_sync(self, url: str, access_token: str, payload: dict, describe: str) -> dict:
+        """
+        One outbound POST, with Meta's 429 handled and Meta's refusals kept.
+
+        Network failures still raise requests' own exceptions, which is what the
+        tenacity decorators on the public methods retry.
+        """
+        attempt = 0
+        while True:
+            attempt += 1
+            response = requests.post(
+                url,
+                headers=self._get_headers(access_token),
+                json=payload,
+                timeout=10,
+            )
+
+            if response.status_code == 429 and attempt < MAX_ATTEMPTS:
+                delay = retry_after_seconds(response.headers, attempt)
+                logger.warning(
+                    "WhatsApp rate limited %s (attempt %s of %s); waiting %.1fs",
+                    describe, attempt, MAX_ATTEMPTS, delay,
+                )
+                self._sleep(delay)
+                continue
+
+            if response.status_code >= 400:
+                try:
+                    body = response.json()
+                except Exception:
+                    body = None
+                raise _meta_error(body, response.status_code)
+
+            return response.json()
+
+    async def _request_json(
+        self,
+        method: str,
+        url: str,
+        access_token: str,
+        payload: Optional[dict] = None,
+        params: Optional[dict] = None,
+        describe: str = "WhatsApp call",
+    ) -> dict:
+        """One outbound call for the async surface: 429 aware, Meta errors kept."""
+        attempt = 0
+        while True:
+            attempt += 1
+            async with httpx.AsyncClient() as client:
+                # post/get rather than the generic request(): the send path's
+                # tests replace this client and assert on the POST it makes.
+                send = client.post if method.upper() == "POST" else client.get
+                response = await send(
+                    url,
+                    headers=self._get_headers(access_token),
+                    json=payload,
+                    params=params,
+                    timeout=15,
+                )
+
+            if response.status_code == 429 and attempt < MAX_ATTEMPTS:
+                delay = retry_after_seconds(response.headers, attempt)
+                logger.warning(
+                    "WhatsApp rate limited %s (attempt %s of %s); waiting %.1fs",
+                    describe, attempt, MAX_ATTEMPTS, delay,
+                )
+                await self._async_sleep(delay)
+                continue
+
+            if response.status_code >= 400:
+                try:
+                    body = response.json()
+                except Exception:
+                    body = None
+                raise _meta_error(body, response.status_code)
+
+            return response.json()
+
+    # --- sends --------------------------------------------------------------
+
     @retry(
         stop=stop_after_attempt(3),
         wait=wait_exponential(multiplier=1, min=2, max=10),
@@ -68,50 +253,32 @@ class WhatsAppClient:
         """
         payload = self._build_payload(to_number, template_name, language, components)
         try:
-            response = requests.post(
-                self._get_base_url(phone_number_id), 
-                headers=self._get_headers(access_token), 
-                json=payload, 
-                timeout=10
+            return self._post_sync(
+                self._get_base_url(phone_number_id), access_token, payload, f"template to {to_number}"
             )
-            response.raise_for_status()
-            return response.json()
         except requests.exceptions.RequestException as e:
             logger.error(f"WhatsApp Sync Send Failed to {to_number}: {e}")
             raise
 
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        retry=retry_if_exception_type(httpx.HTTPError)
-    )
     async def send_template_async(self, phone_number_id: str, access_token: str, to_number: str, template_name: str, language: str = "en_US", components: list = None):
         """
         Asynchronous Send - Optimized for FastAPI Endpoints.
         """
         payload = self._build_payload(to_number, template_name, language, components)
-        async with httpx.AsyncClient() as client:
-            try:
-                response = await client.post(
-                    self._get_base_url(phone_number_id), 
-                    headers=self._get_headers(access_token), 
-                    json=payload, 
-                    timeout=10
-                )
-                response.raise_for_status()
-                return response.json()
-            except httpx.HTTPError as e:
-                logger.error(f"WhatsApp Async Send Failed to {to_number}: {e}")
-                raise
+        return await self._request_json(
+            "POST",
+            self._get_base_url(phone_number_id),
+            access_token,
+            payload=payload,
+            describe=f"template to {to_number}",
+        )
 
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        retry=retry_if_exception_type(httpx.HTTPError)
-    )
     async def send_text_message(self, phone_number_id: str, access_token: str, to_phone: str, message: str):
         """
         Sends a free-form text message via WhatsApp Cloud API.
+
+        Only legal inside the 24-hour customer service window; the send route
+        checks the workspace's history before calling this.
         """
         payload = {
             "messaging_product": "whatsapp",
@@ -123,19 +290,52 @@ class WhatsAppClient:
                 "body": message
             }
         }
-        async with httpx.AsyncClient() as client:
-            try:
-                response = await client.post(
-                    self._get_base_url(phone_number_id),
-                    headers=self._get_headers(access_token),
-                    json=payload,
-                    timeout=10
-                )
-                response.raise_for_status()
-                return response.json()
-            except httpx.HTTPError as e:
-                logger.error(f"WhatsApp Async Text Send Failed to {to_phone}: {e}")
-                raise
+        return await self._request_json(
+            "POST",
+            self._get_base_url(phone_number_id),
+            access_token,
+            payload=payload,
+            describe=f"text to {to_phone}",
+        )
+
+    # --- templates ----------------------------------------------------------
+
+    async def create_template(
+        self,
+        waba_id: str,
+        access_token: str,
+        name: str,
+        language: str,
+        category: str,
+        components: list,
+    ) -> dict:
+        """Submit a template for review. Meta answers with its id and status."""
+        return await self._request_json(
+            "POST",
+            self._get_waba_url(waba_id),
+            access_token,
+            payload={
+                "name": name,
+                "language": language,
+                "category": category,
+                "components": components,
+            },
+            describe=f"template {name}",
+        )
+
+    async def list_templates(self, waba_id: str, access_token: str) -> dict:
+        """This business account's templates, with their status and rejection reason."""
+        return await self._request_json(
+            "GET",
+            self._get_waba_url(waba_id),
+            access_token,
+            params={
+                "fields": "id,name,language,status,category,rejected_reason",
+                "limit": 200,
+            },
+            describe="template list",
+        )
+
 
 # Global instance for ease of import
 whatsapp_client = WhatsAppClient()

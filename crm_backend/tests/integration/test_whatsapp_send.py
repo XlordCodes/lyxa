@@ -52,6 +52,14 @@ async def test_send_text_stores_the_message_and_returns_the_provider_id(
         tenant.id, contact.id, "whatsapp", "service", "granted", basis="implied_transaction"
     )
 
+    # They wrote in first, which is what opens WhatsApp's 24-hour window. A
+    # free-form reply outside it is refused before this point.
+    from app.services.chat_service import ChatService
+
+    ChatService(db_session).save_incoming(
+        tenant.id, "+919444285541", "Is the flat still available?"
+    )
+
     send = AsyncMock(return_value={"messages": [{"id": "wamid.TEST123"}]})
     monkeypatch.setattr(whatsapp_client, "send_text_message", send)
 
