@@ -142,6 +142,12 @@ BODY_FOR = {
     ("POST", "/v1/api/inventory/products/{product_id}/adjust"): {"qty": 1, "reason": "sweep"},
     ("POST", "/v1/api/roles/users/{user_id}/assign"): {"role_name": "member"},
     ("PATCH", "/v1/api/tenants/{tenant_id}/credentials"): {"wa_phone_number_id": "sweep-number"},
+    ("POST", "/v1/api/contacts/{contact_id}/consent"): {
+        "channel": "whatsapp",
+        "purpose": "marketing",
+        "action": "granted",
+        "wording": "Yes, message me.",
+    },
     ("PATCH", "/v1/api/tenants/{tenant_id}"): {"currency": "EUR"},
     ("PUT", "/v1/api/ingest-keys/{key_id}/feed"): {"feed_url": "https://93.184.216.34/feed.ics"},
 }

@@ -47,7 +47,7 @@ class ConsentEvent(Base):
 
     __tablename__ = "consent_events"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True)
     tenant_id = Column(Integer, index=True, nullable=False)
     contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="CASCADE"), nullable=False)
 
