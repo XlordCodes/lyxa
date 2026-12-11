@@ -1,5 +1,6 @@
 # app/models/chat.py
 from sqlalchemy import Column, Integer, String, Text, DateTime, JSON, ForeignKey, func
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.database import Base
@@ -97,3 +98,28 @@ class ChatMessage(Base):
         back_populates="message",
         cascade="all, delete-orphan"
     )
+
+class ConversationMerge(Base):
+    """
+    A record of one conversation merged into another, written by migration
+    0011_merge_conversations.
+
+    It exists for two reasons. It makes that migration reversible: downgrade
+    reads these rows to put the split back, with the message ids each merge
+    moved and the kept conversation's previous last_message_at. And it is the
+    answer to "which thread was this message in before the merge", which is a
+    question about someone's history that the current schema cannot otherwise
+    answer.
+    """
+    __tablename__ = "conversation_merges"
+
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, index=True, nullable=False)
+    customer_number = Column(String, nullable=False)
+    kept_conversation_id = Column(Integer, nullable=False)
+    merged_conversation_id = Column(Integer, nullable=False)
+    message_ids = Column(ARRAY(Integer), nullable=False)
+    kept_last_message_at = Column(DateTime(timezone=True), nullable=True)
+    merged_created_at = Column(DateTime(timezone=True), nullable=True)
+    merged_last_message_at = Column(DateTime(timezone=True), nullable=True)
+    merged_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
