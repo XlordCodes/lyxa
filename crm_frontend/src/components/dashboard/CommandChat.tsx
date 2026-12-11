@@ -69,8 +69,8 @@ function AnswerRows({ answer }: { answer: AskAnswer }) {
     const hidden = answer.rows.length - shown.length;
 
     return (
-        <div className="mt-2 rounded-md border border-line">
-            <div className="overflow-x-auto">
+        <div className="mt-2 min-w-0 rounded-md border border-line">
+            <div className="min-w-0 overflow-x-auto">
                 <table className="w-full border-collapse text-micro">
                     <thead>
                         <tr className="border-b border-line text-left text-ink-3">
@@ -276,12 +276,12 @@ export function CommandChat({ onExpandedChange, context = null }: CommandChatPro
     }
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
+        <div className="mx-auto flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
             {/* Header: the model's plain name, its tag, and what it can read */}
-            <div className="flex h-[42px] shrink-0 items-center gap-2 border-b border-line px-3.5">
-                <h3 className="text-body font-semibold text-ink">Northstar AI</h3>
+            <div className="flex h-[42px] shrink-0 items-center gap-2 border-b border-line py-0 pl-3.5 pr-14">
+                <h3 className="whitespace-nowrap text-body font-semibold text-ink">Northstar AI</h3>
                 <AiTag />
-                <span className="ml-auto text-micro font-normal text-ink-3">
+                <span className="ml-auto hidden whitespace-nowrap text-micro font-normal text-ink-3 sm:inline">
                     Reads your records · read only
                 </span>
                 {conversationId && (
