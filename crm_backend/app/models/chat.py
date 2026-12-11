@@ -84,14 +84,6 @@ class ChatMessage(Base):
 
     # --- Relationships ---
     
-    # 1. Vector Embeddings (One-to-One)
-    embedding_data = relationship(
-        "app.models.extensions.MessageEmbedding", 
-        back_populates="message", 
-        uselist=False,
-        cascade="all, delete-orphan"
-    )
-
     # 2. Delivery Status (One-to-Many)
     statuses = relationship(
         "app.models.extensions.MessageStatus",

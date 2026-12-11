@@ -29,6 +29,10 @@ PUBLIC_ROUTES = {
     # The webhook is authenticated by its HMAC signature, not by a token.
     ("GET", "/v1/api/webhooks/whatsapp"),
     ("POST", "/v1/api/webhooks/whatsapp"),
+    # Ingest is authenticated by a per-workspace key, not by a token: a mail
+    # provider posting a forwarded message has no user session.
+    ("POST", "/v1/api/ingest/email"),
+    ("POST", "/v1/api/ingest/calendar"),
 }
 
 ROLE_DEPENDENCIES = ("RoleChecker",)

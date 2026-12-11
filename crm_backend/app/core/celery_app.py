@@ -31,6 +31,7 @@ celery_app.conf.imports = [
     "app.tasks.scheduler",
     "app.tasks.retry_tasks",
     "app.tasks.event_tasks",
+    "app.tasks.activity_tasks",
 ]
 
 # 4. Beat Schedule (Periodic Tasks)
@@ -44,5 +45,15 @@ celery_app.conf.beat_schedule = {
     "retry-failed-messages-every-5-min": {
         "task": "retry_failed_bulk_messages",
         "schedule": 300.0, 
+    },
+    # Retrieval: embed captured sources that have no vector yet.
+    "embed-missing-sources-every-10-min": {
+        "task": "embed_missing_sources",
+        "schedule": 600.0,
+    },
+    # Calendar capture: one poll per workspace feed every 15 minutes.
+    "poll-calendar-feeds-every-15-min": {
+        "task": "poll_calendar_feeds",
+        "schedule": 900.0,
     },
 }

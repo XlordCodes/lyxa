@@ -50,11 +50,19 @@ def process_message_ai(self, message_id: int):
         try:
             embed_svc = EmbeddingService(db)
 
-            # Generate Vector (1536 dims for text-embedding-3-small)
-            vector = embed_svc.embed_text(msg.text, tenant_id=msg.tenant_id)
+            # Generate Vector, and the model that made it, so the row says
+            # which space it is in.
+            vector, model, dims = embed_svc.embed_one(msg.text, tenant_id=msg.tenant_id)
 
             # Store in pgvector column
-            embed_svc.store_embedding(msg.tenant_id, msg.id, vector)
+            embed_svc.store_source_embedding(
+                tenant_id=msg.tenant_id,
+                source_type="chat_message",
+                source_id=msg.id,
+                vector=vector,
+                model=model,
+                dims=dims,
+            )
             logger.info(f"AI Task: Msg {msg.id} embedded successfully.")
 
         except Exception as e:

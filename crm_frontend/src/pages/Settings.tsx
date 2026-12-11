@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { IngestKeys } from '@/components/settings/IngestKeys'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -266,12 +267,13 @@ export default function Settings() {
       <h1 className="text-2xl font-semibold mb-6">Settings</h1>
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
           <TabsTrigger value="workspace">Workspace</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
+          <TabsTrigger value="capture">Capture</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile">
@@ -613,6 +615,12 @@ export default function Settings() {
                  </CardFooter>
                </form>
              </Card>
+           </RoleGuard>
+         </TabsContent>
+
+         <TabsContent value="capture">
+           <RoleGuard allowedRoles={['admin']}>
+             <IngestKeys />
            </RoleGuard>
          </TabsContent>
 

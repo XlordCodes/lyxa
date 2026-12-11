@@ -38,6 +38,8 @@ from sqlalchemy.orm import Session
 from app.core.ai import build_client
 from app.core.config import settings
 from app.models.ai_call import AiCall
+from app.services import ai_context
+from app.services.ai_context import ContextConflict, ContextView
 from app.services.ai_tools import ToolError, ToolResult, run_tool, tool_specs
 
 logger = logging.getLogger(__name__)
@@ -57,6 +59,9 @@ SYSTEM_PROMPT = (
     "and name the filter or period you used.\n"
     "- Amounts are in the workspace's currency. Say so when a row is in another currency.\n"
     "- If the rows are empty, say that nothing matched.\n"
+    "- Earlier turns of this conversation may be shown above. They are context, not the "
+    "question: if this question names a different customer, period or stage, use the new "
+    "one and ignore the earlier value.\n"
 )
 
 CANNOT_ANSWER = (
@@ -79,6 +84,11 @@ class AskResult:
     note: Optional[str] = None
     call_id: Optional[int] = None
     latency_ms: int = 0
+    conversation_id: Optional[str] = None
+    # What earlier turns left in play, and what this question ruled out. Shown so
+    # a person can see what the answer assumed, rather than guessing at it.
+    carried: List[str] = field(default_factory=list)
+    dropped: List[str] = field(default_factory=list)
 
 
 def _error_text(exc: Exception) -> str:
@@ -100,6 +110,7 @@ def _record(
     user_id: Optional[int],
     question: str,
     outcome: str,
+    conversation_id: Optional[str] = None,
     function_name: Optional[str] = None,
     arguments: Optional[Dict[str, Any]] = None,
     row_count: Optional[int] = None,
@@ -111,6 +122,7 @@ def _record(
         call = AiCall(
             tenant_id=tenant_id,
             user_id=user_id,
+            conversation_id=conversation_id,
             question=question,
             function_name=function_name,
             arguments=arguments,
@@ -136,6 +148,7 @@ def ask(
     tenant_id: int,
     user_id: Optional[int],
     question: str,
+    conversation_id: Optional[str] = None,
     client=None,
 ) -> AskResult:
     """
@@ -143,7 +156,48 @@ def ask(
 
     ``tenant_id`` is the authenticated caller's. It is passed to every tool and
     is never taken from the model or from the question text.
+
+    With a ``conversation_id``, the last few questions in that conversation are
+    read back and put in front of the model, so a follow-up can refer to what
+    came before. Without one, the question is answered exactly as independently
+    as it was before this existed.
     """
+    view: Optional[ContextView] = None
+    if conversation_id:
+        view = ai_context.build(
+            db,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            conversation_id=conversation_id,
+            question=question,
+        )
+
+    result = _ask(
+        db,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        question=question,
+        conversation_id=conversation_id,
+        client=client,
+        view=view,
+    )
+    result.conversation_id = conversation_id
+    if view is not None:
+        result.carried = list(view.carried_labels)
+        result.dropped = list(view.dropped_labels)
+    return result
+
+
+def _ask(
+    db: Session,
+    *,
+    tenant_id: int,
+    user_id: Optional[int],
+    question: str,
+    conversation_id: Optional[str] = None,
+    client=None,
+    view: Optional[ContextView] = None,
+) -> AskResult:
     started = time.monotonic()
     client = client if client is not None else build_client()
 
@@ -155,8 +209,12 @@ def ask(
             latency_ms=latency,
         )
 
+    system_content = SYSTEM_PROMPT
+    if view is not None and view.block:
+        system_content = f"{SYSTEM_PROMPT}\n{view.block}\n"
+
     messages: List[Dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_content},
         {"role": "user", "content": question},
     ]
     executed: List[tuple] = []  # (function name, validated arguments, result)
@@ -180,6 +238,7 @@ def ask(
                 db,
                 tenant_id=tenant_id,
                 user_id=user_id,
+                conversation_id=conversation_id,
                 question=question,
                 outcome="error",
                 error=_error_text(exc),
@@ -241,6 +300,35 @@ def ask(
                 executions += 1
                 continue
 
+            if view is not None:
+                # A carried customer, period or stage is an argument to this
+                # question. If the question ruled one out, the call is refused
+                # here rather than answered about the wrong record.
+                try:
+                    view.guard(call.function.name, raw_arguments)
+                except ContextConflict as exc:
+                    latency = int((time.monotonic() - started) * 1000)
+                    call_id = _record(
+                        db,
+                        tenant_id=tenant_id,
+                        user_id=user_id,
+                        conversation_id=conversation_id,
+                        question=question,
+                        outcome="bad_arguments",
+                        function_name=call.function.name,
+                        arguments=raw_arguments if isinstance(raw_arguments, dict) else None,
+                        error=f"context conflict: {exc}",
+                        latency_ms=latency,
+                    )
+                    return AskResult(
+                        text=f"I did not run that lookup: {exc}. Ask it with the name and I "
+                        "will look that one up. Nothing was changed.",
+                        status="bad_arguments",
+                        function=call.function.name,
+                        call_id=call_id,
+                        latency_ms=latency,
+                    )
+
             try:
                 result = run_tool(call.function.name, db, tenant_id, raw_arguments)
             except ToolError as exc:
@@ -249,6 +337,7 @@ def ask(
                     db,
                     tenant_id=tenant_id,
                     user_id=user_id,
+                    conversation_id=conversation_id,
                     question=question,
                     outcome="bad_arguments",
                     function_name=call.function.name,
@@ -292,6 +381,7 @@ def ask(
                 db,
                 tenant_id=tenant_id,
                 user_id=user_id,
+                conversation_id=conversation_id,
                 question=question,
                 outcome="no_match",
                 latency_ms=latency,
@@ -307,6 +397,7 @@ def ask(
             db,
             tenant_id=tenant_id,
             user_id=user_id,
+            conversation_id=conversation_id,
             question=question,
             outcome="no_match",
             error="model answered without calling a function",
@@ -321,6 +412,7 @@ def ask(
             db,
             tenant_id=tenant_id,
             user_id=user_id,
+            conversation_id=conversation_id,
             question=question,
             outcome="empty",
             function_name=name,
@@ -345,6 +437,7 @@ def ask(
         db,
         tenant_id=tenant_id,
         user_id=user_id,
+        conversation_id=conversation_id,
         question=question,
         outcome="answered",
         function_name=name,

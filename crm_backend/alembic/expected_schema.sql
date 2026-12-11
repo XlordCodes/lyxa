@@ -104,7 +104,8 @@ CREATE TABLE public.ai_calls (
     model character varying(64),
     error text,
     latency_ms integer,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    conversation_id character varying(64)
 );
 
 ALTER TABLE ONLY public.ai_calls FORCE ROW LEVEL SECURITY;
@@ -455,6 +456,81 @@ CREATE SEQUENCE public.email_templates_id_seq
 ALTER SEQUENCE public.email_templates_id_seq OWNED BY public.email_templates.id;
 
 --
+-- Name: embeddings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.embeddings (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    source_type character varying(32) NOT NULL,
+    source_id integer NOT NULL,
+    model character varying(64) NOT NULL,
+    dims integer NOT NULL,
+    embedding public.vector(1536) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.embeddings FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: embeddings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.embeddings_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: embeddings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.embeddings_id_seq OWNED BY public.embeddings.id;
+
+--
+-- Name: ingest_keys; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ingest_keys (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    label character varying(120) NOT NULL,
+    prefix character varying(16) NOT NULL,
+    key_hash character varying(64) NOT NULL,
+    feed_url character varying(1000),
+    feed_last_polled_at timestamp with time zone,
+    feed_last_error character varying(300),
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_used_at timestamp with time zone,
+    revoked_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.ingest_keys FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: ingest_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ingest_keys_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: ingest_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.ingest_keys_id_seq OWNED BY public.ingest_keys.id;
+
+--
 -- Name: invoice_items; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -593,38 +669,6 @@ CREATE SEQUENCE public.ledger_entries_id_seq
 --
 
 ALTER SEQUENCE public.ledger_entries_id_seq OWNED BY public.ledger_entries.id;
-
---
--- Name: message_embeddings; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.message_embeddings (
-    id integer NOT NULL,
-    tenant_id integer NOT NULL,
-    message_id integer NOT NULL,
-    embedding public.vector(1536),
-    created_at timestamp with time zone
-);
-
-ALTER TABLE ONLY public.message_embeddings FORCE ROW LEVEL SECURITY;
-
---
--- Name: message_embeddings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.message_embeddings_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
---
--- Name: message_embeddings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.message_embeddings_id_seq OWNED BY public.message_embeddings.id;
 
 --
 -- Name: message_status; Type: TABLE; Schema: public; Owner: -
@@ -1011,6 +1055,18 @@ ALTER TABLE ONLY public.email_queue ALTER COLUMN id SET DEFAULT nextval('public.
 ALTER TABLE ONLY public.email_templates ALTER COLUMN id SET DEFAULT nextval('public.email_templates_id_seq'::regclass);
 
 --
+-- Name: embeddings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.embeddings ALTER COLUMN id SET DEFAULT nextval('public.embeddings_id_seq'::regclass);
+
+--
+-- Name: ingest_keys id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ingest_keys ALTER COLUMN id SET DEFAULT nextval('public.ingest_keys_id_seq'::regclass);
+
+--
 -- Name: invoice_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1033,12 +1089,6 @@ ALTER TABLE ONLY public.leads ALTER COLUMN id SET DEFAULT nextval('public.leads_
 --
 
 ALTER TABLE ONLY public.ledger_entries ALTER COLUMN id SET DEFAULT nextval('public.ledger_entries_id_seq'::regclass);
-
---
--- Name: message_embeddings id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.message_embeddings ALTER COLUMN id SET DEFAULT nextval('public.message_embeddings_id_seq'::regclass);
 
 --
 -- Name: message_status id; Type: DEFAULT; Schema: public; Owner: -
@@ -1186,6 +1236,20 @@ ALTER TABLE ONLY public.email_templates
     ADD CONSTRAINT email_templates_pkey PRIMARY KEY (id);
 
 --
+-- Name: embeddings embeddings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.embeddings
+    ADD CONSTRAINT embeddings_pkey PRIMARY KEY (id);
+
+--
+-- Name: ingest_keys ingest_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ingest_keys
+    ADD CONSTRAINT ingest_keys_pkey PRIMARY KEY (id);
+
+--
 -- Name: invoice_items invoice_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1212,20 +1276,6 @@ ALTER TABLE ONLY public.leads
 
 ALTER TABLE ONLY public.ledger_entries
     ADD CONSTRAINT ledger_entries_pkey PRIMARY KEY (id);
-
---
--- Name: message_embeddings message_embeddings_message_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.message_embeddings
-    ADD CONSTRAINT message_embeddings_message_id_key UNIQUE (message_id);
-
---
--- Name: message_embeddings message_embeddings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.message_embeddings
-    ADD CONSTRAINT message_embeddings_pkey PRIMARY KEY (id);
 
 --
 -- Name: message_status message_status_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1312,6 +1362,13 @@ ALTER TABLE ONLY public.contacts
     ADD CONSTRAINT uq_contacts_tenant_id_id UNIQUE (tenant_id, id);
 
 --
+-- Name: embeddings uq_embeddings_source; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.embeddings
+    ADD CONSTRAINT uq_embeddings_source UNIQUE (tenant_id, source_type, source_id);
+
+--
 -- Name: products uq_product_tenant_sku; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1391,6 +1448,12 @@ CREATE INDEX ix_activity_feed_user_id ON public.activity_feed USING btree (user_
 --
 
 CREATE INDEX ix_ai_calls_id ON public.ai_calls USING btree (id);
+
+--
+-- Name: ix_ai_calls_tenant_conversation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ai_calls_tenant_conversation ON public.ai_calls USING btree (tenant_id, conversation_id, created_at);
 
 --
 -- Name: ix_ai_calls_tenant_created; Type: INDEX; Schema: public; Owner: -
@@ -1633,6 +1696,48 @@ CREATE INDEX ix_email_templates_name ON public.email_templates USING btree (name
 CREATE INDEX ix_email_templates_tenant_id ON public.email_templates USING btree (tenant_id);
 
 --
+-- Name: ix_embeddings_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_embeddings_id ON public.embeddings USING btree (id);
+
+--
+-- Name: ix_embeddings_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_embeddings_tenant_id ON public.embeddings USING btree (tenant_id);
+
+--
+-- Name: ix_embeddings_tenant_source; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_embeddings_tenant_source ON public.embeddings USING btree (tenant_id, source_type);
+
+--
+-- Name: ix_ingest_keys_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ingest_keys_id ON public.ingest_keys USING btree (id);
+
+--
+-- Name: ix_ingest_keys_prefix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ingest_keys_prefix ON public.ingest_keys USING btree (prefix);
+
+--
+-- Name: ix_ingest_keys_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ingest_keys_tenant_id ON public.ingest_keys USING btree (tenant_id);
+
+--
+-- Name: ix_ingest_keys_tenant_prefix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ingest_keys_tenant_prefix ON public.ingest_keys USING btree (tenant_id, prefix);
+
+--
 -- Name: ix_invoice_items_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1721,18 +1826,6 @@ CREATE INDEX ix_ledger_entries_id ON public.ledger_entries USING btree (id);
 --
 
 CREATE INDEX ix_ledger_entries_tenant_id ON public.ledger_entries USING btree (tenant_id);
-
---
--- Name: ix_message_embeddings_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ix_message_embeddings_id ON public.message_embeddings USING btree (id);
-
---
--- Name: ix_message_embeddings_tenant_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ix_message_embeddings_tenant_id ON public.message_embeddings USING btree (tenant_id);
 
 --
 -- Name: ix_message_status_id; Type: INDEX; Schema: public; Owner: -
@@ -1975,6 +2068,13 @@ ALTER TABLE ONLY public.leads
     ADD CONSTRAINT fk_leads_contact_same_tenant FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id);
 
 --
+-- Name: ingest_keys ingest_keys_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ingest_keys
+    ADD CONSTRAINT ingest_keys_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+--
 -- Name: invoice_items invoice_items_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1994,13 +2094,6 @@ ALTER TABLE ONLY public.invoices
 
 ALTER TABLE ONLY public.leads
     ADD CONSTRAINT leads_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id);
-
---
--- Name: message_embeddings message_embeddings_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.message_embeddings
-    ADD CONSTRAINT message_embeddings_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
 
 --
 -- Name: message_status message_status_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -2105,6 +2198,18 @@ ALTER TABLE public.email_queue ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_templates ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: embeddings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.embeddings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ingest_keys; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ingest_keys ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: invoices; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2121,12 +2226,6 @@ ALTER TABLE public.leads ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
-
---
--- Name: message_embeddings; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.message_embeddings ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: messages; Type: ROW SECURITY; Schema: public; Owner: -
@@ -2219,6 +2318,18 @@ CREATE POLICY tenant_isolation ON public.email_queue USING (((NULLIF(current_set
 CREATE POLICY tenant_isolation ON public.email_templates USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
+-- Name: embeddings tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.embeddings USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: ingest_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.ingest_keys USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
 -- Name: invoices tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -2235,12 +2346,6 @@ CREATE POLICY tenant_isolation ON public.leads USING (((NULLIF(current_setting('
 --
 
 CREATE POLICY tenant_isolation ON public.ledger_entries USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
-
---
--- Name: message_embeddings tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.message_embeddings USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: messages tenant_isolation; Type: POLICY; Schema: public; Owner: -

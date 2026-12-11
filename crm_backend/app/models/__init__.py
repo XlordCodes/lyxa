@@ -18,6 +18,7 @@ from .auth import User, Role
 from .audit import AuditLog, ActivityFeed
 from .ai_call import AiCall
 from .activity import Activity
+from .ingest_key import IngestKey
 
 # 4. CRM & Communication (Pod A & Pod B Module 1)
 from .crm import Contact, Lead, Deal
@@ -28,7 +29,8 @@ from .email_template import EmailTemplate
 from .bulk import BulkJob, BulkMessage, EmailQueue
 
 # 5. Extensions
-from .extensions import MessageStatus, MessageEmbedding, ReplySuggestion
+from .extensions import MessageStatus, ReplySuggestion
+from .embedding import Embedding
 
 # 6. Finance (Pod B Module 2)
 from .finance import Invoice, InvoiceItem, Payment, LedgerEntry
@@ -39,12 +41,12 @@ from .inventory import Product, StockTransaction
 # Export for Alembic
 __all__ = [
     "Base",
-    "User", "Role", "Tenant", "AiCall", "Activity", 
+    "User", "Role", "Tenant", "AiCall", "Activity", "IngestKey", 
     "AuditLog", "ActivityFeed",
     "Contact", "Lead", "Deal",
     "Message", "Conversation", "ChatMessage",
     "BulkJob", "BulkMessage", "EmailQueue",
-    "MessageStatus", "MessageEmbedding", "ReplySuggestion",
+    "MessageStatus", "Embedding", "ReplySuggestion",
     "Invoice", "InvoiceItem", "Payment", "LedgerEntry",
     "Product", "StockTransaction",
     "EmailTemplate"

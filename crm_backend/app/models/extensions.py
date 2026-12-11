@@ -5,14 +5,12 @@ Context: Pod C - AI & Metadata
 
 Defines satellite tables that extend the core chat functionality.
 - MessageStatus: Real-time WhatsApp delivery updates (detached for performance).
-- MessageEmbedding: Vector storage for RAG/Semantic Search.
 - ReplySuggestion: AI-generated draft responses.
 """
 
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
 from app.database import Base
 
@@ -41,31 +39,6 @@ class MessageStatus(Base):
     message = relationship(
         "ChatMessage",
         back_populates="statuses"
-    )
-
-
-class MessageEmbedding(Base):
-    """
-    Stores vector embeddings for ChatMessages to enable semantic search.
-    Requires the 'pgvector' extension in PostgreSQL.
-    """
-    __tablename__ = "message_embeddings"
-
-    id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(Integer, index=True, nullable=False)
-    message_id = Column(Integer, ForeignKey("chat_messages.id", ondelete="CASCADE"), unique=True, nullable=False)
-    
-    # [CRITICAL UPDATE] 
-    # OpenAI 'text-embedding-3-small' uses 1536 dimensions.
-    # Previous Cohere model used 1024.
-    embedding = Column(Vector(1536)) 
-    
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-
-    # Relationship to the parent message
-    message = relationship(
-        "ChatMessage", 
-        back_populates="embedding_data"
     )
 
 

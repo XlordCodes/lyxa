@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     # own host; a local harness or a test points it at a stub, which is how the
     # whole ask path can be exercised without spending tokens or needing a key.
     AI_BASE_URL: Optional[str] = None
+    # The domain a mail provider forwards to. The local part of the address is
+    # the workspace's ingest key, so the address is a credential.
+    INGEST_EMAIL_DOMAIN: str = "inbound.example.com"
 
     # --- Observability ---
     SENTRY_DSN: Optional[str] = None
