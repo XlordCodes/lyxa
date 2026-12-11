@@ -372,6 +372,8 @@ class ContextView:
     forbidden_stages: Tuple[str, ...] = ()
     # The page the question came from, named for the model.
     page_note: Optional[str] = None
+    # The same thing for the person reading: a sentence, not a key-value dump.
+    note: Optional[str] = None
 
     def guard(self, function_name: str, arguments: Dict[str, Any]) -> None:
         """
@@ -493,6 +495,7 @@ def decide(
         forbidden_period=forbidden_period,
         forbidden_stages=forbidden_stages,
         page_note=f"The user is on {page_label}." if page_label else None,
+        note=_sentence(kept, page_contact, page_label, dropped),
     )
     view.block = render_block(view)
     return view
@@ -511,6 +514,34 @@ def _render_arguments(arguments: Dict[str, Any]) -> str:
         parts.append(f"{key}={rendered}")
     text = ", ".join(parts) or "no arguments"
     return text[:ARGUMENT_CHARS]
+
+
+def _sentence(
+    kept: Carried,
+    page_contact: Optional[CarriedContact],
+    page_label: Optional[str],
+    dropped: Sequence[str],
+) -> Optional[str]:
+    """
+    What the answer carried, in words a salesperson reads without translating.
+
+    "Continuing with Priya Sharma, the contact you have open." says the same
+    thing as a key-value line with a contact id in it, and says it to a person
+    rather than to a machine.
+    """
+    parts: List[str] = []
+    if kept.contact is not None:
+        if page_contact is not None and kept.contact.id == page_contact.id:
+            parts.append(f"Asking about {kept.contact.name}, the contact you have open.")
+        else:
+            parts.append(f"Still about {kept.contact.name}.")
+    if kept.period is not None:
+        parts.append(f"For {kept.period.label()}.")
+    if kept.stages:
+        parts.append(f"Only deals in {', '.join(kept.stages)}.")
+    if dropped:
+        parts.append("Not used: " + "; ".join(dropped) + ".")
+    return " ".join(parts) if parts else None
 
 
 def render_block(view: ContextView) -> str:
