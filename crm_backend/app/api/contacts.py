@@ -7,8 +7,10 @@ Exposes REST endpoints for managing Contacts.
 Delegates all business logic, validation, and caching to ContactService.
 """
 
-from typing import List
+from typing import List, Literal, Optional
+
 from fastapi import APIRouter, HTTPException, Depends, Query, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -17,6 +19,9 @@ from app.core.permissions import require_member, require_viewer
 from app.api.pagination import set_total
 from app.services.contact_service import ContactService
 from app.schemas.crm import ContactCreate, ContactUpdate, ContactOut
+from app.models.crm import Contact
+from app.services.audit_service import AuditService
+from app.services.consent_service import BASIS_EXPLICIT, ConsentService
 
 router = APIRouter()
 
@@ -134,3 +139,100 @@ async def delete_contact(
         return {"status": "deleted"}
     except ValueError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+
+# --- Consent ---------------------------------------------------------------
+
+class ConsentIn(BaseModel):
+    """A grant or a revocation, recorded as an event."""
+
+    channel: Literal["whatsapp", "email", "sms"]
+    purpose: Literal["enquiry", "service", "marketing"]
+    action: Literal["granted", "revoked"]
+    # Required for a marketing grant: the exact words the person was shown.
+    wording: Optional[str] = Field(None, max_length=2000)
+    note: Optional[str] = Field(None, max_length=500)
+
+
+@router.get("/contacts/{contact_id}/consent")
+def read_consent(
+    contact_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+    service: ContactService = Depends(get_service),
+):
+    """
+    Every purpose on every channel for one customer, with what backs it.
+
+    The current state comes from the newest consent event; the history behind it
+    is what a tenant shows when somebody asks what they agreed to.
+    """
+    exists = (
+        db.query(Contact.id)
+        .filter(Contact.id == contact_id, Contact.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if exists is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+    return ConsentService(db).summary(current_user.tenant_id, contact_id)
+
+
+@router.post("/contacts/{contact_id}/consent", status_code=status.HTTP_201_CREATED)
+def record_consent(
+    contact_id: int,
+    payload: ConsentIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Record a grant or a revocation for one customer, channel and purpose.
+
+    A marketing grant without the wording the person was shown is refused: an
+    explicit yes with no record of what was asked is not evidence of anything.
+    """
+    exists = (
+        db.query(Contact.id)
+        .filter(Contact.id == contact_id, Contact.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if exists is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+
+    service = ConsentService(db)
+    try:
+        event = service.record(
+            current_user.tenant_id,
+            contact_id,
+            payload.channel,
+            payload.purpose,
+            payload.action,
+            basis=BASIS_EXPLICIT if payload.action == "granted" else None,
+            wording=payload.wording,
+            actor_id=current_user.id,
+            note=payload.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    AuditService(db).log_event(
+        actor_id=current_user.id,
+        entity="Contact",
+        entity_id=contact_id,
+        action=f"consent_{payload.action}",
+        changes={},
+        meta={
+            "channel": payload.channel,
+            "purpose": payload.purpose,
+            "wording": payload.wording,
+        },
+        tenant_id=current_user.tenant_id,
+    )
+
+    return {
+        "id": event.id,
+        "channel": event.channel,
+        "purpose": event.purpose,
+        "action": event.action,
+        "basis": event.basis,
+        "wording": event.wording,
+        "created_at": event.created_at.isoformat() if event.created_at else None,
+    }

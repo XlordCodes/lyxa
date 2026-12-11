@@ -16,6 +16,7 @@ SECURITY CONTROLS:
 import logging
 from typing import List, Optional
 from fastapi import HTTPException, status
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -149,26 +150,67 @@ class LeadService:
         self.db.refresh(lead)
         return self._with_contact_names([lead])[0]
 
-    def bulk_create_leads(self, tenant_id: int, owner_id: int, leads_data: List[LeadCreate]) -> int:
+    def bulk_create_leads(self, tenant_id: int, owner_id: int, leads_data: List[LeadCreate]) -> dict:
         """
-        Bulk insert leads.
+        Import leads, skipping the ones this workspace already has.
+
+        It used to insert every row and announce "Imported N new leads", so the
+        same file twice doubled the list and the message was true about rows
+        inserted and misleading about what they meant. A lead is a duplicate of
+        another in this workspace when its email or its phone matches, and both
+        are compared in one query rather than one per row.
+
+        Returns the counts, so the caller can say what actually happened.
         """
         if not leads_data:
-            return 0
-            
-        new_leads = [
-            Lead(
-                tenant_id=tenant_id,
-                owner_id=owner_id,
-                name=lead.name,
-                email=lead.email,
-                phone=lead.phone,
-                contact_id=getattr(lead, "contact_id", None),
-                status="new"
+            return {"created": 0, "duplicates": 0, "received": 0}
+
+        emails = {lead.email.lower() for lead in leads_data if lead.email}
+        phones = {lead.phone for lead in leads_data if lead.phone}
+
+        existing = set()
+        if emails or phones:
+            conditions = []
+            if emails:
+                conditions.append(func.lower(Lead.email).in_(emails))
+            if phones:
+                conditions.append(Lead.phone.in_(phones))
+            rows = (
+                self.db.query(Lead.email, Lead.phone)
+                .filter(Lead.tenant_id == tenant_id, or_(*conditions))
+                .all()
             )
-            for lead in leads_data
-        ]
-        
+            for email, phone in rows:
+                if email:
+                    existing.add(("email", email.lower()))
+                if phone:
+                    existing.add(("phone", phone))
+
+        seen = set()
+        new_leads = []
+        duplicates = 0
+        for lead in leads_data:
+            keys = set()
+            if lead.email:
+                keys.add(("email", lead.email.lower()))
+            if lead.phone:
+                keys.add(("phone", lead.phone))
+            if keys & existing or keys & seen:
+                duplicates += 1
+                continue
+            seen |= keys
+            new_leads.append(
+                Lead(
+                    tenant_id=tenant_id,
+                    owner_id=owner_id,
+                    name=lead.name,
+                    email=lead.email,
+                    phone=lead.phone,
+                    contact_id=getattr(lead, "contact_id", None),
+                    status="new",
+                )
+            )
+
         self.db.add_all(new_leads)
 
         count = len(new_leads)
@@ -176,14 +218,17 @@ class LeadService:
         # single commit, so a failure in either half leaves nothing behind. The
         # route tells the caller "nothing was applied" when this raises, and that
         # sentence is only true while there is exactly one commit, at the end.
+        message = f"Imported {count} lead(s) via CSV"
+        if duplicates:
+            message += f", skipped {duplicates} already in this workspace"
         self.audit_service.post_activity(
             user_id=owner_id,
-            message=f"Imported {count} new leads via CSV",
+            message=message,
             category="create",
         )
         self.db.commit()
 
-        return count
+        return {"created": count, "duplicates": duplicates, "received": len(leads_data)}
 
     def _assert_contact_in_workspace(self, tenant_id: int, contact_id) -> None:
         """A contact outside the workspace is a 400 that says which id."""

@@ -9,6 +9,7 @@ import { Sparkles } from 'lucide-react'
 import { useDeals } from '@/hooks/useDeals'
 import { formatMoneyFromCents } from '@/lib/money'
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency'
+import { ConsentPanel } from '@/components/contacts/ConsentPanel'
 
 /*
   One contact, opened from a URL (?contact=<id>) or from a row.
@@ -123,6 +124,7 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                                 </div>
                             </dl>
                         )}
+                        {contact && <ConsentPanel contactId={contact.id} />}
                         <div className="mt-6 border-t border-line pt-4">
                             <h4 className="text-micro font-medium text-ink-3">Deals</h4>
                             {contactDeals.length === 0 ? (

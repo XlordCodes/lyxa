@@ -101,6 +101,40 @@ def workspace(db_session):
     return tenant
 
 
+def _consented_customer(db_session, tenant, phone: str):
+    """
+    A customer who agreed to be messaged.
+
+    Sends are refused without a consent record now, and these tests are about
+    which credentials and which number the send uses, not about consent.
+    """
+    from app.models.auth import User
+    from app.models.crm import Contact
+    from app.services.consent_service import ConsentService
+
+    owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
+    if owner is None:
+        owner = User(
+            email=f"owner_{uuid.uuid4().hex[:8]}@example.com",
+            hashed_password="x",
+            tenant_id=tenant.id,
+        )
+        db_session.add(owner)
+        db_session.commit()
+        db_session.refresh(owner)
+    contact = Contact(tenant_id=tenant.id, name="Consented", phone=phone, owner_id=owner.id)
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+    service = ConsentService(db_session)
+    service.record(tenant.id, contact.id, "whatsapp", "service", "granted", basis="implied_transaction")
+    service.record(
+        tenant.id, contact.id, "whatsapp", "marketing", "granted",
+        basis="explicit", wording="Yes, send me offers.",
+    )
+    return contact
+
+
 @pytest.fixture
 def bare_workspace(db_session):
     """A workspace that has configured no outbound credentials at all."""
@@ -143,8 +177,9 @@ def headers_for(db_session):
 
 @pytest.mark.asyncio
 async def test_template_route_sends_from_the_workspaces_own_number(
-    client, workspace, headers_for, mocker
+    client, workspace, headers_for, mocker, db_session
 ):
+    _consented_customer(db_session, workspace, "+919999999999")
     fake = _fake_async_httpx(mocker, _ok_whatsapp_response("wamid.route"))
 
     response = await client.post(
@@ -181,6 +216,7 @@ async def test_template_route_refuses_a_workspace_without_whatsapp_credentials(
 # ---------------------------------------------------------------------------
 
 def test_bulk_job_sends_with_the_jobs_workspace_credentials(db_session, workspace, mocker):
+    _consented_customer(db_session, workspace, "919000000001")
     job = BulkJob(
         tenant_id=workspace.id,
         template_name="promo",
