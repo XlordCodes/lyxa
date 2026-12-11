@@ -12,7 +12,7 @@ The central nervous system that orchestrates:
 
 import logging
 from typing import List, Optional
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.models import Conversation, ChatMessage
@@ -31,23 +31,28 @@ class ChatService:
 
     # --- Conversation Logic ---
     
-    def upsert_conversation(self, tenant_id: int, customer_number: str, window_minutes=30) -> Conversation:
+    def upsert_conversation(self, tenant_id: int, customer_number: str) -> Conversation:
         """
-        Finds an active conversation (within window) or creates a new one.
+        The customer's conversation, created the first time they write.
         Scoped to tenant to prevent cross-tenant conversation leaks.
+
+        One customer, one conversation. This used to open a new one whenever
+        more than 30 minutes had passed since the last message, which split a
+        customer's history into a fresh thread every time they took a while to
+        reply: the user's words, "he takes irregular gaps and does not want his
+        threads split". The most recent row is reused when older data already
+        holds more than one for the same number.
 
         The number is normalised first: the webhook sends bare digits and a
         client sends E.164, and comparing them raw split one customer into two
         threads.
         """
         customer_number = normalise_phone(customer_number)
-        now = datetime.now(timezone.utc)
-        cutoff = now - timedelta(minutes=window_minutes)
-        
+
         convo = self.db.query(Conversation)\
             .filter(Conversation.tenant_id == tenant_id,
-                    Conversation.customer_number == customer_number,
-                    Conversation.last_message_at > cutoff).first()
+                    Conversation.customer_number == customer_number)\
+            .order_by(Conversation.id.desc()).first()
 
         if not convo:
             logger.info(f"Creating new conversation for {customer_number} (tenant={tenant_id}).")
