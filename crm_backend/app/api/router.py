@@ -49,6 +49,9 @@ from app.api.audit import router as audit_router
 # 7. Inventory 
 from app.api.inventory import router as inventory_router
 
+# 8. Privacy (erasure)
+from app.api.privacy import router as privacy_router
+
 # --- Initialize Central Router ---
 api_router = APIRouter()
 
@@ -80,6 +83,7 @@ api_router.include_router(deals_router, prefix="/deals", tags=["Deals"])
 api_router.include_router(finance_router, prefix="/finance", tags=["Finance"])
 
 # Inventory
+api_router.include_router(privacy_router, prefix="/privacy", tags=["Privacy"])
 api_router.include_router(inventory_router, prefix="/inventory", tags=["Inventory"])
 
 # AI

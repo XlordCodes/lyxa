@@ -1,0 +1,152 @@
+# app/tasks/retention_tasks.py
+"""
+Delete messages past each workspace's retention window.
+
+A workspace that sets ``message_retention_days`` is saying how long it keeps
+WhatsApp history. This is the job that makes that true: once a day it walks the
+workspaces that set a window and deletes the messages older than it, with their
+receipts, the AI's suggested replies and the vectors built from them.
+
+Two rules it holds to:
+
+- A workspace that never set a window keeps everything. Null is not zero, and a
+  job that treated it as zero would erase every message in the product the first
+  time it ran.
+- A conversation is deleted only once it has no messages left. An empty thread
+  with no history is litter in the inbox; a thread that still has newer messages
+  is the customer's history and stays.
+
+It runs as a cross-tenant worker session, because it is handed no tenant: the
+list of workspaces with a window is itself the work.
+"""
+
+import logging
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy.orm import Session
+
+from app.core.celery_app import celery_app
+from app.database import worker_session
+from app.models.chat import ChatMessage, Conversation
+from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
+from app.models.extensions import MessageStatus, ReplySuggestion
+from app.models.tenant import Tenant
+
+logger = logging.getLogger(__name__)
+
+
+def prune_workspace(db: Session, tenant: Tenant, now: datetime | None = None) -> dict:
+    """
+    Delete one workspace's messages older than its window.
+
+    Returns the counts, so the caller can log what happened per workspace rather
+    than one number for the whole run.
+    """
+    days = tenant.message_retention_days
+    if not days:
+        return {"tenant_id": tenant.id, "skipped": "no retention window"}
+
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=days)
+
+    message_ids = [
+        row[0]
+        for row in db.query(ChatMessage.id)
+        .filter(ChatMessage.tenant_id == tenant.id, ChatMessage.created_at < cutoff)
+        .all()
+    ]
+
+    removed = {
+        "tenant_id": tenant.id,
+        "cutoff": cutoff.isoformat(),
+        "messages": 0,
+        "statuses": 0,
+        "suggestions": 0,
+        "embeddings": 0,
+        "conversations": 0,
+    }
+    if not message_ids:
+        return removed
+
+    removed["statuses"] = (
+        db.query(MessageStatus)
+        .filter(MessageStatus.message_id.in_(message_ids))
+        .delete(synchronize_session=False)
+    )
+    removed["suggestions"] = (
+        db.query(ReplySuggestion)
+        .filter(ReplySuggestion.message_id.in_(message_ids))
+        .delete(synchronize_session=False)
+    )
+    removed["embeddings"] = (
+        db.query(Embedding)
+        .filter(
+            Embedding.tenant_id == tenant.id,
+            Embedding.source_type == SOURCE_CHAT_MESSAGE,
+            Embedding.source_id.in_(message_ids),
+        )
+        .delete(synchronize_session=False)
+    )
+    removed["messages"] = (
+        db.query(ChatMessage)
+        .filter(ChatMessage.tenant_id == tenant.id, ChatMessage.id.in_(message_ids))
+        .delete(synchronize_session=False)
+    )
+
+    # A thread is litter only once nothing is left in it.
+    emptied = [
+        row[0]
+        for row in db.query(Conversation.id)
+        .filter(Conversation.tenant_id == tenant.id)
+        .all()
+        if not db.query(ChatMessage.id)
+        .filter(ChatMessage.conversation_id == row[0])
+        .first()
+    ]
+    if emptied:
+        removed["conversations"] = (
+            db.query(Conversation)
+            .filter(Conversation.tenant_id == tenant.id, Conversation.id.in_(emptied))
+            .delete(synchronize_session=False)
+        )
+
+    db.commit()
+    return removed
+
+
+def prune_all(db: Session) -> dict:
+    """
+    Every workspace with a window, pruned.
+
+    Takes its session so a test can hand it one, the way embed_missing does;
+    the Celery task below is the thin wrapper that opens the worker session.
+    """
+    tenants = (
+        db.query(Tenant)
+        .filter(Tenant.message_retention_days.isnot(None))
+        .all()
+    )
+    results = []
+    for tenant in tenants:
+        try:
+            counts = prune_workspace(db, tenant)
+            results.append(counts)
+            logger.info(f"Retention prune for workspace {tenant.id}: {counts}")
+        except Exception as exc:  # one broken workspace must not stop the rest
+            db.rollback()
+            logger.error(f"Retention prune failed for workspace {tenant.id}: {exc}")
+            results.append({"tenant_id": tenant.id, "error": str(exc)})
+
+    total = sum(r.get("messages", 0) for r in results)
+    logger.info(f"Retention prune finished: {total} message(s) across {len(results)} workspace(s)")
+    return {"workspaces": results, "messages_removed": total}
+
+
+@celery_app.task(name="prune_messages_past_retention")
+def prune_messages_past_retention() -> dict:
+    """Once a day: delete messages older than each workspace's window."""
+    db = worker_session()
+    try:
+        return prune_all(db)
+    finally:
+        db.close()

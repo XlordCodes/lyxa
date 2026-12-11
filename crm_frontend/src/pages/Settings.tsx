@@ -38,6 +38,14 @@ const workspaceSchema = z.object({
     .trim()
     .regex(/^[A-Za-z]{3}$/, 'Use a three-letter code, such as USD or INR')
     .transform((v) => v.toUpperCase()),
+  // Empty means keep messages forever, which is the default. Zero is not an
+  // option: it would delete every message the moment it arrived.
+  message_retention_days: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 3650), {
+      message: 'Use a whole number of days between 1 and 3650, or leave it empty',
+    }),
 })
 
 const profileSchema = z.object({
@@ -134,22 +142,35 @@ export default function Settings() {
 
   const workspaceForm = useForm<z.infer<typeof workspaceSchema>>({
     resolver: zodResolver(workspaceSchema),
-    defaultValues: { currency: '' }
+    defaultValues: { currency: '', message_retention_days: '' }
   })
 
   // Show the workspace's stored currency, and follow it if it changes
   // somewhere else: the tenant query is the source of truth, not the form.
   useEffect(() => {
     if (tenant?.currency) {
-      workspaceForm.reset({ currency: tenant.currency })
+      workspaceForm.reset({
+        currency: tenant.currency,
+        message_retention_days:
+          tenant.message_retention_days == null ? '' : String(tenant.message_retention_days),
+      })
     }
-  }, [tenant?.currency, workspaceForm])
+  }, [tenant?.currency, tenant?.message_retention_days, workspaceForm])
 
   const onWorkspaceSubmit = async (values: z.infer<typeof workspaceSchema>) => {
     if (!user?.tenant_id) return
     try {
-      await updateTenantMutation.mutateAsync({ tenantId: user.tenant_id, currency: values.currency })
-      toast.success(`Workspace currency set to ${values.currency}`)
+      await updateTenantMutation.mutateAsync({
+        tenantId: user.tenant_id,
+        currency: values.currency,
+        message_retention_days:
+          values.message_retention_days === '' ? null : Number(values.message_retention_days),
+      })
+      toast.success(
+        values.message_retention_days === ''
+          ? `Workspace currency set to ${values.currency}; messages kept forever`
+          : `Workspace currency set to ${values.currency}; messages kept ${values.message_retention_days} days`,
+      )
     } catch (error) {
       if (isUnauthorized(error)) return
       toast.error(apiErrorDetail(error) || 'Could not save the workspace currency')
@@ -606,6 +627,30 @@ export default function Settings() {
                          {formatMoney(1200, workspaceForm.watch('currency'))}
                        </span>
                      </p>
+                   </div>
+                   <div className="space-y-2">
+                     <Label htmlFor="message_retention_days">Keep WhatsApp messages for</Label>
+                     <div className="flex items-center gap-2">
+                       <Input
+                         id="message_retention_days"
+                         inputMode="numeric"
+                         placeholder="Forever"
+                         className="w-32"
+                         {...workspaceForm.register('message_retention_days')}
+                       />
+                       <span className="text-sm text-ink-3">days</span>
+                     </div>
+                     <p className="text-xs text-ink-3">
+                       Leave empty to keep every message. With a number, a nightly job deletes
+                       messages older than that, along with their delivery receipts and the AI
+                       suggestions built from them. Deleting one customer's history on request is
+                       separate: that is the erasure route, and it does not wait for this window.
+                     </p>
+                     {workspaceForm.formState.errors.message_retention_days ? (
+                       <p className="text-sm text-red-500">
+                         {workspaceForm.formState.errors.message_retention_days.message}
+                       </p>
+                     ) : null}
                    </div>
                  </CardContent>
                  <CardFooter>

@@ -951,7 +951,9 @@ CREATE TABLE public.tenants (
     wa_access_token character varying,
     wa_phone_number_id character varying,
     wa_business_account_id character varying,
-    currency character varying(3) DEFAULT 'USD'::character varying NOT NULL
+    currency character varying(3) DEFAULT 'USD'::character varying NOT NULL,
+    message_retention_days integer,
+    CONSTRAINT ck_tenants_message_retention_positive CHECK (((message_retention_days IS NULL) OR (message_retention_days >= 1)))
 );
 
 ALTER TABLE ONLY public.tenants FORCE ROW LEVEL SECURITY;

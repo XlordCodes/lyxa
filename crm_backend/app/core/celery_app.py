@@ -32,6 +32,7 @@ celery_app.conf.imports = [
     "app.tasks.retry_tasks",
     "app.tasks.event_tasks",
     "app.tasks.activity_tasks",
+    "app.tasks.retention_tasks",
 ]
 
 # 4. Beat Schedule (Periodic Tasks)
@@ -55,5 +56,11 @@ celery_app.conf.beat_schedule = {
     "poll-calendar-feeds-every-15-min": {
         "task": "poll_calendar_feeds",
         "schedule": 900.0,
+    },
+    # Retention: delete messages older than each workspace's window, once a day.
+    # A workspace with no window keeps everything; the task skips those.
+    "prune-messages-daily": {
+        "task": "prune_messages_past_retention",
+        "schedule": 86400.0,
     },
 }
