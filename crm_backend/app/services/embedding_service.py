@@ -7,9 +7,16 @@ Generates vector embeddings for chat messages using the OpenAI API.
 Stores vectors in PostgreSQL using pgvector for semantic search.
 All operations are tenant-scoped to prevent cross-tenant data leakage.
 
-ARCHITECTURAL NOTE:
-- Model: text-embedding-3-small
-- Dimensions: 1536 
+Two embedders, one interface:
+
+- the hosted model (``text-embedding-3-small``) when a provider key is
+  configured, because it understands synonyms; and
+- the local one (``northstar-local-hash-1536``) otherwise, and as the fallback
+  when a provider call fails, because a deployment with no key still has to be
+  able to search.
+
+Which one produced a vector is stored on the row, so vectors from two models are
+never compared: retrieval filters on the model it embedded the query with.
 """
 
 import requests
@@ -29,6 +36,7 @@ from app.models.embedding import (
 from app.models import ChatMessage
 from app.core.config import settings
 from app.core.context import get_tenant_id
+from app.services import local_embedding
 from app.services.ai_quota import consume
 
 logger = logging.getLogger(__name__)
@@ -39,6 +47,42 @@ logger = logging.getLogger(__name__)
 def _embed_url() -> str:
     base = (settings.AI_BASE_URL or "https://api.openai.com/v1").rstrip("/")
     return f"{base}/embeddings"
+
+
+def provider_available() -> bool:
+    """Whether the hosted embedder can be used at all."""
+    return bool(settings.OPENAI_API_KEY)
+
+
+def active_model() -> str:
+    """The model new rows should be embedded with."""
+    return EMBEDDING_MODEL if provider_available() else local_embedding.MODEL_NAME
+
+
+def dims_for(model: str) -> int:
+    return local_embedding.DIMS if model == local_embedding.MODEL_NAME else EMBEDDING_DIMENSIONS
+
+
+def _provider_embed(text: str, tenant_id: Optional[int]) -> List[float]:
+    service = EmbeddingService.__new__(EmbeddingService)
+    return EmbeddingService.embed_text(service, text, tenant_id=tenant_id)
+
+
+def embed_for_model(text: str, model: str, tenant_id: Optional[int] = None) -> List[float]:
+    """
+    Embed a query with the model its candidates were embedded with.
+
+    Two vectors from two models are not comparable, so the caller asks for a
+    model by name and gets either that model's vector or an error - never a
+    vector from a different space wearing the wrong label.
+    """
+    if model == local_embedding.MODEL_NAME:
+        return local_embedding.embed(text)
+    if model == EMBEDDING_MODEL:
+        if not provider_available():
+            raise LookupError("the hosted embedder has no key configured")
+        return _provider_embed(text, tenant_id)
+    raise LookupError(f"no embedder on this deployment produces {model} vectors")
 
 
 class EmbeddingService:
@@ -52,11 +96,14 @@ class EmbeddingService:
     )
     def embed_text(self, text: str, tenant_id: Optional[int] = None) -> List[float]:
         """
-        Generates a vector embedding (1536 dims) for the given text using OpenAI.
+        A vector for the text, from whichever embedder this deployment has.
+
+        Callers that also store the vector should use ``embed_one`` and store the
+        model it reports: a fallback to the local embedder means the vector is
+        not from the model this method would have chosen.
         """
         if not settings.OPENAI_API_KEY:
-            logger.error("OPENAI_API_KEY is not configured.")
-            raise ValueError("OPENAI_API_KEY is not configured.")
+            return local_embedding.embed(text)
 
         # The platform key pays for this call. Callers that know the workspace
         # pass it; the request context covers the rest.
@@ -91,6 +138,24 @@ class EmbeddingService:
             logger.warning(f"OpenAI API connection failed (attempting retry): {e}")
             raise
 
+    def embed_one(self, text: str, tenant_id: Optional[int] = None) -> tuple[List[float], str, int]:
+        """
+        A vector and the model that produced it.
+
+        The pair is returned together because storing one without the other is
+        how a workspace ends up comparing vectors from two different spaces: the
+        provider is tried first, and a provider that fails falls back to the
+        local embedder, which is a different model.
+        """
+        model = active_model()
+        try:
+            return embed_for_model(text, model, tenant_id), model, dims_for(model)
+        except Exception as exc:
+            if model == local_embedding.MODEL_NAME:
+                raise
+            logger.warning("Hosted embedding failed (%s); embedding locally instead.", type(exc).__name__)
+            return local_embedding.embed(text), local_embedding.MODEL_NAME, local_embedding.DIMS
+
     def store_embedding(self, tenant_id: int, message_id: int, vector: List[float], commit: bool = True) -> Embedding:
         """
         Save a chat message's vector, scoped to the tenant.
@@ -112,9 +177,13 @@ class EmbeddingService:
         source_type: str,
         source_id: int,
         vector: List[float],
+        model: Optional[str] = None,
+        dims: Optional[int] = None,
         commit: bool = True,
     ) -> Embedding:
         """Save any source's vector. The table is one row per (workspace, source)."""
+        model = model or active_model()
+        dims = dims or dims_for(model)
         existing = (
             self.db.query(Embedding)
             .filter(
@@ -126,16 +195,16 @@ class EmbeddingService:
         )
         if existing:
             existing.embedding = vector
-            existing.model = EMBEDDING_MODEL
-            existing.dims = EMBEDDING_DIMENSIONS
+            existing.model = model
+            existing.dims = dims
             emb = existing
         else:
             emb = Embedding(
                 tenant_id=tenant_id,
                 source_type=source_type,
                 source_id=source_id,
-                model=EMBEDDING_MODEL,
-                dims=EMBEDDING_DIMENSIONS,
+                model=model,
+                dims=dims,
                 embedding=vector,
             )
             self.db.add(emb)
@@ -146,12 +215,14 @@ class EmbeddingService:
 
     def embed_activity(self, tenant_id: int, activity_id: int, text: str, commit: bool = True) -> Embedding:
         """Embed one captured activity, so retrieval can search every channel."""
-        vector = self.embed_text(text, tenant_id=tenant_id)
+        vector, model, dims = self.embed_one(text, tenant_id=tenant_id)
         return self.store_source_embedding(
             tenant_id=tenant_id,
             source_type=SOURCE_ACTIVITY,
             source_id=activity_id,
             vector=vector,
+            model=model,
+            dims=dims,
             commit=commit,
         )
 
@@ -163,13 +234,16 @@ class EmbeddingService:
         sql = text("""
             SELECT source_id AS message_id, embedding <=> :vec as distance
             FROM embeddings
-            WHERE tenant_id = :tenant_id AND source_type = 'chat_message'
+            WHERE tenant_id = :tenant_id AND source_type = 'chat_message' AND model = :model
             ORDER BY distance ASC
             LIMIT :limit
         """)
         
         try:
-            rows = self.db.execute(sql, {"vec": str(vector), "tenant_id": tenant_id, "limit": limit}).fetchall()
+            rows = self.db.execute(
+            sql,
+            {"vec": str(vector), "tenant_id": tenant_id, "model": active_model(), "limit": limit},
+        ).fetchall()
             return rows
         except Exception as e:
             logger.error(f"Error executing similarity search: {e}")

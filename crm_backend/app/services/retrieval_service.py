@@ -13,9 +13,18 @@ Two modes, and it says which one it used:
 - ``semantic`` - the query is embedded and the nearest rows are returned, ranked
   by distance. This is what answers "what did they ask about on the call" when
   the words in the question are not the words in the message.
-- ``text`` - substring matching, used when there is no embedding provider or the
-  embedding call fails. It is worse, and the answer says so rather than
-  pretending the result is ranked by meaning.
+- ``text`` - substring matching, used only when nothing is embedded yet. It is
+  worse, and the answer says so rather than pretending the result is ranked by
+  meaning.
+
+There is always an embedder: the hosted model when a key is configured, and the
+local one otherwise, so a deployment with no key still ranks by vector rather
+than falling back to substring on every search.
+
+Vectors from two models are not comparable, so a search is always within one
+model's rows: the query is embedded with the model it is searching, and a
+workspace whose rows were embedded by an older model is searched with that model
+until the backfill has moved it on.
 
 Tenant scoping is the caller's, passed positionally; a workspace never sees
 another's rows even if the query forgot the filter, because the policy is armed
@@ -89,18 +98,37 @@ class RetrievalService:
 
     # --- the one query that spans channels --------------------------------
 
-    def _nearest(self, tenant_id: int, vector: List[float], limit: int) -> List[Tuple[str, int, float]]:
+    def _models(self, tenant_id: int) -> List[str]:
+        """The models this workspace actually has vectors from, newest first."""
+        rows = self.db.execute(
+            text(
+                """
+                SELECT model, MAX(updated_at) AS newest
+                FROM embeddings
+                WHERE tenant_id = :tenant_id
+                GROUP BY model
+                ORDER BY newest DESC
+                """
+            ),
+            {"tenant_id": tenant_id},
+        ).fetchall()
+        return [row[0] for row in rows]
+
+    def _nearest(
+        self, tenant_id: int, vector: List[float], model: str, limit: int
+    ) -> List[Tuple[str, int, float]]:
         sql = text(
             """
             SELECT source_type, source_id, embedding <=> :vec AS distance
             FROM embeddings
-            WHERE tenant_id = :tenant_id
+            WHERE tenant_id = :tenant_id AND model = :model
             ORDER BY distance ASC
             LIMIT :limit
             """
         )
         rows = self.db.execute(
-            sql, {"vec": str(vector), "tenant_id": tenant_id, "limit": limit * 3}
+            sql,
+            {"vec": str(vector), "tenant_id": tenant_id, "model": model, "limit": limit * 3},
         ).fetchall()
         return [(row[0], int(row[1]), float(row[2])) for row in rows]
 
@@ -226,16 +254,22 @@ class RetrievalService:
         if not term:
             return Retrieved(rows=[], mode="text", matched=0, truncated=False)
 
-        vector = None
-        try:
-            from app.services.embedding_service import EmbeddingService
+        from app.services.embedding_service import active_model, embed_for_model
 
-            vector = EmbeddingService(self.db).embed_text(term, tenant_id=tenant_id)
-        except Exception as exc:  # no provider, no key, quota, network
-            logger.info("Falling back to text search: %s", type(exc).__name__)
+        # The active model first, then whatever older model this workspace still
+        # has rows from. Each pass embeds the query with the model it searches,
+        # so no two vectors from different spaces are ever compared.
+        present = self._models(tenant_id)
+        primary = active_model()
+        order = ([primary] if primary in present else []) + [m for m in present if m != primary]
 
-        if vector:
-            hits = self._nearest(tenant_id, vector, limit)
+        for model in order[:3]:
+            try:
+                vector = embed_for_model(term, model, tenant_id=tenant_id)
+            except Exception as exc:  # a model this deployment cannot produce
+                logger.info("Cannot embed a query with %s: %s", model, type(exc).__name__)
+                continue
+            hits = self._nearest(tenant_id, vector, model, limit)
             rows = self._hydrate(tenant_id, hits, contact_id, limit)
             if rows:
                 return Retrieved(
@@ -243,10 +277,10 @@ class RetrievalService:
                     mode="semantic",
                     matched=len(rows),
                     truncated=len(rows) >= limit,
-                    note="Ranked by meaning, across every channel.",
+                    note=f"Ranked by meaning across every channel, using {model}.",
                 )
             # A semantic miss is not a reason to hide text matches.
-            logger.info("Semantic search matched nothing; trying text.")
+            logger.info("Semantic search with %s matched nothing; trying the next.", model)
 
         rows = self._text_search(tenant_id, term, contact_id, limit)
         return Retrieved(
@@ -254,5 +288,7 @@ class RetrievalService:
             mode="text",
             matched=len(rows[:limit]),
             truncated=len(rows) > limit,
-            note="Matched on words, not meaning." if rows else None,
+            note="Matched on words, not meaning: nothing is embedded for this workspace yet."
+            if rows
+            else None,
         )

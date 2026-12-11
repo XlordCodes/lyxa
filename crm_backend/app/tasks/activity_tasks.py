@@ -123,34 +123,57 @@ def poll_one(session: Session, key: IngestKey, fetch=_fetch) -> int:
 
 def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None) -> int:
     """
-    Embed sources that have no vector yet.
+    Embed sources that have no vector from the active model yet.
 
     Retrieval can only rank what has a vector, so this is what turns a newly
     captured email into something a meaning-based question can find. It runs in
     batches and never in the request that captured the message: a slow provider
     must not make an ingest slow or fail.
+
+    "From the active model" is the important part. Each row is stamped with the
+    model that made it, so switching embedders - a key appears, a key is removed,
+    a provider starts failing - re-embeds the sources that are still on the old
+    model, one batch at a time. A source the batch has not reached yet keeps its
+    old vector, which is not eligible for a query embedded by the new model, so
+    nothing is ever compared across two vector spaces.
     """
     from app.models.chat import ChatMessage
     from app.models.embedding import SOURCE_ACTIVITY, SOURCE_CHAT_MESSAGE, Embedding
-    from app.services.embedding_service import EmbeddingService
+    from app.services.embedding_service import EmbeddingService, active_model, dims_for
 
     service = EmbeddingService(session)
-    embed = embed or (lambda text: service.embed_text(text, tenant_id=tenant_id))
+    model = active_model()
+    embed = embed or (lambda text: service.embed_one(text, tenant_id=tenant_id))
+
+    def _vector(text: str):
+        """A vector plus the model behind it, whichever way it was produced."""
+        made = embed(text)
+        if isinstance(made, tuple):
+            return made
+        return made, model, dims_for(model)
 
     embedded = 0
 
-    known_activities = {
-        row[0]
-        for row in session.query(Embedding.source_id)
-        .filter(Embedding.tenant_id == tenant_id, Embedding.source_type == SOURCE_ACTIVITY)
-        .all()
-    }
+    def _pending(query_model, source_type):
+        known = {
+            row[0]
+            for row in session.query(Embedding.source_id)
+            .filter(
+                Embedding.tenant_id == tenant_id,
+                Embedding.source_type == source_type,
+                Embedding.model == query_model,
+            )
+            .all()
+        }
+        return known
+
+    known_activities = _pending(model, SOURCE_ACTIVITY)
     activity_query = session.query(Activity).filter(Activity.tenant_id == tenant_id)
     if known_activities:
         activity_query = activity_query.filter(~Activity.id.in_(known_activities))
     for activity in activity_query.order_by(Activity.id).limit(limit).all():
         try:
-            vector = embed(activity.body or activity.subject or "")
+            vector, made_model, made_dims = _vector(activity.body or activity.subject or "")
         except Exception as exc:
             logger.warning("Embedding an activity failed: %s", type(exc).__name__)
             break
@@ -159,21 +182,18 @@ def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None)
             source_type=SOURCE_ACTIVITY,
             source_id=activity.id,
             vector=vector,
+            model=made_model,
+            dims=made_dims,
         )
         embedded += 1
 
-    known_chats = {
-        row[0]
-        for row in session.query(Embedding.source_id)
-        .filter(Embedding.tenant_id == tenant_id, Embedding.source_type == SOURCE_CHAT_MESSAGE)
-        .all()
-    }
+    known_chats = _pending(model, SOURCE_CHAT_MESSAGE)
     chat_query = session.query(ChatMessage).filter(ChatMessage.tenant_id == tenant_id)
     if known_chats:
         chat_query = chat_query.filter(~ChatMessage.id.in_(known_chats))
     for chat in chat_query.order_by(ChatMessage.id).limit(limit).all():
         try:
-            vector = embed(chat.text or "")
+            vector, made_model, made_dims = _vector(chat.text or "")
         except Exception as exc:
             logger.warning("Embedding a chat message failed: %s", type(exc).__name__)
             break
@@ -182,6 +202,8 @@ def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None)
             source_type=SOURCE_CHAT_MESSAGE,
             source_id=chat.id,
             vector=vector,
+            model=made_model,
+            dims=made_dims,
         )
         embedded += 1
 
