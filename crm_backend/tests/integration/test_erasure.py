@@ -102,7 +102,7 @@ async def test_erasing_a_customer_removes_their_messages_and_nobody_elses(
     assert removed["messages"] == 2, removed
     assert removed["conversations"] == 1, removed
     assert removed["statuses"] == 1, removed
-    assert removed["suggestions"] == 1, removed
+    assert removed["suggestions_blanked"] == 1, removed
     assert removed["embeddings"] == 1, removed
     assert removed["bulk_messages"] == 1, removed
     assert removed["legacy_messages"] == 1, removed
@@ -111,7 +111,15 @@ async def test_erasing_a_customer_removes_their_messages_and_nobody_elses(
     assert db_session.query(ChatMessage).filter(ChatMessage.conversation_id == convo_id).count() == 0
     assert db_session.query(Conversation).filter(Conversation.id == convo_id).count() == 0
     assert db_session.query(MessageStatus).filter(MessageStatus.message_id == target_message_id).count() == 0
-    assert db_session.query(ReplySuggestion).filter(ReplySuggestion.message_id == target_message_id).count() == 0
+    # The suggestion row survives with no text in it: the chat keeps working and
+    # nothing personal is left.
+    suggestion = (
+        db_session.query(ReplySuggestion)
+        .filter(ReplySuggestion.suggestion.is_(None))
+        .filter(ReplySuggestion.message_id.is_(None))
+        .one()
+    )
+    assert suggestion.rank == 1, "the row survives with its shape and no text"
     assert db_session.query(Embedding).filter(Embedding.source_id == target_message_id).count() == 0
     assert db_session.query(BulkMessage).filter(BulkMessage.to_number == "+919400000001").count() == 0
     assert db_session.query(Message).filter(Message.contact_id == target_id).count() == 0
@@ -147,6 +155,7 @@ async def test_the_erasure_is_recorded_in_the_audit_log(
     )
     assert log is not None, "an erasure with no audit row cannot be shown to anyone"
     assert log.meta["removed"]["messages"] == 2
+    assert log.meta["removed"]["suggestions_blanked"] == 1, "the audit entry must say blanked, not deleted"
 
 
 async def test_erasing_twice_finds_nothing_the_second_time(

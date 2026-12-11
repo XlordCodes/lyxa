@@ -46,6 +46,12 @@ const workspaceSchema = z.object({
     .refine((v) => v === '' || (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 3650), {
       message: 'Use a whole number of days between 1 and 3650, or leave it empty',
     }),
+  ai_context_ttl_hours: z
+    .string()
+    .trim()
+    .refine((v) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 8760, {
+      message: 'Use a whole number of hours between 1 and 8760',
+    }),
 })
 
 const profileSchema = z.object({
@@ -142,7 +148,7 @@ export default function Settings() {
 
   const workspaceForm = useForm<z.infer<typeof workspaceSchema>>({
     resolver: zodResolver(workspaceSchema),
-    defaultValues: { currency: '', message_retention_days: '' }
+    defaultValues: { currency: '', message_retention_days: '', ai_context_ttl_hours: '24' }
   })
 
   // Show the workspace's stored currency, and follow it if it changes
@@ -153,9 +159,10 @@ export default function Settings() {
         currency: tenant.currency,
         message_retention_days:
           tenant.message_retention_days == null ? '' : String(tenant.message_retention_days),
+        ai_context_ttl_hours: String(tenant.ai_context_ttl_hours ?? 24),
       })
     }
-  }, [tenant?.currency, tenant?.message_retention_days, workspaceForm])
+  }, [tenant?.currency, tenant?.message_retention_days, tenant?.ai_context_ttl_hours, workspaceForm])
 
   const onWorkspaceSubmit = async (values: z.infer<typeof workspaceSchema>) => {
     if (!user?.tenant_id) return
@@ -165,6 +172,7 @@ export default function Settings() {
         currency: values.currency,
         message_retention_days:
           values.message_retention_days === '' ? null : Number(values.message_retention_days),
+        ai_context_ttl_hours: Number(values.ai_context_ttl_hours),
       })
       toast.success(
         values.message_retention_days === ''
@@ -649,6 +657,29 @@ export default function Settings() {
                      {workspaceForm.formState.errors.message_retention_days ? (
                        <p className="text-sm text-red-500">
                          {workspaceForm.formState.errors.message_retention_days.message}
+                       </p>
+                     ) : null}
+                   </div>
+                   <div className="space-y-2">
+                     <Label htmlFor="ai_context_ttl_hours">Assistant remembers a conversation for</Label>
+                     <div className="flex items-center gap-2">
+                       <Input
+                         id="ai_context_ttl_hours"
+                         inputMode="numeric"
+                         className="w-32"
+                         {...workspaceForm.register('ai_context_ttl_hours')}
+                       />
+                       <span className="text-sm text-ink-3">hours</span>
+                     </div>
+                     <p className="text-xs text-ink-3">
+                       Counted from the last question asked, so a conversation in use keeps its
+                       thread. After that the assistant no longer refers back: the questions and the
+                       records they named are cleared. The record that a question was asked, which
+                       function ran and what came back stays, because that is how an answer is traced.
+                     </p>
+                     {workspaceForm.formState.errors.ai_context_ttl_hours ? (
+                       <p className="text-sm text-red-500">
+                         {workspaceForm.formState.errors.ai_context_ttl_hours.message}
                        </p>
                      ) : null}
                    </div>

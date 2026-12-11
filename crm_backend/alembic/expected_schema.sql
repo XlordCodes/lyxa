@@ -96,7 +96,7 @@ CREATE TABLE public.ai_calls (
     id integer NOT NULL,
     tenant_id integer NOT NULL,
     user_id integer,
-    question text NOT NULL,
+    question text,
     function_name character varying(64),
     arguments jsonb,
     row_count integer,
@@ -105,7 +105,9 @@ CREATE TABLE public.ai_calls (
     error text,
     latency_ms integer,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    conversation_id character varying(64)
+    conversation_id character varying(64),
+    expires_at timestamp with time zone,
+    personal_expired_at timestamp with time zone
 );
 
 ALTER TABLE ONLY public.ai_calls FORCE ROW LEVEL SECURITY;
@@ -953,6 +955,8 @@ CREATE TABLE public.tenants (
     wa_business_account_id character varying,
     currency character varying(3) DEFAULT 'USD'::character varying NOT NULL,
     message_retention_days integer,
+    ai_context_ttl_hours integer DEFAULT 24 NOT NULL,
+    CONSTRAINT ck_tenants_ai_context_ttl_positive CHECK (((ai_context_ttl_hours >= 1) AND (ai_context_ttl_hours <= 8760))),
     CONSTRAINT ck_tenants_message_retention_positive CHECK (((message_retention_days IS NULL) OR (message_retention_days >= 1)))
 );
 
@@ -1494,6 +1498,12 @@ CREATE INDEX ix_activity_feed_id ON public.activity_feed USING btree (id);
 --
 
 CREATE INDEX ix_activity_feed_user_id ON public.activity_feed USING btree (user_id);
+
+--
+-- Name: ix_ai_calls_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ai_calls_expires_at ON public.ai_calls USING btree (expires_at);
 
 --
 -- Name: ix_ai_calls_id; Type: INDEX; Schema: public; Owner: -
@@ -2179,7 +2189,7 @@ ALTER TABLE ONLY public.payments
 --
 
 ALTER TABLE ONLY public.reply_suggestions
-    ADD CONSTRAINT reply_suggestions_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
+    ADD CONSTRAINT reply_suggestions_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE SET NULL;
 
 --
 -- Name: stock_transactions stock_transactions_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

@@ -59,6 +59,15 @@ class TenantUpdate(BaseModel):
             "The nightly prune deletes messages older than this."
         ),
     )
+    ai_context_ttl_hours: Optional[int] = Field(
+        None,
+        ge=1,
+        le=8760,
+        description=(
+            "How long the assistant may refer back to earlier questions in a "
+            "conversation, in hours, counted from the last question. Default 24."
+        ),
+    )
 
     @field_validator("currency")
     @classmethod
@@ -137,6 +146,10 @@ class TenantOut(TenantBase):
     message_retention_days: Optional[int] = Field(
         None,
         description="Days of WhatsApp history this workspace keeps. Null means forever.",
+    )
+    ai_context_ttl_hours: int = Field(
+        24,
+        description="Hours the assistant keeps referring back to a conversation, from its last question.",
     )
 
     # Presence indicators — True means the credential is set, False means empty.

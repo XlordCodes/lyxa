@@ -10,10 +10,19 @@ replies and the vectors all stayed behind.
 What it removes, for one customer of one workspace:
 
 - ``chat_messages`` and their conversation
-- ``message_status`` (delivery receipts) and ``reply_suggestions`` (AI text)
+- ``message_status`` (delivery receipts)
+- the text of ``reply_suggestions`` (the AI's suggested replies), blanked
+  rather than deleted; the row survives the message it was written for
 - ``embeddings`` rows for those messages
 - ``bulk_messages`` addressed to that number
 - rows in the legacy ``messages`` table
+
+Why the suggestions are blanked and not deleted: the row keeps its id, rank and
+created_at, so anything holding one does not find it missing, and the text, which
+is derived from the customer's message, is gone. It keeps a NULL message_id once
+the message itself is deleted, which is why that foreign key is SET NULL rather
+than CASCADE (migration 0014). The audit entry says "blanked" rather than
+"deleted", because the record should be accurate about what actually happened.
 
 What it deliberately leaves, and why: the contact record itself, and the deals,
 leads and invoices that point at it. Those are the business's records of its own
@@ -48,7 +57,7 @@ class ErasureResult:
     messages: int = 0
     conversations: int = 0
     statuses: int = 0
-    suggestions: int = 0
+    suggestions_blanked: int = 0
     embeddings: int = 0
     bulk_messages: int = 0
     legacy_messages: int = 0
@@ -105,10 +114,12 @@ class ErasureService:
                 .filter(MessageStatus.message_id.in_(message_ids))
                 .delete(synchronize_session=False)
             )
-            result.suggestions = (
+            # Blanked, not deleted: the row stays so the chat keeps working, and
+            # the text, which came from the customer's message, does not.
+            result.suggestions_blanked = (
                 self.db.query(ReplySuggestion)
                 .filter(ReplySuggestion.message_id.in_(message_ids))
-                .delete(synchronize_session=False)
+                .update({ReplySuggestion.suggestion: None}, synchronize_session=False)
             )
             result.embeddings = (
                 self.db.query(Embedding)

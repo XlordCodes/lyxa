@@ -63,4 +63,10 @@ celery_app.conf.beat_schedule = {
         "task": "prune_messages_past_retention",
         "schedule": 86400.0,
     },
+    # Assistant context: clear the personal half of calls past their window.
+    # The audit half of the row stays.
+    "expire-ai-context-daily": {
+        "task": "expire_ai_context",
+        "schedule": 86400.0,
+    },
 }

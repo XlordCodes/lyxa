@@ -49,7 +49,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy import func, or_
@@ -675,6 +675,7 @@ def load_turns(
     """
     if not conversation_id:
         return []
+    now = datetime.now(timezone.utc)
     rows = (
         db.query(AiCall)
         .filter(
@@ -682,6 +683,10 @@ def load_turns(
             AiCall.user_id == user_id,
             AiCall.conversation_id == conversation_id,
             AiCall.outcome.in_(CARRYING_OUTCOMES),
+            # Expired context is not context. Checked here as well as by the
+            # nightly prune, so a lagging or failed prune cannot leak it.
+            AiCall.expires_at.isnot(None),
+            AiCall.expires_at > now,
         )
         .order_by(AiCall.created_at.desc(), AiCall.id.desc())
         .limit(limit)

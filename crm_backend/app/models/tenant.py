@@ -73,6 +73,17 @@ class Tenant(Base):
     # -------------------------------------------------------------------------
     message_retention_days = Column(Integer, nullable=True)
 
+    # -------------------------------------------------------------------------
+    # Assistant context window
+    # How long the assistant may refer back to earlier questions in the same
+    # conversation, in hours, measured from the last question asked. Default 24.
+    #
+    # The audit of a call never expires; this window is only about the personal
+    # half (the question text, its arguments and the error text), which the
+    # nightly expiry clears once the conversation has been idle that long.
+    # -------------------------------------------------------------------------
+    ai_context_ttl_hours = Column(Integer, nullable=False, server_default="24")
+
     # --- BYON credentials: encrypted at rest ---
     # The columns store Fernet tokens. Everything outside this class reads and
     # writes the plain value through these properties, so no caller changes.
