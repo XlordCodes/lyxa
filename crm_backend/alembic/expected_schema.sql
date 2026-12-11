@@ -455,6 +455,45 @@ CREATE SEQUENCE public.email_templates_id_seq
 ALTER SEQUENCE public.email_templates_id_seq OWNED BY public.email_templates.id;
 
 --
+-- Name: ingest_keys; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ingest_keys (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    label character varying(120) NOT NULL,
+    prefix character varying(16) NOT NULL,
+    key_hash character varying(64) NOT NULL,
+    feed_url character varying(1000),
+    feed_last_polled_at timestamp with time zone,
+    feed_last_error character varying(300),
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_used_at timestamp with time zone,
+    revoked_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.ingest_keys FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: ingest_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.ingest_keys_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: ingest_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.ingest_keys_id_seq OWNED BY public.ingest_keys.id;
+
+--
 -- Name: invoice_items; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1011,6 +1050,12 @@ ALTER TABLE ONLY public.email_queue ALTER COLUMN id SET DEFAULT nextval('public.
 ALTER TABLE ONLY public.email_templates ALTER COLUMN id SET DEFAULT nextval('public.email_templates_id_seq'::regclass);
 
 --
+-- Name: ingest_keys id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ingest_keys ALTER COLUMN id SET DEFAULT nextval('public.ingest_keys_id_seq'::regclass);
+
+--
 -- Name: invoice_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1184,6 +1229,13 @@ ALTER TABLE ONLY public.email_queue
 
 ALTER TABLE ONLY public.email_templates
     ADD CONSTRAINT email_templates_pkey PRIMARY KEY (id);
+
+--
+-- Name: ingest_keys ingest_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ingest_keys
+    ADD CONSTRAINT ingest_keys_pkey PRIMARY KEY (id);
 
 --
 -- Name: invoice_items invoice_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -1633,6 +1685,30 @@ CREATE INDEX ix_email_templates_name ON public.email_templates USING btree (name
 CREATE INDEX ix_email_templates_tenant_id ON public.email_templates USING btree (tenant_id);
 
 --
+-- Name: ix_ingest_keys_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ingest_keys_id ON public.ingest_keys USING btree (id);
+
+--
+-- Name: ix_ingest_keys_prefix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ingest_keys_prefix ON public.ingest_keys USING btree (prefix);
+
+--
+-- Name: ix_ingest_keys_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ingest_keys_tenant_id ON public.ingest_keys USING btree (tenant_id);
+
+--
+-- Name: ix_ingest_keys_tenant_prefix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ingest_keys_tenant_prefix ON public.ingest_keys USING btree (tenant_id, prefix);
+
+--
 -- Name: ix_invoice_items_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1975,6 +2051,13 @@ ALTER TABLE ONLY public.leads
     ADD CONSTRAINT fk_leads_contact_same_tenant FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id);
 
 --
+-- Name: ingest_keys ingest_keys_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ingest_keys
+    ADD CONSTRAINT ingest_keys_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+--
 -- Name: invoice_items invoice_items_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2105,6 +2188,12 @@ ALTER TABLE public.email_queue ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_templates ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: ingest_keys; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ingest_keys ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: invoices; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2217,6 +2306,12 @@ CREATE POLICY tenant_isolation ON public.email_queue USING (((NULLIF(current_set
 --
 
 CREATE POLICY tenant_isolation ON public.email_templates USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: ingest_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.ingest_keys USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: invoices tenant_isolation; Type: POLICY; Schema: public; Owner: -

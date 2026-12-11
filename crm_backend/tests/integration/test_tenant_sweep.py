@@ -44,6 +44,7 @@ from app.models.chat import ChatMessage, Conversation
 from app.models.crm import Contact, Deal, Lead
 from app.models.extensions import MessageStatus
 from app.models.finance import Invoice, Payment
+from app.models.ingest_key import IngestKey
 from app.models.inventory import Product
 from app.models.tenant import Tenant
 
@@ -127,6 +128,7 @@ RESOURCE_FOR_PARAM = {
     "message_id": "chat_message_id",
     "msg_id": "chat_message_id",
     "tenant_id": "tenant_id",
+    "key_id": "ingest_key_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -141,6 +143,7 @@ BODY_FOR = {
     ("POST", "/v1/api/roles/users/{user_id}/assign"): {"role_name": "member"},
     ("PATCH", "/v1/api/tenants/{tenant_id}/credentials"): {"wa_phone_number_id": "sweep-number"},
     ("PATCH", "/v1/api/tenants/{tenant_id}"): {"currency": "EUR"},
+    ("PUT", "/v1/api/ingest-keys/{key_id}/feed"): {"feed_url": "https://93.184.216.34/feed.ics"},
 }
 
 
@@ -297,6 +300,19 @@ def sweep(db_session, make_workspace_user, headers_for):
     db_session.commit()
     db_session.refresh(chat_message)
 
+    # An ingest key in workspace A, so the sweep can prove rotate, revoke and
+    # feed-setting refuse a caller from workspace B.
+    ingest_key = IngestKey(
+        tenant_id=a.tenant.id,
+        label="Sweep key",
+        prefix=uuid.uuid4().hex[:8],
+        key_hash=uuid.uuid4().hex * 2,
+        created_by=a.user.id,
+    )
+    db_session.add(ingest_key)
+    db_session.commit()
+    db_session.refresh(ingest_key)
+
     # /status/message/{msg_id} reads the status row, not the message, so a
     # message without one answers 404 for its own workspace too.
     db_session.add(MessageStatus(message_id=chat_message.id, wa_status="delivered"))
@@ -314,6 +330,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "job_id": job.id,
         "email_job_id": email_job.id,
         "user_id": a.user.id,
+        "ingest_key_id": ingest_key.id,
     }
     return a, b
 

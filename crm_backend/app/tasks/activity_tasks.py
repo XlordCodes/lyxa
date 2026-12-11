@@ -1,0 +1,138 @@
+# app/tasks/activity_tasks.py
+"""
+Module: Activity Tasks
+Context: Pod C - AI Access.
+
+The calendar half of capture: poll each workspace's secret feed URL and store
+the events it carries.
+
+The feed URL is supplied by an admin for one workspace, which makes it a URL the
+server will fetch on request - so it is treated as untrusted input, not as
+configuration:
+
+- http and https only, no other scheme.
+- Redirects are not followed. A redirect is how a public URL becomes an internal
+  one after the check has already passed.
+- The host is resolved and refused if it lands on a loopback, private, link-local
+  or otherwise non-public address, which is what stops the feed from being used
+  to read the machine the worker runs on.
+- A size cap and a timeout, so a slow or endless feed cannot hold the worker.
+
+A failure is recorded on the key and the poll moves on. One broken feed must not
+stop every other workspace's.
+"""
+
+import ipaddress
+import logging
+import socket
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+
+import requests
+from sqlalchemy.orm import Session
+
+from app.core.celery_app import celery_app
+from app.database import worker_session
+from app.models.ingest_key import IngestKey
+from app.services.activity_parsers import parse_ics
+from app.services.activity_service import ActivityError, ActivityService
+
+logger = logging.getLogger(__name__)
+
+MAX_FEED_BYTES = 1_000_000
+FEED_TIMEOUT_SECONDS = 10
+
+
+class FeedRefused(ValueError):
+    """A feed URL the worker will not fetch."""
+
+
+def _assert_public_url(url: str) -> None:
+    """Refuse anything that is not a public http(s) endpoint."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise FeedRefused("A feed URL must be http or https.")
+    host = parsed.hostname
+    if not host:
+        raise FeedRefused("That feed URL has no host.")
+    try:
+        addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
+    except socket.gaierror as exc:
+        raise FeedRefused("That feed host does not resolve.") from exc
+    for address in addresses:
+        ip = ipaddress.ip_address(address)
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            raise FeedRefused("That feed host is not a public address.")
+
+
+def _fetch(url: str) -> str:
+    _assert_public_url(url)
+    response = requests.get(
+        url,
+        timeout=FEED_TIMEOUT_SECONDS,
+        allow_redirects=False,
+        headers={"Accept": "text/calendar"},
+    )
+    if response.status_code != 200:
+        raise FeedRefused(f"The feed answered {response.status_code}.")
+    content = response.content or b""
+    if len(content) > MAX_FEED_BYTES:
+        raise FeedRefused("That feed is too large to ingest.")
+    return content.decode("utf-8", "replace")
+
+
+def poll_one(session: Session, key: IngestKey, fetch=_fetch) -> int:
+    """Poll one key's feed. Returns how many events were stored."""
+    stored = 0
+    try:
+        text = fetch(key.feed_url)
+        events = parse_ics(text)
+        service = ActivityService(session)
+        for event in events:
+            _, created = service.capture(
+                tenant_id=key.tenant_id,
+                channel=event["channel"],
+                body=event["body"],
+                occurred_at=event.get("occurred_at"),
+                direction=event.get("direction", "internal"),
+                subject=event.get("subject"),
+                participants=event.get("participants"),
+                thread_key=event.get("thread_key"),
+                external_id=event.get("external_id"),
+            )
+            stored += 1 if created else 0
+        key.feed_last_polled_at = datetime.now(timezone.utc)
+        key.feed_last_error = None
+    except (FeedRefused, ActivityError, ValueError) as exc:
+        key.feed_last_error = str(exc)[:300]
+        logger.warning("Calendar feed for key %s failed: %s", key.prefix, exc)
+    except requests.RequestException as exc:
+        key.feed_last_error = f"The feed could not be reached ({type(exc).__name__})."[:300]
+        logger.warning("Calendar feed for key %s could not be reached.", key.prefix)
+    session.commit()
+    return stored
+
+
+@celery_app.task(name="poll_calendar_feeds")
+def poll_calendar_feeds() -> int:
+    """Every active feed, once. A failing feed is recorded, not raised."""
+    session = worker_session()
+    try:
+        keys = (
+            session.query(IngestKey)
+            .filter(IngestKey.revoked_at.is_(None), IngestKey.feed_url.isnot(None))
+            .all()
+        )
+        total = 0
+        for key in keys:
+            total += poll_one(session, key)
+        return total
+    finally:
+        session.close()
