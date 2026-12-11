@@ -259,3 +259,55 @@ async def test_a_retried_status_receipt_is_stored_once(
     rows = db_session.query(MessageStatus).filter(MessageStatus.message_id == message.id).all()
     assert len(rows) == 1, f"Expected one status row, found {len(rows)}"
     assert rows[0].wa_status == "delivered"
+
+
+async def test_a_late_delivered_receipt_does_not_undo_a_read(
+    client: AsyncClient, db_session: Session, make_workspace_user
+):
+    """
+    StatusService guards this and nothing tested it.
+
+    WhatsApp does not guarantee receipt order, so a message can be marked read
+    and then receive a "delivered" receipt afterwards. Downgrading the row
+    would tell the dashboard the customer never opened a message they did, and
+    would move the message back out of the read count. The guard is the
+    `wa_status == "read" and new_status == "delivered"` branch in
+    app/services/status_service.py.
+    """
+    user = make_workspace_user()
+    tenant = db_session.get(Tenant, user.tenant_id)
+    phone_number_id = f"PNID{uuid.uuid4().hex[:10]}"
+    tenant.wa_phone_number_id = phone_number_id
+    db_session.commit()
+
+    wamid = f"wamid.{uuid.uuid4().hex}"
+    conversation = Conversation(tenant_id=user.tenant_id, customer_number="+15550001235")
+    db_session.add(conversation)
+    db_session.commit()
+    db_session.refresh(conversation)
+
+    message = ChatMessage(
+        tenant_id=user.tenant_id,
+        conversation_id=conversation.id,
+        from_number="+15550001235",
+        text="is it in stock?",
+        message_id=wamid,
+    )
+    db_session.add(message)
+    db_session.commit()
+    db_session.refresh(message)
+
+    body, headers = _signed(_status_delivery(phone_number_id, wamid, "read"))
+    read = await client.post("/v1/api/webhooks/whatsapp", content=body, headers=headers)
+    assert read.status_code == 200, read.text
+
+    body, headers = _signed(_status_delivery(phone_number_id, wamid, "delivered"))
+    late = await client.post("/v1/api/webhooks/whatsapp", content=body, headers=headers)
+    assert late.status_code == 200, late.text
+
+    rows = db_session.query(MessageStatus).filter(MessageStatus.message_id == message.id).all()
+    assert len(rows) == 1, f"Expected one status row, found {len(rows)}"
+    assert rows[0].wa_status == "read", (
+        f"A late delivered receipt moved the message back to '{rows[0].wa_status}'. "
+        "A customer who has read a message has read it."
+    )
