@@ -65,6 +65,16 @@ class Settings(BaseSettings):
     # workspace cannot drain the key for everyone. Raise it per deployment with
     # AI_DAILY_REQUEST_QUOTA; 0 disables the limiter.
     AI_DAILY_REQUEST_QUOTA: int = 200
+
+    # What a token costs, in whole paise per thousand, so a call's cost is an
+    # integer and a month's spend is the sum of integers. Zero means the
+    # deployment has not priced its model yet and nothing is charged against a
+    # budget.
+    AI_PRICE_PAISE_PER_1K_INPUT: int = 0
+    AI_PRICE_PAISE_PER_1K_OUTPUT: int = 0
+
+    # The monthly ceiling per workspace, in paise. 0 disables the cap.
+    AI_MONTHLY_BUDGET_PAISE: int = 0
     # The model every AI path uses. gpt-4o-mini was the pinned choice until
     # OpenAI marked it deprecated; this is a current small model with function
     # calling and a lower per-token price. One setting, so a model change is a

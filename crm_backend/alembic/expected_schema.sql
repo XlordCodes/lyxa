@@ -107,7 +107,10 @@ CREATE TABLE public.ai_calls (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     conversation_id character varying(64),
     expires_at timestamp with time zone,
-    personal_expired_at timestamp with time zone
+    personal_expired_at timestamp with time zone,
+    prompt_tokens integer,
+    completion_tokens integer,
+    cost_paise integer
 );
 
 ALTER TABLE ONLY public.ai_calls FORCE ROW LEVEL SECURITY;
