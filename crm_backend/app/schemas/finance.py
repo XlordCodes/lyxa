@@ -165,3 +165,27 @@ class LedgerEntryResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+class InvoiceDocumentSendIn(BaseModel):
+    """
+    Send the attached invoice document to a customer over WhatsApp.
+
+    Without ``to_number`` the invoice's own customer is the recipient, which is
+    the normal case: the document goes to the person it is addressed to. A
+    number can be given for the cases where it is not - a customer who asked for
+    it on a second number - and it still has to pass consent and the window.
+    """
+
+    to_number: Optional[str] = Field(None, max_length=32)
+    caption: Optional[str] = Field(None, max_length=512)
+
+
+class InvoiceDocumentSent(BaseModel):
+    """What happened, in terms the sender can check in the conversation."""
+
+    status: str
+    message_id: int
+    provider_message_id: Optional[str] = None
+    to_number: str
+    file_id: int
+    filename: str

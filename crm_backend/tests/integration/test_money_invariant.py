@@ -55,6 +55,10 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # the number, the date and a file id, and touches no amount, no ledger entry
     # and no status.
     ("PUT", "/v1/api/finance/invoices/{invoice_id}/document"),
+    # Sends the attached document to the customer. It reads the invoice, uploads
+    # a file and writes a chat message; it changes no amount, no payment, no
+    # ledger entry and no invoice status.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/send-document"),
 }
 
 

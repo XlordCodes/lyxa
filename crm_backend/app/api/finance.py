@@ -8,8 +8,10 @@ Delegates logic to FinanceService (Double-Entry Bookkeeping).
 """
 
 import logging
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from datetime import datetime, timezone
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 # --- Core Imports ---
@@ -20,9 +22,20 @@ from app.core.permissions import require_member, require_viewer
 
 # --- Domain Imports ---
 # FIX: Use InvoiceResponse to match your actual schema file
-from app.schemas.finance import InvoiceCreate, InvoiceDocumentIn, InvoiceResponse, PaymentCreate
+from app.schemas.finance import (
+    InvoiceCreate,
+    InvoiceDocumentIn,
+    InvoiceDocumentSendIn,
+    InvoiceDocumentSent,
+    InvoiceResponse,
+    PaymentCreate,
+)
 from app.api.pagination import set_total
+from app.services import file_store
+from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
 from app.services.finance_service import FinanceService
+from app.services.idempotency import IdempotencyConflict, complete, release, reserve
+from app.services.whatsapp_gate import require_consent, require_open_window
 
 # Initialize Router
 router = APIRouter()
@@ -142,3 +155,162 @@ def record_payment(
             e,
             message="We could not confirm that payment. Check the invoice before retrying.",
         )
+
+#: The send can fail after Meta already accepted the document, so the only true
+#: thing to say is that we could not confirm it.
+WHATSAPP_UNCERTAIN = (
+    "We could not confirm the invoice document was sent. "
+    "Check the conversation before resending."
+)
+
+
+@router.post(
+    "/invoices/{invoice_id}/send-document",
+    response_model=InvoiceDocumentSent,
+    status_code=status.HTTP_200_OK,
+)
+async def send_invoice_document(
+    invoice_id: int,
+    payload: InvoiceDocumentSendIn,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
+):
+    """
+    Send the invoice the accounting tool issued to the customer over WhatsApp.
+
+    The document is uploaded to the provider and sent by its id, not by a public
+    link: the file store serves it to this workspace only, and a link that
+    anybody could open would hand the customer's invoice to whoever found it.
+
+    Consent and the 24-hour window are checked here exactly as they are for any
+    other free-form message. An invoice is a service message, which is the
+    purpose recorded on the send, so a customer who withdrew consent is not
+    messaged because the invoice is owed to them.
+    """
+    from app.integrations.whatsapp_client import WhatsAppAPIError, whatsapp_client
+    from app.models.chat import ChatMessage
+    from app.models.crm import Contact
+    from app.services.chat_service import ChatService
+
+    endpoint = "POST /v1/api/finance/invoices/{invoice_id}/send-document"
+    try:
+        stored = reserve(
+            db,
+            current_user.tenant_id,
+            idempotency_key,
+            endpoint,
+            {"invoice_id": invoice_id, **payload.model_dump()},
+        )
+    except IdempotencyConflict as conflict:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(conflict))
+    if stored is not None:
+        return stored
+
+    try:
+        invoice = FinanceService(db).repo.get_invoice(invoice_id, current_user.tenant_id)
+        if invoice is None:
+            raise HTTPException(status_code=404, detail="Invoice not found")
+        if invoice.document_file_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "This invoice has no document attached, so there is nothing to send. "
+                    "Attach the invoice the accounting tool issued first."
+                ),
+            )
+
+        try:
+            stored_file, content = file_store.read(
+                db, current_user.tenant_id, invoice.document_file_id
+            )
+        except file_store.FileRefused as refused:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
+
+        to_number = (payload.to_number or "").strip()
+        if not to_number:
+            contact = (
+                db.query(Contact)
+                .filter(
+                    Contact.id == invoice.contact_id,
+                    Contact.tenant_id == current_user.tenant_id,
+                )
+                .first()
+            )
+            to_number = (contact.phone or "").strip() if contact else ""
+        if not to_number:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "This invoice's customer has no phone number, so there is nowhere to send it. "
+                    "Add one to the customer, or give a number to send to."
+                ),
+            )
+
+        try:
+            creds = whatsapp_credentials(db, current_user.tenant_id)
+        except CredentialsNotConfigured as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+        require_consent(db, current_user.tenant_id, to_number, "service")
+        require_open_window(db, current_user.tenant_id, to_number)
+
+        media_id = await whatsapp_client.upload_media(
+            phone_number_id=creds.phone_number_id,
+            access_token=creds.access_token,
+            filename=stored_file.filename,
+            mime_type=stored_file.mime_type,
+            content=content,
+        )
+        response = await whatsapp_client.send_document_message(
+            phone_number_id=creds.phone_number_id,
+            access_token=creds.access_token,
+            to_phone=to_number,
+            media_id=media_id,
+            filename=stored_file.filename,
+            caption=payload.caption,
+        )
+
+        chat_svc = ChatService(db)
+        convo = chat_svc.upsert_conversation(current_user.tenant_id, to_number)
+        provider_message_id = None
+        if isinstance(response, dict) and response.get("messages"):
+            provider_message_id = response["messages"][0].get("id")
+
+        msg = ChatMessage(
+            tenant_id=current_user.tenant_id,
+            conversation_id=convo.id,
+            from_number="system",  # outgoing
+            text=payload.caption or stored_file.filename,
+            message_id=provider_message_id,
+            message_type="outgoing_document",
+            created_at=datetime.now(timezone.utc),
+        )
+        db.add(msg)
+        convo.last_message_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(msg)
+
+        answer = InvoiceDocumentSent(
+            status="sent",
+            message_id=msg.id,
+            provider_message_id=provider_message_id,
+            to_number=to_number,
+            file_id=stored_file.id,
+            filename=stored_file.filename,
+        ).model_dump()
+        complete(db, current_user.tenant_id, idempotency_key, 200, answer)
+        return answer
+    except HTTPException:
+        release(db, current_user.tenant_id, idempotency_key)
+        raise
+    except WhatsAppAPIError as e:
+        logger.warning("WhatsApp refused the invoice document: %s (code %s)", e.message, e.code)
+        release(db, current_user.tenant_id, idempotency_key)
+        if e.status_code is not None and 400 <= e.status_code < 500:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=e.message)
+        raise internal_error("send invoice document", e, message=WHATSAPP_UNCERTAIN)
+    except Exception as e:
+        logger.error("WhatsApp invoice document error: %s", str(e))
+        release(db, current_user.tenant_id, idempotency_key)
+        raise internal_error("send invoice document", e, message=WHATSAPP_UNCERTAIN)
