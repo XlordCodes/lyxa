@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, Activity, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText } from "lucide-react"
+import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, Activity, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import {
   DropdownMenu,
@@ -135,6 +135,14 @@ export function Sidebar() {
 
             <GroupLabel>Account</GroupLabel>
             <nav className="flex flex-col gap-px">
+                {/* Who changed what is the owner's evidence, so it sits with the
+                    workspace's own records, not in operator tooling. */}
+                <RoleGuard allowedRoles={['admin', 'manager']}>
+                    <NavLink to="/audit" className={({ isActive }) => navRowClass(isActive)}>
+                        <History className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                        <span>Audit trail</span>
+                    </NavLink>
+                </RoleGuard>
                 <NavLink to="/settings" className={({ isActive }) => navRowClass(isActive)}>
                     <SettingsIcon className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
                     <span>Settings</span>

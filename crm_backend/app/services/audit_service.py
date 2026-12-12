@@ -31,6 +31,7 @@ class AuditService:
         self,
         tenant_id: int,
         entity: str | None = None,
+        actor_id: int | None = None,
         limit: int = 50,
         skip: int = 0
     ) -> list[AuditLog]:
@@ -40,17 +41,17 @@ class AuditService:
         Filtered on the row's tenant_id, not on the actor's: a system action has
         no actor, and joining the user hid those rows from the workspace they
         belong to.
-        """
-        query = self.db.query(AuditLog).filter(AuditLog.tenant_id == tenant_id)
-        if entity:
-            query = query.filter(AuditLog.entity == entity)
 
-        from sqlalchemy import desc
-        return (
-            query.order_by(desc(AuditLog.created_at))
-            .offset(skip)
-            .limit(limit)
-            .all()
+        actor_id narrows the list to one person's actions. It used to be accepted
+        by the route and then dropped here, so asking "what did this person
+        change" answered with everybody's rows.
+        """
+        return self.audit_repo.list_logs(
+            tenant_id=tenant_id,
+            entity=entity,
+            actor_id=actor_id,
+            limit=limit,
+            skip=skip,
         )
 
 
