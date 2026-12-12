@@ -594,6 +594,8 @@ CREATE TABLE public.idempotency_keys (
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+ALTER TABLE ONLY public.idempotency_keys FORCE ROW LEVEL SECURITY;
+
 --
 -- Name: idempotency_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -2662,6 +2664,12 @@ ALTER TABLE public.email_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.embeddings ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: idempotency_keys; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.idempotency_keys ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ingest_keys; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2798,6 +2806,12 @@ CREATE POLICY tenant_isolation ON public.email_templates USING (((NULLIF(current
 --
 
 CREATE POLICY tenant_isolation ON public.embeddings USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: idempotency_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.idempotency_keys USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: ingest_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
