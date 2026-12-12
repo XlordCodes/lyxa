@@ -1,9 +1,10 @@
+from typing import Optional
 # app/authentication/router.py
 import time
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status, Header
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import jwt
 from sqlalchemy.orm import Session, joinedload
@@ -12,6 +13,7 @@ from app import database
 from app import models
 from app.models.tenant import Tenant
 from app.core.config import settings
+from app.core.reauth import CONFIRM_HEADER, require_password
 from . import crud, hashing, schemas
 
 # The auth dependencies live in app.authentication.deps so that
@@ -136,6 +138,7 @@ async def get_roles(
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_tenant_user(
     user_id: int,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
     current_user: models.User = Depends(require_admin()),
     db: Session = Depends(database.get_db)
 ):
@@ -144,6 +147,10 @@ async def delete_tenant_user(
     Admin only. Cannot delete self.
     Strictly filtered by tenant_id to prevent cross-workspace deletion.
     """
+    # Removing a teammate takes their history with them, so the caller proves it
+    # is them rather than relying on the token alone.
+    require_password(current_user, confirm_password)
+
     # Prevent admin from deleting themselves
     if user_id == current_user.id:
         raise HTTPException(

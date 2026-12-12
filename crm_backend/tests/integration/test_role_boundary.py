@@ -22,6 +22,11 @@ from app.models.auth import Role, User
 from app.models.tenant import Tenant
 
 
+def _confirmed(headers: dict) -> dict:
+    """The same headers plus the password, for the routes that ask for it again."""
+    return {**headers, "X-Confirm-Password": "SecurePass123!"}
+
+
 def _headers_for(user: User) -> dict:
     token = create_access_token(
         data={"sub": user.email, "id": user.id, "tenant_id": user.tenant_id},
@@ -93,7 +98,7 @@ async def test_an_admin_cannot_assign_a_role_to_a_user_in_another_workspace(
     res = await client.post(
         f"/v1/api/roles/users/{outsider.id}/assign",
         json={"role_name": "member"},
-        headers=_headers_for(admin),
+        headers=_confirmed(_headers_for(admin)),
     )
 
     # Not found, not forbidden: the target is outside the caller's workspace, so
@@ -116,7 +121,7 @@ async def test_an_admin_can_still_assign_a_role_inside_their_workspace(
     res = await client.post(
         f"/v1/api/roles/users/{colleague.id}/assign",
         json={"role_name": "member"},
-        headers=_headers_for(admin),
+        headers=_confirmed(_headers_for(admin)),
     )
 
     assert res.status_code == 200, res.text

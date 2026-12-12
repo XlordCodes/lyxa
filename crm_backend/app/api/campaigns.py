@@ -15,11 +15,12 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Header
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.permissions import require_member, require_viewer
+from app.core.reauth import CONFIRM_HEADER, require_password
 from app.database import get_db
 from app.models import User
 from app.services.campaigns import CampaignError, CampaignNotFound, CampaignService
@@ -211,9 +212,12 @@ def create_segment(
 @router.delete("/segments/{segment_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_segment(
     segment_id: int,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """Delete a saved segment. Undone by nothing, so the password is asked again."""
+    require_password(current_user, confirm_password)
     try:
         SegmentService(db).delete(current_user.tenant_id, segment_id)
     except SegmentNotFound as exc:

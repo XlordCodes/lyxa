@@ -15,13 +15,14 @@ SECURITY CONTROLS:
 import logging
 from typing import List, Optional
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Header
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 # --- Core Imports ---
 from app.database import get_db
 from app.core.errors import internal_error
+from app.core.reauth import CONFIRM_HEADER, require_password
 from app.core.permissions import require_member, require_viewer
 from app.models.auth import User
 
@@ -144,12 +145,17 @@ def bulk_import_leads(
 @router.post("/bulk-delete", status_code=status.HTTP_200_OK)
 def bulk_delete_leads(
     payload: BulkLeadDelete,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
     service: LeadService = Depends(get_service),
     current_user: User = Depends(require_member())
 ):
     """
     Delete multiple leads at once.
+
+    One request can remove a whole list, which is exactly the shape a stolen
+    session would use, so the caller proves it is them first.
     """
+    require_password(current_user, confirm_password)
     try:
         deleted_count = service.bulk_delete_leads(current_user.tenant_id, payload.lead_ids)
     except SQLAlchemyError as exc:

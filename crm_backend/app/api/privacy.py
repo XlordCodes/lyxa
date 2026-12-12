@@ -14,11 +14,14 @@ deleting a contact has consequences across the CRM that the operator should
 choose deliberately (``DELETE /contacts/{id}`` already does that step).
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status, Header
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.core.permissions import require_admin
+from app.core.reauth import CONFIRM_HEADER, require_password
 from app.models.auth import User
 from app.services.audit_service import AuditService
 from app.services.erasure_service import ErasureService
@@ -29,6 +32,7 @@ router = APIRouter()
 @router.delete("/customers/{contact_id}")
 def erase_customer(
     contact_id: int,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin()),
 ):
@@ -39,6 +43,9 @@ def erase_customer(
     removes nothing and says so, which is what an operator retrying a failed
     request needs to see.
     """
+    # Erasure is the one action a person can never take back, so it needs the
+    # password again even though the role already says admin.
+    require_password(current_user, confirm_password)
     service = ErasureService(db)
     try:
         result = service.erase_customer(current_user.tenant_id, contact_id)

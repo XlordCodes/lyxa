@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { ListState } from '@/components/ui/list-state'
 import { StatusPill } from '@/components/ui/status-pill'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { askForPassword, passwordHeaders } from "@/lib/confirm-password"
 
 /**
  * Ingest keys.
@@ -93,7 +94,8 @@ export function IngestKeys() {
     })
 
     const revoke = useMutation({
-        mutationFn: async (id: number) => (await api.delete(`/ingest-keys/${id}`)).data,
+        mutationFn: async ({ id, password }: { id: number; password: string }) =>
+            (await api.delete(`/ingest-keys/${id}`, { headers: passwordHeaders(password) })).data,
         onSuccess: () => {
             setConfirming(null)
             refresh()
@@ -312,11 +314,19 @@ export function IngestKeys() {
                                 <Button
                                     type="button"
                                     size="sm"
-                                    onClick={() =>
-                                        confirming.kind === 'revoke'
-                                            ? revoke.mutate(confirming.key.id)
-                                            : rotate.mutate(confirming.key.id)
-                                    }
+                                    onClick={async () => {
+                                        if (confirming.kind !== 'revoke') {
+                                            rotate.mutate(confirming.key.id)
+                                            return
+                                        }
+                                        // A revoked key cannot be brought back, so the
+                                        // person proves it is them first.
+                                        const password = await askForPassword(
+                                            `Revoke the key ${confirming.key.label || confirming.key.prefix}`,
+                                        )
+                                        if (!password) return
+                                        revoke.mutate({ id: confirming.key.id, password })
+                                    }}
                                     disabled={revoke.isPending || rotate.isPending}
                                 >
                                     {confirming.kind === 'revoke' ? 'Revoke it' : 'Rotate it'}

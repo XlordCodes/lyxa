@@ -3,6 +3,7 @@ import api from '@/lib/api';
 import { LeadOut } from '@/types/crm';
 import { DEFAULT_PAGE_SIZE, readTotal } from '@/lib/pagination';
 import { toast } from 'sonner';
+import { passwordHeaders } from '@/lib/confirm-password'
 
 export interface PagedLeads {
     items: LeadOut[];
@@ -43,8 +44,12 @@ export function useLeads(
 export function useBulkDeleteLeads() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async (leadIds: number[]) => {
-            const response = await api.post('/leads/bulk-delete', { lead_ids: leadIds });
+        mutationFn: async ({ leadIds, password }: { leadIds: number[]; password: string }) => {
+            const response = await api.post(
+                '/leads/bulk-delete',
+                { lead_ids: leadIds },
+                { headers: passwordHeaders(password) },
+            );
             return response.data;
         },
         onSuccess: () => {

@@ -23,6 +23,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { askForPassword } from "@/lib/confirm-password"
 import { ConvertLeadDialog } from './ConvertLeadDialog';
 import {
     Select,
@@ -197,8 +198,13 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
 
     const handleBulkDelete = async () => {
         const ids = selectedRows.map(r => r.original.id);
+        // One request can remove a whole list, so the person proves it is them.
+        const password = await askForPassword(
+            `Delete ${ids.length} ${ids.length === 1 ? 'lead' : 'leads'}`,
+        )
+        if (!password) return;
         try {
-            await bulkDelete.mutateAsync(ids);
+            await bulkDelete.mutateAsync({ leadIds: ids, password });
             setDeleteConfirmOpen(false);
             table.resetRowSelection();
         } catch {

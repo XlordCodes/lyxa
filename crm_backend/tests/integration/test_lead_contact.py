@@ -22,6 +22,7 @@ import uuid
 from datetime import timedelta
 
 import pytest
+from tests.conftest import confirmed
 from httpx import AsyncClient
 from sqlalchemy import text
 
@@ -284,7 +285,7 @@ async def test_deleting_a_contact_unlinks_its_leads(client: AsyncClient, auth_he
     contact = await _make_contact(client, auth_headers, name="Leaving Soon")
     lead = await _make_lead(client, auth_headers, contact_id=contact["id"])
 
-    res = await client.delete(f"/v1/api/contacts/{contact['id']}", headers=auth_headers)
+    res = await client.delete(f"/v1/api/contacts/{contact['id']}", headers=confirmed(auth_headers))
     assert res.status_code == 200, res.text
 
     row = db_session.execute(

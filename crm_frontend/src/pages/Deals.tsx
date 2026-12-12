@@ -28,6 +28,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { askForPassword, passwordHeaders } from "@/lib/confirm-password";
 
 const COLUMNS: { id: DealStage; label: string; rule: string }[] = [
     { id: 'new', label: 'New', rule: 'bg-data-2' },
@@ -108,8 +109,8 @@ export default function Deals() {
     });
 
     const removeDeal = useMutation({
-        mutationFn: async (id: number) => {
-            await api.delete(`/deals/${id}`);
+        mutationFn: async ({ id, password }: { id: number; password: string }) => {
+            await api.delete(`/deals/${id}`, { headers: passwordHeaders(password) });
             return id;
         },
         onSuccess: (id) => {
@@ -328,8 +329,13 @@ export default function Deals() {
                             Cancel
                         </Button>
                         <Button
-                            onClick={() => {
-                                if (pendingDelete) removeDeal.mutate(pendingDelete.id);
+                            onClick={async () => {
+                                if (!pendingDelete) return;
+                                // A deal is gone once deleted, so the person proves
+                                // it is them before the request goes out.
+                                const password = await askForPassword(`Delete deal ${pendingDelete.id}`);
+                                if (!password) return;
+                                removeDeal.mutate({ id: pendingDelete.id, password });
                                 setPendingDelete(null);
                             }}
                             disabled={removeDeal.isPending}

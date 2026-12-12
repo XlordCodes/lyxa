@@ -13,6 +13,7 @@ import uuid
 from datetime import datetime, timezone
 
 import pytest
+from tests.conftest import confirmed
 from httpx import AsyncClient
 
 from app.models.audit import AuditLog
@@ -96,7 +97,7 @@ async def test_erasing_a_customer_removes_their_messages_and_nobody_elses(
     keep_message_id = keep_messages[0].id
     target_id = target.id
 
-    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(me))
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
     assert res.status_code == 200, res.text
     removed = res.json()["removed"]
     assert removed["messages"] == 2, removed
@@ -131,7 +132,7 @@ async def test_the_erasure_is_recorded_in_the_audit_log(
     me = make_workspace_user()
     target, _, _ = _customer(db_session, me, "Logged", "+919400000003")
 
-    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(me))
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
     assert res.status_code == 200, res.text
 
     db_session.expire_all()
@@ -156,8 +157,8 @@ async def test_erasing_twice_finds_nothing_the_second_time(
     me = make_workspace_user()
     target, _, _ = _customer(db_session, me, "Twice", "+919400000004")
 
-    first = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(me))
-    second = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(me))
+    first = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
+    second = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
 
     assert first.status_code == 200 and second.status_code == 200
     assert second.json()["removed"]["messages"] == 0
@@ -173,7 +174,7 @@ async def test_a_member_cannot_erase(
     member = make_workspace_user(role=ROLE_MEMBER, tenant_id=me.tenant_id, name="Member")
     target, _, _ = _customer(db_session, me, "Protected", "+919400000005")
 
-    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=headers_for(member))
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(member)))
     assert res.status_code == 403, res.text
 
     db_session.expire_all()
@@ -187,7 +188,7 @@ async def test_another_workspaces_customer_is_not_found(
     theirs = make_workspace_user(name="Other")
     their_customer, _, _ = _customer(db_session, theirs, "Theirs", "+919400000006")
 
-    res = await client.delete(f"/v1/api/privacy/customers/{their_customer.id}", headers=headers_for(mine))
+    res = await client.delete(f"/v1/api/privacy/customers/{their_customer.id}", headers=confirmed(headers_for(mine)))
     assert res.status_code == 404, res.text
 
     db_session.expire_all()

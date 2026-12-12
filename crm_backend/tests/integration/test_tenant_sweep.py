@@ -48,6 +48,7 @@ from app.models.ingest_key import IngestKey
 from app.models.inventory import Product
 from app.models.tenant import Tenant
 from app.models.whatsapp_template import WhatsAppTemplate
+from tests.conftest import confirmed
 
 pytestmark = pytest.mark.asyncio
 
@@ -170,6 +171,9 @@ BODY_FOR = {
     ("PUT", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
     ("POST", "/v1/api/inventory/products/{product_id}/adjust"): {"qty": 1, "reason": "sweep"},
     ("POST", "/v1/api/roles/users/{user_id}/assign"): {"role_name": "member"},
+    # One id the caller's workspace does not own: the route is reached, and the
+    # delete matches nothing, so the sweep stays a read.
+    ("POST", "/v1/api/leads/bulk-delete"): {"lead_ids": [1]},
     ("PATCH", "/v1/api/tenants/{tenant_id}/credentials"): {"wa_phone_number_id": "sweep-number"},
     ("POST", "/v1/api/contacts/{contact_id}/consent"): {
         "channel": "whatsapp",
@@ -287,7 +291,11 @@ def sweep(db_session, make_workspace_user, headers_for):
         db_session.commit()
         db_session.refresh(tenant)
         user = make_workspace_user(tenant_id=tenant.id, name=f"{label} Owner")
-        return Workspace(tenant, user, headers_for(user), {})
+        # The sweep asks whether another workspace can reach this one's records.
+        # Destructive routes also ask for the caller's password, and a sweep that
+        # stopped at that refusal would no longer be testing tenancy, so the
+        # header is supplied here.
+        return Workspace(tenant, user, confirmed(headers_for(user)), {})
 
     a = make_workspace("A")
     b = make_workspace("B")
