@@ -6,6 +6,11 @@ Context: Documents
 Upload and download for the documents a workspace carries. Both routes are
 workspace-scoped, and the download is the only way a stored file is ever served:
 the storage directory is not inside the web root.
+
+What is checked: the type from the file's first bytes, a size cap, and the
+workspace it belongs to. What is not: whether the file is safe. There is no
+malware scan, and every upload says so in its response rather than leaving a
+workspace to assume one.
 """
 
 import logging
@@ -26,12 +31,21 @@ router = APIRouter()
 
 
 class FileOut(BaseModel):
-    """What an upload answers with: enough to point a record at the file."""
+    """
+    What an upload answers with: enough to point a record at the file.
+
+    ``scanned`` is false and says so. Nothing in this product inspects an
+    uploaded file for malware: the type is taken from its first bytes and its
+    size is capped, and that is the whole of what is checked. Saying so in the
+    response means a workspace can decide its own policy instead of assuming a
+    scan that does not happen.
+    """
 
     id: int
     filename: str
     mime_type: str
     byte_size: int
+    scanned: bool = False
 
 
 @router.post("/files", response_model=FileOut, status_code=status.HTTP_201_CREATED)

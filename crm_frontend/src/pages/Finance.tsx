@@ -783,6 +783,13 @@ export function Finance() {
                                     onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)}
                                     className="h-9 text-[13px]"
                                 />
+                                {/* Said plainly, because a workspace that assumes a
+                                    scan would hand its own customer a file nobody
+                                    checked. The type comes from the bytes and the size
+                                    is capped; nothing looks inside. */}
+                                <p className="text-[11px] text-ink-3">
+                                    Stored as uploaded. Northstar does not scan files for malware.
+                                </p>
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="document-issuer">Issued by</Label>
