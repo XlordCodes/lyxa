@@ -331,6 +331,10 @@ class SegmentService:
 
         # The consent rule, applied to the rows the SQL returned. "any" over a
         # mixed rule list is the reason this is not a simple AND.
+        # "Matched" is who the rules name, before consent has its say: the
+        # preview then reads matched = will receive + skipped, which is the
+        # arithmetic a person does in their head while reading it.
+        named = list(contacts)
         excluded: List[Tuple[Contact, str]] = []
         if consent_rules:
             before = list(contacts)
@@ -357,7 +361,7 @@ class SegmentService:
                 if c.id not in kept
             ]
 
-        resolution = Resolution(matched=list(contacts), excluded=excluded)
+        resolution = Resolution(matched=named, excluded=excluded)
         for contact in contacts:
             if not contact.email and channel == "email":
                 resolution.skipped.append((contact, "no email address"))

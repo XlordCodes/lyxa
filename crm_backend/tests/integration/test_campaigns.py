@@ -168,6 +168,8 @@ async def test_preview_separates_who_matches_from_who_may_be_messaged(
     body = res.json()
     assert body["matched"] == 3
     assert body["eligible"] == 1
+    # The number a person checks in their head: matched = received + skipped.
+    assert body["matched"] == body["eligible"] + len(body["skipped"])
     reasons = {s["name"]: s["reason"] for s in body["skipped"]}
     assert "no marketing consent" in reasons["Bala"]
     assert "no phone number" in reasons["Chitra"]
@@ -511,3 +513,35 @@ async def test_a_campaign_saved_when_the_queue_is_down_says_so(
     assert detail["code"] == "queue_unavailable"
     job = db_session.query(BulkJob).filter(BulkJob.id == detail["campaign_id"]).one()
     assert job.status == "failed"
+
+
+async def test_the_preview_numbers_add_up_when_the_segment_itself_asks_about_consent(
+    client: AsyncClient, auth_headers, workspace, test_user, db_session, approved_template
+):
+    """
+    "4 matched, 0 will receive it, 4 skipped" - and 4 = 0 + 4.
+
+    A consent rule inside the segment used to drop contacts before they were
+    counted, so the screen said "0 matched" above a list of four names. Whatever
+    the rule does, the three numbers have to agree.
+    """
+    _contact(db_session, workspace.id, test_user.id, "Asha", phone="+919000000003", consent=True)
+    _contact(db_session, workspace.id, test_user.id, "Bala", phone="+919000000004", consent=False)
+
+    res = await client.post(
+        "/v1/api/segments/preview",
+        json={
+            "definition": {"match": "all", "rules": [{"field": "consent_marketing", "op": "is", "value": True}]},
+            "channel": "whatsapp",
+            "template_name": "order_ready",
+            "personalisation": ["{first_name|there}", "A-1024"],
+        },
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["matched"] == 2
+    assert body["eligible"] == 1
+    assert [s["name"] for s in body["skipped"]] == ["Bala"]
+    assert body["matched"] == body["eligible"] + len(body["skipped"])
