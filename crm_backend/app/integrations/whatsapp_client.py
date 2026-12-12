@@ -129,6 +129,10 @@ class WhatsAppClient:
         # tests and staging. Production leaves it at Meta's.
         return f"{settings.WHATSAPP_GRAPH_BASE_URL}/{GRAPH_VERSION}/{phone_number_id}/messages"
 
+    def _get_media_url(self, phone_number_id: str) -> str:
+        """Where a file is uploaded before it can be sent as a document."""
+        return f"{settings.WHATSAPP_GRAPH_BASE_URL}/{GRAPH_VERSION}/{phone_number_id}/media"
+
     def _get_waba_url(self, waba_id: str) -> str:
         return f"{settings.WHATSAPP_GRAPH_BASE_URL}/{GRAPH_VERSION}/{waba_id}/message_templates"
 
@@ -296,6 +300,86 @@ class WhatsAppClient:
             access_token,
             payload=payload,
             describe=f"text to {to_phone}",
+        )
+
+    async def upload_media(
+        self,
+        phone_number_id: str,
+        access_token: str,
+        filename: str,
+        mime_type: str,
+        content: bytes,
+    ) -> str:
+        """
+        Upload a file and return the id Meta gives it.
+
+        A document is sent by id rather than by link because the file is the
+        workspace's own invoice: a link would have to be public, and this one is
+        not. The upload is multipart, so it does not go through
+        ``_request_json``; the 429 handling and Meta's error text are the same.
+        """
+        url = self._get_media_url(phone_number_id)
+        attempt = 0
+        while True:
+            attempt += 1
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    url,
+                    headers={"Authorization": f"Bearer {access_token}"},
+                    data={"messaging_product": "whatsapp", "type": mime_type},
+                    files={"file": (filename, content, mime_type)},
+                    timeout=60,
+                )
+
+            if response.status_code == 429 and attempt < MAX_ATTEMPTS:
+                delay = retry_after_seconds(response.headers, attempt)
+                logger.warning(
+                    "WhatsApp rate limited media upload (attempt %s of %s); waiting %.1fs",
+                    attempt, MAX_ATTEMPTS, delay,
+                )
+                await self._async_sleep(delay)
+                continue
+
+            if response.status_code >= 400:
+                try:
+                    body = response.json()
+                except Exception:
+                    body = None
+                raise _meta_error(body, response.status_code)
+
+            return str(response.json().get("id") or "")
+
+    async def send_document_message(
+        self,
+        phone_number_id: str,
+        access_token: str,
+        to_phone: str,
+        media_id: str,
+        filename: str,
+        caption: Optional[str] = None,
+    ):
+        """
+        Send an uploaded file as a document.
+
+        ``filename`` is what the customer sees in the chat, so it is the display
+        name and never the name on our disk.
+        """
+        document: dict = {"id": media_id, "filename": filename}
+        if caption:
+            document["caption"] = caption
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": to_phone,
+            "type": "document",
+            "document": document,
+        }
+        return await self._request_json(
+            "POST",
+            self._get_base_url(phone_number_id),
+            access_token,
+            payload=payload,
+            describe=f"document to {to_phone}",
         )
 
     # --- templates ----------------------------------------------------------

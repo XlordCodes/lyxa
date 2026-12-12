@@ -155,6 +155,9 @@ BODY_FOR = {
     # Multipart, not JSON: the sweep only needs the route to be reachable, and a
     # missing file part is answered before any workspace is consulted.
     ("POST", "/v1/api/files"): {"file": "sweep"},
+    # Every field is optional, so an empty body reaches the handler: the sweep is
+    # about which workspace the invoice belongs to, not about the send.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/send-document"): {},
     ("PUT", "/v1/api/finance/invoices/{invoice_id}/document"): {
         "file_id": 1,
         "issuer": "Sweep Issuer",

@@ -65,36 +65,14 @@ def _require_consent(db: Session, tenant_id: int, to_number: str, purpose: str) 
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(ConsentRefused("whatsapp", purpose, contact.id)))
 
 
-#: How long after the customer's own last message a free-form reply is allowed.
-CUSTOMER_SERVICE_WINDOW = timedelta(hours=24)
-
-WINDOW_CLOSED = (
-    "This customer has not messaged in the last 24 hours, so WhatsApp only allows "
-    "an approved template until they do. Send a template, or wait for their next message."
+# The send gate lives in one place now that a second route sends free-form
+# messages. These names stay so the routes below read as they did.
+from app.services.whatsapp_gate import (  # noqa: E402
+    CUSTOMER_SERVICE_WINDOW,
+    WINDOW_CLOSED,
+    require_consent as _require_consent,
+    require_open_window as _require_open_window,
 )
-
-
-def _require_open_window(db: Session, tenant_id: int, to_number: str) -> None:
-    """
-    Refuse a free-form message outside WhatsApp's 24-hour service window.
-
-    Meta enforces this itself and answers with an error the sender cannot act
-    on. The workspace already holds the customer's messages, so the answer is
-    available before the network call: no inbound message in the last 24 hours
-    means only a template can reach them.
-    """
-    from app.services.chat_service import ChatService
-
-    last_inbound = ChatService(db).last_inbound_at(tenant_id, to_number)
-    if last_inbound is None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=WINDOW_CLOSED)
-
-    if last_inbound.tzinfo is None:
-        last_inbound = last_inbound.replace(tzinfo=timezone.utc)
-
-    if datetime.now(timezone.utc) - last_inbound > CUSTOMER_SERVICE_WINDOW:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=WINDOW_CLOSED)
-
 
 logger = logging.getLogger(__name__)
 
