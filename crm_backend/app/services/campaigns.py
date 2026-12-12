@@ -30,6 +30,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.bulk import BulkJob, BulkMessage
+from app.models.crm import Contact
 from app.models.whatsapp_template import WhatsAppTemplate
 from app.services.personalisation import (
     PersonalisationError,
@@ -238,21 +239,32 @@ class CampaignService:
                     BulkMessage(
                         job_id=job.id,
                         to_number=target,
+                        contact_id=contact.id,
                         status="skipped",
                         last_error=f"no value for {{{rendered.missing}}} and no fallback",
                     )
                 )
                 continue
-            rows.append(BulkMessage(job_id=job.id, to_number=target, status="pending"))
+            rows.append(
+                BulkMessage(
+                    job_id=job.id, to_number=target, contact_id=contact.id, status="pending"
+                )
+            )
 
         # The people who were not eligible are recorded too, so the campaign's
-        # report can account for every contact the segment matched.
+        # report can account for every contact the segment matched. A contact
+        # with no address on this channel still gets a row: they are the person
+        # the report has to explain, and the name comes from contact_id.
         for contact, reason in resolution.skipped:
             target = contact.email if channel == "email" else contact.phone
-            if not target:
-                continue
             rows.append(
-                BulkMessage(job_id=job.id, to_number=target, status="skipped", last_error=reason)
+                BulkMessage(
+                    job_id=job.id,
+                    to_number=target or "",
+                    contact_id=contact.id,
+                    status="skipped",
+                    last_error=reason,
+                )
             )
 
         if rows:
@@ -305,7 +317,13 @@ class CampaignService:
             )
         return out
 
-    def detail(self, tenant_id: int, job_id: int, failure_limit: int = 25) -> Dict[str, Any]:
+    def detail(
+        self,
+        tenant_id: int,
+        job_id: int,
+        failure_limit: int = 25,
+        delivered_limit: int = 10,
+    ) -> Dict[str, Any]:
         job = (
             self.db.query(BulkJob)
             .filter(BulkJob.id == job_id, BulkJob.tenant_id == tenant_id)
@@ -313,14 +331,6 @@ class CampaignService:
         )
         if job is None:
             raise CampaignNotFound("Campaign not found")
-
-        failures = (
-            self.db.query(BulkMessage)
-            .filter(BulkMessage.job_id == job.id, BulkMessage.status.in_(("failed", "skipped")))
-            .order_by(BulkMessage.id)
-            .limit(failure_limit)
-            .all()
-        )
 
         from app.models.segment import Segment
 
@@ -331,6 +341,37 @@ class CampaignService:
             if job.segment_id
             else None
         )
+
+        # Every number in the report comes from the rows the send wrote, not
+        # from the plan that built them: the plan says who should have got it,
+        # the rows say what happened.
+        counts = self.counts(tenant_id, job.id)
+        rows = (
+            self.db.query(BulkMessage, Contact.name)
+            .outerjoin(Contact, Contact.id == BulkMessage.contact_id)
+            .filter(BulkMessage.job_id == job.id)
+            .order_by(BulkMessage.id)
+            .all()
+        )
+
+        def row_view(row: BulkMessage, name: Optional[str]) -> Dict[str, Any]:
+            return {
+                "to": row.to_number,
+                "name": name,
+                "status": row.status,
+                "reason": row.last_error,
+                "rendered": row.rendered,
+            }
+
+        delivered = [row_view(row, name) for row, name in rows if row.status == "sent"]
+        not_sent = [
+            row_view(row, name) for row, name in rows if row.status in ("skipped", "failed")
+        ]
+
+        reasons: Dict[str, int] = {}
+        for row in not_sent:
+            key = row["reason"] or row["status"]
+            reasons[key] = reasons.get(key, 0) + 1
 
         return {
             "id": job.id,
@@ -348,9 +389,14 @@ class CampaignService:
             "scheduled_at": job.scheduled_at,
             "created_at": job.created_at,
             "completed_at": job.completed_at,
-            "counts": self.counts(tenant_id, job.id),
-            "not_sent": [
-                {"to": row.to_number, "status": row.status, "reason": row.last_error}
-                for row in failures
+            "counts": counts,
+            "recipients": len(rows),
+            "reasons": [
+                {"reason": reason, "count": count}
+                for reason, count in sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0]))
             ],
+            "delivered": delivered[:delivered_limit],
+            "delivered_total": len(delivered),
+            "not_sent": not_sent[:failure_limit],
+            "not_sent_total": len(not_sent),
         }

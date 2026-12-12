@@ -66,11 +66,24 @@ export interface CampaignSummary {
   counts: Record<string, number>;
 }
 
+export interface CampaignRecipient {
+  to: string;
+  name: string | null;
+  status: string;
+  reason: string | null;
+  rendered: string | null;
+}
+
 export interface CampaignDetail extends CampaignSummary {
   language_code: string;
   personalisation: string[];
   segment: { id: number; name: string; definition: SegmentDefinition } | null;
-  not_sent: { to: string; status: string; reason: string | null }[];
+  recipients: number;
+  reasons: { reason: string; count: number }[];
+  delivered: CampaignRecipient[];
+  delivered_total: number;
+  not_sent: CampaignRecipient[];
+  not_sent_total: number;
 }
 
 export function campaignErrorMessage(error: unknown): string {

@@ -556,6 +556,9 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
     ['Failed', countOf(campaign.counts, 'failed'), 'risk'],
   ] as const;
 
+  const plain = (text: string | null) =>
+    (text ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
   return (
     <div>
       <SheetHeader>
@@ -574,7 +577,23 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[12px] text-ink-3">{total} recipients in total.</p>
+      <p className="mt-2 text-[12px] text-ink-3">
+        {total} recipients in total, counted from the send itself rather than from the plan.
+      </p>
+
+      {campaign.reasons.length ? (
+        <div className="mt-4 rounded-md border border-line p-3">
+          <p className="text-[12px] font-medium text-ink">Why they did not get it</p>
+          <ul className="mt-1 space-y-0.5">
+            {campaign.reasons.map((reason) => (
+              <li key={reason.reason} className="flex items-baseline justify-between gap-3 text-[12px]">
+                <span className="text-ink-2">{reason.reason}</span>
+                <span className="font-medium text-ink">{reason.count}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {campaign.segment ? (
         <div className="mt-4 rounded-md border border-line p-3">
@@ -587,13 +606,40 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
         </div>
       ) : null}
 
+      {campaign.delivered.length ? (
+        <div className="mt-4">
+          <p className="text-[12px] font-medium text-ink">
+            What went out
+            {campaign.delivered_total > campaign.delivered.length
+              ? ` (first ${campaign.delivered.length} of ${campaign.delivered_total})`
+              : ''}
+          </p>
+          <ul className="mt-2 space-y-2">
+            {campaign.delivered.map((row, index) => (
+              <li key={`${row.to}-${index}`} className="rounded-md border border-line px-3 py-2">
+                <p className="text-[12px] font-medium text-ink">{row.name ?? row.to}</p>
+                <p className="mt-1 text-[12px] text-ink-2">{plain(row.rendered)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {campaign.not_sent.length ? (
         <div className="mt-4">
-          <p className="text-[12px] font-medium text-ink">Who did not get it, and why</p>
+          <p className="text-[12px] font-medium text-ink">
+            Who did not get it, and why
+            {campaign.not_sent_total > campaign.not_sent.length
+              ? ` (first ${campaign.not_sent.length} of ${campaign.not_sent_total})`
+              : ''}
+          </p>
           <ul className="mt-2 divide-y divide-line rounded-md border border-line">
             {campaign.not_sent.map((row, index) => (
               <li key={`${row.to}-${index}`} className="flex items-start justify-between gap-3 px-3 py-2">
-                <span className="font-mono text-[12px] text-ink-2">{row.to}</span>
+                <span className="text-[12px] text-ink-2">
+                  {row.name ?? row.to}
+                  {row.name && row.to ? <span className="text-ink-3"> · {row.to}</span> : null}
+                </span>
                 <span className="text-right text-[12px] text-ink-3">{row.reason ?? row.status}</span>
               </li>
             ))}

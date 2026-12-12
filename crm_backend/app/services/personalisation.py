@@ -24,7 +24,7 @@ Two rules decide the behaviour:
 
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.models.crm import Contact
 
@@ -128,6 +128,34 @@ def render(contact: Contact, tokens: Sequence[str]) -> Rendered:
             # it. Skip this person and say which field was missing.
             return Rendered(values=[], missing=field_name)
     return Rendered(values=values)
+
+
+def fill_text(
+    text: str, contact: Optional[Contact], tokens: Sequence[str]
+) -> Tuple[str, Optional[str]]:
+    """
+    Put one recipient's values into a piece of text.
+
+    The email path stores its body with the tokens still in it, so this is the
+    step that turns "Hi {name|there}" into "Hi Asha". Returns the filled text,
+    or the name of the field that had no value and no fallback - the caller
+    skips that person rather than sending them a gap.
+    """
+    body = text or ""
+    for token in tokens or []:
+        cleaned = (token or "").strip()
+        match = TOKEN.match(cleaned)
+        if not match:
+            continue
+
+        field_name, fallback = match.group(1), match.group(2)
+        value = _value(contact, field_name) if contact is not None else ""
+        if not value:
+            if fallback is None:
+                return body, field_name
+            value = fallback
+        body = body.replace(cleaned, value)
+    return body, None
 
 
 def preview(contact: Contact, tokens: Sequence[str], template_text: Optional[str] = None) -> Dict[str, Any]:

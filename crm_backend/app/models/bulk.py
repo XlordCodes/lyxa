@@ -63,6 +63,13 @@ class BulkMessage(Base):
     job_id = Column(Integer, ForeignKey("bulk_jobs.id", ondelete="CASCADE"), nullable=False, index=True)
     
     to_number = Column(String, nullable=False, index=True)
+
+    # Who this row is for, and the words they were sent. The report reads both
+    # back from the send rather than rebuilding them from the campaign plan.
+    contact_id = Column(
+        Integer, ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    rendered = Column(Text, nullable=True)
     
     # Status: 'pending', 'sent', 'failed'
     status = Column(String, default="pending", index=True)

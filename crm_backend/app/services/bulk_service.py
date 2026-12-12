@@ -274,6 +274,8 @@ class BulkService:
                         components=message_components
                     )
                     m.status = "sent"
+                    # What this person was sent, for the campaign report.
+                    m.rendered = _describe_sent(template_name, message_components)
                     
                 except Exception as e:
                     # Capture the failure but DO NOT stop the job.
@@ -325,3 +327,9 @@ class BulkService:
         
         logger.info(f"Bulk Job {job_id} execution completed.")
         return job
+
+def _describe_sent(template_name: str, components) -> str:
+    """The message as the recipient would read it, as far as we can tell."""
+    if isinstance(components, list) and all(isinstance(c, str) for c in components):
+        return f"{template_name}: " + ", ".join(components)
+    return template_name

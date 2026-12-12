@@ -186,7 +186,20 @@ def process_bulk_email_job(self, job_id: int):
 
                     context = {}
                     headers = {}
-                    body = job.email_body or ""
+
+                    # The body carries {field|fallback} tokens. Filling them here
+                    # is what makes the message personal; a field with no value
+                    # and no fallback skips this person instead of sending a gap.
+                    from app.services.personalisation import fill_text
+
+                    body, missing = fill_text(
+                        job.email_body or "", contact, job.personalisation or []
+                    )
+                    if missing:
+                        m.status = "skipped"
+                        m.last_error = f"no value for {{{missing}}} and no fallback"
+                        logger.info(f"Job {job_id}: skipped {m.to_number}, missing {missing}")
+                        continue
                     if contact is not None:
                         # The link that makes "no" work without a reply. It is
                         # in the footer for a person and in the headers for the
@@ -221,6 +234,9 @@ def process_bulk_email_job(self, job_id: int):
                         extra_headers=headers or None,
                     )
                     m.status = "sent"
+                    # The report shows the words that went out, footer and all,
+                    # rather than rebuilding them from the campaign.
+                    m.rendered = body or subject
                 except EmailSuppressed as inner_e:
                     # Same rule as the single-send path: no key means the
                     # message never left, so it is failed, not sent.
