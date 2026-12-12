@@ -85,6 +85,26 @@ def read_token(token: str) -> Tuple[int, int, str]:
         raise UnsubscribeError("This unsubscribe link is not valid.") from exc
 
 
+def describe(db: Session, token: str) -> Tuple[Contact, str]:
+    """
+    Who a token names, without changing anything.
+
+    The GET has to be safe to prefetch: mailbox scanners and link previewers
+    fetch every URL in a message, and a link that revokes on load lets a scanner
+    unsubscribe somebody who never clicked. So the GET only asks this question
+    and shows a button; the revocation happens on the POST the button sends.
+    """
+    tenant_id, contact_id, channel = read_token(token)
+    contact = (
+        db.query(Contact)
+        .filter(Contact.id == contact_id, Contact.tenant_id == tenant_id)
+        .first()
+    )
+    if contact is None:
+        raise UnsubscribeError("This unsubscribe link is not valid.")
+    return contact, channel
+
+
 def unsubscribe(db: Session, token: str, *, source: str = "link") -> dict:
     """
     Record the revocation the token asks for.

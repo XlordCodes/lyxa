@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_identity_db
-from app.services.unsubscribe import UnsubscribeError, unsubscribe
+from app.services.unsubscribe import UnsubscribeError, describe, unsubscribe
 
 logger = logging.getLogger(__name__)
 
@@ -68,13 +68,14 @@ def _page(heading: str, body: str, note: str, status_code: int = 200) -> HTMLRes
 @router.get("/unsubscribe/{token}", response_class=HTMLResponse)
 def unsubscribe_page(token: str, db: Session = Depends(get_identity_db)):
     """
-    The link in the email. Records the revocation and says what happened.
+    The link in the email. Shows a button and changes nothing.
 
-    The token resolves the workspace itself, so this runs on the identity
-    session and sets nothing else: there is no user to scope to.
+    Revoking on GET would let a mail scanner that prefetches every link
+    unsubscribe a person who never clicked, so the click that counts is the one
+    on the button, which posts to the route below.
     """
     try:
-        result = unsubscribe(db, token, source="link")
+        contact, channel = describe(db, token)
     except UnsubscribeError:
         return _page(
             "This link is not valid",
@@ -83,10 +84,23 @@ def unsubscribe_page(token: str, db: Session = Depends(get_identity_db)):
             status_code=404,
         )
 
-    return _page(
-        "You are unsubscribed",
-        result["message"],
-        f"Recorded for {result['contact']}." if result["contact"] else "",
+    page = PAGE.format(
+        title=html.escape("Stop these messages"),
+        heading=html.escape("Stop these messages?"),
+        body=html.escape(
+            f"One click records that you no longer want marketing {channel} from this business. "
+            "Nothing changes until you press the button."
+        ),
+        note=html.escape("This link is yours; it does not need a password."),
+    )
+    return HTMLResponse(
+        page.replace(
+            "</main>",
+            '<form method="post" action="">'
+            '<button type="submit" style="margin-top:6px;padding:10px 16px;border:0;border-radius:8px;'
+            'background:#191A1C;color:#fff;font:inherit;cursor:pointer">Stop sending me messages</button>'
+            "</form></main>",
+        )
     )
 
 
@@ -101,5 +115,13 @@ def unsubscribe_one_click(token: str, request: Request, db: Session = Depends(ge
         result = unsubscribe(db, token, source="one-click")
     except UnsubscribeError:
         raise HTTPException(status_code=404, detail="This unsubscribe link is not valid.")
+
+    if request.headers.get("content-type", "").startswith("application/x-www-form-urlencoded"):
+        # The button on the page above posts as a form, so it gets the page back.
+        return _page(
+            "You are unsubscribed",
+            result["message"],
+            "You will not receive marketing messages from this business again.",
+        )
 
     return JSONResponse({"status": "unsubscribed", "already": result["already"]})
