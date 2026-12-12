@@ -702,7 +702,11 @@ CREATE TABLE public.invoices (
     updated_at timestamp with time zone,
     last_email_status character varying,
     last_email_error text,
-    last_emailed_at timestamp with time zone
+    last_emailed_at timestamp with time zone,
+    document_file_id integer,
+    document_issuer character varying(120),
+    document_number character varying(64),
+    document_date date
 );
 
 ALTER TABLE ONLY public.invoices FORCE ROW LEVEL SECURITY;
@@ -2551,6 +2555,13 @@ ALTER TABLE ONLY public.bulk_jobs
 
 ALTER TABLE ONLY public.bulk_messages
     ADD CONSTRAINT fk_bulk_messages_contact_id FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
+--
+-- Name: invoices fk_invoices_document_file_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoices
+    ADD CONSTRAINT fk_invoices_document_file_id FOREIGN KEY (document_file_id) REFERENCES public.stored_files(id) ON DELETE SET NULL;
 
 --
 -- Name: leads fk_leads_contact_same_tenant; Type: FK CONSTRAINT; Schema: public; Owner: -

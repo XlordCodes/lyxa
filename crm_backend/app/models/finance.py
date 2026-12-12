@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum, Numeric, Index, text
+from sqlalchemy import Column, Date, Integer, String, Text, DateTime, ForeignKey, Enum, Numeric, Index, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from datetime import datetime, timezone
@@ -29,6 +29,16 @@ class Invoice(Base):
     last_email_status = Column(String, nullable=True)  # sent, failed
     last_email_error = Column(Text, nullable=True)
     last_emailed_at = Column(DateTime(timezone=True), nullable=True)
+
+    # The invoice as the workspace's accounting tool issued it. This product
+    # carries the document; it does not issue one, so it keeps no number of its
+    # own and these three fields are what the document itself says.
+    document_file_id = Column(
+        Integer, ForeignKey("stored_files.id", ondelete="SET NULL"), nullable=True
+    )
+    document_issuer = Column(String(120), nullable=True)
+    document_number = Column(String(64), nullable=True)
+    document_date = Column(Date, nullable=True)
 
     due_date = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

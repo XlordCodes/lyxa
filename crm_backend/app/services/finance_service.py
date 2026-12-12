@@ -127,6 +127,39 @@ class FinanceService:
             raise HTTPException(status_code=404, detail="Invoice not found")
         return self._with_contact_names([invoice])[0]
 
+    def attach_document(
+        self, tenant_id: int, invoice_id: int, *, file_id: int, issuer: str, number: str, document_date
+    ) -> Invoice:
+        """
+        Record the invoice the workspace's accounting tool issued.
+
+        The file has to be one this workspace uploaded: a file id from another
+        workspace is refused rather than attached, because a download is scoped
+        to the workspace and a dangling reference would be a 404 nobody could
+        explain.
+        """
+        from app.models.stored_file import StoredFile
+
+        stored = (
+            self.db.query(StoredFile)
+            .filter(StoredFile.id == file_id, StoredFile.tenant_id == tenant_id)
+            .first()
+        )
+        if stored is None:
+            raise HTTPException(status_code=404, detail="That file is not in this workspace.")
+
+        invoice = self.repo.get_invoice(invoice_id, tenant_id)
+        if not invoice:
+            raise HTTPException(status_code=404, detail="Invoice not found")
+
+        invoice.document_file_id = stored.id
+        invoice.document_issuer = issuer.strip()
+        invoice.document_number = number.strip()
+        invoice.document_date = document_date
+        self.db.commit()
+        self.db.refresh(invoice)
+        return self._with_contact_names([invoice])[0]
+
     def list_invoices(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[Invoice]:
         return self._with_contact_names(self.repo.list_invoices(tenant_id, skip, limit))
 
