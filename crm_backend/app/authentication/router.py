@@ -14,6 +14,9 @@ from app import models
 from app.models.tenant import Tenant
 from app.core.config import settings
 from app.core.reauth import CONFIRM_HEADER, require_password
+import logging
+
+logger = logging.getLogger(__name__)
 from . import crud, hashing, schemas
 
 # The auth dependencies live in app.authentication.deps so that
@@ -276,6 +279,18 @@ def login_for_access_token(
     password_ok = bool(user) and hashing.verify_password(form_data.password, user.hashed_password)
 
     if not password_ok:
+        # A refused sign-in is an event somebody may need to look at later: a
+        # spray, a leaked password being tried, an employee who has left. It is
+        # logged with the account name and the network, never the password, and
+        # never whether the account exists.
+        logger.warning(
+            "failed sign-in",
+            extra={
+                "account": user_key[1],
+                "client_ip": client_ip,
+                "account_locked": len(_recent_failures(user_key, now)) >= MAX_ATTEMPTS,
+            },
+        )
         # A correct password is never refused: the account counter slows wrong
         # guesses down, and must not become a way to keep someone out of their
         # own account. The network counter above is the one that stops volume.

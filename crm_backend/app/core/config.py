@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     # reports as "too many clients already", which is a hard outage rather than
     # a degradation; tests/integration/test_connection_budget.py does the
     # arithmetic and fails when a deployment's numbers do not fit.
+    # Transport for the database connection. Unset leaves whatever the URL says,
+    # which for a libpq URL means "prefer": encrypted if the server offers it,
+    # with no verification of the certificate or the hostname. That is not
+    # protection against a machine in the middle, so a deployment sets this to
+    # verify-full and supplies the CA in DATABASE_SSLROOTCERT.
+    DATABASE_SSLMODE: Optional[str] = None
+    DATABASE_SSLROOTCERT: Optional[str] = None
     DB_MAX_CONNECTIONS: int = 100
     API_WORKER_PROCESSES: int = 2
     WORKER_PROCESSES: int = 1
@@ -39,6 +46,13 @@ class Settings(BaseSettings):
     # --- Redis ---
     REDIS_HOST: str = "redis"
     REDIS_PORT: int = 6379
+    REDIS_DB: int = 0
+    # Redis holds queue payloads, rate-limit counters and cached rows, so a Redis
+    # with no password on a host anything else can reach is a way to read the
+    # workspace without going through the API. Both are off by default because a
+    # local development Redis has neither; a deployment sets them.
+    REDIS_PASSWORD: Optional[str] = None
+    REDIS_SSL: bool = False
 
     # --- Authentication (JWT) ---
     # Used to sign and verify JWT tokens for user login.

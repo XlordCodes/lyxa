@@ -9,10 +9,28 @@ logger = logging.getLogger(__name__)
 
 # Initialize Redis Client
 # We use the service name "redis" from docker-compose
+def redis_kwargs() -> dict:
+    """
+    How to reach Redis, from settings.
+
+    One function so the async client, the sync client and Celery cannot end up
+    talking to Redis with different credentials - which shows up as one of them
+    silently failing while the others work.
+    """
+    kwargs = {
+        "host": settings.REDIS_HOST,
+        "port": settings.REDIS_PORT,
+        "db": settings.REDIS_DB,
+    }
+    if settings.REDIS_PASSWORD:
+        kwargs["password"] = settings.REDIS_PASSWORD
+    if settings.REDIS_SSL:
+        kwargs["ssl"] = True
+    return kwargs
+
+
 redis_client = redis.Redis(
-    host=settings.REDIS_HOST, 
-    port=settings.REDIS_PORT, 
-    db=0, 
+    **redis_kwargs(),
     decode_responses=True # Automatically decode bytes to strings
 )
 
@@ -81,9 +99,7 @@ def increment_counter_sync(key: str, expire_seconds: int) -> Optional[int]:
         if _sync_client is None:
             import redis as sync_redis
             _sync_client = sync_redis.Redis(
-                host=settings.REDIS_HOST,
-                port=settings.REDIS_PORT,
-                db=0,
+                **redis_kwargs(),
                 decode_responses=True,
             )
         value = _sync_client.incr(key)

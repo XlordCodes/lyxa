@@ -42,6 +42,7 @@ from app.core.config import settings
 from app.models.ai_call import AiCall
 from app.models.tenant import Tenant
 from app.services import ai_context
+from app.core.redaction import redact_secrets
 from app.services.ai_cost import cost_paise, enforce_budget, usage_from
 from app.services.ai_context import ContextConflict, ContextView
 from app.services.ai_tools import ToolError, ToolResult, run_tool, tool_specs
@@ -216,7 +217,9 @@ def _error_text(exc: Exception) -> str:
     the rest does not belong in a table that is read by more people than the
     one who asked.
     """
-    return f"{type(exc).__name__}: {str(exc)[:200]}"
+    # Redacted as well as truncated: a provider error can quote the request, and
+    # a request carries a key.
+    return redact_secrets(f"{type(exc).__name__}: {exc}", limit=200)
 
 
 def _context_expiry(db: Session, tenant_id: int):

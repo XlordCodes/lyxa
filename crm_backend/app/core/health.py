@@ -3,6 +3,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.database import get_db
+from app.core.context import get_request_id
+from app.core.redaction import redact_secrets
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ops", tags=["Ops/Health"])
 
@@ -18,16 +23,27 @@ def liveness():
 def readiness(db: Session = Depends(get_db)):
     """
     Readiness probe: "Can I serve traffic?"
-    Verifies Database connectivity. 
-    Returns 503 if DB is down, causing Load Balancers to stop routing traffic here.
+
+    Returns 503 when the database cannot be reached, so a load balancer stops
+    routing traffic here.
+
+    The body says that and nothing else. It used to append the driver's own
+    message, which is a string that can quote the connection string it was
+    given - and this route answers without authentication, so the one place a
+    password must never appear was the one place anyone could ask. The cause is
+    logged against the request id instead, redacted, which is where an operator
+    looks anyway.
     """
     try:
-        # Simple SQL execution to verify DB connection
         db.execute(text("SELECT 1"))
         return {"status": "ready"}
-    except Exception as e:
-        # CRITICAL: Return 503 Service Unavailable so LBs stop sending traffic
+    except Exception as exc:
+        logger.error(
+            "readiness check failed: %s",
+            redact_secrets(f"{type(exc).__name__}: {exc}", limit=500),
+            extra={"request_id": get_request_id()},
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Database connectivity failed: {str(e)}"
+            detail="Database connectivity failed. The failure is in the server log against this request id.",
         )
