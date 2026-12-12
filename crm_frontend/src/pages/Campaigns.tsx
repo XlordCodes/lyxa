@@ -399,8 +399,8 @@ export function Campaigns() {
                 {preview.data ? (
                   <p className="text-[12px] text-ink-3">
                     <span className="font-medium text-ink">{preview.data.eligible}</span> will receive it, of{' '}
-                    <span className="font-medium text-ink">{preview.data.matched}</span> matched
-                    {preview.data.skipped.length ? `, ${preview.data.skipped.length} skipped` : ''}.
+                    <span className="font-medium text-ink">{preview.data.matched}</span> matched,{' '}
+                    <span className="font-medium text-ink">{preview.data.skipped.length}</span> skipped.
                   </p>
                 ) : null}
               </div>

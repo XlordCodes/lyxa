@@ -222,6 +222,10 @@ class Resolution:
     matched: List[Contact] = field(default_factory=list)
     eligible: List[Contact] = field(default_factory=list)
     skipped: List[Tuple[Contact, str]] = field(default_factory=list)
+    # Contacts the consent rule itself kept out, with the reason. They are not
+    # "matched", but a preview that stayed silent about them would show zero
+    # recipients and no explanation, which reads as a broken segment.
+    excluded: List[Tuple[Contact, str]] = field(default_factory=list)
 
     @property
     def matched_count(self) -> int:
@@ -327,7 +331,9 @@ class SegmentService:
 
         # The consent rule, applied to the rows the SQL returned. "any" over a
         # mixed rule list is the reason this is not a simple AND.
+        excluded: List[Tuple[Contact, str]] = []
         if consent_rules:
+            before = list(contacts)
             wants = {bool(rule["value"]) for rule in consent_rules}
             if cleaned["match"] == MATCH_ALL:
                 if len(wants) > 1:
@@ -344,8 +350,14 @@ class SegmentService:
                     for c in contacts
                     if self._has_marketing_consent(tenant_id, c.id, channel) in wants
                 ]
+            kept = {c.id for c in contacts}
+            excluded = [
+                (c, f"no marketing consent on {channel}")
+                for c in before
+                if c.id not in kept
+            ]
 
-        resolution = Resolution(matched=list(contacts))
+        resolution = Resolution(matched=list(contacts), excluded=excluded)
         for contact in contacts:
             if not contact.email and channel == "email":
                 resolution.skipped.append((contact, "no email address"))
