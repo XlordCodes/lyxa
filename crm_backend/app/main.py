@@ -97,25 +97,49 @@ app = FastAPI(
 
 # --- MIDDLEWARE ---
 # SECURITY FIX: Strict CORS configuration - no wildcard origins allowed
-origins = settings.BACKEND_CORS_ORIGINS
+def cors_origins() -> list:
+    """
+    The origins allowed to call this API, decided from settings.
 
-# Validate CORS configuration
-if not origins:
-    logger.warning(
-        "⚠️ SECURITY WARNING: BACKEND_CORS_ORIGINS is empty. "
-        "Adding development origin http://localhost:5173 for local development."
-    )
-    # Add Vite development server origin for local development
-    origins = ["http://localhost:5173"]
-elif "*" in origins:
-    logger.error(
-        "❌ SECURITY ERROR: Wildcard '*' detected in BACKEND_CORS_ORIGINS. "
-        "This is a critical security risk in production."
-    )
-    raise RuntimeError(
-        "CORS misconfiguration: Wildcard origins are not allowed. "
-        "Please specify explicit domain names."
-    )
+    A function rather than a block at import time, so the rule can be tested
+    without reloading the application.
+    """
+    origins = settings.BACKEND_CORS_ORIGINS
+
+    if not origins:
+        # The development fallback is for development only. Applying it in
+        # production turned a missing setting into a fail-open default: the
+        # deployed API answered http://localhost:5173 with credentials, which is
+        # an origin any program on an employee's machine can claim. An unset list
+        # in production now means no cross-origin caller is allowed, which is the
+        # closed direction, and it is logged as an error because the frontend will
+        # not work until somebody sets it.
+        if (settings.ENVIRONMENT or "").lower() in {"production", "prod"}:
+            logger.error(
+                "BACKEND_CORS_ORIGINS is empty in production. No cross-origin caller "
+                "will be allowed, including this product's own frontend. Set it to the "
+                "origins that serve the app."
+            )
+            return []
+        logger.warning(
+            "⚠️ SECURITY WARNING: BACKEND_CORS_ORIGINS is empty. "
+            "Adding development origin http://localhost:5173 for local development."
+        )
+        return ["http://localhost:5173"]
+
+    if "*" in origins:
+        logger.error(
+            "❌ SECURITY ERROR: Wildcard '*' detected in BACKEND_CORS_ORIGINS. "
+            "This is a critical security risk in production."
+        )
+        raise RuntimeError(
+            "CORS misconfiguration: Wildcard origins are not allowed. "
+            "Please specify explicit domain names."
+        )
+    return list(origins)
+
+
+origins = cors_origins()
 
 app.add_middleware(
     CORSMiddleware,
@@ -133,6 +157,26 @@ app.add_middleware(
     # endpoint alone is replaced by this middleware.
     expose_headers=["X-Total-Count", "Content-Disposition", "X-Export-Truncated"],
 )
+@app.middleware("http")
+async def security_headers(request, call_next):
+    """
+    Headers the API can set without knowing what serves it.
+
+    These are the ones that mean something on a JSON response: the browser must
+    not guess a type from the body, must not frame the response, and must not
+    send the URL on as a referrer. HSTS and a content security policy belong to
+    whatever terminates TLS and serves the frontend, so they are the
+    deployment's job and are reported as such rather than set here where they
+    would be half true.
+    """
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-site")
+    return response
+
+
 # A body over the cap is refused before it is read, so an unauthenticated
 # request cannot decide how much memory the process spends. Inside the request
 # context middleware, so a refusal still carries its request id.

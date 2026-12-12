@@ -174,3 +174,53 @@ def test_redaction_truncates_before_it_redacts():
     out = redact_secrets(text, limit=60)
     assert len(out) <= 60
     assert SECRET not in out
+
+
+# --- headers and the CORS default ------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_api_responses_carry_the_headers_that_need_no_server(client):
+    """
+    Type sniffing, framing and referrer are the API's own to refuse.
+
+    HSTS and a content security policy belong to whatever terminates TLS and
+    serves the frontend, so they are not pretended here.
+    """
+    res = await client.get("/ops/health")
+
+    assert res.headers["x-content-type-options"] == "nosniff"
+    assert res.headers["x-frame-options"] == "DENY"
+    assert res.headers["referrer-policy"] == "no-referrer"
+
+
+def test_an_empty_cors_setting_in_production_allows_no_origin(monkeypatch):
+    """
+    The development fallback used to apply in production too.
+
+    That made a missing setting fail open: the deployed API answered
+    http://localhost:5173 with credentials, and that is an origin any program on
+    an employee's machine can claim. In production an unset list now allows no
+    cross-origin caller at all.
+    """
+    from app.main import cors_origins
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "BACKEND_CORS_ORIGINS", [])
+    assert cors_origins() == []
+
+
+def test_the_development_fallback_still_applies_in_development(monkeypatch):
+    from app.main import cors_origins
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "development")
+    monkeypatch.setattr(settings, "BACKEND_CORS_ORIGINS", [])
+    assert cors_origins() == ["http://localhost:5173"]
+
+
+def test_a_wildcard_origin_refuses_to_start(monkeypatch):
+    from app.main import cors_origins
+
+    monkeypatch.setattr(settings, "BACKEND_CORS_ORIGINS", ["*"])
+    with pytest.raises(RuntimeError):
+        cors_origins()
