@@ -24,6 +24,7 @@ from app.database import get_db
 from app.models.auth import User
 from app.core.module_gate import require_module
 from app.core.permissions import require_viewer
+from app.services import export_guard
 from app.services.contact_service import ContactService
 from app.services.deal_service import DealService
 from app.services.finance_service import FinanceService
@@ -134,6 +135,7 @@ async def export_contacts(
     db: Session = Depends(get_db),
 ):
     """The contact list as CSV, with the same search filter as the screen."""
+    export_guard.consume(current_user.tenant_id)
     service = ContactService(db)
 
     async def fetch(skip: int, limit: int):
@@ -142,6 +144,15 @@ async def export_contacts(
         )
 
     rows, truncated = await _collect_async(fetch)
+    export_guard.record(
+        db,
+        tenant_id=current_user.tenant_id,
+        actor_id=current_user.id,
+        dataset="contacts",
+        row_count=len(rows),
+        truncated=truncated,
+        filters={"q": q},
+    )
     return _csv_response(
         f"contacts-{_stamp()}.csv",
         ["id", "name", "email", "phone", "company", "owner_id", "created_at"],
@@ -174,6 +185,7 @@ def export_leads(
     db: Session = Depends(get_db),
 ):
     """The pipeline's leads as CSV, with the same filters as the pipeline."""
+    export_guard.consume(current_user.tenant_id)
     header = ["id", "name", "email", "phone", "status", "owner_id", "created_at"]
     service = LeadService(db)
     safe_statuses = statuses if statuses else None
@@ -190,6 +202,20 @@ def export_leads(
         )
 
     rows, truncated = _collect(fetch)
+    export_guard.record(
+        db,
+        tenant_id=current_user.tenant_id,
+        actor_id=current_user.id,
+        dataset="leads",
+        row_count=len(rows),
+        truncated=truncated,
+        filters={
+            "statuses": safe_statuses,
+            "owner_id": owner_id,
+            "created_after": created_after.isoformat() if created_after else None,
+            "q": q,
+        },
+    )
     return _csv_response(
         f"leads-{_stamp()}.csv",
         header,
@@ -217,6 +243,7 @@ def export_deals(
     currency, so the column is cents and the header says so rather than putting
     a symbol on a number nobody checked.
     """
+    export_guard.consume(current_user.tenant_id)
     header = ["id", "lead_id", "value_cents", "seller_id", "created_at"]
     service = DealService(db)
 
@@ -226,6 +253,15 @@ def export_deals(
         )
 
     rows, truncated = _collect(fetch)
+    export_guard.record(
+        db,
+        tenant_id=current_user.tenant_id,
+        actor_id=current_user.id,
+        dataset="deals",
+        row_count=len(rows),
+        truncated=truncated,
+        filters={"q": q},
+    )
     return _csv_response(
         f"deals-{_stamp()}.csv",
         header,
@@ -243,6 +279,7 @@ def export_invoices(
     db: Session = Depends(get_db),
 ):
     """The invoice list as CSV, with paid and outstanding worked out per row."""
+    export_guard.consume(current_user.tenant_id)
     header = [
         "id",
         "contact_id",
@@ -260,6 +297,15 @@ def export_invoices(
         return service.list_invoices(current_user.tenant_id, skip, limit)
 
     rows, truncated = _collect(fetch)
+    export_guard.record(
+        db,
+        tenant_id=current_user.tenant_id,
+        actor_id=current_user.id,
+        dataset="invoices",
+        row_count=len(rows),
+        truncated=truncated,
+        filters={},
+    )
 
     def line(invoice):
         paid = sum(

@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     # AI_DAILY_REQUEST_QUOTA; 0 disables the limiter.
     AI_DAILY_REQUEST_QUOTA: int = 200
 
+    # How many CSV exports one workspace may take per clock hour. An export is
+    # the read that leaves the product as a file, so it is both a support task
+    # and what taking a customer list looks like; 0 disables the limit.
+    EXPORT_HOURLY_QUOTA: int = 30
+
     # Where attached documents live. Outside the web root on purpose: a file is
     # only ever served through a route that checks the workspace first.
     FILE_STORAGE_DIR: str = "/tmp/northstar-files"
