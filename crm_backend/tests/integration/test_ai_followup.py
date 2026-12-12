@@ -387,3 +387,41 @@ async def test_the_conversation_id_is_recorded_with_the_question(
     record = db_session.query(AiCall).filter(AiCall.tenant_id == user.tenant_id).one()
     assert record.conversation_id == "abc123def456"
     assert record.created_at <= datetime.now(timezone.utc)
+
+
+async def test_a_partial_answer_still_puts_its_customer_in_play(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    """
+    A stopped answer still looked at somebody, so the next question means them.
+
+    The loop runs out of turns here, so the first answer comes back "partial"
+    with the rows shown. The user reads those rows and asks about the same
+    customer; the follow-up has to know which customer that was.
+    """
+    user, contacts = _workspace(db_session, make_workspace_user)
+    priya = contacts[0]
+
+    from app.services.ai_query_service import MAX_MODEL_TURNS
+
+    model(
+        *[
+            tool_call("contact_timeline", {"contact_id": priya.id}, call_id=f"call_{n}")
+            for n in range(MAX_MODEL_TURNS)
+        ]
+    )
+    res = await _ask(client, headers_for(user), "what have we discussed with Priya Sharma?")
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "partial"
+    conversation_id = res.json()["conversation_id"]
+
+    second = model(
+        tool_call("contact_timeline", {"contact_id": priya.id}),
+        says("Four entries."),
+    )
+    res = await _ask(client, headers_for(user), "which of those is biggest?", conversation_id)
+
+    assert res.status_code == 200, res.text
+    assert f"contact_id {priya.id}" in second.completions.last_system_prompt(), (
+        "a partial answer's customer has to carry into the next question"
+    )

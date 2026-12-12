@@ -71,7 +71,12 @@ TOKEN_LIMIT = 14
 
 # Outcomes whose arguments were executed, so they describe something the user
 # asked about. A refused call resolved nothing and carries nothing.
-CARRYING_OUTCOMES = ("answered", "empty")
+# What an earlier turn has to have been for its customer, period or stage to be
+# in play for the next question. A cut or stopped answer still performed the
+# lookup it performed: the rows are shown to the user, so "and their invoices?"
+# means the same customer. Leaving those two out made a follow-up after a partial
+# answer quietly start from nothing.
+CARRYING_OUTCOMES = ("answered", "empty", "truncated", "partial")
 
 # Argument names that hold a period, per function. The pair is kept as it was
 # written so a resubmission of the same window can be recognised exactly.
