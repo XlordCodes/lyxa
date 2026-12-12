@@ -167,7 +167,10 @@ async def test_a_missing_counter_allows_the_export(
     limit guards against, and the failure is logged either way.
     """
     limit(1)
-    monkeypatch.setattr("app.core.cache._sync_client", None)
+    # The helper answers None when the cache cannot be reached; that is the
+    # state this test is about, so it is the helper that is replaced rather than
+    # the client underneath it, which a live Redis would simply rebuild.
+    monkeypatch.setattr(export_guard, "increment_counter_sync", lambda key, ttl: None)
     me = make_workspace_user()
 
     for _ in range(2):
