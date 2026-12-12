@@ -168,3 +168,41 @@ async def test_an_unknown_sort_column_falls_back_instead_of_reaching_the_databas
         )
         assert res.status_code == 200, f"{column}: {res.text}"
         assert len(res.json()) == 2
+
+
+async def test_a_customer_with_invoices_is_not_deleted(client: AsyncClient, auth_headers, db_session, test_user):
+    """
+    Deleting a customer who has an invoice used to fail inside the commit with a
+    database error, which the person saw as "something went wrong on our side".
+    The invoice names its customer and that column is required, so the honest
+    answer is a 409 that says what is in the way.
+    """
+    from decimal import Decimal
+
+    from app.models.crm import Contact
+    from app.models.finance import Invoice
+
+    contact = Contact(
+        tenant_id=test_user.tenant_id,
+        name="Has Invoices",
+        email=f"invoiced_{uuid.uuid4().hex[:6]}@example.com",
+        owner_id=test_user.id,
+    )
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+    db_session.add(
+        Invoice(
+            tenant_id=test_user.tenant_id,
+            contact_id=contact.id,
+            total_amount=Decimal("250.00"),
+            status="draft",
+        )
+    )
+    db_session.commit()
+
+    res = await client.delete(f"/v1/api/contacts/{contact.id}", headers=auth_headers)
+
+    assert res.status_code == 409
+    assert "1 invoice" in res.json()["detail"]
+    assert db_session.query(Contact).filter(Contact.id == contact.id).first() is not None

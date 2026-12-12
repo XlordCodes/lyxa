@@ -137,8 +137,13 @@ async def delete_contact(
     try:
         await service.delete_contact(contact_id, current_user.tenant_id)
         return {"status": "deleted"}
-    except ValueError:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+    except ValueError as e:
+        message = str(e)
+        if "not found" in message.lower():
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+        # Something real is in the way (invoices in the customer's name), and
+        # the person can act on the message, so it is a 409 and not a 500.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=message)
 
 # --- Consent ---------------------------------------------------------------
 

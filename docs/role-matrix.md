@@ -1,0 +1,104 @@
+# Role matrix
+
+Generated from the route table by tests/integration/test_role_matrix.py.
+Do not edit by hand: a new route makes this file stale and the test fails.
+
+| Method | Route | Declared roles |
+| --- | --- | --- |
+| DELETE | `/v1/api/auth/users/{user_id}` | admin |
+| DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
+| DELETE | `/v1/api/deals/{deal_id}` | admin, member |
+| DELETE | `/v1/api/ingest-keys/{key_id}` | admin |
+| DELETE | `/v1/api/messages/{message_id}` | admin, member |
+| DELETE | `/v1/api/privacy/customers/{contact_id}` | admin |
+| DELETE | `/v1/api/segments/{segment_id}` | admin, member |
+| GET | `/v1/api/activities` | any authenticated role |
+| GET | `/v1/api/analytics/avg-response` | any authenticated role |
+| GET | `/v1/api/analytics/dashboard/kpis` | any authenticated role |
+| GET | `/v1/api/analytics/kpis` | any authenticated role |
+| GET | `/v1/api/analytics/sentiment` | any authenticated role |
+| GET | `/v1/api/audit/activity` | any authenticated role |
+| GET | `/v1/api/audit/logs` | any authenticated role |
+| GET | `/v1/api/auth/roles` | admin |
+| GET | `/v1/api/auth/tenant/users` | admin |
+| GET | `/v1/api/auth/users/me` | any authenticated role |
+| GET | `/v1/api/bulk/jobs` | any authenticated role |
+| GET | `/v1/api/bulk/jobs/{job_id}` | any authenticated role |
+| GET | `/v1/api/campaigns` | any authenticated role |
+| GET | `/v1/api/campaigns/{campaign_id}` | any authenticated role |
+| GET | `/v1/api/chat/conversations` | any authenticated role |
+| GET | `/v1/api/chat/conversations/{cid}` | any authenticated role |
+| GET | `/v1/api/contacts` | any authenticated role |
+| GET | `/v1/api/contacts/export` | any authenticated role |
+| GET | `/v1/api/contacts/{contact_id}` | any authenticated role |
+| GET | `/v1/api/contacts/{contact_id}/consent` | admin, member |
+| GET | `/v1/api/deals/` | any authenticated role |
+| GET | `/v1/api/deals/export` | any authenticated role |
+| GET | `/v1/api/email/queue/{job_id}` | admin, member |
+| GET | `/v1/api/finance/invoices` | any authenticated role |
+| GET | `/v1/api/finance/invoices/export` | any authenticated role |
+| GET | `/v1/api/finance/invoices/{invoice_id}` | any authenticated role |
+| GET | `/v1/api/ingest-keys` | admin |
+| GET | `/v1/api/inventory/products` | any authenticated role |
+| GET | `/v1/api/inventory/products/{product_id}` | any authenticated role |
+| GET | `/v1/api/leads/` | any authenticated role |
+| GET | `/v1/api/leads/export` | any authenticated role |
+| GET | `/v1/api/leads/{lead_id}` | any authenticated role |
+| GET | `/v1/api/leads/{lead_id}/timeline` | any authenticated role |
+| GET | `/v1/api/messages` | any authenticated role |
+| GET | `/v1/api/messages/{message_id}` | any authenticated role |
+| GET | `/v1/api/modules` | any authenticated role |
+| GET | `/v1/api/roles/` | admin |
+| GET | `/v1/api/segments` | any authenticated role |
+| GET | `/v1/api/segments/fields` | any authenticated role |
+| GET | `/v1/api/status/message/{msg_id}` | any authenticated role |
+| GET | `/v1/api/status/queues` | any authenticated role |
+| GET | `/v1/api/status/summary` | any authenticated role |
+| GET | `/v1/api/tenants/{tenant_id}` | admin |
+| GET | `/v1/api/vector/summarize/{cid}` | any authenticated role |
+| GET | `/v1/api/whatsapp/status` | admin, member |
+| GET | `/v1/api/whatsapp/templates` | admin, member |
+| PATCH | `/v1/api/deals/{deal_id}` | admin, member |
+| PATCH | `/v1/api/leads/bulk-update` | admin, member |
+| PATCH | `/v1/api/leads/{lead_id}` | admin, member |
+| PATCH | `/v1/api/modules/{module}` | admin |
+| PATCH | `/v1/api/tenants/{tenant_id}` | admin |
+| PATCH | `/v1/api/tenants/{tenant_id}/credentials` | admin |
+| POST | `/v1/api/activities` | admin, member |
+| POST | `/v1/api/activities/paste` | admin, member |
+| POST | `/v1/api/ai/ask` | any authenticated role |
+| POST | `/v1/api/ai/replies/{convo_id}` | admin, member |
+| POST | `/v1/api/ai/sentiment/{message_id}` | admin, member |
+| POST | `/v1/api/auth/users/invite` | admin |
+| POST | `/v1/api/bulk/jobs` | admin, member |
+| POST | `/v1/api/campaigns` | admin, member |
+| POST | `/v1/api/contacts` | admin, member |
+| POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |
+| POST | `/v1/api/deals/` | admin, member |
+| POST | `/v1/api/email/send-email` | admin, member |
+| POST | `/v1/api/finance/invoices` | admin, member |
+| POST | `/v1/api/finance/payments` | admin, member |
+| POST | `/v1/api/ingest-keys` | admin |
+| POST | `/v1/api/ingest-keys/{key_id}/rotate` | admin |
+| POST | `/v1/api/inventory/products` | admin, member |
+| POST | `/v1/api/inventory/products/{product_id}/adjust` | admin, member |
+| POST | `/v1/api/leads/` | admin, member |
+| POST | `/v1/api/leads/bulk-delete` | admin, member |
+| POST | `/v1/api/leads/bulk-import` | admin, member |
+| POST | `/v1/api/leads/{lead_id}/convert` | admin, member |
+| POST | `/v1/api/messages` | admin, member |
+| POST | `/v1/api/modules/profile` | admin |
+| POST | `/v1/api/roles/` | admin |
+| POST | `/v1/api/roles/users/{user_id}/assign` | admin |
+| POST | `/v1/api/segments` | admin, member |
+| POST | `/v1/api/segments/preview` | admin, member |
+| POST | `/v1/api/whatsapp/send-template` | admin, member |
+| POST | `/v1/api/whatsapp/send-text` | admin, member |
+| POST | `/v1/api/whatsapp/templates` | admin, member |
+| POST | `/v1/api/whatsapp/templates/sync` | admin, member |
+| POST | `/v1/api/whatsapp/templates/{template_id}/submit` | admin, member |
+| PUT | `/v1/api/auth/users/me` | any authenticated role |
+| PUT | `/v1/api/auth/users/password` | any authenticated role |
+| PUT | `/v1/api/contacts/{contact_id}` | admin, member |
+| PUT | `/v1/api/ingest-keys/{key_id}/feed` | admin |
+| PUT | `/v1/api/leads/{lead_id}` | admin, member |
