@@ -1,0 +1,91 @@
+# tests/unit/test_response_models.py
+"""
+Every route answers with a schema, not with whatever a handler happened to build.
+
+A route that returns a dict returns every key in it, so a column added to a
+serialiser leaks by default and nobody has to decide anything. The audit asks
+for the response model to be a schema so that a new column cannot leak without
+someone adding it on purpose.
+
+The allowlist below is the routes that answer something other than a JSON
+document of records - a file, a page, a provider's ack - or a one-line
+acknowledgement. Each entry carries its reason, and the test fails when the
+real set differs from this one, so a new dict route is a decision rather than an
+accident.
+"""
+
+from fastapi.routing import APIRoute
+
+from app.main import app
+
+# (method, path) -> why this route has no response model.
+ALLOWED_WITHOUT_SCHEMA = {
+    ("GET", "/"): "root banner, one string",
+    ("GET", "/metrics"): "prometheus text, not JSON",
+    ("GET", "/ops/health"): "infrastructure probe",
+    ("GET", "/ops/ready"): "infrastructure probe",
+    ("GET", "/v1/api/contacts/export"): "file download",
+    ("GET", "/v1/api/leads/export"): "file download",
+    ("GET", "/v1/api/deals/export"): "file download",
+    ("GET", "/v1/api/finance/invoices/export"): "file download",
+    ("GET", "/v1/api/unsubscribe/{token}"): "HTML page for a customer",
+    ("POST", "/v1/api/unsubscribe/{token}"): "HTML page or a provider's one-click ack",
+    ("GET", "/v1/api/webhooks/whatsapp"): "Meta's verification challenge",
+    ("POST", "/v1/api/webhooks/whatsapp"): "provider ack, always 200",
+    ("POST", "/v1/api/ingest/email"): "provider ack",
+    ("POST", "/v1/api/ingest/calendar"): "provider ack",
+    ("DELETE", "/v1/api/auth/users/{user_id}"): "one-line ack",
+    ("DELETE", "/v1/api/contacts/{contact_id}"): "one-line ack",
+    ("DELETE", "/v1/api/deals/{deal_id}"): "one-line ack",
+    ("DELETE", "/v1/api/messages/{message_id}"): "one-line ack",
+    ("DELETE", "/v1/api/privacy/customers/{contact_id}"): "one-line ack",
+    ("DELETE", "/v1/api/segments/{segment_id}"): "one-line ack",
+    ("PUT", "/v1/api/auth/users/password"): "one-line ack",
+    ("GET", "/v1/api/analytics/kpis"): "aggregate numbers only",
+    ("GET", "/v1/api/analytics/avg-response"): "aggregate numbers only",
+    ("GET", "/v1/api/analytics/sentiment"): "aggregate numbers only",
+    ("GET", "/v1/api/status/summary"): "queue counters",
+    ("GET", "/v1/api/status/queues"): "queue counters",
+    ("GET", "/v1/api/status/message/{msg_id}"): "delivery status for one message",
+    ("GET", "/v1/api/email/queue/{job_id}"): "queue row",
+    ("POST", "/v1/api/email/send-email"): "one-line ack",
+    ("POST", "/v1/api/whatsapp/send-text"): "provider id for one message",
+    ("POST", "/v1/api/whatsapp/send-template"): "provider id for one message",
+    ("POST", "/v1/api/leads/bulk-import"): "import summary",
+    ("POST", "/v1/api/leads/bulk-delete"): "delete summary",
+    ("GET", "/v1/api/chat/conversations"): "conversation list with last message",
+    ("GET", "/v1/api/chat/conversations/{cid}"): "conversation with its messages",
+    ("GET", "/v1/api/contacts/{contact_id}/consent"): "consent event list",
+    ("POST", "/v1/api/contacts/{contact_id}/consent"): "consent event",
+}
+
+
+def _routes_without_schema():
+    found = set()
+    for route in app.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        if getattr(route, "response_model", None) is not None:
+            continue
+        for method in route.methods:
+            found.add((method, route.path))
+    return found
+
+
+def test_no_new_route_returns_an_untyped_dict():
+    found = _routes_without_schema()
+    new = sorted(found - set(ALLOWED_WITHOUT_SCHEMA))
+    assert new == [], (
+        "these routes answer with a bare dict, so a new column would leak by "
+        "default: " + ", ".join(f"{m} {p}" for m, p in new)
+    )
+
+
+def test_the_allowlist_has_no_stale_entries():
+    """A route that gained a schema should lose its exemption."""
+    found = _routes_without_schema()
+    stale = sorted(set(ALLOWED_WITHOUT_SCHEMA) - found)
+    assert stale == [], (
+        "these routes now declare a response model, so remove them from the "
+        "allowlist: " + ", ".join(f"{m} {p}" for m, p in stale)
+    )

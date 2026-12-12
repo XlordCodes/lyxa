@@ -49,6 +49,84 @@ class SegmentOut(BaseModel):
     created_at: datetime
 
 
+class SegmentFieldOut(BaseModel):
+    name: str
+    label: str
+    type: str
+    ops: List[str]
+
+
+class SegmentFieldsOut(BaseModel):
+    fields: List[SegmentFieldOut]
+    matches: List[str]
+
+
+class SkippedOut(BaseModel):
+    contact_id: int
+    name: Optional[str] = None
+    reason: str
+
+
+class SampleOut(BaseModel):
+    contact_id: int
+    name: Optional[str] = None
+    values: List[str] = Field(default_factory=list)
+    missing: Optional[str] = None
+    text: Optional[str] = None
+
+
+class SegmentPreviewOut(BaseModel):
+    matched: int
+    eligible: int
+    skipped: List[SkippedOut] = Field(default_factory=list)
+    sample: List[SampleOut] = Field(default_factory=list)
+
+
+class RecipientOut(BaseModel):
+    """One row of the send, as the report reads it back."""
+
+    to: str
+    name: Optional[str] = None
+    status: str
+    reason: Optional[str] = None
+    rendered: Optional[str] = None
+
+
+class ReasonCountOut(BaseModel):
+    reason: str
+    count: int
+
+
+class CampaignSegmentOut(BaseModel):
+    id: int
+    name: str
+    definition: Dict[str, Any]
+
+
+class CampaignSummaryOut(BaseModel):
+    id: int
+    name: str
+    channel: str
+    template_name: str
+    language_code: str
+    status: str
+    scheduled_at: Optional[datetime] = None
+    created_at: datetime
+    completed_at: Optional[datetime] = None
+    counts: Dict[str, int]
+
+
+class CampaignDetailOut(CampaignSummaryOut):
+    personalisation: List[str] = Field(default_factory=list)
+    segment: Optional[CampaignSegmentOut] = None
+    recipients: int
+    reasons: List[ReasonCountOut] = Field(default_factory=list)
+    delivered: List[RecipientOut] = Field(default_factory=list)
+    delivered_total: int
+    not_sent: List[RecipientOut] = Field(default_factory=list)
+    not_sent_total: int
+
+
 class SegmentPreviewIn(BaseModel):
     definition: Optional[Dict[str, Any]] = None
     segment_id: Optional[int] = None
@@ -100,7 +178,7 @@ def list_segments(
     return [_segment_out(row) for row in SegmentService(db).list(current_user.tenant_id)]
 
 
-@router.get("/segments/fields")
+@router.get("/segments/fields", response_model=SegmentFieldsOut)
 def segment_fields(current_user: User = Depends(require_viewer())):
     """
     The vocabulary the builder offers. Served rather than duplicated in the
@@ -142,7 +220,7 @@ def delete_segment(
         raise _error(exc)
 
 
-@router.post("/segments/preview")
+@router.post("/segments/preview", response_model=SegmentPreviewOut)
 def preview_segment(
     payload: SegmentPreviewIn,
     db: Session = Depends(get_db),
@@ -182,7 +260,7 @@ def preview_segment(
 # ---------------------------------------------------------------------------
 
 
-@router.get("/campaigns")
+@router.get("/campaigns", response_model=List[CampaignSummaryOut])
 def list_campaigns(
     skip: int = 0,
     limit: int = 50,
@@ -192,7 +270,7 @@ def list_campaigns(
     return CampaignService(db).list(current_user.tenant_id, skip=skip, limit=min(limit, 100))
 
 
-@router.post("/campaigns", status_code=status.HTTP_201_CREATED)
+@router.post("/campaigns", response_model=CampaignDetailOut, status_code=status.HTTP_201_CREATED)
 def create_campaign(
     payload: CampaignIn,
     db: Session = Depends(get_db),
@@ -267,7 +345,7 @@ def create_campaign(
     return service.detail(current_user.tenant_id, job.id)
 
 
-@router.get("/campaigns/{campaign_id}")
+@router.get("/campaigns/{campaign_id}", response_model=CampaignDetailOut)
 def campaign_detail(
     campaign_id: int,
     db: Session = Depends(get_db),
