@@ -702,3 +702,71 @@ async def test_the_report_says_what_each_person_got_and_why_the_others_did_not(
         .all()
     )
     assert all(row.contact_id for row in rows)
+
+
+async def test_a_campaign_sends_the_language_that_was_chosen(
+    client: AsyncClient, auth_headers, workspace, test_user, db_session, approved_template, monkeypatch
+):
+    """
+    A template is a name and a language. Choosing the Hindi row must send Hindi,
+    and a language the workspace has not had approved must be refused rather
+    than quietly sent in the default one.
+    """
+    monkeypatch.setattr("app.tasks.whatsapp_tasks.process_bulk_whatsapp_job.delay", MagicMock())
+    db_session.add(
+        WhatsAppTemplate(
+            tenant_id=workspace.id,
+            name="order_ready",
+            language="hi",
+            category="UTILITY",
+            status="APPROVED",
+            components=[BODY],
+            created_by=test_user.id,
+        )
+    )
+    db_session.commit()
+    _contact(db_session, workspace.id, test_user.id, "Asha", phone="+919000000001")
+
+    segment = (
+        await client.post(
+            "/v1/api/segments",
+            json={
+                "name": "Everyone with a phone",
+                "definition": {"match": "all", "rules": [{"field": "phone", "op": "exists", "value": None}]},
+            },
+            headers=auth_headers,
+        )
+    ).json()
+
+    hindi = await client.post(
+        "/v1/api/campaigns",
+        json={
+            "name": "Diwali in Hindi",
+            "channel": "whatsapp",
+            "segment_id": segment["id"],
+            "template_name": "order_ready",
+            "language_code": "hi",
+            "personalisation": ["{name|there}", "A-1024"],
+        },
+        headers=auth_headers,
+    )
+    assert hindi.status_code == 201, hindi.text
+    assert hindi.json()["language_code"] == "hi"
+
+    unknown = await client.post(
+        "/v1/api/campaigns",
+        json={
+            "name": "Diwali in French",
+            "channel": "whatsapp",
+            "segment_id": segment["id"],
+            "template_name": "order_ready",
+            "language_code": "fr",
+            "personalisation": ["{name|there}", "A-1024"],
+        },
+        headers=auth_headers,
+    )
+    assert unknown.status_code == 400
+    # The name exists, just not in French: the message has to say that rather
+    # than sending the person looking for a typo.
+    assert "no fr version" in unknown.text
+    assert "en_US" in unknown.text and "hi" in unknown.text

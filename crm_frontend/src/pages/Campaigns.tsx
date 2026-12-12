@@ -90,7 +90,13 @@ export function Campaigns() {
   // --- builder state ---
   const [name, setName] = useState('');
   const [channel, setChannel] = useState('whatsapp');
-  const [templateName, setTemplateName] = useState('');
+  // A template is a name and a language. Storing only the name meant two
+  // languages of the same template were one option in the list and the send
+  // always used the default language, whichever row the person had picked.
+  const [templateChoice, setTemplateChoice] = useState('');
+  const [templateName, templateLanguage] = templateChoice
+    ? templateChoice.split('::')
+    : ['', 'en_US'];
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
   const [segmentChoice, setSegmentChoice] = useState<string>('');
@@ -99,7 +105,9 @@ export function Campaigns() {
   const [rules, setRules] = useState<SegmentRule[]>([{ field: 'created_at', op: 'after', value: '2000-01-01' }]);
   const [tokens, setTokens] = useState<string[]>([]);
 
-  const chosenTemplate = approvedTemplates.find((t) => t.name === templateName);
+  const chosenTemplate = approvedTemplates.find(
+    (t) => t.name === templateName && t.language === (templateLanguage || 'en_US'),
+  );
   const bodyText = useMemo(() => {
     const body = chosenTemplate?.components.find((c) => c.type === 'BODY');
     return typeof body?.text === 'string' ? body.text : '';
@@ -116,7 +124,7 @@ export function Campaigns() {
   const reset = () => {
     setName('');
     setChannel('whatsapp');
-    setTemplateName('');
+    setTemplateChoice('');
     setEmailSubject('');
     setEmailBody('');
     setSegmentChoice('');
@@ -133,6 +141,7 @@ export function Campaigns() {
       definition: usingNewSegment ? definition : undefined,
       channel,
       template_name: templateName,
+      language_code: templateLanguage || 'en_US',
       personalisation: tokens.filter(Boolean),
     });
   };
@@ -153,6 +162,7 @@ export function Campaigns() {
         channel,
         segment_id: segmentId as number,
         template_name: templateName,
+        language_code: templateLanguage || 'en_US',
         personalisation: tokens.filter(Boolean),
         ...(channel === 'email'
           ? { email_subject: emailSubject, email_body: emailBody }
@@ -212,7 +222,7 @@ export function Campaigns() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-[13px] font-medium text-ink">Channel</Label>
-                  <Select value={channel} onValueChange={(v) => { setChannel(v); setTemplateName(''); setTokens([]); }}>
+                  <Select value={channel} onValueChange={(v) => { setChannel(v); setTemplateChoice(''); setTokens([]); }}>
                     <SelectTrigger className="h-9 border-line-strong text-[13px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="whatsapp">WhatsApp</SelectItem>
@@ -224,10 +234,13 @@ export function Campaigns() {
                   <div className="space-y-2">
                     <Label className="text-[13px] font-medium text-ink">Template *</Label>
                     <Select
-                      value={templateName}
+                      value={templateChoice}
                       onValueChange={(v) => {
-                        setTemplateName(v);
-                        const t = approvedTemplates.find((x) => x.name === v);
+                        setTemplateChoice(v);
+                        const [name, language] = v.split('::');
+                        const t = approvedTemplates.find(
+                          (x) => x.name === name && x.language === language,
+                        );
                         const body = t?.components.find((c) => c.type === 'BODY');
                         const count = typeof body?.text === 'string' ? variableCount(body.text) : 0;
                         setTokens(Array.from({ length: count }, () => ''));
@@ -238,9 +251,14 @@ export function Campaigns() {
                         {approvedTemplates.length === 0 ? (
                           <SelectItem value="none" disabled>No approved templates yet</SelectItem>
                         ) : (
-                          approvedTemplates.map((t) => (
-                            <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>
-                          ))
+                          approvedTemplates.map((t) => {
+                            const sameName = approvedTemplates.filter((x) => x.name === t.name).length > 1;
+                            return (
+                              <SelectItem key={t.id} value={`${t.name}::${t.language}`}>
+                                {sameName || t.language !== 'en_US' ? `${t.name} (${t.language})` : t.name}
+                              </SelectItem>
+                            );
+                          })
                         )}
                       </SelectContent>
                     </Select>
@@ -374,7 +392,7 @@ export function Campaigns() {
               {variables > 0 ? (
                 <div className="space-y-2">
                   <Label className="text-[13px] font-medium text-ink">
-                    Variables in "{templateName}" ({variables})
+                    Variables in "{templateName}" ({templateLanguage}) · {variables}
                   </Label>
                   {Array.from({ length: variables }, (_, i) => (
                     <Input

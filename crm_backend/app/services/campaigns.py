@@ -91,6 +91,24 @@ def template_for_send(
         .first()
     )
     if row is None:
+        # A name that exists in other languages is the common case here: saying
+        # "not a template in this workspace" when it plainly is one sends the
+        # person looking for a typo that is not there.
+        languages = [
+            other.language
+            for other in db.query(WhatsAppTemplate)
+            .filter(
+                WhatsAppTemplate.tenant_id == tenant_id,
+                WhatsAppTemplate.name == name,
+            )
+            .all()
+        ]
+        if languages:
+            raise CampaignError(
+                f"'{name}' has no {language} version in this workspace. It exists in "
+                f"{', '.join(sorted(languages))}. Pick one of those, or submit the {language} "
+                "version on the Templates screen and wait for Meta to approve it."
+            )
         raise CampaignError(
             f"'{name}' is not a template in this workspace. Write it on the Templates screen and "
             "wait for Meta to approve it before sending a campaign with it."
