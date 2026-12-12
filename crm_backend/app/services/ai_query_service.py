@@ -42,7 +42,7 @@ from app.core.config import settings
 from app.models.ai_call import AiCall
 from app.models.tenant import Tenant
 from app.services import ai_context
-from app.services.ai_cost import cost_paise, usage_from
+from app.services.ai_cost import cost_paise, enforce_budget, usage_from
 from app.services.ai_context import ContextConflict, ContextView
 from app.services.ai_tools import ToolError, ToolResult, run_tool, tool_specs
 
@@ -278,6 +278,11 @@ def ask(
     came before. Without one, the question is answered exactly as independently
     as it was before this existed.
     """
+    # Refuse before anything is read, sent or recorded: a call over the
+    # workspace's monthly ceiling costs the workspace nothing and leaves no row
+    # pretending it was answered.
+    enforce_budget(db, tenant_id)
+
     view: Optional[ContextView] = None
     if conversation_id or (page_type and page_id):
         view = ai_context.build(

@@ -34,6 +34,7 @@ from app.core.permissions import require_viewer
 from app.database import get_db
 from app.models.auth import User
 from app.services.ai_quota import AIQuotaExceeded, consume
+from app.services.ai_cost import AIBudgetExceeded
 from app.services.ai_query_service import ask
 
 router = APIRouter()
@@ -127,15 +128,20 @@ def ask_question(
             raise HTTPException(status_code=422, detail="That is not a page this assistant can read.")
         page_type, page_id = payload.context.type, payload.context.id
 
-    result = ask(
-        db,
-        tenant_id=current_user.tenant_id,
-        user_id=current_user.id,
-        question=payload.question.strip(),
-        conversation_id=conversation_id,
-        page_type=page_type,
-        page_id=page_id,
-    )
+    try:
+        result = ask(
+            db,
+            tenant_id=current_user.tenant_id,
+            user_id=current_user.id,
+            question=payload.question.strip(),
+            conversation_id=conversation_id,
+            page_type=page_type,
+            page_id=page_id,
+        )
+    except AIBudgetExceeded as e:
+        # The ceiling is the workspace's own, so the message says what it has
+        # spent and when the total starts again rather than only "forbidden".
+        raise HTTPException(status_code=429, detail=str(e))
 
     return AskResponse(
         text=result.text,
