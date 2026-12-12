@@ -65,6 +65,12 @@ class AiCall(Base):
     error = Column(Text, nullable=True)
     latency_ms = Column(Integer, nullable=True)
 
+    # What the call used and what that cost. Whole paise, never a float: the
+    # monthly cap is the sum of this column.
+    prompt_tokens = Column(Integer, nullable=True)
+    completion_tokens = Column(Integer, nullable=True)
+    cost_paise = Column(Integer, nullable=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # When this row's personal part (question, arguments, error) may be cleared:

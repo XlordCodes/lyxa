@@ -42,6 +42,7 @@ from app.core.config import settings
 from app.models.ai_call import AiCall
 from app.models.tenant import Tenant
 from app.services import ai_context
+from app.services.ai_cost import cost_paise, usage_from
 from app.services.ai_context import ContextConflict, ContextView
 from app.services.ai_tools import ToolError, ToolResult, run_tool, tool_specs
 
@@ -201,6 +202,8 @@ def _record(
     row_count: Optional[int] = None,
     error: Optional[str] = None,
     latency_ms: Optional[int] = None,
+    prompt_tokens: Optional[int] = None,
+    completion_tokens: Optional[int] = None,
 ) -> Optional[int]:
     """
     Write the call record. A failure here never fails the answer.
@@ -226,6 +229,13 @@ def _record(
             model=settings.AI_MODEL,
             error=error,
             latency_ms=latency_ms,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_paise=(
+                cost_paise(prompt_tokens, completion_tokens)
+                if prompt_tokens is not None or completion_tokens is not None
+                else None
+            ),
             expires_at=expires_at,
         )
         db.add(call)
@@ -329,6 +339,14 @@ def _ask(
     executed: List[tuple] = []  # (function name, validated arguments, result)
     executions = 0
     last_text = ""
+    # Tokens are counted across every turn of this question: one question can be
+    # several model calls, and the cap is about what the workspace spent.
+    prompt_tokens = 0
+    completion_tokens = 0
+    # Tokens are counted across every turn of this question: a tool loop is one
+    # question and several model calls.
+    prompt_tokens = 0
+    completion_tokens = 0
 
     for _turn in range(MAX_MODEL_TURNS):
         try:
@@ -340,6 +358,9 @@ def _ask(
                 temperature=0,
                 max_tokens=400,
             )
+            turn_prompt, turn_completion = usage_from(response)
+            prompt_tokens += turn_prompt
+            completion_tokens += turn_completion
         except Exception as exc:
             latency = int((time.monotonic() - started) * 1000)
             logger.warning("ai model call failed: %s", exc)
@@ -588,6 +609,8 @@ def _ask(
         arguments=arguments,
         row_count=result.row_count,
         latency_ms=latency,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
     )
     return AskResult(
         text=last_text or result.summary,
