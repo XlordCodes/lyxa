@@ -66,6 +66,16 @@ async def get_current_user(
     if user is None:
         raise credentials_exception
 
+    # A token minted before the user's version was bumped is stale, whatever its
+    # expiry says: the account's authority changed, so the session that was
+    # issued under the old authority ends here.
+    if int(payload.get("tv", 0)) != int(user.token_version or 0):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Your session has ended. Sign in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     if user.tenant_id is None:
         # Every account belongs to a workspace. Without one there is no tenant
         # to scope the request to, and running unscoped is how a row leaks.
