@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/dates";
 // src/pages/Templates.tsx
 /**
  * WhatsApp templates: what this workspace has written, and what Meta said.
@@ -65,12 +66,9 @@ function variableCount(body: string): number {
   return numbers.length === 0 ? 0 : Math.max(...numbers);
 }
 
-function formatDate(value: string | null): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+function templateDate(value: string | null): string {
+  // One convention for every date a person reads; see src/lib/dates.ts.
+  return formatDate(value) || '—';
 }
 
 export function Templates() {
@@ -304,8 +302,8 @@ export function Templates() {
                     <td className="px-6 py-4">
                       <StatusPill tone={STATUS_TONE[template.status]}>{template.status.toLowerCase()}</StatusPill>
                     </td>
-                    <td className="px-6 py-4 text-[13px] text-ink-3">{formatDate(template.submitted_at)}</td>
-                    <td className="px-6 py-4 text-[13px] text-ink-3">{formatDate(template.last_synced_at)}</td>
+                    <td className="px-6 py-4 text-[13px] text-ink-3">{templateDate(template.submitted_at)}</td>
+                    <td className="px-6 py-4 text-[13px] text-ink-3">{templateDate(template.last_synced_at)}</td>
                     <td className="px-6 py-4 text-right">
                       {SUBMITTABLE.includes(template.status) ? (
                         <Button

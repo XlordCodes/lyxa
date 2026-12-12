@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/dates";
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -42,10 +43,7 @@ interface IssuedKey extends IngestKey {
 }
 
 function when(value?: string | null) {
-    if (!value) return '—'
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return '—'
-    return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    return formatDateTime(value) || '—'
 }
 
 export function IngestKeys() {

@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/dates";
 // src/pages/Campaigns.tsx
 /**
  * Campaigns: build one from a segment, and see what it did.
@@ -585,7 +586,7 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
         <SheetDescription className="text-[13px] tracking-tight text-ink-3">
           {campaign.channel} · {campaign.template_name || 'no template'}
           {campaign.template_name ? ` (${campaign.language_code})` : ''} ·{' '}
-          {new Date(campaign.created_at).toLocaleString()}
+          {formatDateTime(campaign.created_at)}
         </SheetDescription>
       </SheetHeader>
 
