@@ -1,0 +1,149 @@
+# app/services/file_store.py
+"""
+Module: File Store
+Context: Documents a workspace attaches to a record
+
+A small store for the files a CRM carries: a GST invoice the accountant issued
+somewhere else, a purchase order, a signed delivery note. It exists because the
+product is not the accounting system - it carries the document, it does not
+issue it.
+
+Three rules, all of them because a file is the one input a customer supplies
+that later gets served back to a person:
+
+- **The type comes from the bytes, not the name.** A file called ``.pdf`` that
+  starts with ``<html>`` is not a PDF, and serving it as one is how a stored file
+  becomes a stored XSS.
+- **The size is capped before the bytes are kept.**
+- **The name on disk is ours.** The original name is stored as data and used only
+  in the download's Content-Disposition, so a name like ``../../etc/passwd``
+  never touches the filesystem.
+
+Files live outside the web root and are only ever served through a route that
+checks the workspace first.
+"""
+
+import hashlib
+import logging
+import os
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional, Tuple
+
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.stored_file import StoredFile
+
+logger = logging.getLogger(__name__)
+
+#: The types this store accepts, and how each one is recognised from its bytes.
+#: Anything not here is refused rather than guessed at.
+SIGNATURES: Tuple[Tuple[str, bytes], ...] = (
+    ("application/pdf", b"%PDF-"),
+    ("image/png", b"\x89PNG\r\n\x1a\n"),
+    ("image/jpeg", b"\xff\xd8\xff"),
+)
+
+#: 10 MB. A GST invoice is a page or two; anything larger is a mistake or an
+#: attempt to fill the disk.
+DEFAULT_MAX_BYTES = 10 * 1024 * 1024
+
+
+class FileRefused(ValueError):
+    """The file cannot be stored, with a reason a person can act on."""
+
+    status_code = 400
+
+
+def sniff(content: bytes) -> Optional[str]:
+    """The type these bytes actually are, or None when it is not one we keep."""
+    for mime, signature in SIGNATURES:
+        if content.startswith(signature):
+            return mime
+    return None
+
+
+def storage_root() -> Path:
+    root = Path(settings.FILE_STORAGE_DIR or "/tmp/northstar-files")
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def max_bytes() -> int:
+    return int(settings.FILE_MAX_BYTES or DEFAULT_MAX_BYTES)
+
+
+def safe_display_name(name: str) -> str:
+    """The name to show, stripped of any path a client tried to include."""
+    base = os.path.basename(name or "").strip()
+    cleaned = "".join(ch for ch in base if ch.isprintable() and ch not in '\\/:*?"<>|')
+    return cleaned[:200] or "document"
+
+
+@dataclass
+class Stored:
+    row: StoredFile
+    path: Path
+
+
+def save(
+    db: Session,
+    tenant_id: int,
+    *,
+    filename: str,
+    content: bytes,
+    uploaded_by: Optional[int] = None,
+) -> StoredFile:
+    if not content:
+        raise FileRefused("The file is empty.")
+    if len(content) > max_bytes():
+        raise FileRefused(
+            f"That file is larger than {max_bytes() // (1024 * 1024)} MB. "
+            "Attach a smaller copy."
+        )
+
+    mime = sniff(content)
+    if mime is None:
+        raise FileRefused(
+            "That file is not a PDF, PNG or JPEG. The store keeps those three "
+            "because they cannot run code when they are opened."
+        )
+
+    digest = hashlib.sha256(content).hexdigest()
+    stored_name = f"{uuid.uuid4().hex}"
+    path = storage_root() / stored_name
+    path.write_bytes(content)
+
+    row = StoredFile(
+        tenant_id=tenant_id,
+        filename=safe_display_name(filename),
+        stored_name=stored_name,
+        mime_type=mime,
+        byte_size=len(content),
+        sha256=digest,
+        uploaded_by=uploaded_by,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def path_for(row: StoredFile) -> Path:
+    return storage_root() / row.stored_name
+
+
+def read(db: Session, tenant_id: int, file_id: int) -> Tuple[StoredFile, bytes]:
+    row = (
+        db.query(StoredFile)
+        .filter(StoredFile.id == file_id, StoredFile.tenant_id == tenant_id)
+        .first()
+    )
+    if row is None:
+        raise FileRefused("That file is not in this workspace.")
+    path = path_for(row)
+    if not path.exists():
+        raise FileRefused("That file is no longer stored here.")
+    return row, path.read_bytes()

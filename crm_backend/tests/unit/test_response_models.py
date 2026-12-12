@@ -25,6 +25,7 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("GET", "/ops/health"): "infrastructure probe",
     ("GET", "/ops/ready"): "infrastructure probe",
     ("GET", "/v1/api/contacts/export"): "file download",
+    ("GET", "/v1/api/files/{file_id}"): "file download",
     ("GET", "/v1/api/leads/export"): "file download",
     ("GET", "/v1/api/deals/export"): "file download",
     ("GET", "/v1/api/finance/invoices/export"): "file download",

@@ -1063,6 +1063,42 @@ CREATE SEQUENCE public.stock_transactions_id_seq
 ALTER SEQUENCE public.stock_transactions_id_seq OWNED BY public.stock_transactions.id;
 
 --
+-- Name: stored_files; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.stored_files (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    filename character varying(200) NOT NULL,
+    stored_name character varying(64) NOT NULL,
+    mime_type character varying(64) NOT NULL,
+    byte_size integer NOT NULL,
+    sha256 character varying(64) NOT NULL,
+    uploaded_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.stored_files FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: stored_files_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.stored_files_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: stored_files_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.stored_files_id_seq OWNED BY public.stored_files.id;
+
+--
 -- Name: tenants; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1399,6 +1435,12 @@ ALTER TABLE ONLY public.segments ALTER COLUMN id SET DEFAULT nextval('public.seg
 ALTER TABLE ONLY public.stock_transactions ALTER COLUMN id SET DEFAULT nextval('public.stock_transactions_id_seq'::regclass);
 
 --
+-- Name: stored_files id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stored_files ALTER COLUMN id SET DEFAULT nextval('public.stored_files_id_seq'::regclass);
+
+--
 -- Name: tenants id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1631,6 +1673,20 @@ ALTER TABLE ONLY public.segments
 
 ALTER TABLE ONLY public.stock_transactions
     ADD CONSTRAINT stock_transactions_pkey PRIMARY KEY (id);
+
+--
+-- Name: stored_files stored_files_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stored_files
+    ADD CONSTRAINT stored_files_pkey PRIMARY KEY (id);
+
+--
+-- Name: stored_files stored_files_stored_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stored_files
+    ADD CONSTRAINT stored_files_stored_name_key UNIQUE (stored_name);
 
 --
 -- Name: tenants tenants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2338,6 +2394,12 @@ CREATE INDEX ix_stock_transactions_product_id ON public.stock_transactions USING
 CREATE INDEX ix_stock_transactions_tenant_id ON public.stock_transactions USING btree (tenant_id);
 
 --
+-- Name: ix_stored_files_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_stored_files_tenant_id ON public.stored_files USING btree (tenant_id);
+
+--
 -- Name: ix_tenants_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2568,6 +2630,13 @@ ALTER TABLE ONLY public.stock_transactions
     ADD CONSTRAINT stock_transactions_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
 
 --
+-- Name: stored_files stored_files_uploaded_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stored_files
+    ADD CONSTRAINT stored_files_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
 -- Name: users users_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2733,6 +2802,12 @@ ALTER TABLE public.segments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stock_transactions ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: stored_files; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.stored_files ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: activities tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -2875,6 +2950,12 @@ CREATE POLICY tenant_isolation ON public.segments USING (((NULLIF(current_settin
 --
 
 CREATE POLICY tenant_isolation ON public.stock_transactions USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: stored_files tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.stored_files USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: tenants tenant_isolation; Type: POLICY; Schema: public; Owner: -

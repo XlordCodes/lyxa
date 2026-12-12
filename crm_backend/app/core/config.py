@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     # AI_DAILY_REQUEST_QUOTA; 0 disables the limiter.
     AI_DAILY_REQUEST_QUOTA: int = 200
 
+    # Where attached documents live. Outside the web root on purpose: a file is
+    # only ever served through a route that checks the workspace first.
+    FILE_STORAGE_DIR: str = "/tmp/northstar-files"
+    FILE_MAX_BYTES: int = 10 * 1024 * 1024
+
     # What a token costs, in whole paise per thousand, so a call's cost is an
     # integer and a month's spend is the sum of integers. Zero means the
     # deployment has not priced its model yet and nothing is charged against a
