@@ -558,3 +558,45 @@ def test_a_segment_cannot_ask_about_consent():
         validate_definition(
             {"match": "all", "rules": [{"field": "consent_marketing", "op": "is", "value": True}]}
         )
+
+
+async def test_a_fallback_fills_a_variable_so_the_campaign_can_be_sent(
+    client: AsyncClient, auth_headers, workspace, test_user, db_session, approved_template
+):
+    """
+    A variable with a fallback counts as filled. If it did not, a template whose
+    every variable carries a fallback could never be previewed or sent at all.
+    """
+    db_session.add(
+        Contact(
+            tenant_id=workspace.id, name="", email="nameless@example.com",
+            phone="+919000000009", owner_id=test_user.id,
+        )
+    )
+    db_session.commit()
+    contact = (
+        db_session.query(Contact)
+        .filter(Contact.tenant_id == workspace.id, Contact.email == "nameless@example.com")
+        .one()
+    )
+    ConsentService(db_session).record(
+        workspace.id, contact.id, "whatsapp", "marketing", "granted",
+        basis="explicit", wording="Message me offers",
+    )
+
+    res = await client.post(
+        "/v1/api/segments/preview",
+        json={
+            "definition": {"match": "all", "rules": [{"field": "phone", "op": "exists", "value": None}]},
+            "channel": "whatsapp",
+            "template_name": "order_ready",
+            "personalisation": ["{name|there}", "A-1024"],
+        },
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["eligible"] == 1
+    assert body["skipped"] == []
+    assert body["sample"][0]["text"] == "Hi there, your order A-1024 is ready."

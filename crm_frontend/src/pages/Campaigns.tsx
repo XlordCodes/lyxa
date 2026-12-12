@@ -385,7 +385,7 @@ export function Campaigns() {
                         next[i] = e.target.value;
                         setTokens(next);
                       }}
-                      placeholder={i === 0 ? '{first_name|there}' : '{company|a local business}'}
+                      placeholder={i === 0 ? 'e.g. {name|there}' : 'e.g. {company|a local business}'}
                       className="h-9 border-line-strong font-mono text-[12px]"
                     />
                   ))}
