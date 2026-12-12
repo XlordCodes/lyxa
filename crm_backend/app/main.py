@@ -88,11 +88,24 @@ async def lifespan(app: FastAPI):
     logger.info("🛑 Application shutdown: Cleaning up resources.")
 
 # --- APP INIT ---
+# The interactive docs are a map of every route, parameter and schema, served
+# without authentication. Useful while building, a gift to anyone probing a live
+# deployment, so production turns them off and everything else keeps them.
+def docs_enabled() -> bool:
+    """Whether the interactive docs and the schema are served."""
+    return (settings.ENVIRONMENT or "development").lower() not in {"production", "prod"}
+
+
+_DOCS_ENABLED = docs_enabled()
+
 app = FastAPI(
     title="AI-Native Business OS/CRM",
     description="Unified Backend (Pods A, B, C)",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url="/docs" if _DOCS_ENABLED else None,
+    redoc_url="/redoc" if _DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if _DOCS_ENABLED else None,
 )
 
 # --- MIDDLEWARE ---

@@ -224,3 +224,47 @@ def test_a_wildcard_origin_refuses_to_start(monkeypatch):
     monkeypatch.setattr(settings, "BACKEND_CORS_ORIGINS", ["*"])
     with pytest.raises(RuntimeError):
         cors_origins()
+
+
+# --- what an attacker leaves behind, and what the docs give away -------------
+
+
+@pytest.mark.asyncio
+async def test_a_failed_sign_in_is_logged_without_the_password(client, caplog):
+    """
+    A refused sign-in is something somebody may need to look at later: a spray,
+    a leaked password being tried, an employee who has left. It has to be
+    visible afterwards, with the account and the network but never the password
+    and never whether the account exists.
+    """
+    import logging as _logging
+
+    from app.authentication import router as auth_router
+
+    caplog.set_level(_logging.WARNING, logger=auth_router.__name__)
+
+    res = await client.post(
+        "/v1/api/auth/token",
+        data={"username": "nobody@example.com", "password": "guess-me-please"},
+    )
+    assert res.status_code == 401
+
+    logged = "\n".join(record.getMessage() + str(getattr(record, "account", "")) for record in caplog.records)
+    assert "failed sign-in" in logged
+    assert "nobody@example.com" in logged, "the account that was tried has to be in the log"
+    assert "guess-me-please" not in logged, "the password must never be logged"
+
+
+def test_the_api_schema_is_not_published_in_production(monkeypatch):
+    """
+    The interactive docs are a map of every route, parameter and schema, served
+    without authentication. Useful while building; a gift to anyone probing a
+    live deployment.
+    """
+    from app.main import docs_enabled
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    assert docs_enabled() is False
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "development")
+    assert docs_enabled() is True
