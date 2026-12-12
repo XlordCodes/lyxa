@@ -182,7 +182,7 @@ export default function Pipeline() {
                             onClick={() => setView('kanban')}
                             className={`h-8 px-3 rounded-md transition-all shadow-none ${view === 'kanban' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink-2'}`}
                         >
-                            <LayoutGrid className="w-4 h-4 mr-2" />
+                            <LayoutGrid className="w-4 h-4" />
                             Board
                         </Button>
                         <Button
@@ -191,7 +191,7 @@ export default function Pipeline() {
                             onClick={() => setView('list')}
                             className={`h-8 px-3 rounded-md transition-all shadow-none ${view === 'list' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink-2'}`}
                         >
-                            <List className="w-4 h-4 mr-2" />
+                            <List className="w-4 h-4" />
                             List
                         </Button>
                     </div>
@@ -206,7 +206,7 @@ export default function Pipeline() {
                     <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                         <SheetTrigger asChild>
                             <Button className="bg-ink text-white hover:bg-slate-800 rounded-sm shadow-none cursor-pointer">
-                                <Plus className="w-4 h-4 mr-2" /> New Lead
+                                <Plus className="w-4 h-4" /> New Lead
                             </Button>
                         </SheetTrigger>
                         <SheetContent side="right" className="w-[400px] sm:max-w-md bg-panel border-l border-line p-8">
@@ -301,7 +301,7 @@ export default function Pipeline() {
                             </Button>
                         ) : (
                             <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)}>
-                                <Plus className="mr-1.5 w-3.5 h-3.5" /> Add your first lead
+                                <Plus className="w-3.5 h-3.5" /> Add your first lead
                             </Button>
                         )
                     }

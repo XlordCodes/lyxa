@@ -266,11 +266,11 @@ export function CommandSearch() {
                         <>
                             <CommandGroup heading="Go to">
                                 <CommandItem onSelect={() => runCommand(() => navigate("/pipeline"))}>
-                                    <Building2 className="mr-2 h-4 w-4" />
+                                    <Building2 className="h-4 w-4" />
                                     <span>Pipeline</span>
                                 </CommandItem>
                                 <CommandItem onSelect={() => runCommand(() => navigate("/contacts"))}>
-                                    <Users className="mr-2 h-4 w-4" />
+                                    <Users className="h-4 w-4" />
                                     <span>Contacts</span>
                                 </CommandItem>
                                 <CommandItem onSelect={() => runCommand(() => navigate("/inbox"))}>
@@ -283,15 +283,15 @@ export function CommandSearch() {
 
                             <CommandGroup heading="Modules">
                                 <CommandItem onSelect={() => runCommand(() => navigate("/"))}>
-                                    <LayoutDashboard className="mr-2 h-4 w-4" />
+                                    <LayoutDashboard className="h-4 w-4" />
                                     <span>Dashboard</span>
                                 </CommandItem>
                                 <CommandItem onSelect={() => runCommand(() => navigate("/finance"))}>
-                                    <Receipt className="mr-2 h-4 w-4" />
+                                    <Receipt className="h-4 w-4" />
                                     <span>Finance</span>
                                 </CommandItem>
                                 <CommandItem onSelect={() => runCommand(() => navigate("/inventory"))}>
-                                    <Package className="mr-2 h-4 w-4" />
+                                    <Package className="h-4 w-4" />
                                     <span>Inventory</span>
                                 </CommandItem>
                             </CommandGroup>

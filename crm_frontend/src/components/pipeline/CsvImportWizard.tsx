@@ -65,7 +65,7 @@ export function CsvImportWizard() {
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button variant="outline" className="bg-panel border-line text-ink-2 hover:bg-canvas shadow-e1 mr-2 h-9 px-4 rounded-sm">
-                    <Upload className="w-4 h-4 mr-2" /> Import CSV
+                    <Upload className="w-4 h-4" /> Import CSV
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">

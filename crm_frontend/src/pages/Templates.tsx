@@ -147,7 +147,7 @@ export function Templates() {
           <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
             <SheetTrigger asChild>
               <Button className="h-9 rounded-md bg-ink px-4 text-[13px] font-medium tracking-tight text-white shadow-e1 hover:bg-ink/90">
-                <FileText className="mr-2 size-4" />
+                <FileText className="size-4" />
                 New template
               </Button>
             </SheetTrigger>
@@ -312,7 +312,7 @@ export function Templates() {
                           disabled={submitTemplate.isPending}
                           onClick={() => submitTemplate.mutate(template.id)}
                         >
-                          <Send className="mr-1.5 size-3.5" />
+                          <Send className="size-3.5" />
                           {template.status === 'REJECTED' ? 'Resubmit' : 'Submit'}
                         </Button>
                       ) : null}

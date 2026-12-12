@@ -195,7 +195,7 @@ export function Campaigns() {
         <Sheet open={isOpen} onOpenChange={(open) => { setIsOpen(open); if (!open) reset(); }}>
           <SheetTrigger asChild>
             <Button className="h-9 rounded-md bg-ink px-4 text-[13px] font-medium tracking-tight text-white shadow-e1 hover:bg-ink/90">
-              <Plus className="mr-2 size-4" />
+              <Plus className="size-4" />
               New campaign
             </Button>
           </SheetTrigger>
@@ -471,7 +471,7 @@ export function Campaigns() {
                 disabled={createCampaign.isPending || createSegment.isPending || !name || !canPreview}
                 className="w-full bg-ink font-medium tracking-tight text-white shadow-e1 hover:bg-ink/90"
               >
-                <Send className="mr-2 size-4" />
+                <Send className="size-4" />
                 {createCampaign.isPending ? 'Queueing…' : 'Send campaign'}
               </Button>
             </form>

@@ -344,7 +344,7 @@ export function Finance() {
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                         <SheetTrigger asChild>
                             <Button className="bg-ink hover:bg-ink/90 text-white rounded-md shadow-e1 h-9 px-4 text-[13px] font-medium tracking-tight">
-                                <Plus className="w-4 h-4 mr-2" />
+                                <Plus className="w-4 h-4" />
                                 Create Invoice
                             </Button>
                         </SheetTrigger>
@@ -427,7 +427,7 @@ export function Finance() {
                                 <div className="flex justify-between items-center">
                                     <h3 className="text-[13px] font-semibold text-ink tracking-tight">Line Items</h3>
                                     <Button type="button" variant="outline" size="sm" onClick={handleAddItem} className="h-7 px-2 text-[11px] border-line-strong text-ink-2">
-                                        <Plus className="w-3 h-3 mr-1" /> Add
+                                        <Plus className="w-3 h-3" /> Add
                                     </Button>
                                 </div>
                                 
@@ -502,26 +502,30 @@ export function Finance() {
                         </Button>
                     }
                 >
+                {/* Eight columns do not fit a 1280 screen without squeezing the
+                    document, so the table scrolls inside its card rather than
+                    clipping the last column. */}
+                <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">INVOICE ID</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">AMOUNT</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">PAID</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">OUTSTANDING</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">ISSUED DOCUMENT</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">DUE DATE</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right w-16">ACTIONS</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">INVOICE ID</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">AMOUNT</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">PAID</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">OUTSTANDING</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">ISSUED DOCUMENT</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">DUE DATE</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right w-16">ACTIONS</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
                         {invoices.map((inv) => (
                                 <tr key={inv.id} className="hover:bg-panel-alt transition-colors">
-                                    <td className="px-6 py-4 text-[13px] font-medium text-ink">#{(inv.id > 0) ? inv.id : '---'}</td>
-                                    <td className="px-6 py-4 text-[13px] text-ink-3">{inv.contact_name || `Contact #${inv.contact_id}`}</td>
-                                    <td className="px-6 py-4 text-[13px] font-semibold text-ink">
+                                    <td className="px-4 py-4 text-[13px] font-medium text-ink">#{(inv.id > 0) ? inv.id : '---'}</td>
+                                    <td className="px-4 py-4 text-[13px] text-ink-3">{inv.contact_name || `Contact #${inv.contact_id}`}</td>
+                                    <td className="px-4 py-4 text-[13px] font-semibold text-ink">
                                         {formatCurrency(inv.total_amount, inv.currency)}
                                         {inv.last_email_status === "failed" ? (
                                             <span
@@ -532,11 +536,11 @@ export function Finance() {
                                             </span>
                                         ) : null}
                                     </td>
-                                    <td className="px-6 py-4 text-[13px] text-ink-2">{formatCurrency(inv.amount_paid ?? 0, inv.currency)}</td>
-                                    <td className={`px-6 py-4 text-[13px] ${Number(inv.balance ?? 0) > 0 ? 'font-medium text-ink' : 'text-ink-3'}`}>
+                                    <td className="px-4 py-4 text-[13px] text-ink-2">{formatCurrency(inv.amount_paid ?? 0, inv.currency)}</td>
+                                    <td className={`px-4 py-4 text-[13px] ${Number(inv.balance ?? 0) > 0 ? 'font-medium text-ink' : 'text-ink-3'}`}>
                                         {formatCurrency(inv.balance ?? 0, inv.currency)}
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-4 py-4">
                                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium
                                             ${inv.status === 'draft' ? 'bg-sunken text-ink-2' :
                                               inv.status === 'sent' ? 'bg-accent-quiet text-accent-ink' :
@@ -545,10 +549,10 @@ export function Finance() {
                                             {inv.status}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-[13px]">
+                                    <td className="px-4 py-4 text-[13px]">
                                         {inv.document_issuer ? (
                                             <div className="leading-tight">
-                                                <div className="text-ink">{inv.document_number}</div>
+                                                <div className="whitespace-nowrap text-ink">{inv.document_number}</div>
                                                 <div className="text-[11px] text-ink-3">
                                                     {inv.document_issuer}
                                                     {inv.document_date ? ` / ${formatDate(inv.document_date)}` : ''}
@@ -558,15 +562,15 @@ export function Finance() {
                                             <span className="text-[12px] text-ink-3">Not attached</span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 text-[13px] text-ink-3 text-right">{formatDate(inv.due_date) || 'N/A'}</td>
-                                    <td className="px-6 py-4 text-right">
+                                    <td className="px-4 py-4 text-[13px] text-ink-3 text-right">{formatDate(inv.due_date) || 'N/A'}</td>
+                                    <td className="px-4 py-4 text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-ink-3 hover:text-ink">
                                                     <MoreHorizontal className="w-4 h-4" />
                                                 </Button>
                                             </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end" className="w-40">
+                                            <DropdownMenuContent align="end" className="w-56">
                                                 <RoleGuard allowedRoles={['admin', 'manager']}>
                                                     <DropdownMenuItem
                                                         onClick={() => {
@@ -576,14 +580,14 @@ export function Finance() {
                                                         }}
                                                         className="text-[13px] cursor-pointer"
                                                     >
-                                                        <Wallet className="w-3.5 h-3.5 mr-2" />
+                                                        <Wallet className="w-3.5 h-3.5" />
                                                         Record payment
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
                                                         onClick={() => handleSendEmailClick(inv)}
                                                         className="text-[13px] cursor-pointer"
                                                     >
-                                                        <Mail className="w-3.5 h-3.5 mr-2" />
+                                                        <Mail className="w-3.5 h-3.5" />
                                                         Send via Email
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
@@ -593,7 +597,7 @@ export function Finance() {
                                                         }}
                                                         className="text-[13px] cursor-pointer"
                                                     >
-                                                        <FileText className="w-3.5 h-3.5 mr-2" />
+                                                        <FileText className="w-3.5 h-3.5" />
                                                         {inv.document_file_id ? 'Replace document' : 'Attach document'}
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
@@ -615,8 +619,8 @@ export function Finance() {
                                                         }}
                                                         className="text-[13px] cursor-pointer"
                                                     >
-                                                        <Send className="w-3.5 h-3.5 mr-2" />
-                                                        Send document on WhatsApp
+                                                        <Send className="w-3.5 h-3.5" />
+                                                        Send on WhatsApp
                                                     </DropdownMenuItem>
                                                 </RoleGuard>
                                             </DropdownMenuContent>
@@ -626,6 +630,7 @@ export function Finance() {
                             ))}
                     </tbody>
                 </table>
+                </div>
                 </ListState>
                 {!isError && total > 0 ? (
                     <Pagination

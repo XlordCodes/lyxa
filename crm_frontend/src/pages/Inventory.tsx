@@ -75,7 +75,7 @@ export function Inventory() {
                 <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                     <SheetTrigger asChild>
                         <Button className="bg-ink hover:bg-ink/90 text-white rounded-md shadow-e1 h-9 px-4 text-[13px] font-medium tracking-tight">
-                            <PackagePlus className="w-4 h-4 mr-2" />
+                            <PackagePlus className="w-4 h-4" />
                             New Product
                         </Button>
                     </SheetTrigger>

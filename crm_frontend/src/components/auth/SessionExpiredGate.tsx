@@ -137,7 +137,7 @@ export function SessionExpiredGate() {
                         </Button>
                         <Button type="submit" disabled={isSubmitting || !email.trim() || !password}>
                             {isSubmitting ? (
-                                <Loader2 className="mr-1.5 size-3.5 animate-spin" strokeWidth={1.5} />
+                                <Loader2 className="size-3.5 animate-spin" strokeWidth={1.5} />
                             ) : null}
                             {isSubmitting ? "Signing in" : "Sign in and carry on"}
                         </Button>

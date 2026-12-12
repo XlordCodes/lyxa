@@ -194,7 +194,7 @@ export function Sidebar() {
                             onClick={handleLogout}
                             className="mx-1 cursor-pointer rounded-sm text-label font-medium text-risk focus:bg-risk-quiet focus:text-risk"
                         >
-                            <LogOut className="mr-2 size-3.5" strokeWidth={1.5} />
+                            <LogOut className="size-3.5" strokeWidth={1.5} />
                             Log out
                         </DropdownMenuItem>
                     </DropdownMenuContent>
