@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     # and what taking a customer list looks like; 0 disables the limit.
     EXPORT_HOURLY_QUOTA: int = 30
 
+    # How many WhatsApp messages one workspace may send to one number in a
+    # minute. Protects the customer and the workspace's own number reputation;
+    # 0 disables the throttle.
+    WHATSAPP_PER_CONTACT_PER_MINUTE: int = 10
+
     # Where attached documents live. Outside the web root on purpose: a file is
     # only ever served through a route that checks the workspace first.
     FILE_STORAGE_DIR: str = "/tmp/northstar-files"
