@@ -128,5 +128,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # The accessibility check, so a label that stops being tied to its field
+      # or a button that loses its name fails the build instead of reaching a
+      # person. Runs before the build because it is the faster signal.
+      - name: Accessibility check
+        run: npm test
+
       - name: Type-check and build
         run: npm run build
