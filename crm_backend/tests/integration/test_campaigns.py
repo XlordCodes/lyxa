@@ -451,3 +451,63 @@ async def test_a_forged_unsubscribe_link_says_so_without_revealing_anything(
 
     assert res.status_code == 404
     assert "not valid" in res.text.lower()
+
+
+async def test_a_campaign_saved_when_the_queue_is_down_says_so(
+    client: AsyncClient, auth_headers, workspace, test_user, db_session, monkeypatch
+):
+    """
+    A queue that cannot be reached must not read as a server fault.
+
+    The campaign row is committed before the queue is asked, so a 500 here left
+    a campaign in the list that the person had been told had failed. The answer
+    is a 503 that names the campaign and says nothing was sent.
+    """
+    db_session.add(
+        WhatsAppTemplate(
+            tenant_id=workspace.id,
+            name="queue_down_offer",
+            language="en_US",
+            category="MARKETING",
+            status="APPROVED",
+            components=[BODY],
+            created_by=test_user.id,
+        )
+    )
+    db_session.commit()
+    _contact(db_session, workspace.id, test_user.id, "Asha", phone="+919000000002")
+    segment = (
+        await client.post(
+            "/v1/api/segments",
+            json={
+                "name": "Everyone with a phone",
+                "definition": {"match": "all", "rules": [{"field": "phone", "op": "exists", "value": None}]},
+            },
+            headers=auth_headers,
+        )
+    ).json()
+
+    def refuse(_job_id):
+        raise RuntimeError("Retry limit exceeded while trying to reconnect")
+
+    monkeypatch.setattr(
+        "app.tasks.whatsapp_tasks.process_bulk_whatsapp_job.delay", refuse
+    )
+
+    res = await client.post(
+        "/v1/api/campaigns",
+        json={
+            "name": "March offer",
+            "channel": "whatsapp",
+            "segment_id": segment["id"],
+            "template_name": "queue_down_offer",
+            "personalisation": ["{name|there}", "A-1024"],
+        },
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 503
+    detail = res.json()["detail"]
+    assert detail["code"] == "queue_unavailable"
+    job = db_session.query(BulkJob).filter(BulkJob.id == detail["campaign_id"]).one()
+    assert job.status == "failed"

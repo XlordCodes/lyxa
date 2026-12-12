@@ -237,10 +237,32 @@ def create_campaign(
         from app.tasks.whatsapp_tasks import process_bulk_whatsapp_job
         from app.tasks.email_tasks import process_bulk_email_job
 
-        if job.channel == "email":
-            process_bulk_email_job.delay(job.id)
-        else:
-            process_bulk_whatsapp_job.delay(job.id)
+        # The row is committed before the queue is asked, so a queue that is
+        # down cannot take the campaign with it. Say so plainly instead of
+        # failing with a 500 that hides a campaign already sitting in the list.
+        try:
+            if job.channel == "email":
+                process_bulk_email_job.delay(job.id)
+            else:
+                process_bulk_whatsapp_job.delay(job.id)
+        except Exception as exc:
+            logger.error(
+                "campaign %s could not be queued: %s", job.id, exc, exc_info=True
+            )
+            job.status = "failed"
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "code": "queue_unavailable",
+                    "message": (
+                        f"Campaign {job.id} was saved but the queue could not be "
+                        "reached, so nothing was sent. Send it again once the "
+                        "queue is back."
+                    ),
+                    "campaign_id": job.id,
+                },
+            )
 
     return service.detail(current_user.tenant_id, job.id)
 
