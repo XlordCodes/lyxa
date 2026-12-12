@@ -227,7 +227,9 @@ CREATE TABLE public.bulk_messages (
     status character varying,
     whatsapp_message_id character varying,
     attempts integer,
-    last_error text
+    last_error text,
+    contact_id integer,
+    rendered text
 );
 
 --
@@ -1833,6 +1835,12 @@ CREATE INDEX ix_bulk_jobs_status ON public.bulk_jobs USING btree (status);
 CREATE INDEX ix_bulk_jobs_tenant_id ON public.bulk_jobs USING btree (tenant_id);
 
 --
+-- Name: ix_bulk_messages_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_messages_contact_id ON public.bulk_messages USING btree (contact_id);
+
+--
 -- Name: ix_bulk_messages_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2409,6 +2417,13 @@ ALTER TABLE ONLY public.email_templates
 
 ALTER TABLE ONLY public.bulk_jobs
     ADD CONSTRAINT fk_bulk_jobs_segment_id FOREIGN KEY (segment_id) REFERENCES public.segments(id) ON DELETE SET NULL;
+
+--
+-- Name: bulk_messages fk_bulk_messages_contact_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bulk_messages
+    ADD CONSTRAINT fk_bulk_messages_contact_id FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
 
 --
 -- Name: leads fk_leads_contact_same_tenant; Type: FK CONSTRAINT; Schema: public; Owner: -

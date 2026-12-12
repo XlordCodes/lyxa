@@ -610,3 +610,95 @@ async def test_a_fallback_fills_a_variable_so_the_campaign_can_be_sent(
     assert body["eligible"] == 1
     assert body["skipped"] == []
     assert body["sample"][0]["text"] == "Hi there, your order A-1024 is ready."
+
+
+async def test_the_report_says_what_each_person_got_and_why_the_others_did_not(
+    client: AsyncClient, auth_headers, workspace, test_user, db_session, approved_template, monkeypatch
+):
+    """
+    The report reads back from the send, not from the plan.
+
+    One person agreed to marketing and one did not. After the worker runs, the
+    campaign must show a delivered row carrying the words that went out, a
+    skipped row naming the person and the reason, and counts whose sum is the
+    number of rows - the arithmetic a person checks by eye.
+    """
+    from app.models.bulk import BulkMessage
+    from app.services.email_service import Emailer
+
+    _contact(
+        db_session, workspace.id, test_user.id, "Asha",
+        email="asha@example.com", consent=True,
+    )
+    _contact(
+        db_session, workspace.id, test_user.id, "Bala",
+        email="bala@example.com", consent=False,
+    )
+
+    sent = []
+
+    def fake_send(self, **kwargs):
+        sent.append(kwargs)
+        return {"id": "stub"}
+
+    monkeypatch.setattr(Emailer, "send_mail", fake_send)
+    monkeypatch.setattr("app.tasks.email_tasks.worker_session", lambda: db_session)
+    # The queue is not part of this test; the worker is called directly below.
+    monkeypatch.setattr("app.tasks.email_tasks.process_bulk_email_job.delay", MagicMock())
+
+    segment = (
+        await client.post(
+            "/v1/api/segments",
+            json={
+                "name": "Everyone with an email",
+                "definition": {"match": "all", "rules": [{"field": "email", "op": "exists", "value": None}]},
+            },
+            headers=auth_headers,
+        )
+    ).json()
+
+    created = await client.post(
+        "/v1/api/campaigns",
+        json={
+            "name": "Diwali note",
+            "channel": "email",
+            "segment_id": segment["id"],
+            "template_name": "order_ready",
+            "email_subject": "A note for you",
+            "email_body": "Hi {name|there}, this is our Diwali note.",
+            "personalisation": ["{name|there}"],
+        },
+        headers=auth_headers,
+    )
+    assert created.status_code == 201, created.text
+    campaign_id = created.json()["id"]
+
+    from app.tasks.email_tasks import process_bulk_email_job
+
+    process_bulk_email_job(campaign_id)
+
+    report = (await client.get(f"/v1/api/campaigns/{campaign_id}", headers=auth_headers)).json()
+
+    assert report["counts"].get("sent") == 1
+    assert report["counts"].get("skipped") == 1
+    assert report["recipients"] == sum(report["counts"].values())
+
+    delivered = report["delivered"][0]
+    assert delivered["name"] == "Asha"
+    assert "Hi Asha, this is our Diwali note." in (delivered["rendered"] or "")
+    assert "unsubscribe" in (delivered["rendered"] or "").lower()
+
+    missed = report["not_sent"][0]
+    assert missed["name"] == "Bala"
+    assert "no marketing consent" in missed["reason"]
+    # The row was already skipped when the campaign was built, so the reason is
+    # the one the gate gave then, and the report repeats it rather than guessing.
+    assert report["reasons"] == [{"reason": "no marketing consent on email", "count": 1}]
+
+    # The row remembers who it was for, so the report survives a rename.
+    rows = (
+        db_session.query(BulkMessage)
+        .filter(BulkMessage.job_id == campaign_id)
+        .all()
+    )
+    assert all(row.contact_id for row in rows)
