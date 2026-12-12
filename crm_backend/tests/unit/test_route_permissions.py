@@ -33,6 +33,11 @@ PUBLIC_ROUTES = {
     # provider posting a forwarded message has no user session.
     ("POST", "/v1/api/ingest/email"),
     ("POST", "/v1/api/ingest/calendar"),
+    # The unsubscribe link is opened by a customer, not a user. The signed token
+    # in the path is what protects it, and it names one workspace and one
+    # contact.
+    ("GET", "/v1/api/unsubscribe/{token}"),
+    ("POST", "/v1/api/unsubscribe/{token}"),
 }
 
 ROLE_DEPENDENCIES = ("RoleChecker",)

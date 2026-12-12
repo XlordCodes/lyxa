@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     # without a real number.
     WHATSAPP_GRAPH_BASE_URL: str = "https://graph.facebook.com"
 
+    # The address the outside world reaches this product on, used to build links
+    # that leave it: an unsubscribe link in an email has to work for somebody who
+    # is not signed in. A local default so nothing breaks in development; a
+    # deployment sets it.
+    PUBLIC_BASE_URL: str = "http://localhost:8000"
+
     # Where the Resend API lives. Left at Resend's host in production; a test
     # points it at a stub so the send path runs for real without the network.
     RESEND_API_BASE_URL: str = "https://api.resend.com"

@@ -1,0 +1,279 @@
+# app/api/campaigns.py
+"""
+Module: Campaigns API
+Context: Campaigns
+
+Segments and campaigns, for the screen that builds them.
+
+Every route here is behind the campaigns module, so a workspace that has
+switched campaigns off answers 404 rather than offering a form that cannot send.
+Reading is open to every role (a viewer should be able to see what went out);
+building, previewing a send and deleting a segment are member actions.
+"""
+
+import logging
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.core.permissions import require_member, require_viewer
+from app.database import get_db
+from app.models import User
+from app.services.campaigns import CampaignError, CampaignNotFound, CampaignService
+from app.services.personalisation import PersonalisationError
+from app.services.segments import FIELDS, SegmentError, SegmentNotFound, SegmentService, describe_definition
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+# ---------------------------------------------------------------------------
+# Schemas
+# ---------------------------------------------------------------------------
+
+
+class SegmentIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    definition: Dict[str, Any]
+
+
+class SegmentOut(BaseModel):
+    id: int
+    name: str
+    definition: Dict[str, Any]
+    described: str
+    created_at: datetime
+
+
+class SegmentPreviewIn(BaseModel):
+    definition: Optional[Dict[str, Any]] = None
+    segment_id: Optional[int] = None
+    channel: str = "whatsapp"
+    template_name: str = ""
+    language_code: str = "en_US"
+    personalisation: List[str] = Field(default_factory=list)
+
+
+class CampaignIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=160)
+    channel: str = "whatsapp"
+    segment_id: int
+    template_name: str
+    language_code: str = "en_US"
+    personalisation: List[str] = Field(default_factory=list)
+    # Email only: the subject and body a campaign sends. WhatsApp uses the
+    # approved template instead.
+    email_subject: Optional[str] = None
+    email_body: Optional[str] = None
+    scheduled_at: Optional[datetime] = None
+
+
+def _segment_out(row) -> SegmentOut:
+    return SegmentOut(
+        id=row.id,
+        name=row.name,
+        definition=row.definition,
+        described=describe_definition(row.definition),
+        created_at=row.created_at,
+    )
+
+
+def _error(exc: Exception) -> HTTPException:
+    code = getattr(exc, "status_code", 400)
+    return HTTPException(status_code=code, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Segments
+# ---------------------------------------------------------------------------
+
+
+@router.get("/segments", response_model=List[SegmentOut])
+def list_segments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    return [_segment_out(row) for row in SegmentService(db).list(current_user.tenant_id)]
+
+
+@router.get("/segments/fields")
+def segment_fields(current_user: User = Depends(require_viewer())):
+    """
+    The vocabulary the builder offers. Served rather than duplicated in the
+    client, so the screen cannot offer a rule the resolver refuses.
+    """
+    return {
+        "fields": [
+            {"name": name, "label": spec["label"], "ops": list(spec["ops"]), "type": spec["type"]}
+            for name, spec in FIELDS.items()
+        ],
+        "matches": ["all", "any"],
+    }
+
+
+@router.post("/segments", response_model=SegmentOut, status_code=status.HTTP_201_CREATED)
+def create_segment(
+    payload: SegmentIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    try:
+        row = SegmentService(db).create(
+            current_user.tenant_id, payload.name, payload.definition, current_user.id
+        )
+    except SegmentError as exc:
+        raise _error(exc)
+    return _segment_out(row)
+
+
+@router.delete("/segments/{segment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_segment(
+    segment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    try:
+        SegmentService(db).delete(current_user.tenant_id, segment_id)
+    except SegmentNotFound as exc:
+        raise _error(exc)
+
+
+@router.post("/segments/preview")
+def preview_segment(
+    payload: SegmentPreviewIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Who this would reach, who it would not, and what the first few would read.
+
+    The two numbers are the point: "matched" is who the rules name, "eligible"
+    is who may actually be messaged. A campaign that reported only the first
+    would look like it reached people it never contacted.
+    """
+    service = CampaignService(db)
+    try:
+        plan = service.plan(
+            current_user.tenant_id,
+            channel=payload.channel,
+            segment_id=payload.segment_id,
+            definition=payload.definition,
+            template_name=payload.template_name,
+            language=payload.language_code,
+            tokens=payload.personalisation,
+        )
+    except (CampaignError, SegmentError, PersonalisationError) as exc:
+        raise _error(exc)
+
+    return {
+        "matched": plan.matched,
+        "eligible": plan.eligible,
+        "skipped": plan.skipped,
+        "sample": plan.sample,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Campaigns
+# ---------------------------------------------------------------------------
+
+
+@router.get("/campaigns")
+def list_campaigns(
+    skip: int = 0,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    return CampaignService(db).list(current_user.tenant_id, skip=skip, limit=min(limit, 100))
+
+
+@router.post("/campaigns", status_code=status.HTTP_201_CREATED)
+def create_campaign(
+    payload: CampaignIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Build a campaign and queue it.
+
+    A future time makes it scheduled; the scheduler picks it up. Anything else
+    starts now, which is what the person pressing the button expects.
+    """
+    target_time = payload.scheduled_at
+    initial_status = "queued"
+    if target_time:
+        if target_time.tzinfo is None:
+            target_time = target_time.replace(tzinfo=timezone.utc)
+        if target_time > datetime.now(timezone.utc):
+            initial_status = "scheduled"
+        else:
+            target_time = None
+
+    service = CampaignService(db)
+    try:
+        job = service.create(
+            current_user.tenant_id,
+            name=payload.name,
+            channel=payload.channel,
+            segment_id=payload.segment_id,
+            template_name=payload.template_name,
+            language=payload.language_code,
+            tokens=payload.personalisation,
+            user_id=current_user.id,
+            scheduled_at=target_time,
+            status=initial_status,
+            email_subject=payload.email_subject,
+            email_body=payload.email_body,
+        )
+    except (CampaignError, SegmentError, PersonalisationError) as exc:
+        raise _error(exc)
+
+    if job.status == "queued":
+        from app.tasks.whatsapp_tasks import process_bulk_whatsapp_job
+        from app.tasks.email_tasks import process_bulk_email_job
+
+        # The row is committed before the queue is asked, so a queue that is
+        # down cannot take the campaign with it. Say so plainly instead of
+        # failing with a 500 that hides a campaign already sitting in the list.
+        try:
+            if job.channel == "email":
+                process_bulk_email_job.delay(job.id)
+            else:
+                process_bulk_whatsapp_job.delay(job.id)
+        except Exception as exc:
+            logger.error(
+                "campaign %s could not be queued: %s", job.id, exc, exc_info=True
+            )
+            job.status = "failed"
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "code": "queue_unavailable",
+                    "message": (
+                        f"Campaign {job.id} was saved but the queue could not be "
+                        "reached, so nothing was sent. Send it again once the "
+                        "queue is back."
+                    ),
+                    "campaign_id": job.id,
+                },
+            )
+
+    return service.detail(current_user.tenant_id, job.id)
+
+
+@router.get("/campaigns/{campaign_id}")
+def campaign_detail(
+    campaign_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    try:
+        return CampaignService(db).detail(current_user.tenant_id, campaign_id)
+    except CampaignNotFound as exc:
+        raise _error(exc)

@@ -171,6 +171,42 @@ def headers_for(db_session):
     return _make
 
 
+def _consented_email_customer(db_session, tenant, address: str):
+    """
+    A customer who agreed to marketing email.
+
+    The bulk email path now asks the same consent question the WhatsApp path
+    asks, so a test about credentials has to supply the answer it would have in
+    production.
+    """
+    from app.models.auth import User
+    from app.models.crm import Contact
+    from app.services.consent_service import ConsentService
+
+    owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
+    if owner is None:
+        owner = User(
+            email=f"owner_{uuid.uuid4().hex[:8]}@example.com",
+            hashed_password="x",
+            tenant_id=tenant.id,
+        )
+        db_session.add(owner)
+        db_session.commit()
+        db_session.refresh(owner)
+
+    contact = Contact(
+        tenant_id=tenant.id, name="Email reader", email=address, owner_id=owner.id
+    )
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+    ConsentService(db_session).record(
+        tenant.id, contact.id, "email", "marketing", "granted",
+        basis="explicit", wording="Email me offers",
+    )
+    return contact
+
+
 # ---------------------------------------------------------------------------
 # WhatsApp: the route
 # ---------------------------------------------------------------------------
@@ -333,6 +369,7 @@ def test_bulk_email_job_sends_with_the_workspaces_resend_key(db_session, workspa
     db_session.commit()
     db_session.add(BulkMessage(job_id=job.id, to_number="reader@example.com", status="pending"))
     db_session.commit()
+    _consented_email_customer(db_session, workspace, "reader@example.com")
 
     mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
     mocker.patch("app.tasks.email_tasks.time.sleep")
@@ -491,6 +528,7 @@ def test_bulk_email_records_a_suppressed_send_as_failed(db_session, bare_workspa
     db_session.commit()
     db_session.add(BulkMessage(job_id=job.id, to_number="reader@example.com", status="pending"))
     db_session.commit()
+    _consented_email_customer(db_session, bare_workspace, "reader@example.com")
 
     mocker.patch("app.tasks.email_tasks.worker_session", return_value=SessionShim(db_session))
     mocker.patch("app.tasks.email_tasks.time.sleep")

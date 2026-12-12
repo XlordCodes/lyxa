@@ -143,6 +143,8 @@ RESOURCE_FOR_PARAM = {
     # A module name is a word from a closed list, not an id: the value is a
     # string, and it names the same module in every workspace.
     "module": "module_name",
+    "campaign_id": "campaign_id",
+    "segment_id": "segment_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -165,6 +167,18 @@ BODY_FOR = {
     ("PATCH", "/v1/api/tenants/{tenant_id}"): {"currency": "EUR"},
     ("PUT", "/v1/api/ingest-keys/{key_id}/feed"): {"feed_url": "https://93.184.216.34/feed.ics"},
     ("PATCH", "/v1/api/modules/{module}"): {"enabled": False},
+    ("POST", "/v1/api/campaigns"): {
+        "name": "Sweep campaign",
+        "channel": "whatsapp",
+        "segment_id": 1,
+        "template_name": "sweep_template",
+        "personalisation": [],
+    },
+    ("POST", "/v1/api/segments"): {
+        "name": "Sweep segment",
+        "definition": {"match": "all", "rules": [{"field": "phone", "op": "exists", "value": None}]},
+    },
+    ("POST", "/v1/api/segments/preview"): {"segment_id": 1, "channel": "whatsapp"},
     ("POST", "/v1/api/modules/profile"): {"profile": "retail"},
     ("POST", "/v1/api/whatsapp/templates"): {
         "name": "sweep_template",
@@ -355,6 +369,33 @@ def sweep(db_session, make_workspace_user, headers_for):
     db_session.commit()
     db_session.refresh(template)
 
+    # A segment and a campaign in workspace A, so the campaign detail route has
+    # something of A's to resolve and the segment routes have one to preview.
+    from app.models.segment import Segment
+
+    segment = Segment(
+        tenant_id=a.tenant.id,
+        name="Sweep segment",
+        definition={"match": "all", "rules": [{"field": "phone", "op": "exists", "value": None}]},
+        created_by=a.user.id,
+    )
+    db_session.add(segment)
+    db_session.commit()
+    db_session.refresh(segment)
+
+    campaign = BulkJob(
+        tenant_id=a.tenant.id,
+        name="Sweep campaign",
+        channel="whatsapp",
+        template_name="sweep_template",
+        segment_id=segment.id,
+        personalisation=[],
+        status="completed",
+    )
+    db_session.add(campaign)
+    db_session.commit()
+    db_session.refresh(campaign)
+
     # /status/message/{msg_id} reads the status row, not the message, so a
     # message without one answers 404 for its own workspace too.
     db_session.add(MessageStatus(message_id=chat_message.id, wa_status="delivered"))
@@ -375,6 +416,8 @@ def sweep(db_session, make_workspace_user, headers_for):
         "ingest_key_id": ingest_key.id,
         "whatsapp_template_id": template.id,
         "module_name": "deals",
+        "campaign_id": campaign.id,
+        "segment_id": segment.id,
     }
     return a, b
 

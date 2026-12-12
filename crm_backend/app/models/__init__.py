@@ -29,6 +29,7 @@ from .consent import ConsentEvent
 from .email_template import EmailTemplate
 from .whatsapp_template import WhatsAppTemplate
 from .workspace_module import WorkspaceModule
+from .segment import Segment
 from .bulk import BulkJob, BulkMessage, EmailQueue
 
 # 5. Extensions
@@ -55,4 +56,5 @@ __all__ = [
     "EmailTemplate",
     "WhatsAppTemplate",
     "WorkspaceModule",
+    "Segment",
 ]

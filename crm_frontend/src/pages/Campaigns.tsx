@@ -1,647 +1,605 @@
-import { useState, useMemo, useCallback } from 'react';
-import { useBulkJobs } from '@/hooks/useBulkJobs';
-import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
+// src/pages/Campaigns.tsx
+/**
+ * Campaigns: build one from a segment, and see what it did.
+ *
+ * The screen is organised around one number: how many people this will actually
+ * reach. A campaign that says "1,240 contacts" and reaches 800 because 440 never
+ * agreed to marketing is a campaign that lies, so the builder shows matched and
+ * eligible side by side, and the reasons for the gap, before anything is queued.
+ *
+ * Templates come from the registry, and only the approved ones are offered: the
+ * API refuses anything else, and offering a pending template would be a button
+ * that always fails.
+ */
+
+import { useMemo, useState } from 'react';
+import { Plus, Send, Users, AlertTriangle, Check, X } from 'lucide-react';
+import {
+  CampaignDetail,
+  SegmentDefinition,
+  SegmentRule,
+  campaignErrorMessage,
+  useCampaignDetail,
+  useCampaigns,
+  useCreateCampaign,
+  useCreateSegment,
+  usePreviewSegment,
+  useSegmentFields,
+  useSegments,
+} from '@/hooks/useCampaigns';
+import { useWhatsAppTemplates } from '@/hooks/useWhatsAppTemplates';
 import { ListState } from '@/components/ui/list-state';
-import { Pagination } from '@/components/ui/pagination';
-import { useCreateBulkJob } from '@/hooks/useCreateBulkJob';
-import { useContacts } from '@/hooks/useContacts';
-import { useLeads } from '@/hooks/useLeads';
-import { BulkJobCreate } from '@/types/campaigns';
-import { ContactOut, LeadOut } from '@/types/crm';
+import { StatusPill, type StatusTone } from '@/components/ui/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Clock, X, Filter } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 
-// --- Types ---
-
-type Channel = 'whatsapp' | 'email';
-
-type FilterField = 'type' | 'status' | 'email' | 'name' | 'last_activity';
-type FilterOperator = 'equals' | 'not_equals' | 'contains' | 'greater_than' | 'less_than';
-type FilterLogic = 'and' | 'or';
-
-interface FilterRow {
-    id: string;
-    field: FilterField;
-    operator: FilterOperator;
-    value: string;
-}
-
-interface AudienceRecord {
-    kind: 'contact' | 'lead';
-    id: number;
-    name: string;
-    phone: string | null;
-    email: string | null;
-    status: string | null;
-    created_at: string;
-}
-
-const WHATSAPP_TEMPLATES = [
-    { value: 'hello_world', label: 'Hello World' },
-    { value: 'invoice_alert', label: 'Invoice Alert' },
-    { value: 'event_reminder', label: 'Event Reminder' },
-    { value: 'welcome_message', label: 'Welcome Message' },
-    { value: 'payment_confirmation', label: 'Payment Confirmation' },
-    { value: 'follow_up', label: 'Follow Up' },
-];
-
-const FILTER_FIELDS: { value: FilterField; label: string }[] = [
-    { value: 'type', label: 'Type' },
-    { value: 'status', label: 'Status' },
-    { value: 'email', label: 'Email' },
-    { value: 'name', label: 'Name' },
-    { value: 'last_activity', label: 'Last Activity' },
-];
-
-const FILTER_OPERATORS: Record<FilterField, { value: FilterOperator; label: string }[]> = {
-    type: [
-        { value: 'equals', label: 'Equals' },
-        { value: 'not_equals', label: 'Not Equals' },
-    ],
-    status: [
-        { value: 'equals', label: 'Equals' },
-        { value: 'not_equals', label: 'Not Equals' },
-    ],
-    email: [
-        { value: 'contains', label: 'Contains' },
-        { value: 'equals', label: 'Equals' },
-    ],
-    name: [
-        { value: 'contains', label: 'Contains' },
-        { value: 'equals', label: 'Equals' },
-    ],
-    last_activity: [
-        { value: 'greater_than', label: 'After' },
-        { value: 'less_than', label: 'Before' },
-    ],
+const STATUS_TONE: Record<string, StatusTone> = {
+  queued: 'attention',
+  scheduled: 'info',
+  running: 'attention',
+  completed: 'positive',
+  failed: 'risk',
 };
 
-const STATUS_OPTIONS = ['new', 'contacted', 'qualified', 'converted'];
-const TYPE_OPTIONS = ['contact', 'lead'];
+const NEW_SEGMENT = 'new';
 
-let filterIdCounter = 0;
-function createFilterRow(): FilterRow {
-    filterIdCounter += 1;
-    return {
-        id: `filter-${filterIdCounter}-${Date.now()}`,
-        field: 'type',
-        operator: 'equals',
-        value: '',
-    };
+function variableCount(body: string): number {
+  const numbers = Array.from(body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)).map((m) => Number(m[1]));
+  return numbers.length === 0 ? 0 : Math.max(...numbers);
 }
 
-function evaluateFilter(record: AudienceRecord, filter: FilterRow): boolean {
-    if (!filter.value) return true;
+function countOf(counts: Record<string, number>, key: string): number {
+  return counts[key] ?? 0;
+}
 
-    let fieldValue: string;
-    switch (filter.field) {
-        case 'type':
-            fieldValue = record.kind;
-            break;
-        case 'status':
-            fieldValue = record.status ?? '';
-            break;
-        case 'email':
-            fieldValue = record.email ?? '';
-            break;
-        case 'name':
-            fieldValue = record.name;
-            break;
-        case 'last_activity':
-            fieldValue = record.created_at;
-            break;
-        default:
-            return true;
-    }
-
-    switch (filter.operator) {
-        case 'equals':
-            return fieldValue.toLowerCase() === filter.value.toLowerCase();
-        case 'not_equals':
-            return fieldValue.toLowerCase() !== filter.value.toLowerCase();
-        case 'contains':
-            return fieldValue.toLowerCase().includes(filter.value.toLowerCase());
-        case 'greater_than':
-            return new Date(fieldValue) > new Date(filter.value);
-        case 'less_than':
-            return new Date(fieldValue) < new Date(filter.value);
-        default:
-            return true;
-    }
+function totalOf(counts: Record<string, number>): number {
+  return Object.values(counts).reduce((sum, n) => sum + n, 0);
 }
 
 export function Campaigns() {
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-    const { data, isLoading, isError, error, isFetching, refetch } = useBulkJobs(page, pageSize);
-    const jobs = data?.items ?? [];
-    const jobsTotal = data?.total ?? 0;
-    const jobsStatus = isLoading ? 'loading' : isError ? 'error' : jobs.length === 0 ? 'empty' : 'ready';
-    const createJob = useCreateBulkJob();
-    const { data: contactsPage } = useContacts(1, 500);
-    const contacts = useMemo(() => contactsPage?.items ?? [], [contactsPage]);
-    const { data: leadsPage } = useLeads(1, 500);
-    const leads = useMemo(() => leadsPage?.items ?? [], [leadsPage]);
+  const { data: campaigns = [], isLoading, isError, error, isFetching, refetch } = useCampaigns();
+  const { data: segments = [] } = useSegments();
+  const { data: fields } = useSegmentFields();
+  const { data: templates = [] } = useWhatsAppTemplates();
+  const approvedTemplates = templates.filter((t) => t.status === 'APPROVED');
 
-    const [sheetOpen, setSheetOpen] = useState(false);
-    const [channel, setChannel] = useState<Channel>('whatsapp');
-    const [templateName, setTemplateName] = useState('');
-    const [languageCode, setLanguageCode] = useState('en_US');
-    const [emailSubject, setEmailSubject] = useState('');
-    const [emailBody, setEmailBody] = useState('');
-    const [scheduledAt, setScheduledAt] = useState('');
+  const createCampaign = useCreateCampaign();
+  const createSegment = useCreateSegment();
+  const preview = usePreviewSegment();
 
-    // Query Builder state
-    const [filters, setFilters] = useState<FilterRow[]>([createFilterRow()]);
-    const [filterLogic, setFilterLogic] = useState<FilterLogic>('and');
+  const [isOpen, setIsOpen] = useState(false);
+  const [detailId, setDetailId] = useState<number | null>(null);
+  const { data: detail } = useCampaignDetail(detailId);
 
-    // Build unified audience list from contacts + leads
-    const allRecords: AudienceRecord[] = useMemo(() => {
-        const contactRecords: AudienceRecord[] = contacts.map((c: ContactOut) => ({
-            kind: 'contact' as const,
-            id: c.id,
-            name: c.name,
-            phone: c.phone,
-            email: c.email,
-            status: null,
-            created_at: c.created_at,
-        }));
+  // --- builder state ---
+  const [name, setName] = useState('');
+  const [channel, setChannel] = useState('whatsapp');
+  const [templateName, setTemplateName] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [segmentChoice, setSegmentChoice] = useState<string>('');
+  const [newSegmentName, setNewSegmentName] = useState('');
+  const [match, setMatch] = useState<'all' | 'any'>('all');
+  const [rules, setRules] = useState<SegmentRule[]>([{ field: 'created_at', op: 'after', value: '2000-01-01' }]);
+  const [tokens, setTokens] = useState<string[]>([]);
 
-        const leadRecords: AudienceRecord[] = leads.map((l: LeadOut) => ({
-            kind: 'lead' as const,
-            id: l.id,
-            name: l.name,
-            phone: l.phone,
-            email: l.email,
-            status: l.status,
-            created_at: l.created_at,
-        }));
+  const chosenTemplate = approvedTemplates.find((t) => t.name === templateName);
+  const bodyText = useMemo(() => {
+    const body = chosenTemplate?.components.find((c) => c.type === 'BODY');
+    return typeof body?.text === 'string' ? body.text : '';
+  }, [chosenTemplate]);
+  const variables = channel === 'whatsapp' ? variableCount(bodyText) : 0;
 
-        return [...contactRecords, ...leadRecords];
-    }, [contacts, leads]);
+  const definition: SegmentDefinition = { match, rules };
+  const usingNewSegment = segmentChoice === NEW_SEGMENT;
 
-    // Apply filters to audience
-    const filteredAudience = useMemo(() => {
-        const activeFilters = filters.filter(f => f.value.trim() !== '');
-        let base = allRecords;
-        if (activeFilters.length > 0) {
-            base = base.filter(record => {
-                if (filterLogic === 'and') {
-                    return activeFilters.every(f => evaluateFilter(record, f));
-                }
-                return activeFilters.some(f => evaluateFilter(record, f));
-            });
+  const canPreview =
+    (usingNewSegment ? rules.length > 0 : Boolean(segmentChoice)) &&
+    (channel === 'email' || Boolean(templateName));
+
+  const reset = () => {
+    setName('');
+    setChannel('whatsapp');
+    setTemplateName('');
+    setEmailSubject('');
+    setEmailBody('');
+    setSegmentChoice('');
+    setNewSegmentName('');
+    setMatch('all');
+    setRules([{ field: 'created_at', op: 'after', value: '2000-01-01' }]);
+    setTokens([]);
+    preview.reset();
+  };
+
+  const runPreview = () => {
+    preview.mutate({
+      segment_id: usingNewSegment ? undefined : Number(segmentChoice),
+      definition: usingNewSegment ? definition : undefined,
+      channel,
+      template_name: templateName,
+      personalisation: tokens.filter(Boolean),
+    });
+  };
+
+  const submit = async () => {
+    let segmentId: number | null = usingNewSegment ? null : Number(segmentChoice);
+    try {
+      if (usingNewSegment) {
+        if (!newSegmentName.trim()) {
+          throw new Error('Give the segment a name so it can be used again.');
         }
+        const segment = await createSegment.mutateAsync({ name: newSegmentName.trim(), definition });
+        segmentId = segment.id;
+        setSegmentChoice(String(segment.id));
+      }
+      await createCampaign.mutateAsync({
+        name,
+        channel,
+        segment_id: segmentId as number,
+        template_name: templateName,
+        personalisation: tokens.filter(Boolean),
+        ...(channel === 'email'
+          ? { email_subject: emailSubject, email_body: emailBody }
+          : {}),
+      });
+      setIsOpen(false);
+      reset();
+    } catch {
+      // The message is on the form; the draft stays.
+    }
+  };
 
-        // Channel-specific filtering: WhatsApp requires phone, Email requires email
-        return base;
-    }, [allRecords, filters, filterLogic]);
+  const status = isLoading ? 'loading' : isError ? 'error' : campaigns.length === 0 ? 'empty' : 'ready';
+  const formError =
+    (createCampaign.error && campaignErrorMessage(createCampaign.error)) ||
+    (createSegment.error && campaignErrorMessage(createSegment.error)) ||
+    (preview.error && campaignErrorMessage(preview.error)) ||
+    null;
 
-    // Resolve deliverable recipients based on channel
-    const resolvedRecipients = useMemo(() => {
-        if (channel === 'whatsapp') {
-            return filteredAudience
-                .filter(r => r.phone !== null && r.phone.trim() !== '')
-                .map(r => r.phone as string);
-        }
-        return filteredAudience
-            .filter(r => r.email !== null && r.email.trim() !== '')
-            .map(r => r.email as string);
-    }, [filteredAudience, channel]);
-
-    const deliverableCount = resolvedRecipients.length;
-    const skippedCount = filteredAudience.length - deliverableCount;
-
-    const updateFilter = useCallback((id: string, updates: Partial<FilterRow>) => {
-        setFilters(prev => prev.map(f => {
-            if (f.id !== id) return f;
-            const merged = { ...f, ...updates };
-            if (updates.field) {
-                merged.operator = FILTER_OPERATORS[updates.field][0].value;
-                merged.value = '';
-            }
-            return merged;
-        }));
-    }, []);
-
-    const addFilter = useCallback(() => {
-        setFilters(prev => [...prev, createFilterRow()]);
-    }, []);
-
-    const removeFilter = useCallback((id: string) => {
-        setFilters(prev => prev.length > 1 ? prev.filter(f => f.id !== id) : prev);
-    }, []);
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        const isWhatsApp = channel === 'whatsapp';
-        const hasValidInput = isWhatsApp ? !templateName.trim() : (!emailSubject.trim() || !emailBody.trim());
-        if (hasValidInput || deliverableCount === 0) return;
-
-        const data: BulkJobCreate = {
-            channel,
-            template_name: isWhatsApp ? templateName.trim() : '',
-            language_code: isWhatsApp ? (languageCode.trim() || 'en_US') : 'en_US',
-            numbers: isWhatsApp ? resolvedRecipients : [],
-            emails: !isWhatsApp ? resolvedRecipients : [],
-            email_subject: !isWhatsApp ? emailSubject.trim() : undefined,
-            email_body: !isWhatsApp ? emailBody.trim() : undefined,
-            filters: filters.filter(f => f.value.trim() !== ''),
-            filter_logic: filterLogic,
-            scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
-        };
-
-        try {
-            await createJob.mutateAsync(data);
-            setTemplateName('');
-            setLanguageCode('en_US');
-            setEmailSubject('');
-            setEmailBody('');
-            setFilters([createFilterRow()]);
-            setScheduledAt('');
-            setSheetOpen(false);
-        } catch {
-            // Handled globally by the hook
-        }
-    };
-
-    const getStatusStyle = (status: string) => {
-        switch (status) {
-            case 'completed':
-                return 'bg-positive-quiet text-positive';
-            case 'running':
-                return 'bg-accent-quiet text-accent-ink';
-            case 'queued':
-                return 'bg-attention-quiet text-attention';
-            case 'scheduled':
-                return 'bg-sky-50 text-sky-600';
-            case 'failed':
-                return 'bg-risk-quiet text-risk';
-            case 'partial':
-                // Some sends landed and some did not. That is not success and
-                // it is not a total failure, so it gets its own colour.
-                return 'bg-attention-quiet text-attention';
-            default:
-                return 'bg-sunken text-ink-2';
-        }
-    };
-
-    const renderValueInput = (filter: FilterRow) => {
-        if (filter.field === 'type') {
-            return (
-                <Select value={filter.value} onValueChange={(v) => updateFilter(filter.id, { value: v })}>
-                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink">
-                        <SelectValue placeholder="Select type..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {TYPE_OPTIONS.map(t => (
-                            <SelectItem key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            );
-        }
-
-        if (filter.field === 'status') {
-            return (
-                <Select value={filter.value} onValueChange={(v) => updateFilter(filter.id, { value: v })}>
-                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink">
-                        <SelectValue placeholder="Select status..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {STATUS_OPTIONS.map(s => (
-                            <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            );
-        }
-
-        if (filter.field === 'last_activity') {
-            return (
-                <Input
-                    type="date"
-                    value={filter.value}
-                    onChange={(e) => updateFilter(filter.id, { value: e.target.value })}
-                    className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink"
-                />
-            );
-        }
-
-        return (
-            <Input
-                type="text"
-                value={filter.value}
-                onChange={(e) => updateFilter(filter.id, { value: e.target.value })}
-                placeholder="Enter value..."
-                className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink"
-            />
-        );
-    };
-
-    const canSubmit = channel === 'whatsapp'
-        ? templateName.trim() !== '' && deliverableCount > 0
-        : emailSubject.trim() !== '' && emailBody.trim() !== '' && deliverableCount > 0;
-
-    return (
-        <div className="flex-1 space-y-8 max-w-7xl mx-auto w-full px-8 py-8">
-            <div className="flex items-center justify-between mb-8">
-                <div>
-                    <h1 className="text-2xl font-semibold text-ink tracking-tight">Campaigns</h1>
-                    <p className="text-sm text-ink-3 mt-1">Manage omnichannel broadcast campaigns.</p>
-                </div>
-                <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-                    <SheetTrigger asChild>
-                        <Button className="bg-ink text-white hover:bg-slate-800 rounded-sm shadow-none cursor-pointer">
-                            <Plus className="w-4 h-4 mr-2" /> New Campaign
-                        </Button>
-                    </SheetTrigger>
-                    <SheetContent side="right" className="w-[480px] sm:max-w-lg bg-panel border-l border-line p-8 overflow-y-auto">
-                        <SheetHeader className="mb-6">
-                            <SheetTitle className="text-xl font-bold tracking-tight text-ink">New Campaign</SheetTitle>
-                            <SheetDescription className="text-ink-3 text-sm">
-                                Select a channel and build your audience.
-                            </SheetDescription>
-                        </SheetHeader>
-                        <form onSubmit={handleSubmit} className="space-y-6">
-                            {/* Channel Toggle */}
-                            <div className="space-y-2">
-                                <Label className="text-[10px] font-bold text-ink-3 block">
-                                    Channel
-                                </Label>
-                                <Tabs value={channel} onValueChange={(v) => setChannel(v as Channel)}>
-                                    <TabsList className="grid grid-cols-2 w-full bg-sunken rounded-none p-0.5 h-10">
-                                        <TabsTrigger
-                                            value="whatsapp"
-                                            className="rounded-none text-[13px] font-medium tracking-tight data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-e1 text-ink-3"
-                                        >
-                                            WhatsApp
-                                        </TabsTrigger>
-                                        <TabsTrigger
-                                            value="email"
-                                            className="rounded-none text-[13px] font-medium tracking-tight data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-e1 text-ink-3"
-                                        >
-                                            Email
-                                        </TabsTrigger>
-                                    </TabsList>
-                                </Tabs>
-                            </div>
-
-                            {/* Channel-specific inputs */}
-                            {channel === 'whatsapp' ? (
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <Label className="text-[10px] font-bold text-ink-3 block">
-                                            Template *
-                                        </Label>
-                                        <Select value={templateName} onValueChange={setTemplateName}>
-                                            <SelectTrigger className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 h-11 px-4 text-sm font-medium rounded-none shadow-none text-ink">
-                                                <SelectValue placeholder="Select template..." />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {WHATSAPP_TEMPLATES.map(t => (
-                                                    <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label className="text-[10px] font-bold text-ink-3 block">
-                                            Language
-                                        </Label>
-                                        <Input
-                                            placeholder="en_US"
-                                            value={languageCode}
-                                            onChange={(e) => setLanguageCode(e.target.value)}
-                                            className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 h-11 text-sm font-medium rounded-none shadow-none text-ink"
-                                        />
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="space-y-4">
-                                    <div className="space-y-2">
-                                        <Label className="text-[10px] font-bold text-ink-3 block">
-                                            Email Subject *
-                                        </Label>
-                                        <Input
-                                            placeholder="Your monthly invoice is ready"
-                                            value={emailSubject}
-                                            onChange={(e) => setEmailSubject(e.target.value)}
-                                            className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 h-11 text-sm font-medium rounded-none shadow-none text-ink"
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label className="text-[10px] font-bold text-ink-3 block">
-                                            Email Body *
-                                        </Label>
-                                        <textarea
-                                            placeholder="Write your email content here..."
-                                            value={emailBody}
-                                            onChange={(e) => setEmailBody(e.target.value)}
-                                            rows={5}
-                                            className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 py-3 text-sm font-medium rounded-none shadow-none text-ink resize-none"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Query Builder */}
-                            <div className="space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <Label className="text-[10px] font-bold text-ink-3 flex items-center gap-1.5">
-                                        <Filter className="w-3 h-3" />
-                                        Targeting Rules
-                                    </Label>
-                                    <button
-                                        type="button"
-                                        onClick={() => setFilterLogic(prev => prev === 'and' ? 'or' : 'and')}
-                                        className="text-[10px] font-bold px-2.5 py-1 border border-line-strong rounded text-ink-3 hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
-                                    >
-                                        {filterLogic === 'and' ? 'Match ALL' : 'Match ANY'}
-                                    </button>
-                                </div>
-
-                                <div className="space-y-2">
-                                    {filters.map((filter, index) => (
-                                        <div key={filter.id} className="flex items-start gap-2">
-                                            {index > 0 && (
-                                                <span className="text-[9px] font-bold text-ink-4 pt-2.5 w-8 shrink-0 text-center">
-                                                    {filterLogic}
-                                                </span>
-                                            )}
-                                            {index === 0 && <div className="w-8 shrink-0" />}
-
-                                            <div className="flex-1 grid grid-cols-3 gap-1.5">
-                                                <Select
-                                                    value={filter.field}
-                                                    onValueChange={(v) => updateFilter(filter.id, { field: v as FilterField })}
-                                                >
-                                                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {FILTER_FIELDS.map(f => (
-                                                            <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-
-                                                <Select
-                                                    value={filter.operator}
-                                                    onValueChange={(v) => updateFilter(filter.id, { operator: v as FilterOperator })}
-                                                >
-                                                    <SelectTrigger className="h-9 bg-[#f3f3f3] border-none rounded-none shadow-none text-[13px] font-medium text-ink">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {FILTER_OPERATORS[filter.field].map(op => (
-                                                            <SelectItem key={op.value} value={op.value}>{op.label}</SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-
-                                                {renderValueInput(filter)}
-                                            </div>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => removeFilter(filter.id)}
-                                                className="mt-1.5 p-1 text-ink-4 hover:text-ink-2 transition-colors"
-                                            >
-                                                <X className="w-3.5 h-3.5" />
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onClick={addFilter}
-                                    className="text-[12px] font-medium text-ink-3 hover:text-ink transition-colors cursor-pointer"
-                                >
-                                    + Add Filter
-                                </button>
-                            </div>
-
-                            {/* 1px separator */}
-                            <div className="border-t border-line-strong" />
-
-                            {/* Audience Preview */}
-                            <div className="space-y-2">
-                                <Label className="text-[10px] font-bold text-ink-3 block">
-                                    Audience Preview
-                                </Label>
-                                <div className="bg-[#f3f3f3] rounded-none p-4">
-                                    <div className="flex items-baseline justify-between">
-                                        <span className="text-[13px] text-ink-3">
-                                            {channel === 'whatsapp' ? 'WhatsApp' : 'Email'} Recipients
-                                        </span>
-                                        <span className="text-[15px] font-semibold text-ink tracking-tight">
-                                            {deliverableCount}
-                                        </span>
-                                    </div>
-                                    {skippedCount > 0 && (
-                                        <p className="text-[11px] text-ink-3 mt-1.5">
-                                            {skippedCount} skipped — no {channel === 'whatsapp' ? 'phone' : 'email'}
-                                        </p>
-                                    )}
-                                    {deliverableCount === 0 && filteredAudience.length > 0 && (
-                                        <p className="text-[11px] text-red-500 mt-1.5 font-medium">
-                                            No {channel === 'whatsapp' ? 'phone numbers' : 'email addresses'} in filtered audience.
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Schedule */}
-                            <div className="space-y-2">
-                                <Label className="text-[10px] font-bold text-ink-3 block">
-                                    Schedule (Optional)
-                                </Label>
-                                <Input
-                                    type="datetime-local"
-                                    value={scheduledAt}
-                                    onChange={(e) => setScheduledAt(e.target.value)}
-                                    className="w-full bg-[#f3f3f3] border-none focus-visible:border-zinc-900 focus-visible:ring-0 px-4 h-11 text-sm font-medium rounded-none shadow-none text-ink"
-                                />
-                            </div>
-
-                            <div className="pt-2">
-                                <Button
-                                    type="submit"
-                                    disabled={createJob.isPending || !canSubmit}
-                                    className="w-full py-6 bg-ink hover:bg-ink/90 text-white text-xs font-bold uppercase tracking-[0.2em] transition-all rounded-sm shadow-none cursor-pointer disabled:opacity-50"
-                                >
-                                    {createJob.isPending ? 'Launching...' : `Launch Campaign (${deliverableCount})`}
-                                </Button>
-                            </div>
-                        </form>
-                    </SheetContent>
-                </Sheet>
-            </div>
-
-            <div className="flex flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
-                <ListState
-                    status={jobsStatus}
-                    noun="campaigns"
-                    error={error}
-                    onRetry={() => refetch()}
-                    retrying={isFetching}
-                    rows={5}
-                    className="flex-1 justify-center"
-                    emptyTitle="No campaigns yet"
-                    emptyBody="A campaign appears here once you launch a broadcast to contacts or leads."
-                >
-                <Table>
-                    <TableHeader>
-                        <TableRow className="bg-panel-alt border-b border-line">
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">CAMPAIGN ID</TableHead>
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">TEMPLATE</TableHead>
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">LANGUAGE</TableHead>
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</TableHead>
-                            <TableHead className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">CREATED</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {jobs.map((job) => (
-                                <TableRow key={job.id} className="hover:bg-panel-alt transition-colors">
-                                    <TableCell className="px-6 py-4 text-[13px] font-medium text-ink">#{job.id}</TableCell>
-                                    <TableCell className="px-6 py-4 text-[13px] text-ink-3 font-mono">{job.template_name}</TableCell>
-                                    <TableCell className="px-6 py-4 text-[13px] text-ink-3">{job.language_code}</TableCell>
-                                    <TableCell className="px-6 py-4">
-                                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusStyle(job.status)}`}>
-                                            {job.status === 'running' && <Clock className="w-3 h-3" />}
-                                            {job.status}
-                                        </span>
-                                    </TableCell>
-                                    <TableCell className="px-6 py-4 text-[13px] text-ink-3 text-right">
-                                        {new Date(job.created_at).toLocaleDateString()}
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        }
-                    </TableBody>
-                </Table>
-                </ListState>
-                {!isError && jobsTotal > 0 ? (
-                    <Pagination
-                        page={page}
-                        pageSize={pageSize}
-                        total={jobsTotal}
-                        noun="campaigns"
-                        onPageChange={setPage}
-                        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
-                        isLoading={isFetching}
-                    />
-                ) : null}
-            </div>
+  return (
+    <div className="mx-auto w-full max-w-7xl p-8">
+      <div className="mb-8 flex items-end justify-between">
+        <div>
+          <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Campaigns</h1>
+          <p className="text-[13px] font-medium tracking-tight text-ink-3">
+            One message to a segment of customers, with the consent and the template checked before it queues.
+          </p>
         </div>
-    );
+        <Sheet open={isOpen} onOpenChange={(open) => { setIsOpen(open); if (!open) reset(); }}>
+          <SheetTrigger asChild>
+            <Button className="h-9 rounded-md bg-ink px-4 text-[13px] font-medium tracking-tight text-white shadow-e1 hover:bg-ink/90">
+              <Plus className="mr-2 size-4" />
+              New campaign
+            </Button>
+          </SheetTrigger>
+          <SheetContent className="overflow-y-auto p-6 sm:max-w-xl">
+            <SheetHeader>
+              <SheetTitle className="font-semibold tracking-tight text-ink">New campaign</SheetTitle>
+              <SheetDescription className="text-[13px] tracking-tight text-ink-3">
+                Pick who it is for and what it says. Nothing is sent until you press send, and the
+                preview shows exactly who would receive it.
+              </SheetDescription>
+            </SheetHeader>
+
+            <form
+              className="mt-6 space-y-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                submit();
+              }}
+            >
+              <div className="space-y-2">
+                <Label className="text-[13px] font-medium text-ink">Campaign name *</Label>
+                <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="March offer" className="h-9 border-line-strong text-[13px]" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[13px] font-medium text-ink">Channel</Label>
+                  <Select value={channel} onValueChange={(v) => { setChannel(v); setTemplateName(''); setTokens([]); }}>
+                    <SelectTrigger className="h-9 border-line-strong text-[13px]"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                      <SelectItem value="email">Email</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {channel === 'whatsapp' ? (
+                  <div className="space-y-2">
+                    <Label className="text-[13px] font-medium text-ink">Template *</Label>
+                    <Select
+                      value={templateName}
+                      onValueChange={(v) => {
+                        setTemplateName(v);
+                        const t = approvedTemplates.find((x) => x.name === v);
+                        const body = t?.components.find((c) => c.type === 'BODY');
+                        const count = typeof body?.text === 'string' ? variableCount(body.text) : 0;
+                        setTokens(Array.from({ length: count }, () => ''));
+                      }}
+                    >
+                      <SelectTrigger className="h-9 border-line-strong text-[13px]"><SelectValue placeholder="Approved only" /></SelectTrigger>
+                      <SelectContent>
+                        {approvedTemplates.length === 0 ? (
+                          <SelectItem value="none" disabled>No approved templates yet</SelectItem>
+                        ) : (
+                          approvedTemplates.map((t) => (
+                            <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : null}
+              </div>
+
+              {channel === 'email' ? (
+                <>
+                  <div className="space-y-2">
+                    <Label className="text-[13px] font-medium text-ink">Subject *</Label>
+                    <Input required value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} className="h-9 border-line-strong text-[13px]" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[13px] font-medium text-ink">Body *</Label>
+                    <textarea required value={emailBody} onChange={(e) => setEmailBody(e.target.value)} rows={4} className="w-full rounded-md border border-line-strong bg-panel px-3 py-2 text-[13px] text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent" />
+                    <p className="text-[12px] text-ink-3">An unsubscribe link is added to every marketing email automatically.</p>
+                  </div>
+                </>
+              ) : null}
+
+              {/* Segment */}
+              <div className="space-y-2">
+                <Label className="text-[13px] font-medium text-ink">Who it is for *</Label>
+                <Select value={segmentChoice} onValueChange={setSegmentChoice}>
+                  <SelectTrigger className="h-9 border-line-strong text-[13px]"><SelectValue placeholder="Choose a segment" /></SelectTrigger>
+                  <SelectContent>
+                    {segments.map((s) => (
+                      <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
+                    ))}
+                    <SelectItem value={NEW_SEGMENT}>Build a new segment…</SelectItem>
+                  </SelectContent>
+                </Select>
+                {segmentChoice && !usingNewSegment ? (
+                  <p className="text-[12px] text-ink-3">
+                    {segments.find((s) => String(s.id) === segmentChoice)?.described}
+                  </p>
+                ) : null}
+                <p className="text-[12px] text-ink-3">
+                  A segment picks the records. Whether each person agreed to be messaged is checked
+                  separately for every recipient when you send, and the preview below shows who it
+                  will leave out.
+                </p>
+              </div>
+
+              {usingNewSegment ? (
+                <div className="space-y-3 rounded-md border border-line bg-panel-alt p-3">
+                  <Input value={newSegmentName} onChange={(e) => setNewSegmentName(e.target.value)} placeholder="Segment name, e.g. Regulars in Chennai" className="h-9 border-line-strong text-[13px]" />
+                  <div className="flex items-center gap-2 text-[12px] text-ink-3">
+                    <span>Match</span>
+                    <Select value={match} onValueChange={(v) => setMatch(v as 'all' | 'any')}>
+                      <SelectTrigger className="h-8 w-24 border-line-strong text-[12px]"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">all rules</SelectItem>
+                        <SelectItem value="any">any rule</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {rules.map((rule, index) => {
+                    const spec = fields?.fields.find((f) => f.name === rule.field);
+                    const needsValue = !['is_empty', 'exists'].includes(rule.op);
+                    return (
+                      <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2">
+                        <Select
+                          value={rule.field}
+                          onValueChange={(v) => {
+                            const next = [...rules];
+                            const spec2 = fields?.fields.find((f) => f.name === v);
+                            next[index] = { field: v, op: spec2?.ops[0] ?? 'contains', value: '' };
+                            setRules(next);
+                          }}
+                        >
+                          <SelectTrigger className="h-8 border-line-strong text-[12px]"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {(fields?.fields ?? []).map((f) => (
+                              <SelectItem key={f.name} value={f.name}>{f.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Select
+                          value={rule.op}
+                          onValueChange={(v) => {
+                            const next = [...rules];
+                            next[index] = { ...next[index], op: v };
+                            setRules(next);
+                          }}
+                        >
+                          <SelectTrigger className="h-8 border-line-strong text-[12px]"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {(spec?.ops ?? ['contains']).map((op) => (
+                              <SelectItem key={op} value={op}>{op.replace('_', ' ')}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {needsValue ? (
+                          <Input
+                            value={String(rule.value ?? '')}
+                            onChange={(e) => {
+                              const next = [...rules];
+                              next[index] = { ...next[index], value: e.target.value };
+                              setRules(next);
+                            }}
+                            className="h-8 border-line-strong text-[12px]"
+                          />
+                        ) : <span />}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          aria-label="Remove rule"
+                          onClick={() => setRules(rules.filter((_, i) => i !== index))}
+                        >
+                          <X className="size-3.5" />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setRules([...rules, { field: 'name', op: 'contains', value: '' }])}
+                  >
+                    Add rule
+                  </Button>
+                </div>
+              ) : null}
+
+              {/* Personalisation */}
+              {variables > 0 ? (
+                <div className="space-y-2">
+                  <Label className="text-[13px] font-medium text-ink">
+                    Variables in "{templateName}" ({variables})
+                  </Label>
+                  {Array.from({ length: variables }, (_, i) => (
+                    <Input
+                      key={i}
+                      value={tokens[i] ?? ''}
+                      onChange={(e) => {
+                        const next = [...tokens];
+                        next[i] = e.target.value;
+                        setTokens(next);
+                      }}
+                      placeholder={i === 0 ? '{first_name|there}' : '{company|a local business}'}
+                      className="h-9 border-line-strong font-mono text-[12px]"
+                    />
+                  ))}
+                  <p className="text-[12px] text-ink-3">
+                    One value per variable. <span className="font-mono">{'{field|fallback}'}</span> fills from the
+                    customer and uses the fallback when the field is empty; without a fallback, a customer
+                    missing that field is skipped rather than sent a message with a gap.
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={!canPreview || preview.isPending} onClick={runPreview}>
+                  {preview.isPending ? 'Checking…' : 'Preview audience'}
+                </Button>
+                {preview.data ? (
+                  <p className="text-[12px] text-ink-3">
+                    <span className="font-medium text-ink">{preview.data.eligible}</span> will receive it, of{' '}
+                    <span className="font-medium text-ink">{preview.data.matched}</span> matched,{' '}
+                    <span className="font-medium text-ink">{preview.data.skipped.length}</span> skipped.
+                  </p>
+                ) : null}
+              </div>
+
+              {preview.data?.skipped.length ? (
+                <div className="rounded-md border border-attention/25 bg-attention-quiet px-3 py-2">
+                  <p className="text-[12px] font-medium text-attention">Not receiving it</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {preview.data.skipped.slice(0, 5).map((s) => (
+                      <li key={s.contact_id} className="text-[12px] text-ink-2">
+                        {s.name}: {s.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {preview.data?.sample.length ? (
+                <div className="rounded-md border border-line bg-panel-alt px-3 py-2">
+                  <p className="text-[12px] font-medium text-ink">What the first few will read</p>
+                  {preview.data.sample.some((s) => /\{\{\d+\}\}/.test(s.text ?? '')) ? (
+                    <p className="mt-1 text-[12px] text-ink-2">
+                      The template still has a variable with no value, so there is no real message to
+                      show yet. Fill the variable above and preview again.
+                    </p>
+                  ) : (
+                    preview.data.sample.map((s) => (
+                      <p key={s.contact_id} className="mt-1 text-[12px] text-ink-2">
+                        <span className="font-medium">{s.name}:</span> {s.text ?? s.values.join(' · ')}
+                      </p>
+                    ))
+                  )}
+                </div>
+              ) : null}
+
+              {formError ? (
+                <p role="alert" className="rounded-md border border-risk/25 bg-risk-quiet px-3 py-2 text-[12px] text-risk">
+                  {formError}
+                </p>
+              ) : null}
+
+              <Button
+                type="submit"
+                disabled={createCampaign.isPending || createSegment.isPending || !name || !canPreview}
+                className="w-full bg-ink font-medium tracking-tight text-white shadow-e1 hover:bg-ink/90"
+              >
+                <Send className="mr-2 size-4" />
+                {createCampaign.isPending ? 'Queueing…' : 'Send campaign'}
+              </Button>
+            </form>
+          </SheetContent>
+        </Sheet>
+      </div>
+
+      <div className="flex flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
+        <ListState
+          status={status}
+          noun="campaigns"
+          error={error}
+          onRetry={() => refetch()}
+          retrying={isFetching}
+          rows={4}
+          className="flex-1 justify-center"
+          emptyTitle="No campaigns yet"
+          emptyBody="A campaign is one message to a group of customers: an offer, a restock notice, a reminder."
+          emptyAction={
+            <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
+              Build your first campaign
+            </Button>
+          }
+        >
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-line bg-panel-alt">
+                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">CAMPAIGN</th>
+                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">STATUS</th>
+                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">SENT</th>
+                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">NOT SENT</th>
+                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">QUEUED</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {campaigns.map((campaign) => {
+                const sent = countOf(campaign.counts, 'sent');
+                const skipped = countOf(campaign.counts, 'skipped');
+                const failed = countOf(campaign.counts, 'failed');
+                const pending = countOf(campaign.counts, 'pending');
+                const total = totalOf(campaign.counts);
+                const progress = total === 0 ? 0 : Math.round(((sent + skipped + failed) / total) * 100);
+                return (
+                  <tr
+                    key={campaign.id}
+                    className="cursor-pointer hover:bg-panel-alt"
+                    onClick={() => setDetailId(campaign.id)}
+                  >
+                    <td className="px-6 py-4">
+                      <p className="text-[13px] font-medium text-ink">{campaign.name}</p>
+                      <p className="mt-0.5 text-[12px] text-ink-3">
+                        {campaign.channel} · {campaign.template_name || 'no template'}
+                      </p>
+                    </td>
+                    <td className="px-6 py-4">
+                      <StatusPill tone={STATUS_TONE[campaign.status] ?? 'neutral'}>{campaign.status}</StatusPill>
+                    </td>
+                    <td className="px-6 py-4 text-[13px] text-ink">
+                      {sent}
+                      {total ? <span className="text-ink-3"> / {total}</span> : null}
+                      <div className="mt-1 h-1 w-24 rounded-full bg-sunken">
+                        <div className="h-1 rounded-full bg-positive" style={{ width: `${progress}%` }} />
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-[13px] text-ink-2">
+                      {skipped + failed > 0 ? (
+                        <span className="inline-flex items-center gap-1 text-attention">
+                          <AlertTriangle className="size-3.5" /> {skipped + failed}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-ink-3"><Check className="size-3.5" /> none</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 text-[13px] text-ink-3">
+                      {pending > 0 ? <span className="inline-flex items-center gap-1"><Users className="size-3.5" /> {pending}</span> : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </ListState>
+      </div>
+
+      {/* Detail */}
+      <Sheet open={detailId !== null} onOpenChange={(open) => { if (!open) setDetailId(null); }}>
+        <SheetContent className="overflow-y-auto p-6 sm:max-w-lg">
+          {detail ? <CampaignReport campaign={detail} /> : <p className="text-[13px] text-ink-3">Loading…</p>}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+
+function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
+  const total = totalOf(campaign.counts);
+  const rows = [
+    ['Sent', countOf(campaign.counts, 'sent'), 'positive'],
+    ['Queued', countOf(campaign.counts, 'pending'), 'attention'],
+    ['Skipped', countOf(campaign.counts, 'skipped'), 'info'],
+    ['Failed', countOf(campaign.counts, 'failed'), 'risk'],
+  ] as const;
+
+  return (
+    <div>
+      <SheetHeader>
+        <SheetTitle className="font-semibold tracking-tight text-ink">{campaign.name}</SheetTitle>
+        <SheetDescription className="text-[13px] tracking-tight text-ink-3">
+          {campaign.channel} · {campaign.template_name || 'no template'} ·{' '}
+          {new Date(campaign.created_at).toLocaleString()}
+        </SheetDescription>
+      </SheetHeader>
+
+      <div className="mt-5 grid grid-cols-4 gap-2">
+        {rows.map(([label, value, tone]) => (
+          <div key={label} className="rounded-md border border-line bg-panel-alt px-2 py-2">
+            <p className="text-[11px] text-ink-3">{label}</p>
+            <p className={`text-[16px] font-semibold ${tone === 'risk' && value > 0 ? 'text-risk' : 'text-ink'}`}>{value}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] text-ink-3">{total} recipients in total.</p>
+
+      {campaign.segment ? (
+        <div className="mt-4 rounded-md border border-line p-3">
+          <p className="text-[12px] font-medium text-ink">Segment: {campaign.segment.name}</p>
+          <p className="mt-1 text-[12px] text-ink-3">
+            {campaign.segment.definition.rules
+              .map((r) => `${r.field} ${r.op.replace('_', ' ')} ${r.value ?? ''}`.trim())
+              .join(` ${campaign.segment.definition.match} `)}
+          </p>
+        </div>
+      ) : null}
+
+      {campaign.not_sent.length ? (
+        <div className="mt-4">
+          <p className="text-[12px] font-medium text-ink">Who did not get it, and why</p>
+          <ul className="mt-2 divide-y divide-line rounded-md border border-line">
+            {campaign.not_sent.map((row, index) => (
+              <li key={`${row.to}-${index}`} className="flex items-start justify-between gap-3 px-3 py-2">
+                <span className="font-mono text-[12px] text-ink-2">{row.to}</span>
+                <span className="text-right text-[12px] text-ink-3">{row.reason ?? row.status}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
 }

@@ -51,7 +51,11 @@ from app.api.inventory import router as inventory_router
 # 8. Privacy (erasure)
 from app.api.privacy import router as privacy_router
 
-# 9. Modules (which parts of the product this workspace uses)
+# 9. Campaigns: segments, campaigns, and the public unsubscribe link
+from app.api.campaigns import router as campaigns_router
+from app.api.unsubscribe import router as unsubscribe_router
+
+# 10. Modules (which parts of the product this workspace uses)
 from app.api.modules import router as modules_router
 from app.core.module_gate import require_module
 
@@ -121,6 +125,16 @@ api_router.include_router(ingest_router, tags=["Ingest"])
 api_router.include_router(status_router, prefix="/status", tags=["Reliability"]) 
 api_router.include_router(analytics_router, prefix="/analytics", tags=["Analytics"]) 
 api_router.include_router(audit_router, prefix="/audit", tags=["Audit"])
+
+# Campaigns: the builder and its report. The old /bulk routes stay where they
+# are; these are the ones the screen uses.
+api_router.include_router(
+    campaigns_router, tags=["Campaigns"], dependencies=[Depends(require_module("campaigns"))]
+)
+
+# The unsubscribe link is public on purpose: the person clicking it is a
+# customer, not a user, and the signed token is what protects it.
+api_router.include_router(unsubscribe_router, tags=["Unsubscribe"])
 
 # Modules: always available, whatever the workspace has switched off.
 api_router.include_router(modules_router, tags=["Modules"])

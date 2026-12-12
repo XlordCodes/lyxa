@@ -179,6 +179,19 @@ class ConsentService:
             .first()
         )
 
+    def find_contact_by_email(self, tenant_id: int, address: str) -> Optional[Contact]:
+        """The contact behind an email address, if this workspace has one."""
+        if not address:
+            return None
+        return (
+            self.db.query(Contact)
+            .filter(
+                Contact.tenant_id == tenant_id,
+                func.lower(Contact.email) == str(address).strip().lower(),
+            )
+            .first()
+        )
+
     # --- writes --------------------------------------------------------
 
     def record(
