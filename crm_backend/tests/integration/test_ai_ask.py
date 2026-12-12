@@ -20,7 +20,13 @@ from httpx import AsyncClient
 from app.core.config import settings
 from app.models.ai_call import AiCall
 from app.models.crm import Contact, Deal, Lead
-from app.services.ai_query_service import CANNOT_ANSWER, MAX_MODEL_TURNS
+from app.services.ai_query_service import (
+    CANNOT_ANSWER,
+    MAX_ANSWER_TOKENS,
+    MAX_MODEL_TURNS,
+    PARTIAL_ANSWER,
+    TRUNCATED_ANSWER,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -70,8 +76,26 @@ def tool_call(name, arguments, call_id="call_1"):
     )
 
 
-def says(content):
-    return SimpleNamespace(choices=[SimpleNamespace(message=_Message(content, []))])
+def says(content, finish_reason="stop"):
+    """
+    A finished answer.
+
+    finish_reason is what the provider says about why it stopped: "stop" means
+    the sentence ended, "length" means the token cap cut it.
+    """
+    return SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=_Message(content, []),
+                finish_reason=finish_reason,
+            )
+        ]
+    )
+
+
+def says_cut(content):
+    """An answer the token cap cut off mid-sentence."""
+    return says(content, finish_reason="length")
 
 
 @pytest.fixture
@@ -309,15 +333,23 @@ async def test_an_empty_question_is_refused_by_the_route(
 async def test_the_loop_stops_and_still_answers_from_what_it_ran(
     client: AsyncClient, db_session, make_workspace_user, headers_for, model
 ):
+    """
+    The rows still come back when the loop stops, but not as an "answered".
+
+    This test used to assert status "answered" here, which was the defect: a
+    loop that ran out of turns while still looking was indistinguishable from a
+    finished answer. The rows are kept, the state is "partial", and the text says
+    the assistant stopped rather than finishing.
+    """
     user = _workspace_with_a_deal(db_session, make_workspace_user)[0]
     script = [tool_call("list_deals", {}, f"call_{i}") for i in range(MAX_MODEL_TURNS)]
     model(*script)
 
     res = await client.post("/v1/api/ai/ask", json={"question": "deals"}, headers=headers_for(user))
     body = res.json()
-    assert body["status"] == "answered"
+    assert body["status"] == "partial"
     assert body["row_count"] == 1
-    assert body["text"]  # the tool's own summary, because the model never wrote one
+    assert body["text"] == PARTIAL_ANSWER
 
 
 # --- the record ------------------------------------------------------------
@@ -335,3 +367,124 @@ async def test_every_outcome_writes_a_record(
     assert len(records) == 2
     assert {record.outcome for record in records} == {"no_match"}
     assert all(record.latency_ms is not None for record in records)
+
+
+# --- an answer the cap cut off ---------------------------------------------
+
+async def test_a_sentence_cut_by_the_token_cap_is_not_shown_as_an_answer(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    """
+    A half sentence is not an answer.
+
+    The provider says why it stopped. When the reason is the token cap, the
+    model did not finish, and showing what it managed to write would read as a
+    complete answer that happens to trail off. The rows it read are still
+    handed back, and the answer says plainly what happened.
+    """
+    user, _contact, _lead = _workspace_with_a_deal(db_session, make_workspace_user)
+    model(tool_call("list_deals", {}), says_cut("One deal, qualified, and the seller is"))
+
+    res = await client.post(
+        "/v1/api/ai/ask", json={"question": "what deals do we have?"}, headers=headers_for(user)
+    )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["status"] == "truncated"
+    assert body["text"] == TRUNCATED_ANSWER
+    assert "the seller is" not in body["text"], "the cut sentence must not be passed on"
+    # The rows are still the answer's evidence, so the screen can show them.
+    assert body["row_count"] == 1
+    assert body["rows"][0][1] == "Alpha Lead"
+
+    record = db_session.query(AiCall).filter(AiCall.tenant_id == user.tenant_id).one()
+    assert record.outcome == "truncated"
+    # A truncated call still cost the workspace tokens, so it still has to be
+    # priced: a cap that hides spend from the monthly ceiling is worse than none.
+    assert record.prompt_tokens is not None
+    assert record.completion_tokens is not None
+
+
+async def test_a_finished_sentence_is_answered_normally(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    """The check has to be about the provider's reason, not about the text."""
+    user, _contact, _lead = _workspace_with_a_deal(db_session, make_workspace_user)
+    model(tool_call("list_deals", {}), says("One deal, qualified, worth 2,500.", finish_reason="stop"))
+
+    res = await client.post(
+        "/v1/api/ai/ask", json={"question": "what deals do we have?"}, headers=headers_for(user)
+    )
+
+    body = res.json()
+    assert body["status"] == "answered"
+    assert body["text"] == "One deal, qualified, worth 2,500."
+
+
+async def test_the_answer_cap_is_the_number_the_code_says_it_is(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    """
+    The cap is one constant, sent on every call.
+
+    It was 400 and a model that ignored the length rule could hit it
+    mid-sentence; 700 is the same request with room for a longer explanation.
+    """
+    user, _contact, _lead = _workspace_with_a_deal(db_session, make_workspace_user)
+    client_stub = model(tool_call("list_deals", {}), says("One deal."))
+
+    await client.post(
+        "/v1/api/ai/ask", json={"question": "what deals do we have?"}, headers=headers_for(user)
+    )
+
+    assert MAX_ANSWER_TOKENS == 700
+    assert all(call["max_tokens"] == MAX_ANSWER_TOKENS for call in client_stub.completions.requests)
+
+
+# --- a loop that ran out of turns ------------------------------------------
+
+async def test_running_out_of_turns_says_so_instead_of_answering(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    """
+    A stopped loop is not an answer.
+
+    The scripted model asks for another lookup every turn, so the loop ends
+    because it ran out of turns, not because the model finished. Before this the
+    user was shown the tool's summary line with status answered, which reads
+    exactly like a complete answer.
+    """
+    user, _contact, _lead = _workspace_with_a_deal(db_session, make_workspace_user)
+    # One call per turn, for every turn the loop is allowed.
+    model(*[tool_call("list_deals", {}, call_id=f"call_{n}") for n in range(MAX_MODEL_TURNS)])
+
+    res = await client.post(
+        "/v1/api/ai/ask", json={"question": "what deals do we have?"}, headers=headers_for(user)
+    )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["status"] == "partial", "a stopped loop must not report as answered"
+    assert body["text"] == PARTIAL_ANSWER
+    # The rows it did read are still the evidence, so they come back.
+    assert body["row_count"] == 1
+    assert body["rows"][0][1] == "Alpha Lead"
+
+    record = db_session.query(AiCall).filter(AiCall.tenant_id == user.tenant_id).one()
+    assert record.outcome == "partial"
+    assert record.prompt_tokens is not None, "a stopped loop still spent tokens"
+
+
+async def test_a_finished_loop_still_answers(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    """The other side of the same check: one lookup, then an answer, is answered."""
+    user, _contact, _lead = _workspace_with_a_deal(db_session, make_workspace_user)
+    model(tool_call("list_deals", {}), says("One deal, qualified."))
+
+    res = await client.post(
+        "/v1/api/ai/ask", json={"question": "what deals do we have?"}, headers=headers_for(user)
+    )
+
+    assert res.json()["status"] == "answered"
