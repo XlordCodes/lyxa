@@ -426,11 +426,18 @@ export function Campaigns() {
               {preview.data?.sample.length ? (
                 <div className="rounded-md border border-line bg-panel-alt px-3 py-2">
                   <p className="text-[12px] font-medium text-ink">What the first few will read</p>
-                  {preview.data.sample.map((s) => (
-                    <p key={s.contact_id} className="mt-1 text-[12px] text-ink-2">
-                      <span className="font-medium">{s.name}:</span> {s.text ?? s.values.join(' · ')}
+                  {preview.data.sample.some((s) => /\{\{\d+\}\}/.test(s.text ?? '')) ? (
+                    <p className="mt-1 text-[12px] text-ink-2">
+                      The template still has a variable with no value, so there is no real message to
+                      show yet. Fill the variable above and preview again.
                     </p>
-                  ))}
+                  ) : (
+                    preview.data.sample.map((s) => (
+                      <p key={s.contact_id} className="mt-1 text-[12px] text-ink-2">
+                        <span className="font-medium">{s.name}:</span> {s.text ?? s.values.join(' · ')}
+                      </p>
+                    ))
+                  )}
                 </div>
               ) : null}
 
