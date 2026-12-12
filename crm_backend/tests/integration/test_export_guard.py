@@ -1,0 +1,187 @@
+# tests/integration/test_export_guard.py
+"""
+An export is capped per workspace per hour, and every one is written down.
+
+The file that leaves the building is a whole customer list. That is a support
+agent's Tuesday and it is also what taking the list looks like, so the tests
+here check the two things that make the difference: a limit that bites before the
+rows are read, and an audit row that says who exported what, with which filters,
+and how many rows came back.
+"""
+
+import pytest
+from httpx import AsyncClient
+
+from app.models.audit import AuditLog
+from app.models.crm import Contact
+from app.services import export_guard
+
+pytestmark = pytest.mark.asyncio
+
+
+class FakeRedis:
+    """Just the counter command the limiter uses."""
+
+    def __init__(self):
+        self.store: dict[str, int] = {}
+
+    def incr(self, key):
+        self.store[key] = self.store.get(key, 0) + 1
+        return self.store[key]
+
+    def expire(self, key, seconds):
+        return True
+
+
+@pytest.fixture
+def counter(monkeypatch):
+    client = FakeRedis()
+    monkeypatch.setattr("app.core.cache._sync_client", client)
+    return client
+
+
+@pytest.fixture
+def limit(monkeypatch):
+    def _set(value: int):
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "EXPORT_HOURLY_QUOTA", value)
+
+    return _set
+
+
+def _contact(db, tenant_id: int, owner_id: int) -> Contact:
+    import uuid
+
+    row = Contact(
+        tenant_id=tenant_id,
+        owner_id=owner_id,
+        name=f"Export {uuid.uuid4().hex[:6]}",
+        email=f"{uuid.uuid4().hex[:8]}@example.com",
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+async def test_an_export_is_written_down_with_its_row_count(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, counter, limit
+):
+    limit(100)
+    me = make_workspace_user()
+    _contact(db_session, me.tenant_id, me.id)
+    _contact(db_session, me.tenant_id, me.id)
+
+    res = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+
+    assert res.status_code == 200, res.text
+    row = (
+        db_session.query(AuditLog)
+        .filter(AuditLog.tenant_id == me.tenant_id, AuditLog.action == "export")
+        .order_by(AuditLog.id.desc())
+        .first()
+    )
+    assert row is not None, "the export left no record"
+    assert row.actor_id == me.id
+    assert row.meta["dataset"] == "contacts"
+    # The header plus one line per contact.
+    assert row.meta["rows"] == len([l for l in res.text.splitlines() if l.strip()]) - 1
+    assert row.meta["truncated"] is False
+
+
+async def test_a_workspace_over_its_hourly_limit_is_refused(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, counter, limit
+):
+    limit(2)
+    me = make_workspace_user()
+
+    first = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+    second = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+    third = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    assert third.status_code == 429, third.text
+    assert "exports for this hour" in third.json()["detail"]
+    assert third.headers.get("Retry-After"), "a refusal has to say when it lifts"
+
+
+async def test_the_refused_export_is_not_written_down_as_one(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, counter, limit
+):
+    """
+    The audit trail counts exports that happened.
+
+    A refused request is not an export, and recording it as one would make the
+    trail lie in the other direction: a workspace could look like it exported
+    fifty times when it exported two.
+    """
+    limit(1)
+    me = make_workspace_user()
+
+    await client.get("/v1/api/contacts/export", headers=headers_for(me))
+    refused = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+    assert refused.status_code == 429
+
+    recorded = (
+        db_session.query(AuditLog)
+        .filter(AuditLog.tenant_id == me.tenant_id, AuditLog.action == "export")
+        .count()
+    )
+    assert recorded == 1
+
+
+async def test_the_limit_is_per_workspace(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, counter, limit
+):
+    limit(1)
+    mine = make_workspace_user()
+    theirs = make_workspace_user()
+
+    await client.get("/v1/api/contacts/export", headers=headers_for(mine))
+    blocked = await client.get("/v1/api/contacts/export", headers=headers_for(mine))
+    other = await client.get("/v1/api/contacts/export", headers=headers_for(theirs))
+
+    assert blocked.status_code == 429
+    assert other.status_code == 200, "one workspace spent another's budget"
+
+
+async def test_a_limit_of_zero_disables_the_cap(
+    client: AsyncClient, make_workspace_user, headers_for, counter, limit
+):
+    limit(0)
+    me = make_workspace_user()
+
+    for _ in range(3):
+        res = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+        assert res.status_code == 200, res.text
+
+
+async def test_a_missing_counter_allows_the_export(
+    client: AsyncClient, make_workspace_user, headers_for, limit, monkeypatch
+):
+    """
+    Redis down means allow, the same call the AI quota makes.
+
+    An export that fails because a cache blipped is worse than the risk the
+    limit guards against, and the failure is logged either way.
+    """
+    limit(1)
+    # The helper answers None when the cache cannot be reached; that is the
+    # state this test is about, so it is the helper that is replaced rather than
+    # the client underneath it, which a live Redis would simply rebuild.
+    monkeypatch.setattr(export_guard, "increment_counter_sync", lambda key, ttl: None)
+    me = make_workspace_user()
+
+    for _ in range(2):
+        res = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+        assert res.status_code == 200, res.text
+
+
+def test_the_counter_key_is_one_per_workspace_per_hour():
+    from datetime import datetime, timezone
+
+    at = datetime(2026, 12, 12, 23, 40, tzinfo=timezone.utc)
+    assert export_guard.quota_key(7, at) == export_guard.quota_key(7, at.replace(minute=5))
+    assert export_guard.quota_key(7, at) != export_guard.quota_key(8, at)
+    assert export_guard.quota_key(7, at) != export_guard.quota_key(7, at.replace(hour=22))
