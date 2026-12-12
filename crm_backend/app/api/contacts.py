@@ -9,13 +9,14 @@ Delegates all business logic, validation, and caching to ContactService.
 
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Depends, Query, Response, status
+from fastapi import APIRouter, HTTPException, Depends, Query, Response, status, Header
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer 
+from app.core.reauth import CONFIRM_HEADER, require_password
 from app.api.pagination import set_total
 from app.services.contact_service import ContactService
 from app.schemas.crm import ContactCreate, ContactUpdate, ContactOut
@@ -127,13 +128,18 @@ async def update_contact(
 
 @router.delete("/contacts/{contact_id}")
 async def delete_contact(
-    contact_id: int, 
+    contact_id: int,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
     current_user: User = Depends(require_member()),
     service: ContactService = Depends(get_service)
 ):
     """
     Delete a contact.
+
+    Deleting a customer is not undoable, so the caller proves it is them first:
+    a session token alone is not enough to remove a record.
     """
+    require_password(current_user, confirm_password)
     try:
         await service.delete_contact(contact_id, current_user.tenant_id)
         return {"status": "deleted"}

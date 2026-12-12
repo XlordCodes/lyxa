@@ -16,6 +16,8 @@ All tests use the shared conftest.py fixtures (client, auth_headers, test_user, 
 import pytest
 import uuid
 from httpx import AsyncClient
+
+from tests.conftest import confirmed
 from app.authentication.hashing import hash_password
 from app.authentication.router import create_access_token
 from datetime import timedelta
@@ -274,10 +276,16 @@ async def test_contact_cross_tenant_bola_prevention(client: AsyncClient, auth_he
         f"Status: {update_res.status_code}"
     )
 
-    # 5. User B tries to DELETE User A's contact
+    # 5. User B tries to DELETE User A's contact.
+    #
+    # User B proves it is them first: the delete route asks for the password
+    # again, and without it the answer is 403 about the password rather than 404
+    # about the record. That is the right refusal, but it is not what this test
+    # is about - tenancy is - so the password goes with the request and the
+    # record still has to come back as not found.
     delete_res = await client.delete(
         f"/v1/api/contacts/{contact_id}",
-        headers=headers_b
+        headers=confirmed(headers_b)
     )
     assert delete_res.status_code == 404, (
         f"SECURITY VIOLATION: User B deleted User A's contact. "

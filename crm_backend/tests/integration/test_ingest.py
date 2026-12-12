@@ -16,6 +16,7 @@ import hashlib
 from datetime import datetime, timezone
 
 import pytest
+from tests.conftest import confirmed
 from sqlalchemy import text
 
 from app.models.activity import Activity
@@ -99,7 +100,7 @@ async def test_revoking_a_key_stops_it_immediately(client, db_session, make_work
     )
     assert ok.status_code == 200, ok.text
 
-    revoked = await client.delete(f"/v1/api/ingest-keys/{issued['id']}", headers=headers_for(admin))
+    revoked = await client.delete(f"/v1/api/ingest-keys/{issued['id']}", headers=confirmed(headers_for(admin)))
     assert revoked.status_code == 200
 
     refused = await client.post(

@@ -28,13 +28,14 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Header
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from contextlib import contextmanager
 
 from app.core.context import get_tenant_id, set_tenant_id
+from app.core.reauth import CONFIRM_HEADER, require_password
 from app.core.permissions import require_admin
 from app.database import apply_tenant_context, get_db, get_identity_db
 from app.models.auth import User
@@ -136,9 +137,12 @@ def list_keys(
 @router.delete("/ingest-keys/{key_id}", response_model=KeyOut)
 def revoke_key(
     key_id: int,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin()),
 ):
+    """Revoke an ingest key. The key stops working at once and cannot be restored."""
+    require_password(current_user, confirm_password)
     try:
         row = IngestKeyService(db).revoke(current_user.tenant_id, key_id)
     except IngestKeyNotFound as exc:

@@ -23,6 +23,7 @@ import { ListState } from '@/components/ui/list-state'
 import { formatMoney } from '@/lib/money'
 
 import { Button } from '@/components/ui/button'
+import { askForPassword } from "@/lib/confirm-password"
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -534,8 +535,14 @@ export default function Settings() {
                                  <Select
                                    defaultValue={teamUser.role_name || 'member'}
                                    onValueChange={async (value) => {
+                                     // Changing what somebody can do is a transfer of
+                                     // authority, so it is confirmed like a delete.
+                                     const password = await askForPassword(
+                                       `Change ${teamUser.name || 'this user'}'s role to ${value}`,
+                                     )
+                                     if (!password) return
                                      try {
-                                       await updateUserRoleMutation.mutateAsync({ user_id: teamUser.id, role_name: value })
+                                       await updateUserRoleMutation.mutateAsync({ user_id: teamUser.id, role_name: value, password })
                                        toast.success(`Role updated to ${value}`)
                                      } catch (error) {
                                        toast.error(apiErrorDetail(error) || 'Failed to update role')
@@ -600,8 +607,13 @@ export default function Settings() {
                      variant="destructive"
                      onClick={async () => {
                        if (deleteConfirmOpen) {
+                         const target = tenantUsers?.find(u => u.id === deleteConfirmOpen)
+                         const password = await askForPassword(
+                           `Remove ${target?.name || 'this user'} from the workspace`,
+                         )
+                         if (!password) return
                          try {
-                           await deleteUserMutation.mutateAsync(deleteConfirmOpen)
+                           await deleteUserMutation.mutateAsync({ userId: deleteConfirmOpen, password })
                            toast.success('User removed from workspace')
                            setDeleteConfirmOpen(null)
                          } catch (error) {

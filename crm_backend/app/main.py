@@ -103,7 +103,10 @@ app.add_middleware(
     allow_origins=origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    # X-Confirm-Password is the password a destructive route asks for again. A
+    # header the browser is not allowed to send fails at the preflight, which
+    # reads as a network error on the screen rather than as a refusal.
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Confirm-Password", "Idempotency-Key"],
     # The list endpoints report their total in a header; without this the
     # browser cannot read it across origins and pagination silently breaks.
     # Exports carry their filename and their truncation flag the same way, and

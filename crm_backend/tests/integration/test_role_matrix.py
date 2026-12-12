@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 from httpx import AsyncClient
 
+from tests.conftest import confirmed
 from tests.integration.test_tenant_sweep import (
     BODY_FOR,
     QUERY_FOR,
@@ -96,7 +97,7 @@ async def test_every_route_answers_only_the_roles_it_declares(client: AsyncClien
         declared = _declared_roles(method, path)
         url, body = _request_for(method, path, params, body_fields, owner)
         for role in CHECKED_ROLES:
-            res = await client.request(method, url, json=body, headers=roles[role])
+            res = await client.request(method, url, json=body, headers=confirmed(roles[role]))
             allowed = _allows(declared, role)
             if res.status_code < 300 and not allowed:
                 offenders.append(
@@ -129,7 +130,7 @@ async def test_a_viewer_changes_nothing(client: AsyncClient, owner, roles):
         if method not in WRITE_METHODS:
             continue
         url, body = _request_for(method, path, params, body_fields, owner)
-        res = await client.request(method, url, json=body, headers=roles["viewer"])
+        res = await client.request(method, url, json=body, headers=confirmed(roles["viewer"]))
         if res.status_code < 300:
             offenders.append(f"{method} {path} -> {res.status_code}")
     assert offenders == [], "a viewer was allowed to write: " + ", ".join(offenders)

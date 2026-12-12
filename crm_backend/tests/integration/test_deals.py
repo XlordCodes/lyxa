@@ -14,6 +14,7 @@ All tests use the shared conftest.py fixtures (client, auth_headers, test_user, 
 """
 
 import pytest
+from tests.conftest import confirmed
 import uuid
 from httpx import AsyncClient
 from app.authentication.hashing import hash_password
@@ -471,12 +472,12 @@ async def test_deleting_a_deal_twice_says_so(client: AsyncClient, auth_headers, 
     )
     deal_id = created.json()["id"]
 
-    first = await client.delete(f"/v1/api/deals/{deal_id}", headers=auth_headers)
+    first = await client.delete(f"/v1/api/deals/{deal_id}", headers=confirmed(auth_headers))
     assert first.status_code == 204
     db_session.expire_all()
     assert db_session.query(Deal).filter(Deal.id == deal_id).first() is None
 
-    second = await client.delete(f"/v1/api/deals/{deal_id}", headers=auth_headers)
+    second = await client.delete(f"/v1/api/deals/{deal_id}", headers=confirmed(auth_headers))
     assert second.status_code == 404
     assert second.json()["error"]["message"] == "Deal not found"
 
@@ -503,7 +504,7 @@ async def test_another_workspace_cannot_move_or_delete_a_deal(
         f"/v1/api/deals/{deal_id}", json={"stage": "won"}, headers=headers_b
     )
     assert patched.status_code == 404
-    deleted = await client.delete(f"/v1/api/deals/{deal_id}", headers=headers_b)
+    deleted = await client.delete(f"/v1/api/deals/{deal_id}", headers=confirmed(headers_b))
     assert deleted.status_code == 404
 
     db_session.expire_all()

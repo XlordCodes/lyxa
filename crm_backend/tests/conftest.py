@@ -298,6 +298,32 @@ def make_workspace_user(db_session):
     return _make
 
 
+#: The password every fixture user is created with, so a test that means to
+#: exercise a destructive route can prove it is that user.
+CONFIRM_PASSWORD = "SecurePass123!"
+
+
+def confirmed(headers: dict) -> dict:
+    """The same headers, plus the password the route asks for again."""
+    return {**headers, "X-Confirm-Password": CONFIRM_PASSWORD}
+
+
+@pytest.fixture(scope="function")
+def confirm_for():
+    """
+    Headers for a route that asks for the password again.
+
+    Deleting a record or moving a role needs the caller to prove it is them, so
+    a test that means to exercise the route rather than the refusal sends the
+    password it created the user with.
+    """
+
+    def _headers(headers):
+        return confirmed(headers)
+
+    return _headers
+
+
 @pytest.fixture(scope="function")
 def headers_for():
     """A token shaped the way login mints one, for any user."""

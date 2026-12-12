@@ -7,8 +7,8 @@ Exposes endpoints for Role Management (RBAC).
 All three endpoints require the admin role: they manage who may use the workspace.
 """
 
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, status, Header
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -19,6 +19,7 @@ from app.models.auth import User
 from app.schemas.role import RoleCreate, RoleOut, UserRoleAssign
 from app.services.rbac_service import RBACService
 from app.core.permissions import require_admin  # Ensures only admins can access
+from app.core.reauth import CONFIRM_HEADER, require_password
 from app.core.roles import ALL_ROLES, ROLE_DESCRIPTIONS
 
 router = APIRouter()
@@ -94,6 +95,7 @@ def list_roles(
 def assign_role_to_user(
     user_id: int,
     payload: UserRoleAssign,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
     service: RBACService = Depends(get_rbac_service),
     current_user: User = Depends(require_admin())
 ):
@@ -105,6 +107,10 @@ def assign_role_to_user(
     The target user must belong to the caller's workspace; an id from another
     workspace is reported as not found.
     """
+    # Handing somebody a role is a transfer of authority, which is the other
+    # half of what a stolen session would be used for.
+    require_password(current_user, confirm_password)
+
     # 1. Update User Role
     updated_user = service.assign_role_by_name(user_id, payload.role_name, tenant_id=current_user.tenant_id)
     

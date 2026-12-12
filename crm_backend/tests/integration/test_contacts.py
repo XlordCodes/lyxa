@@ -1,5 +1,6 @@
 # tests/integration/test_contacts.py
 import pytest
+from tests.conftest import confirmed
 import uuid
 from httpx import AsyncClient
 
@@ -96,7 +97,7 @@ async def test_delete_contact(client: AsyncClient, auth_headers):
     contact_id = create_res.json()["id"]
 
     # 2. Delete
-    del_res = await client.delete(f"/v1/api/contacts/{contact_id}", headers=auth_headers)
+    del_res = await client.delete(f"/v1/api/contacts/{contact_id}", headers=confirmed(auth_headers))
     assert del_res.status_code == 200
 
     # 3. Verify it's gone
@@ -201,7 +202,7 @@ async def test_a_customer_with_invoices_is_not_deleted(client: AsyncClient, auth
     )
     db_session.commit()
 
-    res = await client.delete(f"/v1/api/contacts/{contact.id}", headers=auth_headers)
+    res = await client.delete(f"/v1/api/contacts/{contact.id}", headers=confirmed(auth_headers))
 
     assert res.status_code == 409
     assert "1 invoice" in res.json()["detail"]

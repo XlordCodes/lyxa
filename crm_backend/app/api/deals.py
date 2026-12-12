@@ -8,13 +8,14 @@ Uses DealService for proper layering.
 """
 
 import logging
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Header
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer
+from app.core.reauth import CONFIRM_HEADER, require_password
 from app.schemas.crm import DealCreate, DealOut, DealUpdate
 from app.api.pagination import set_total
 from app.services.deal_service import DealService
@@ -103,13 +104,17 @@ def update_deal(
 @router.delete("/{deal_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_deal(
     deal_id: int,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
     service: DealService = Depends(get_service),
     current_user: User = Depends(require_member())
 ):
     """
     Deletes a deal. A second delete of the same id is a 404 that says so, which
     is the honest answer: there is nothing there to delete.
+
+    A deal is not recoverable once deleted, so the caller proves it is them.
     """
+    require_password(current_user, confirm_password)
     if not service.delete_deal(current_user.tenant_id, deal_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

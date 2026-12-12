@@ -18,6 +18,7 @@ import Settings from "./pages/Settings"
 
 import { ModuleRoute } from "@/components/layout/ModuleRoute"
 import { SessionExpiredGate } from "@/components/auth/SessionExpiredGate"
+import { ConfirmPasswordDialog } from "@/components/auth/ConfirmPasswordDialog"
 import { Toaster } from "@/components/ui/sonner"
 
 function App() {
@@ -46,6 +47,8 @@ function App() {
           </Routes>
           {/* Sits over the routes so a renewed session leaves the page intact. */}
           <SessionExpiredGate />
+          {/* One password prompt for every destructive action, mounted once. */}
+          <ConfirmPasswordDialog />
         </BrowserRouter>
         <Toaster position="top-right" />
       </AuthProvider>
