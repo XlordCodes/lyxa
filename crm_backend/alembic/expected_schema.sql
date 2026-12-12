@@ -190,7 +190,10 @@ CREATE TABLE public.bulk_jobs (
     scheduled_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now(),
     completed_at timestamp with time zone,
-    components json
+    components json,
+    name character varying(160),
+    segment_id integer,
+    personalisation json
 );
 
 ALTER TABLE ONLY public.bulk_jobs FORCE ROW LEVEL SECURITY;
@@ -951,6 +954,40 @@ CREATE SEQUENCE public.roles_id_seq
 ALTER SEQUENCE public.roles_id_seq OWNED BY public.roles.id;
 
 --
+-- Name: segments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.segments (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(120) NOT NULL,
+    definition json NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.segments FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: segments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.segments_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: segments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.segments_id_seq OWNED BY public.segments.id;
+
+--
 -- Name: stock_transactions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1303,6 +1340,12 @@ ALTER TABLE ONLY public.reply_suggestions ALTER COLUMN id SET DEFAULT nextval('p
 ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_id_seq'::regclass);
 
 --
+-- Name: segments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.segments ALTER COLUMN id SET DEFAULT nextval('public.segments_id_seq'::regclass);
+
+--
 -- Name: stock_transactions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1522,6 +1565,13 @@ ALTER TABLE ONLY public.roles
     ADD CONSTRAINT roles_pkey PRIMARY KEY (id);
 
 --
+-- Name: segments segments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.segments
+    ADD CONSTRAINT segments_pkey PRIMARY KEY (id);
+
+--
 -- Name: stock_transactions stock_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1583,6 +1633,13 @@ ALTER TABLE ONLY public.products
 
 ALTER TABLE ONLY public.roles
     ADD CONSTRAINT uq_role_tenant_name UNIQUE (tenant_id, name);
+
+--
+-- Name: segments uq_segments_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.segments
+    ADD CONSTRAINT uq_segments_tenant_name UNIQUE (tenant_id, name);
 
 --
 -- Name: whatsapp_templates uq_whatsapp_templates_name_language; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2184,6 +2241,12 @@ CREATE INDEX ix_roles_id ON public.roles USING btree (id);
 CREATE INDEX ix_roles_tenant_id ON public.roles USING btree (tenant_id);
 
 --
+-- Name: ix_segments_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_segments_tenant_id ON public.segments USING btree (tenant_id);
+
+--
 -- Name: ix_stock_transactions_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2341,6 +2404,13 @@ ALTER TABLE ONLY public.email_templates
     ADD CONSTRAINT email_templates_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 --
+-- Name: bulk_jobs fk_bulk_jobs_segment_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bulk_jobs
+    ADD CONSTRAINT fk_bulk_jobs_segment_id FOREIGN KEY (segment_id) REFERENCES public.segments(id) ON DELETE SET NULL;
+
+--
 -- Name: leads fk_leads_contact_same_tenant; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2402,6 +2472,13 @@ ALTER TABLE ONLY public.payments
 
 ALTER TABLE ONLY public.reply_suggestions
     ADD CONSTRAINT reply_suggestions_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
+
+--
+-- Name: segments segments_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.segments
+    ADD CONSTRAINT segments_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
 -- Name: stock_transactions stock_transactions_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -2558,6 +2635,12 @@ ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: segments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.segments ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: stock_transactions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2688,6 +2771,12 @@ CREATE POLICY tenant_isolation ON public.products USING (((NULLIF(current_settin
 --
 
 CREATE POLICY tenant_isolation ON public.roles USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: segments tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.segments USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: stock_transactions tenant_isolation; Type: POLICY; Schema: public; Owner: -

@@ -72,7 +72,8 @@ class Emailer:
         subject: str,
         template_name: str,
         context: Optional[Dict[str, Any]] = None,
-        from_email: Optional[str] = None
+        from_email: Optional[str] = None,
+        extra_headers: Optional[Dict[str, str]] = None,
     ):
         """
         Renders a template and sends an email via Resend for the supplied tenant.
@@ -115,6 +116,7 @@ class Emailer:
                 to=to_email,
                 subject=subject,
                 html=html_content,
+                extra_headers=extra_headers,
             )
             
             logger.info(f"✅ Email sent to {to_email} (Template: {template_name}) - Resend ID: {response.get('id', 'unknown')}")

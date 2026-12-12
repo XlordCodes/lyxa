@@ -211,6 +211,9 @@ class BulkService:
         template_name = job.template_name
         language_code = job.language_code
         components = job.components
+        # What each template variable means for this campaign. Empty for a job
+        # built the old way, which sends the same components to everybody.
+        tokens = job.personalisation or []
 
         logger.info(f"Starting execution of Bulk Job {job_id}")
 
@@ -243,6 +246,22 @@ class BulkService:
                     logger.info(f"Job {job_id}: skipped {m.to_number}, no marketing consent")
                     continue
 
+                # Personalisation is per recipient, so it is resolved here and
+                # not once for the job. A missing field with no fallback skips
+                # this person with the reason, rather than sending a message
+                # with a hole in it.
+                message_components = components
+                if tokens:
+                    from app.services.personalisation import render
+
+                    rendered = render(contact, tokens)
+                    if not rendered.ok:
+                        m.status = "skipped"
+                        m.last_error = f"no value for {{{rendered.missing}}} and no fallback"
+                        logger.info(f"Job {job_id}: skipped {m.to_number}, missing {rendered.missing}")
+                        continue
+                    message_components = rendered.values
+
                 try:
                     # 4. Send Message (Sync Call)
                     # Relies on the client's internal retry logic for transient network errors.
@@ -252,7 +271,7 @@ class BulkService:
                         to_number=m.to_number, 
                         template_name=template_name, 
                         language=language_code, 
-                        components=components
+                        components=message_components
                     )
                     m.status = "sent"
                     

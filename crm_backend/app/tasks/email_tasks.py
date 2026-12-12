@@ -167,20 +167,58 @@ def process_bulk_email_job(self, job_id: int):
             for m in msgs:
                 try:
                     subject = job.email_subject or "Broadcast Message"
-                    
+
+                    # A campaign is marketing. Without a recorded yes for this
+                    # person the send does not happen, and the reason stays on
+                    # the message: the same rule the WhatsApp path applies, so
+                    # one channel cannot become the way around consent.
+                    from app.services.consent_service import ConsentService
+
+                    consent_svc = ConsentService(db)
+                    contact = consent_svc.find_contact_by_email(job.tenant_id, m.to_number)
+                    if not consent_svc.allows(
+                        job.tenant_id, contact.id if contact else None, "email", "marketing"
+                    ):
+                        m.status = "skipped"
+                        m.last_error = "no marketing consent for this customer"
+                        logger.info(f"Job {job_id}: skipped {m.to_number}, no marketing consent")
+                        continue
+
                     context = {}
-                    if job.email_body:
-                        context["body"] = job.email_body
-                        
+                    headers = {}
+                    body = job.email_body or ""
+                    if contact is not None:
+                        # The link that makes "no" work without a reply. It is
+                        # in the footer for a person and in the headers for the
+                        # provider's own unsubscribe button.
+                        from app.core.config import settings
+                        from app.services.unsubscribe import make_token
+
+                        token = make_token(job.tenant_id, contact.id, "email")
+                        url = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/v1/api/unsubscribe/{token}"
+                        body = (
+                            body
+                            + f'<p style="margin-top:28px;font-size:12px;color:#686C73">'
+                            f'You are receiving this because you agreed to hear from us. '
+                            f'<a href="{url}">Unsubscribe</a>.</p>'
+                        )
+                        headers = {
+                            "List-Unsubscribe": f"<{url}>",
+                            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+                        }
+                    if body:
+                        context["body"] = body
+
                     template_name = "custom" if job.email_body else job.template_name
-                    
+
                     emailer.send_mail(
                         db=db,
                         tenant_id=job.tenant_id,
                         to_email=m.to_number,
                         subject=subject,
                         template_name=template_name,
-                        context=context
+                        context=context,
+                        extra_headers=headers or None,
                     )
                     m.status = "sent"
                 except EmailSuppressed as inner_e:

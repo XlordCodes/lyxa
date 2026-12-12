@@ -23,7 +23,7 @@ growing this into a second SDK.
 """
 
 import logging
-from typing import Iterable, Union
+from typing import Iterable, Optional, Union
 
 import httpx
 
@@ -91,6 +91,7 @@ def send_email(
     html: str,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
     retries: int = DEFAULT_RETRIES,
+    extra_headers: Optional[dict] = None,
 ) -> dict:
     """
     POST one email to Resend and return the API's response body.
@@ -105,6 +106,11 @@ def send_email(
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
+    # Resend forwards these on the message itself: List-Unsubscribe and its
+    # one-click companion are what a mailbox provider reads to offer "unsubscribe"
+    # next to the sender's name, and a header is the only place it looks.
+    for name, value in (extra_headers or {}).items():
+        headers[name] = value
     url = f"{settings.RESEND_API_BASE_URL.rstrip('/')}/emails"
 
     attempts = max(0, retries) + 1

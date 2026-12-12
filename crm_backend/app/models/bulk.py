@@ -27,6 +27,13 @@ class BulkJob(Base):
     
     # Marketing Channel
     channel = Column(String, default="whatsapp", index=True)
+
+    # What the campaign is called, the segment it was built from, and what each
+    # template variable means. Stored so a campaign can be read back months
+    # later without the segment that built it still existing.
+    name = Column(String(160), nullable=True)
+    segment_id = Column(Integer, ForeignKey("segments.id", ondelete="SET NULL"), nullable=True)
+    personalisation = Column(JSON, nullable=True)
     email_subject = Column(String, nullable=True)
     email_body = Column(Text, nullable=True)
     
