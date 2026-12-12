@@ -75,7 +75,7 @@ def unsubscribe_page(token: str, db: Session = Depends(get_identity_db)):
     on the button, which posts to the route below.
     """
     try:
-        contact, channel = describe(db, token)
+        contact, _channel = describe(db, token)
     except UnsubscribeError:
         return _page(
             "This link is not valid",
@@ -88,10 +88,10 @@ def unsubscribe_page(token: str, db: Session = Depends(get_identity_db)):
         title=html.escape("Stop these messages"),
         heading=html.escape("Stop these messages?"),
         body=html.escape(
-            f"One click records that you no longer want marketing {channel} from this business. "
-            "Nothing changes until you press the button."
+            "Press the button and this business will stop sending you marketing messages. "
+            "Nothing changes until you do."
         ),
-        note=html.escape("This link is yours; it does not need a password."),
+        note=html.escape("This link is yours. You do not need a password."),
     )
     return HTMLResponse(
         page.replace(
