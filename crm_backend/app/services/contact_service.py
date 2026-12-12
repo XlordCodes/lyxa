@@ -42,7 +42,11 @@ class ContactService:
             name=data.name,
             email=data.email,
             phone=data.phone,
-            custom_fields=data.custom_fields
+            custom_fields=data.custom_fields,
+            # Provenance is decided by the route that creates the record, never
+            # by the request body: a caller can say what it knows, not where the
+            # record came from.
+            source="manual",
         )
         
         try:

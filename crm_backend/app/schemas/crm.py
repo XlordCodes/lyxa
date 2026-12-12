@@ -84,6 +84,8 @@ class ContactOut(ContactBase):
     tenant_id: Optional[int] = None # Optional because legacy contacts might lack it
     owner_id: int
     created_at: datetime
+    # Where the record came from. None on rows that predate the column.
+    source: Optional[str] = None
 
     # Pydantic V2 config for ORM compatibility
     model_config = ConfigDict(from_attributes=True)

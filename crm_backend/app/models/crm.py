@@ -36,6 +36,11 @@ class Contact(Base):
     email = Column(String, nullable=True, index=True)
     phone = Column(String, nullable=True, index=True)
     
+    # Where this record came from: typed in, imported, or created by an
+    # inbound message. NULL on rows that predate the column, which is the
+    # honest answer rather than a guess.
+    source = Column(String(32), nullable=True)
+
     # Stores dynamic attributes like 'segment', 'source', 'preferences'
     custom_fields = Column(JSON, default={}) 
 
