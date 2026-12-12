@@ -64,6 +64,25 @@ async def lifespan(app: FastAPI):
     setup_crm_subscribers(event_bus)
     logger.info("📡 Event Bus: Subscribers registered.")
 
+    # 3. Say out loud when a production deployment is running its connections
+    # unprotected. This is a warning, not a refusal: whether a host needs TLS to
+    # its database depends on the network it sits in, and that is the operator's
+    # call. But it should never be a surprise after the fact.
+    if (settings.ENVIRONMENT or "").lower() in {"production", "prod"}:
+        if settings.DATABASE_SSLMODE not in {"verify-full", "verify-ca", "require"}:
+            logger.warning(
+                "Database transport is not verified: DATABASE_SSLMODE is %r. Set it to "
+                "verify-full with DATABASE_SSLROOTCERT, or the connection is encrypted "
+                "at best and interceptable at worst.",
+                settings.DATABASE_SSLMODE,
+            )
+        if not settings.REDIS_PASSWORD:
+            logger.warning(
+                "Redis has no password. It holds queue payloads and rate-limit counters, "
+                "so anything that can reach the host can read them. Set REDIS_PASSWORD "
+                "(and REDIS_SSL when the connection crosses a network)."
+            )
+
     yield
     
     logger.info("🛑 Application shutdown: Cleaning up resources.")

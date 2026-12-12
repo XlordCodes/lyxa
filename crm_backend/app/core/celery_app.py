@@ -2,9 +2,25 @@
 import os
 from celery import Celery
 from app.core.config import settings
+from urllib.parse import quote
 
 # Construct Redis URL from settings
-REDIS_URL = f"redis://{settings.REDIS_HOST}:{settings.REDIS_PORT}/0"
+def _redis_url() -> str:
+    """
+    The broker URL, carrying the same credentials the cache uses.
+
+    Built here rather than pasted as a URL in settings so a password with a
+    character that means something in a URL cannot break the connection, and so
+    the broker and the cache cannot disagree about whether TLS is on.
+    """
+    scheme = "rediss" if settings.REDIS_SSL else "redis"
+    auth = ""
+    if settings.REDIS_PASSWORD:
+        auth = f":{quote(settings.REDIS_PASSWORD, safe='')}@"
+    return f"{scheme}://{auth}{settings.REDIS_HOST}:{settings.REDIS_PORT}/{settings.REDIS_DB}"
+
+
+REDIS_URL = _redis_url()
 
 # 1. Initialize Celery
 celery_app = Celery(

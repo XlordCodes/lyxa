@@ -8,11 +8,30 @@ from app.core.rls import TENANT_BYPASS
 # Load database URL from centralized settings
 DATABASE_URL = settings.DATABASE_URL
 
+
+def ssl_connect_args() -> dict:
+    """
+    The TLS arguments for this database connection, from settings.
+
+    Kept in one place so the API engine and any other engine built from the same
+    settings cannot disagree about how the connection is protected. Nothing is
+    passed when the settings are unset, which leaves the driver on its default
+    rather than silently changing how an existing deployment connects.
+    """
+    args: dict = {}
+    if settings.DATABASE_SSLMODE:
+        args["sslmode"] = settings.DATABASE_SSLMODE
+    if settings.DATABASE_SSLROOTCERT:
+        args["sslrootcert"] = settings.DATABASE_SSLROOTCERT
+    return args
+
+
 # Configure connection pooling
 engine = create_engine(
     DATABASE_URL, 
     echo=False, 
     future=True,
+    connect_args=ssl_connect_args(),
     pool_size=settings.DB_POOL_SIZE,
     max_overflow=settings.DB_MAX_OVERFLOW,
     pool_timeout=30,

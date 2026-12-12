@@ -1,0 +1,176 @@
+# tests/integration/test_transport_hardening.py
+"""
+How the app's own connections are protected, and what it is allowed to say when
+one of them fails.
+
+Two separate things are checked here, and they are separate on purpose:
+
+- the settings that decide whether Postgres and Redis are encrypted and
+  authenticated. Unset means the driver's default, which for a libpq URL is
+  "encrypt if the server offers it, verify nothing". That is not protection
+  against a machine in the middle, so a deployment has to say what it wants.
+- what a failure is allowed to say out loud. A driver message can quote the
+  connection string it was given, and a connection string carries the password.
+
+Neither of these can be proven by a test to be *in effect* on a real host - that
+is a deployment property, and it is reported as one. What is provable here is
+that the code asks for it, and that it never repeats a credential.
+"""
+
+import logging
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy.exc import OperationalError
+
+from app.core import cache
+from app.core.celery_app import _redis_url
+from app.core.config import settings
+from app.core.redaction import redact_secrets
+from app.database import ssl_connect_args
+
+SECRET = "s3cr3t-Pa55word"
+DSN = f"postgresql://crm_app:{SECRET}@db.internal:5432/crm"
+
+
+# --- what the code asks for -------------------------------------------------
+
+
+def test_database_tls_is_not_invented_when_it_is_not_configured(monkeypatch):
+    """
+    Unset settings leave the driver alone.
+
+    A default here would change how every existing deployment connects the
+    moment it upgrades, and a wrong default is worse than an explicit one.
+    """
+    monkeypatch.setattr(settings, "DATABASE_SSLMODE", None)
+    monkeypatch.setattr(settings, "DATABASE_SSLROOTCERT", None)
+    assert ssl_connect_args() == {}
+
+
+def test_database_tls_is_passed_through_when_it_is_configured(monkeypatch):
+    """
+    verify-full is the only mode that checks the certificate and the hostname.
+
+    The app does not choose it - a deployment does - but it has to be able to
+    hand it to the driver along with the CA that makes verification possible.
+    """
+    monkeypatch.setattr(settings, "DATABASE_SSLMODE", "verify-full")
+    monkeypatch.setattr(settings, "DATABASE_SSLROOTCERT", "/etc/ssl/rds-ca.pem")
+    assert ssl_connect_args() == {
+        "sslmode": "verify-full",
+        "sslrootcert": "/etc/ssl/rds-ca.pem",
+    }
+
+
+def test_redis_carries_a_password_and_tls_when_configured(monkeypatch):
+    monkeypatch.setattr(settings, "REDIS_PASSWORD", "redis-secret")
+    monkeypatch.setattr(settings, "REDIS_SSL", True)
+
+    kwargs = cache.redis_kwargs()
+
+    assert kwargs["password"] == "redis-secret"
+    assert kwargs["ssl"] is True
+
+
+def test_redis_is_plain_when_nothing_is_configured(monkeypatch):
+    monkeypatch.setattr(settings, "REDIS_PASSWORD", None)
+    monkeypatch.setattr(settings, "REDIS_SSL", False)
+
+    kwargs = cache.redis_kwargs()
+
+    assert "password" not in kwargs
+    assert "ssl" not in kwargs
+
+
+def test_the_broker_url_matches_the_cache_and_escapes_the_password(monkeypatch):
+    """
+    Celery and the cache must not disagree about credentials, and a password
+    with a character that means something in a URL must not break the URL.
+    """
+    monkeypatch.setattr(settings, "REDIS_PASSWORD", "p@ss:word/with?symbols")
+    monkeypatch.setattr(settings, "REDIS_SSL", True)
+    monkeypatch.setattr(settings, "REDIS_HOST", "redis.internal")
+    monkeypatch.setattr(settings, "REDIS_PORT", 6380)
+    monkeypatch.setattr(settings, "REDIS_DB", 2)
+
+    url = _redis_url()
+
+    assert url.startswith("rediss://")
+    assert "p%40ss%3Aword%2Fwith%3Fsymbols" in url, "the password has to be URL-escaped"
+    assert url.endswith("redis.internal:6380/2")
+
+
+# --- what a failure is allowed to say ---------------------------------------
+
+
+def test_the_readiness_probe_never_returns_the_connection_string(monkeypatch):
+    """
+    /ops/ready answers without authentication, so its body is the one place a
+    password must never appear - and it used to append the driver's message,
+    which can quote the DSN.
+    """
+    from app.core import health
+
+    class _BrokenSession:
+        def execute(self, *_args, **_kwargs):
+            raise OperationalError("SELECT 1", {}, Exception(f"could not connect to {DSN}"))
+
+    with pytest.raises(HTTPException) as raised:
+        health.readiness(db=_BrokenSession())
+
+    assert raised.value.status_code == 503
+    body = str(raised.value.detail)
+    assert SECRET not in body
+    assert "postgresql://" not in body
+
+
+def test_the_readiness_failure_is_logged_with_the_secret_removed(monkeypatch, caplog):
+    from app.core import health
+
+    class _BrokenSession:
+        def execute(self, *_args, **_kwargs):
+            raise OperationalError("SELECT 1", {}, Exception(f"could not connect to {DSN}"))
+
+    caplog.set_level(logging.ERROR, logger=health.__name__)
+    with pytest.raises(HTTPException):
+        health.readiness(db=_BrokenSession())
+
+    logged = "\n".join(record.getMessage() for record in caplog.records)
+    assert "readiness check failed" in logged, "the cause still has to reach the operator"
+    assert SECRET not in logged
+    assert "crm_app:***@db.internal" in logged
+
+
+@pytest.mark.parametrize(
+    "text,secret",
+    [
+        (f"postgresql://user:{SECRET}@host:5432/db", SECRET),
+        (f"redis://:{SECRET}@redis:6379/0", SECRET),
+        (f"password={SECRET}", SECRET),
+        (f"API_KEY: {SECRET}", SECRET),
+        (f"Authorization: Bearer {SECRET}", SECRET),
+        (f'{{"token": "{SECRET}"}}', SECRET),
+    ],
+)
+def test_a_credential_is_removed_from_a_message(text, secret):
+    assert secret not in redact_secrets(text)
+
+
+def test_redaction_leaves_an_ordinary_message_alone():
+    """
+    Over-redacting makes a real failure unreadable, which is its own damage.
+    """
+    message = "could not connect to server: Connection refused at 10.0.0.5:5432"
+    assert redact_secrets(message) == message
+
+
+def test_redaction_truncates_before_it_redacts():
+    """
+    A password must not survive by being cut in half: the cut happens first, so
+    a partial secret never appears either.
+    """
+    text = f"error: postgresql://user:{SECRET}@host/db " + "x" * 500
+    out = redact_secrets(text, limit=60)
+    assert len(out) <= 60
+    assert SECRET not in out
