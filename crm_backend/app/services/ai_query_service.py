@@ -378,6 +378,8 @@ def _ask(
                 outcome="error",
                 error=_error_text(exc),
                 latency_ms=latency,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             )
             return AskResult(
                 text="The model could not be reached, so nothing was answered. Nothing was changed.",
@@ -454,6 +456,8 @@ def _ask(
                         arguments=raw_arguments if isinstance(raw_arguments, dict) else None,
                         error=f"context conflict: {exc}",
                         latency_ms=latency,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
                     )
                     return AskResult(
                         text=f"I did not run that lookup: {exc}. Ask it with the name and I "
@@ -479,6 +483,8 @@ def _ask(
                     arguments=raw_arguments if isinstance(raw_arguments, dict) else None,
                     error=_error_text(exc),
                     latency_ms=latency,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
                 )
                 return AskResult(
                     text=f"I could not run that lookup: {exc}. Nothing was changed.",
@@ -520,6 +526,8 @@ def _ask(
                 question=question,
                 outcome="no_match",
                 latency_ms=latency,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             )
             return AskResult(
                 text=CANNOT_ANSWER, status="no_match", call_id=call_id, latency_ms=latency
@@ -537,6 +545,8 @@ def _ask(
             outcome="no_match",
             error="model answered without calling a function",
             latency_ms=latency,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
         )
         return AskResult(text=CANNOT_ANSWER, status="no_match", call_id=call_id, latency_ms=latency)
 
@@ -554,6 +564,8 @@ def _ask(
             arguments=arguments,
             row_count=0,
             latency_ms=latency,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
         )
         return AskResult(
             text="Nothing matched that. I ran the lookup and it returned no rows.",
@@ -585,6 +597,8 @@ def _ask(
                 row_count=result.row_count,
                 error="figures not returned by any function: " + ", ".join(missing[:5]),
                 latency_ms=latency,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             )
             return AskResult(
                 text=UNVERIFIED,
