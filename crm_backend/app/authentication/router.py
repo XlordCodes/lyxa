@@ -318,7 +318,11 @@ def login_for_access_token(
     token_payload = {
         "sub": user.email,
         "id": user.id,
-        "tenant_id": user.tenant_id
+        "tenant_id": user.tenant_id,
+        # The version this token belongs to. A bump on the user row makes every
+        # token minted before it stale, which is how a removal, a demotion or a
+        # password change ends a session that is already open.
+        "tv": user.token_version or 0,
     }
     
     access_token = create_access_token(

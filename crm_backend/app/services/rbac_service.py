@@ -81,7 +81,12 @@ class RBACService:
                 detail=f"User with ID {user_id} not found."
             )
 
-        # 3. Record it. A role is a grant of authority, and the workspace's own
+        # 3. A role change ends the sessions that were opened under the old one.
+        #    The version is bumped before the commit below, so the role and the
+        #    version land together.
+        updated_user.token_version = (updated_user.token_version or 0) + 1
+
+        # 4. Record it. A role is a grant of authority, and the workspace's own
         # audit trail is the only place its owner can see who handed it out:
         # without this row the change exists nowhere they can read. The old role
         # name is captured here because after the commit there is no old value

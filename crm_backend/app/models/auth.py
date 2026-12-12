@@ -52,6 +52,11 @@ class User(Base):
     # Global Uniqueness on Email simplifies the Login flow (No need to ask "Which Workspace?").
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
+
+    # The version a token was minted against. Bumping it makes every token issued
+    # before the bump stale: a role change, a password change or a removal takes
+    # effect on the next request instead of when the token happens to expire.
+    token_version = Column(Integer, nullable=False, server_default="0", default=0)
     
     # RBAC & Multi-Tenancy
     role_id = Column(Integer, ForeignKey("roles.id"), nullable=True)

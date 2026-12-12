@@ -65,6 +65,10 @@ def update_user_password(db: Session, user_id: int, password_update: schemas.Pas
     
     # Hash and update new password
     user.hashed_password = hashing.hash_password(password_update.new_password)
+    # Every session opened with the old password ends here. That is also what
+    # gives a person a way out of a session they no longer trust: change the
+    # password and the tokens die with it.
+    user.token_version = (user.token_version or 0) + 1
     db.commit()
 
 

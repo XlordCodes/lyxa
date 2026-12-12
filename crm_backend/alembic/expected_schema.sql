@@ -1155,7 +1155,8 @@ CREATE TABLE public.users (
     hashed_password character varying NOT NULL,
     role_id integer,
     tenant_id integer NOT NULL,
-    created_at timestamp with time zone
+    created_at timestamp with time zone,
+    token_version integer DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;
