@@ -107,6 +107,12 @@ SYSTEM_PROMPT = (
     "one and ignore the earlier value.\n"
 )
 
+PARTIAL_ANSWER = (
+    "I stopped after my allowance of lookups for one question and did not finish, so this is "
+    "what I found rather than a complete answer. The rows I read are below; ask again and I "
+    "will carry on from them."
+)
+
 TRUNCATED_ANSWER = (
     "The answer was cut off before it finished, so I am not showing you half a sentence. "
     "The rows I read are below; ask again and I will answer shorter."
@@ -385,6 +391,10 @@ def _ask(
     # sentence is not an answer, so it is not presented as one.
     answer_cut = False
 
+    # False once the model answers in words. Still True after the loop means the
+    # turns ran out while it was still asking for lookups.
+    ran_out_of_turns = True
+
     for _turn in range(MAX_MODEL_TURNS):
         try:
             response = client.chat.completions.create(
@@ -425,6 +435,7 @@ def _ask(
         calls = getattr(message, "tool_calls", None) or []
 
         if not calls:
+            ran_out_of_turns = False
             last_text = (message.content or "").strip()
             # "length" is the provider saying it stopped at the token cap, not
             # that the answer ended. Nothing downstream can repair a half
@@ -655,13 +666,24 @@ def _ask(
                 labels=[item[2].label or item[0] for item in executed],
             )
 
+    # Three ways an answer can end, and the user has to be able to tell them
+    # apart: the model finished; the model's sentence was cut by the token cap;
+    # or the loop ran out of turns while it was still looking, in which case
+    # what is returned is the rows' own summary and not a finished answer.
+    if answer_cut:
+        status, text = "truncated", TRUNCATED_ANSWER
+    elif ran_out_of_turns:
+        status, text = "partial", PARTIAL_ANSWER
+    else:
+        status, text = "answered", (last_text or result.summary)
+
     call_id = _record(
         db,
         tenant_id=tenant_id,
         user_id=user_id,
         conversation_id=conversation_id,
         question=question,
-        outcome="truncated" if answer_cut else "answered",
+        outcome=status,
         function_name=name,
         arguments=arguments,
         row_count=result.row_count,
@@ -670,8 +692,8 @@ def _ask(
         completion_tokens=completion_tokens,
     )
     return AskResult(
-        text=TRUNCATED_ANSWER if answer_cut else (last_text or result.summary),
-        status="truncated" if answer_cut else "answered",
+        text=text,
+        status=status,
         function=name,
         arguments=arguments,
         columns=result.columns,

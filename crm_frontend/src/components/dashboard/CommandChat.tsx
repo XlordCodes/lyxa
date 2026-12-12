@@ -37,9 +37,11 @@ import { SendHorizontal } from 'lucide-react';
 /** One answer, as the backend reports it. */
 interface AskAnswer {
     text: string;
-    // 'truncated' is an answer the model did not finish: the rows are still
-    // shown, and the panel says so rather than printing half a sentence.
-    status: 'answered' | 'empty' | 'no_match' | 'bad_arguments' | 'error' | 'unavailable' | 'unverified' | 'truncated';
+    // 'truncated' and 'partial' are answers that did not finish: the sentence was
+    // cut by the token cap, or the assistant ran out of lookups partway. The rows
+    // are still shown, and the panel says which of the two happened instead of
+    // printing a severed sentence as if it were complete.
+    status: 'answered' | 'empty' | 'no_match' | 'bad_arguments' | 'error' | 'unavailable' | 'unverified' | 'truncated' | 'partial';
     function?: string | null;
     columns: string[];
     rows: string[][];
@@ -129,7 +131,10 @@ function AnswerFooter({ answer }: { answer: AskAnswer }) {
     // Every function that produced a row, not just the one whose rows are shown:
     // an answer that advises from three lookups says so.
     const sources = answer.tools?.length ? answer.tools : answer.label ? [answer.label] : [];
-    if (answer.status !== 'answered' || !sources.length) return null;
+    // The rows are shown for a cut or partial answer too, so naming where they
+    // came from is right there as well.
+    const showsRows = ['answered', 'truncated', 'partial'].includes(answer.status);
+    if (!showsRows || !sources.length) return null;
     return (
         <p className="mt-1.5 text-micro text-ink-3">
             From <span className="font-medium text-ink-2">{sources.join(' and ')}</span> ·{' '}
