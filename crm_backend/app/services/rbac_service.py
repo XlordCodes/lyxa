@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 
 from app.repos.role_repo import RoleRepo
+from app.services.audit_service import AuditService
 from app.models.auth import User, Role
 
 class RBACService:
@@ -30,7 +31,13 @@ class RBACService:
         self.db = db
         self.role_repo = role_repo_cls(db)
 
-    def assign_role_by_name(self, user_id: int, role_name: str, tenant_id: int | None) -> User:
+    def assign_role_by_name(
+        self,
+        user_id: int,
+        role_name: str,
+        tenant_id: int | None,
+        actor_id: int | None = None,
+    ) -> User:
         """
         Assigns a role to a user based on the role's name, scoped to tenant.
         
@@ -56,6 +63,7 @@ class RBACService:
             )
 
         # 1. Lookup Role scoped to tenant
+        previous_role_name = self._role_name_of(user_id, tenant_id)
         role = self.role_repo.get_by_name(role_name, tenant_id=tenant_id)
         if not role:
             raise HTTPException(
@@ -66,12 +74,44 @@ class RBACService:
         # 2. Assign Role. The repo resolves the user inside the same workspace,
         # so an id from another workspace reads as "not found" here.
         updated_user = self.role_repo.assign_role_to_user(user_id, role.id, tenant_id)
-        
+
         if not updated_user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"User with ID {user_id} not found."
             )
 
+        # 3. Record it. A role is a grant of authority, and the workspace's own
+        # audit trail is the only place its owner can see who handed it out:
+        # without this row the change exists nowhere they can read. The old role
+        # name is captured here because after the commit there is no old value
+        # left to look up.
+        AuditService(self.db).log_event(
+            actor_id=actor_id,
+            entity="User",
+            entity_id=user_id,
+            action="update",
+            changes={
+                "role": {"old": previous_role_name, "new": role_name},
+            },
+            tenant_id=tenant_id,
+        )
+        self.db.commit()
+
         return updated_user
 
+    def _role_name_of(self, user_id: int, tenant_id: int) -> Optional[str]:
+        """
+        The role a user holds now, or None when they hold none.
+
+        Read before the assignment so the audit row can say what changed rather
+        than only what it became.
+        """
+        user = (
+            self.db.query(User)
+            .filter(User.id == user_id, User.tenant_id == tenant_id)
+            .first()
+        )
+        if not user or not user.role:
+            return None
+        return user.role.name

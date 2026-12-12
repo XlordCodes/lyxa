@@ -112,7 +112,12 @@ def assign_role_to_user(
     require_password(current_user, confirm_password)
 
     # 1. Update User Role
-    updated_user = service.assign_role_by_name(user_id, payload.role_name, tenant_id=current_user.tenant_id)
+    updated_user = service.assign_role_by_name(
+        user_id,
+        payload.role_name,
+        tenant_id=current_user.tenant_id,
+        actor_id=current_user.id,
+    )
     
     # 2. Return the assigned role details
     # We rely on the relationship being loaded or fetch it directly

@@ -42,8 +42,9 @@ def list_audit_logs(
     return service.list_logs(
         tenant_id=current_user.tenant_id,
         entity=entity,
-        limit=limit, 
-        skip=skip
+        actor_id=user_id,
+        limit=limit,
+        skip=skip,
     )
 
 @router.get("/activity", response_model=List[ActivityFeedOut])

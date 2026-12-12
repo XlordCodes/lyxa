@@ -15,8 +15,10 @@ import { InboxPage } from "./pages/InboxPage"
 import { Campaigns } from "./pages/Campaigns"
 import { Templates } from "./pages/Templates"
 import Settings from "./pages/Settings"
+import { Audit } from "./pages/Audit"
 
 import { ModuleRoute } from "@/components/layout/ModuleRoute"
+import { RoleRoute } from "@/components/auth/RoleRoute"
 import { SessionExpiredGate } from "@/components/auth/SessionExpiredGate"
 import { ConfirmPasswordDialog } from "@/components/auth/ConfirmPasswordDialog"
 import { Toaster } from "@/components/ui/sonner"
@@ -42,6 +44,7 @@ function App() {
                 <Route path="campaigns" element={<ModuleRoute module="campaigns"><Campaigns /></ModuleRoute>} />
                 <Route path="templates" element={<ModuleRoute module="campaigns"><Templates /></ModuleRoute>} />
                 <Route path="settings" element={<Settings />} />
+                <Route path="audit" element={<RoleRoute allowedRoles={['admin', 'manager']}><Audit /></RoleRoute>} />
               </Route>
             </Route>
           </Routes>
