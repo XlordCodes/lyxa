@@ -141,6 +141,7 @@ export function usePreviewSegment() {
       definition?: SegmentDefinition;
       channel: string;
       template_name: string;
+      language_code?: string;
       personalisation: string[];
     }
   >({
@@ -161,6 +162,7 @@ export function useCreateCampaign() {
       channel: string;
       segment_id: number;
       template_name: string;
+      language_code?: string;
       personalisation: string[];
       email_subject?: string;
       email_body?: string;
