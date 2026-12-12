@@ -103,7 +103,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                     </p>
                     <div className="mt-1.5">
                         <Button size="sm" variant="secondary" onClick={this.retry}>
-                            <RefreshCw className="mr-1.5 size-3.5" strokeWidth={1.5} />
+                            <RefreshCw className="size-3.5" strokeWidth={1.5} />
                             Try again
                         </Button>
                     </div>
@@ -135,7 +135,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                     )}
                     <div className="mt-3 flex items-center gap-2">
                         <Button onClick={() => window.location.reload()} className="bg-ink text-white hover:bg-ink/90">
-                            <RefreshCw className="mr-1.5 size-3.5" strokeWidth={1.5} />
+                            <RefreshCw className="size-3.5" strokeWidth={1.5} />
                             Reload the app
                         </Button>
                         <Button variant="secondary" onClick={() => window.location.assign("/")}>
@@ -169,7 +169,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                     <p className="mt-1 font-mono text-micro text-ink-3">Reference {referenceFor(error)}</p>
                 )}
                 <Button onClick={this.retry} className="mt-2 bg-ink text-white hover:bg-ink/90">
-                    <RefreshCw className="mr-1.5 size-3.5" strokeWidth={1.5} />
+                    <RefreshCw className="size-3.5" strokeWidth={1.5} />
                     Try this screen again
                 </Button>
             </div>

@@ -65,7 +65,7 @@ export function ExportButton({ path, params, label = 'Export CSV', className }: 
             className={className}
             aria-label={label}
         >
-            {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             {busy ? 'Exporting…' : label}
         </Button>
     );

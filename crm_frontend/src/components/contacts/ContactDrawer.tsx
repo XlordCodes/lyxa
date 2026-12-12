@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/dates";
 import { useQuery } from '@tanstack/react-query'
 import api from '@/lib/api'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -119,7 +120,7 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                                 <div>
                                     <dt className="text-micro font-medium text-ink-3">Added</dt>
                                     <dd className="text-body text-ink">
-                                        {contact.created_at ? new Date(contact.created_at).toLocaleString() : '—'}
+                                        {formatDateTime(contact.created_at) || '—'}
                                     </dd>
                                 </div>
                             </dl>

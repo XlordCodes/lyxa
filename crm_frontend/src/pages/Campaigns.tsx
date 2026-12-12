@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/dates";
 // src/pages/Campaigns.tsx
 /**
  * Campaigns: build one from a segment, and see what it did.
@@ -194,7 +195,7 @@ export function Campaigns() {
         <Sheet open={isOpen} onOpenChange={(open) => { setIsOpen(open); if (!open) reset(); }}>
           <SheetTrigger asChild>
             <Button className="h-9 rounded-md bg-ink px-4 text-[13px] font-medium tracking-tight text-white shadow-e1 hover:bg-ink/90">
-              <Plus className="mr-2 size-4" />
+              <Plus className="size-4" />
               New campaign
             </Button>
           </SheetTrigger>
@@ -470,7 +471,7 @@ export function Campaigns() {
                 disabled={createCampaign.isPending || createSegment.isPending || !name || !canPreview}
                 className="w-full bg-ink font-medium tracking-tight text-white shadow-e1 hover:bg-ink/90"
               >
-                <Send className="mr-2 size-4" />
+                <Send className="size-4" />
                 {createCampaign.isPending ? 'Queueing…' : 'Send campaign'}
               </Button>
             </form>
@@ -585,7 +586,7 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
         <SheetDescription className="text-[13px] tracking-tight text-ink-3">
           {campaign.channel} · {campaign.template_name || 'no template'}
           {campaign.template_name ? ` (${campaign.language_code})` : ''} ·{' '}
-          {new Date(campaign.created_at).toLocaleString()}
+          {formatDateTime(campaign.created_at)}
         </SheetDescription>
       </SheetHeader>
 

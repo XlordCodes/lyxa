@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/dates";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import api from '@/lib/api';
@@ -44,7 +45,7 @@ const KanbanCard = React.memo(function KanbanCard({ lead, onLeadClick, onConvert
                 </div>
                 <div className="mt-1.5 flex items-center justify-between">
                     <span className="text-micro font-normal text-ink-4">
-                        Added {new Date(lead.created_at).toLocaleDateString()}
+                        Added {formatDate(lead.created_at)}
                     </span>
                     {/* Dragging a card onto Converted was the only way to
                         convert. This is the same action for a pointer, a

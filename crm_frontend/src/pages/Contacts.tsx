@@ -93,7 +93,7 @@ export function Contacts() {
                     <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                         <SheetTrigger asChild>
                             <Button className="bg-ink text-white hover:bg-slate-800 rounded-sm shadow-none cursor-pointer">
-                                <Plus className="w-4 h-4 mr-2" /> New Contact
+                                <Plus className="w-4 h-4" /> New Contact
                             </Button>
                         </SheetTrigger>
                     <SheetContent side="right" className="w-[400px] sm:max-w-md bg-panel border-l border-line p-8">
@@ -172,7 +172,7 @@ export function Contacts() {
                             </Button>
                         ) : (
                             <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)}>
-                                <Plus className="mr-1.5 w-3.5 h-3.5" /> Add your first contact
+                                <Plus className="w-3.5 h-3.5" /> Add your first contact
                             </Button>
                         )
                     }

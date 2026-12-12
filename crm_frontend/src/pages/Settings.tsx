@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/dates";
 import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -557,7 +558,7 @@ export default function Settings() {
                                  teamUser.role_name || 'Member'
                                )}
                              </TableCell>
-                             <TableCell className="text-ink-3 text-sm">{new Date(teamUser.created_at).toLocaleDateString()}</TableCell>
+                             <TableCell className="text-ink-3 text-sm">{formatDate(teamUser.created_at)}</TableCell>
                              <TableCell>
                                {teamUser.id !== user?.id && (
                                  <Button

@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/dates";
 import { useState, useMemo } from 'react';
 import {
     useReactTable,
@@ -147,7 +148,7 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
             header: () => <div className="text-right">Date Added</div>,
             cell: ({ row }) => (
                 <div className="text-right text-ink-3 tabular-nums">
-                    {new Date(row.original.created_at).toLocaleDateString()}
+                    {formatDate(row.original.created_at)}
                 </div>
             ),
         },
@@ -241,7 +242,7 @@ export function ListView({ leads, onLeadClick }: ListViewProps) {
                             onClick={() => setDeleteConfirmOpen(true)}
                             disabled={bulkDelete.isPending}
                         >
-                            <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                            <Trash2 className="w-3.5 h-3.5" />
                             Delete
                         </Button>
                     </div>

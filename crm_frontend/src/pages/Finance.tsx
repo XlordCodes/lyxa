@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/dates";
 import { useState } from "react"
 import { useInvoices } from "@/hooks/useInvoices"
 import { useContacts } from "@/hooks/useContacts"
@@ -10,12 +11,13 @@ import { errorMessage } from "@/lib/pagination"
 import api from "@/lib/api"
 import { toast } from "sonner"
 import { useSendInvoiceEmail } from "@/hooks/useSendInvoiceEmail"
+import { useAttachInvoiceDocument, useSendInvoiceDocument } from "@/hooks/useInvoiceDocument"
 import { useWorkspaceCurrency } from "@/hooks/useWorkspaceCurrency"
 import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail, Wallet } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ExportButton } from "@/components/export/ExportButton"
 import {
@@ -54,6 +56,24 @@ export function Finance() {
     const [payingInvoice, setPayingInvoice] = useState<InvoiceResponse | null>(null)
     const [paymentAmount, setPaymentAmount] = useState("")
     const [paymentError, setPaymentError] = useState<string | null>(null)
+
+    // The invoice whose document is being attached, and what the document says.
+    // Issuer and number are read off the document itself: this product carries
+    // an invoice, it does not issue one, so nothing here mints a number.
+    const attachDocument = useAttachInvoiceDocument()
+    const sendDocument = useSendInvoiceDocument()
+    const [documentInvoice, setDocumentInvoice] = useState<InvoiceResponse | null>(null)
+    const [documentFile, setDocumentFile] = useState<File | null>(null)
+    const [documentIssuer, setDocumentIssuer] = useState("")
+    const [documentNumber, setDocumentNumber] = useState("")
+    const [documentDate, setDocumentDate] = useState("")
+    const [documentError, setDocumentError] = useState<string | null>(null)
+
+    // The invoice whose document is being sent, and who to.
+    const [sendingInvoice, setSendingInvoice] = useState<InvoiceResponse | null>(null)
+    const [sendToNumber, setSendToNumber] = useState("")
+    const [sendCaption, setSendCaption] = useState("")
+    const [sendError, setSendError] = useState<string | null>(null)
 
     const closePaymentDialog = () => {
         setPayingInvoice(null)
@@ -195,7 +215,7 @@ export function Finance() {
                     name: emailRecipient.trim(),
                     amount_due: formatCurrency(pendingInvoice.total_amount, pendingInvoice.currency),
                     due_date: pendingInvoice.due_date
-                        ? new Date(pendingInvoice.due_date).toLocaleDateString()
+                        ? formatDate(pendingInvoice.due_date)
                         : "On receipt",
                 },
             })
@@ -221,6 +241,68 @@ export function Finance() {
         } catch {
             setEmailOutcome(null)
             // Handled globally by the hook's onError
+        }
+    }
+
+    const closeDocumentDialog = () => {
+        setDocumentInvoice(null)
+        setDocumentFile(null)
+        setDocumentIssuer("")
+        setDocumentNumber("")
+        setDocumentDate("")
+        setDocumentError(null)
+    }
+
+    const submitDocument = async () => {
+        if (!documentInvoice) return
+        setDocumentError(null)
+        if (!documentFile) {
+            setDocumentError("Choose the PDF your accounting tool issued.")
+            return
+        }
+        if (!documentIssuer.trim() || !documentNumber.trim() || !documentDate) {
+            setDocumentError("Issuer, number and date are read off the document. All three are needed.")
+            return
+        }
+        try {
+            await attachDocument.mutateAsync({
+                invoiceId: documentInvoice.id,
+                file: documentFile,
+                issuer: documentIssuer.trim(),
+                number: documentNumber.trim(),
+                documentDate,
+            })
+            closeDocumentDialog()
+            refetch()
+        } catch {
+            // The hook has already shown the server's own sentence.
+            setDocumentError(null)
+        }
+    }
+
+    const closeSendDialog = () => {
+        setSendingInvoice(null)
+        setSendToNumber("")
+        setSendCaption("")
+        setSendError(null)
+    }
+
+    const submitSendDocument = async () => {
+        if (!sendingInvoice) return
+        setSendError(null)
+        try {
+            const sent = await sendDocument.mutateAsync({
+                invoiceId: sendingInvoice.id,
+                toNumber: sendToNumber,
+                caption: sendCaption,
+            })
+            toast.success(`Sent to ${sent.to_number}`)
+            closeSendDialog()
+            refetch()
+        } catch (error) {
+            // A refusal is the answer here: no document, no number, no consent,
+            // or the window is closed. Show the server's sentence.
+            setSendError(error instanceof Error ? error.message : String(error))
         }
     }
 
@@ -262,7 +344,7 @@ export function Finance() {
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                         <SheetTrigger asChild>
                             <Button className="bg-ink hover:bg-ink/90 text-white rounded-md shadow-e1 h-9 px-4 text-[13px] font-medium tracking-tight">
-                                <Plus className="w-4 h-4 mr-2" />
+                                <Plus className="w-4 h-4" />
                                 Create Invoice
                             </Button>
                         </SheetTrigger>
@@ -345,7 +427,7 @@ export function Finance() {
                                 <div className="flex justify-between items-center">
                                     <h3 className="text-[13px] font-semibold text-ink tracking-tight">Line Items</h3>
                                     <Button type="button" variant="outline" size="sm" onClick={handleAddItem} className="h-7 px-2 text-[11px] border-line-strong text-ink-2">
-                                        <Plus className="w-3 h-3 mr-1" /> Add
+                                        <Plus className="w-3 h-3" /> Add
                                     </Button>
                                 </div>
                                 
@@ -420,25 +502,30 @@ export function Finance() {
                         </Button>
                     }
                 >
+                {/* Eight columns do not fit a 1280 screen without squeezing the
+                    document, so the table scrolls inside its card rather than
+                    clipping the last column. */}
+                <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">INVOICE ID</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">AMOUNT</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">PAID</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">OUTSTANDING</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">DUE DATE</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight text-right w-16">ACTIONS</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">INVOICE ID</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">AMOUNT</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">PAID</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">OUTSTANDING</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">ISSUED DOCUMENT</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">DUE DATE</th>
+                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right w-16">ACTIONS</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
                         {invoices.map((inv) => (
                                 <tr key={inv.id} className="hover:bg-panel-alt transition-colors">
-                                    <td className="px-6 py-4 text-[13px] font-medium text-ink">#{(inv.id > 0) ? inv.id : '---'}</td>
-                                    <td className="px-6 py-4 text-[13px] text-ink-3">{inv.contact_name || `Contact #${inv.contact_id}`}</td>
-                                    <td className="px-6 py-4 text-[13px] font-semibold text-ink">
+                                    <td className="px-4 py-4 text-[13px] font-medium text-ink">#{(inv.id > 0) ? inv.id : '---'}</td>
+                                    <td className="px-4 py-4 text-[13px] text-ink-3">{inv.contact_name || `Contact #${inv.contact_id}`}</td>
+                                    <td className="px-4 py-4 text-[13px] font-semibold text-ink">
                                         {formatCurrency(inv.total_amount, inv.currency)}
                                         {inv.last_email_status === "failed" ? (
                                             <span
@@ -449,11 +536,11 @@ export function Finance() {
                                             </span>
                                         ) : null}
                                     </td>
-                                    <td className="px-6 py-4 text-[13px] text-ink-2">{formatCurrency(inv.amount_paid ?? 0, inv.currency)}</td>
-                                    <td className={`px-6 py-4 text-[13px] ${Number(inv.balance ?? 0) > 0 ? 'font-medium text-ink' : 'text-ink-3'}`}>
+                                    <td className="px-4 py-4 text-[13px] text-ink-2">{formatCurrency(inv.amount_paid ?? 0, inv.currency)}</td>
+                                    <td className={`px-4 py-4 text-[13px] ${Number(inv.balance ?? 0) > 0 ? 'font-medium text-ink' : 'text-ink-3'}`}>
                                         {formatCurrency(inv.balance ?? 0, inv.currency)}
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-4 py-4">
                                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium
                                             ${inv.status === 'draft' ? 'bg-sunken text-ink-2' :
                                               inv.status === 'sent' ? 'bg-accent-quiet text-accent-ink' :
@@ -462,15 +549,28 @@ export function Finance() {
                                             {inv.status}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-[13px] text-ink-3 text-right">{inv.due_date ? new Date(inv.due_date).toLocaleDateString() : 'N/A'}</td>
-                                    <td className="px-6 py-4 text-right">
+                                    <td className="px-4 py-4 text-[13px]">
+                                        {inv.document_issuer ? (
+                                            <div className="leading-tight">
+                                                <div className="whitespace-nowrap text-ink">{inv.document_number}</div>
+                                                <div className="text-[11px] text-ink-3">
+                                                    {inv.document_issuer}
+                                                    {inv.document_date ? ` / ${formatDate(inv.document_date)}` : ''}
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <span className="text-[12px] text-ink-3">Not attached</span>
+                                        )}
+                                    </td>
+                                    <td className="px-4 py-4 text-[13px] text-ink-3 text-right">{formatDate(inv.due_date) || 'N/A'}</td>
+                                    <td className="px-4 py-4 text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-ink-3 hover:text-ink">
                                                     <MoreHorizontal className="w-4 h-4" />
                                                 </Button>
                                             </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end" className="w-40">
+                                            <DropdownMenuContent align="end" className="w-56">
                                                 <RoleGuard allowedRoles={['admin', 'manager']}>
                                                     <DropdownMenuItem
                                                         onClick={() => {
@@ -480,15 +580,47 @@ export function Finance() {
                                                         }}
                                                         className="text-[13px] cursor-pointer"
                                                     >
-                                                        <Wallet className="w-3.5 h-3.5 mr-2" />
+                                                        <Wallet className="w-3.5 h-3.5" />
                                                         Record payment
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
                                                         onClick={() => handleSendEmailClick(inv)}
                                                         className="text-[13px] cursor-pointer"
                                                     >
-                                                        <Mail className="w-3.5 h-3.5 mr-2" />
+                                                        <Mail className="w-3.5 h-3.5" />
                                                         Send via Email
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        onClick={() => {
+                                                            setDocumentInvoice(inv)
+                                                            setDocumentError(null)
+                                                        }}
+                                                        className="text-[13px] cursor-pointer"
+                                                    >
+                                                        <FileText className="w-3.5 h-3.5" />
+                                                        {inv.document_file_id ? 'Replace document' : 'Attach document'}
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        disabled={!inv.document_file_id}
+                                                        title={inv.document_file_id
+                                                            ? undefined
+                                                            : 'Attach the invoice your accounting tool issued first.'}
+                                                        onClick={() => {
+                                                            // The item is disabled without a document;
+                                                            // the handler refuses too, because a
+                                                            // disabled menu item is a hint and the
+                                                            // server is the rule.
+                                                            if (!inv.document_file_id) {
+                                                                toast.error("Attach the invoice your accounting tool issued first.")
+                                                                return
+                                                            }
+                                                            setSendingInvoice(inv)
+                                                            setSendError(null)
+                                                        }}
+                                                        className="text-[13px] cursor-pointer"
+                                                    >
+                                                        <Send className="w-3.5 h-3.5" />
+                                                        Send on WhatsApp
                                                     </DropdownMenuItem>
                                                 </RoleGuard>
                                             </DropdownMenuContent>
@@ -498,6 +630,7 @@ export function Finance() {
                             ))}
                     </tbody>
                 </table>
+                </div>
                 </ListState>
                 {!isError && total > 0 ? (
                     <Pagination
@@ -615,6 +748,146 @@ export function Finance() {
                                 className="bg-ink hover:bg-slate-800 text-white rounded-md shadow-none h-10"
                             >
                                 {sendEmail.isPending || emailOutcome?.state === "queued" ? "Sending…" : "Send"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* The invoice the accounting tool issued. This product carries it
+                and sends it; it never issues one, so there is no number here
+                that we made up. */}
+            <Dialog open={!!documentInvoice} onOpenChange={(open) => (open ? null : closeDocumentDialog())}>
+                <DialogContent className="sm:max-w-[440px]">
+                    <DialogHeader>
+                        <DialogTitle>Attach the issued invoice</DialogTitle>
+                        <DialogDescription>
+                            {documentInvoice
+                                ? `Invoice #${documentInvoice.id}. Upload the PDF your accounting tool issued, and enter what it says.`
+                                : null}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            submitDocument()
+                        }}
+                    >
+                        <div className="space-y-3 py-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="document-file">Document (PDF)</Label>
+                                <Input
+                                    id="document-file"
+                                    type="file"
+                                    accept="application/pdf,image/png,image/jpeg"
+                                    onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)}
+                                    className="h-9 text-[13px]"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="document-issuer">Issued by</Label>
+                                <Input
+                                    id="document-issuer"
+                                    value={documentIssuer}
+                                    onChange={(e) => setDocumentIssuer(e.target.value)}
+                                    placeholder="The accounting tool, as printed on it"
+                                    className="h-9 text-[13px]"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="document-number">Number on the document</Label>
+                                <Input
+                                    id="document-number"
+                                    value={documentNumber}
+                                    onChange={(e) => setDocumentNumber(e.target.value)}
+                                    placeholder="Copied from the document"
+                                    className="h-9 text-[13px]"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="document-date">Date on the document</Label>
+                                <Input
+                                    id="document-date"
+                                    type="date"
+                                    value={documentDate}
+                                    onChange={(e) => setDocumentDate(e.target.value)}
+                                    className="h-9 text-[13px]"
+                                />
+                                <p className="text-[11px] text-ink-3">
+                                    Shown elsewhere on this screen as {formatDate(documentDate) || '1 Dec 2026'}.
+                                </p>
+                            </div>
+                            {documentError ? (
+                                <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                    {documentError}
+                                </p>
+                            ) : null}
+                        </div>
+                        <DialogFooter className="gap-2">
+                            <Button type="button" variant="ghost" onClick={closeDocumentDialog}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={attachDocument.isPending}>
+                                {attachDocument.isPending ? "Attaching..." : "Attach"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Sending the document to the customer. WhatsApp allows a
+                free-form message only inside the 24-hour window, and the server
+                refuses outside it; that refusal is shown here rather than being
+                turned into a generic failure. */}
+            <Dialog open={!!sendingInvoice} onOpenChange={(open) => (open ? null : closeSendDialog())}>
+                <DialogContent className="sm:max-w-[440px]">
+                    <DialogHeader>
+                        <DialogTitle>Send the document on WhatsApp</DialogTitle>
+                        <DialogDescription>
+                            {sendingInvoice
+                                ? `Invoice #${sendingInvoice.id}${sendingInvoice.document_number ? `, document ${sendingInvoice.document_number}` : ''}. WhatsApp allows a free-form message only within 24 hours of the customer's last message; outside that window, send a template instead.`
+                                : null}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            submitSendDocument()
+                        }}
+                    >
+                        <div className="space-y-3 py-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="send-to">Send to</Label>
+                                <Input
+                                    id="send-to"
+                                    value={sendToNumber}
+                                    onChange={(e) => setSendToNumber(e.target.value)}
+                                    placeholder="Leave empty for this invoice's customer"
+                                    className="h-9 text-[13px]"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="send-caption">Message (optional)</Label>
+                                <Input
+                                    id="send-caption"
+                                    value={sendCaption}
+                                    onChange={(e) => setSendCaption(e.target.value)}
+                                    placeholder="Here is your invoice."
+                                    className="h-9 text-[13px]"
+                                />
+                            </div>
+                            {sendError ? (
+                                <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                    {sendError}
+                                </p>
+                            ) : null}
+                        </div>
+                        <DialogFooter className="gap-2">
+                            <Button type="button" variant="ghost" onClick={closeSendDialog}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={sendDocument.isPending}>
+                                {sendDocument.isPending ? "Sending..." : "Send"}
                             </Button>
                         </DialogFooter>
                     </form>

@@ -154,7 +154,7 @@ export function EmailEditor({ lead }: EmailEditorProps) {
           disabled={sendEmail.isPending || !lead.email}
           className="bg-ink hover:bg-slate-800 text-white rounded-sm px-6"
         >
-          <Send className="w-4 h-4 mr-2" />
+          <Send className="w-4 h-4" />
           {sendEmail.isPending ? 'Sending...' : 'Send Email'}
         </Button>
       </div>
