@@ -20,7 +20,7 @@ from app.core.permissions import require_member, require_viewer
 
 # --- Domain Imports ---
 # FIX: Use InvoiceResponse to match your actual schema file
-from app.schemas.finance import InvoiceCreate, InvoiceResponse, PaymentCreate
+from app.schemas.finance import InvoiceCreate, InvoiceDocumentIn, InvoiceResponse, PaymentCreate
 from app.api.pagination import set_total
 from app.services.finance_service import FinanceService
 
@@ -56,6 +56,29 @@ def create_invoice(
         # A contact id that is not ours is a request to fix, not a failure to
         # report as ours.
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+@router.put("/invoices/{invoice_id}/document", response_model=InvoiceResponse)
+def attach_invoice_document(
+    invoice_id: int,
+    payload: InvoiceDocumentIn,
+    service: FinanceService = Depends(get_service),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Attach the invoice the workspace's accounting tool issued.
+
+    This product carries the document, it does not issue one: the issuer, the
+    number and the date are read off the file the workspace uploaded.
+    """
+    return service.attach_document(
+        current_user.tenant_id,
+        invoice_id,
+        file_id=payload.file_id,
+        issuer=payload.issuer,
+        number=payload.number,
+        document_date=payload.document_date,
+    )
+
 
 @router.get("/invoices", response_model=List[InvoiceResponse])
 def list_invoices(

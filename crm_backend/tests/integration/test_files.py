@@ -90,3 +90,116 @@ async def test_an_empty_file_is_refused(client: AsyncClient, auth_headers):
     )
     assert upload.status_code == 400
     assert "empty" in upload.json()["detail"].lower()
+
+
+async def test_an_invoice_carries_the_document_that_was_issued_elsewhere(
+    client: AsyncClient, auth_headers, db_session, test_user
+):
+    """
+    The accounting tool issues the invoice; this product carries it.
+
+    So the record holds what the document says - issuer, number, date - and the
+    file, and it has no number of its own.
+    """
+    from decimal import Decimal
+
+    from app.models.crm import Contact
+    from app.models.finance import Invoice
+
+    contact = Contact(
+        tenant_id=test_user.tenant_id,
+        name="Documented Customer",
+        email=f"doc_{uuid.uuid4().hex[:8]}@example.com",
+        owner_id=test_user.id,
+    )
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+
+    invoice = Invoice(
+        tenant_id=test_user.tenant_id,
+        contact_id=contact.id,
+        total_amount=Decimal("1180.00"),
+        status="draft",
+    )
+    db_session.add(invoice)
+    db_session.commit()
+    db_session.refresh(invoice)
+
+    upload = await client.post(
+        "/v1/api/files",
+        files={"file": ("gst-issued-by-tally.pdf", PDF, "application/pdf")},
+        headers=auth_headers,
+    )
+    assert upload.status_code == 201, upload.text
+
+    res = await client.put(
+        f"/v1/api/finance/invoices/{invoice.id}/document",
+        json={
+            "file_id": upload.json()["id"],
+            "issuer": "Tally Solutions",
+            "number": "TAL/2026-27/0042",
+            "document_date": "2026-12-01",
+        },
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["document_issuer"] == "Tally Solutions"
+    assert body["document_number"] == "TAL/2026-27/0042"
+    assert body["document_date"] == "2026-12-01"
+    assert body["document_file_id"] == upload.json()["id"]
+    # No number of ours: the only number on the record is the one the document
+    # carries.
+    assert "invoice_number" not in body
+
+
+async def test_a_document_from_another_workspace_cannot_be_attached(
+    client: AsyncClient, auth_headers, db_session, test_user, make_workspace_user, headers_for
+):
+    from decimal import Decimal
+
+    from app.models.crm import Contact
+    from app.models.finance import Invoice
+
+    stranger = make_workspace_user(name="Document Stranger")
+    upload = await client.post(
+        "/v1/api/files",
+        files={"file": ("theirs.pdf", PDF, "application/pdf")},
+        headers=headers_for(stranger),
+    )
+    assert upload.status_code == 201
+
+    contact = Contact(
+        tenant_id=test_user.tenant_id,
+        name="My Customer",
+        email=f"mine_{uuid.uuid4().hex[:8]}@example.com",
+        owner_id=test_user.id,
+    )
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+    invoice = Invoice(
+        tenant_id=test_user.tenant_id,
+        contact_id=contact.id,
+        total_amount=Decimal("100.00"),
+        status="draft",
+    )
+    db_session.add(invoice)
+    db_session.commit()
+    db_session.refresh(invoice)
+
+    res = await client.put(
+        f"/v1/api/finance/invoices/{invoice.id}/document",
+        json={
+            "file_id": upload.json()["id"],
+            "issuer": "Somebody Else",
+            "number": "X-1",
+            "document_date": "2026-12-01",
+        },
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 404
+    assert "not in this workspace" in res.json()["detail"]

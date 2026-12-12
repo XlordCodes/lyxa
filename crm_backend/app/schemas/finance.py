@@ -8,6 +8,7 @@ Prioritizes decimal accuracy for monetary values.
 """
 
 from typing import List, Optional
+from datetime import date
 from datetime import datetime
 from decimal import Decimal
 from pydantic import BaseModel, Field, ConfigDict, computed_field, field_validator
@@ -18,6 +19,21 @@ class InvoiceItemBase(BaseModel):
     description: str = Field(..., min_length=3, max_length=500, description="Line item description")
     quantity: int = Field(default=1, gt=0, description="Quantity, must be positive")
     unit_price: Decimal = Field(..., gt=0, decimal_places=2, description="Price per unit")
+
+class InvoiceDocumentIn(BaseModel):
+    """
+    The externally issued invoice attached to this record.
+
+    ``issuer`` and ``number`` come off the document itself. There is no
+    sequence here on purpose: a number this product made up would be the one
+    number on the record that means nothing to a tax officer.
+    """
+
+    file_id: int = Field(..., description="An uploaded PDF in this workspace")
+    issuer: str = Field(..., min_length=2, max_length=120)
+    number: str = Field(..., min_length=1, max_length=64)
+    document_date: date
+
 
 class PaymentBase(BaseModel):
     amount: Decimal = Field(..., gt=0, decimal_places=2, description="Payment amount")
@@ -110,6 +126,14 @@ class InvoiceResponse(BaseModel):
     last_email_error: Optional[str] = None
     last_emailed_at: Optional[datetime] = None
     
+    # The invoice as the workspace's accounting tool issued it. Northstar
+    # carries the document; it does not issue one, so these say what the
+    # document says rather than anything this product generated.
+    document_file_id: Optional[int] = None
+    document_issuer: Optional[str] = None
+    document_number: Optional[str] = None
+    document_date: Optional[date] = None
+
     # Nested relations
     items: List[InvoiceItemResponse] = []
     payments: List[PaymentResponse] = []

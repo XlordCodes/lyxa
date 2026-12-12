@@ -49,7 +49,13 @@ MONEY_MUTATIONS = {
     ("POST", "/v1/api/finance/payments"),
 }
 
-NO_MONEY_EFFECT: set[tuple[str, str]] = set()
+#: Finance mutations that cannot move money, each with the reason it is here.
+NO_MONEY_EFFECT: set[tuple[str, str]] = {
+    # Attaches the document the accounting tool issued. It writes the issuer,
+    # the number, the date and a file id, and touches no amount, no ledger entry
+    # and no status.
+    ("PUT", "/v1/api/finance/invoices/{invoice_id}/document"),
+}
 
 
 # =============================================================================

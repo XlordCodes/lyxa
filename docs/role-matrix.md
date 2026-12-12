@@ -102,5 +102,6 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PUT | `/v1/api/auth/users/me` | any authenticated role |
 | PUT | `/v1/api/auth/users/password` | any authenticated role |
 | PUT | `/v1/api/contacts/{contact_id}` | admin, member |
+| PUT | `/v1/api/finance/invoices/{invoice_id}/document` | admin, member |
 | PUT | `/v1/api/ingest-keys/{key_id}/feed` | admin |
 | PUT | `/v1/api/leads/{lead_id}` | admin, member |
