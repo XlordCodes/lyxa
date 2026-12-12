@@ -206,3 +206,26 @@ async def test_a_customer_with_invoices_is_not_deleted(client: AsyncClient, auth
     assert res.status_code == 409
     assert "1 invoice" in res.json()["detail"]
     assert db_session.query(Contact).filter(Contact.id == contact.id).first() is not None
+
+
+async def test_a_contact_records_where_it_came_from(client: AsyncClient, auth_headers, db_session):
+    from app.models.crm import Contact
+    """
+    Provenance: the audit asks for the source on every contact.
+
+    The route decides it, not the body - a caller can say what it knows about
+    the customer, not where the record came from.
+    """
+    res = await client.post(
+        "/v1/api/contacts",
+        json={
+            "name": "Provenance Check",
+            "email": f"prov_{uuid.uuid4().hex[:8]}@example.com",
+            "source": "imported-from-somewhere",
+        },
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 201, res.text
+    assert res.json()["source"] == "manual"
+    assert db_session.query(Contact).filter(Contact.id == res.json()["id"]).one().source == "manual"

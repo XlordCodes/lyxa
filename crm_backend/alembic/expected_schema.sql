@@ -344,7 +344,8 @@ CREATE TABLE public.contacts (
     custom_fields json,
     national_id character varying,
     created_at timestamp with time zone DEFAULT now(),
-    owner_id integer NOT NULL
+    owner_id integer NOT NULL,
+    source character varying(32)
 );
 
 ALTER TABLE ONLY public.contacts FORCE ROW LEVEL SECURITY;
