@@ -135,7 +135,7 @@ class CampaignService:
         resolution = self.segments.resolve(tenant_id, definition, channel)
 
         plan = CampaignPlan(matched=resolution.matched_count)
-        for contact, reason in list(resolution.excluded) + list(resolution.skipped):
+        for contact, reason in resolution.skipped:
             plan.skipped.append({"contact_id": contact.id, "name": contact.name, "reason": reason})
 
         template_text = None

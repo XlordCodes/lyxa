@@ -279,6 +279,11 @@ export function Campaigns() {
                     {segments.find((s) => String(s.id) === segmentChoice)?.described}
                   </p>
                 ) : null}
+                <p className="text-[12px] text-ink-3">
+                  A segment picks the records. Whether each person agreed to be messaged is checked
+                  separately for every recipient when you send, and the preview below shows who it
+                  will leave out.
+                </p>
               </div>
 
               {usingNewSegment ? (

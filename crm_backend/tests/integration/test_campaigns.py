@@ -515,15 +515,15 @@ async def test_a_campaign_saved_when_the_queue_is_down_says_so(
     assert job.status == "failed"
 
 
-async def test_the_preview_numbers_add_up_when_the_segment_itself_asks_about_consent(
+async def test_the_preview_numbers_add_up(
     client: AsyncClient, auth_headers, workspace, test_user, db_session, approved_template
 ):
     """
     "4 matched, 0 will receive it, 4 skipped" - and 4 = 0 + 4.
 
-    A consent rule inside the segment used to drop contacts before they were
-    counted, so the screen said "0 matched" above a list of four names. Whatever
-    the rule does, the three numbers have to agree.
+    Matched used to be counted after consent had dropped people, so the screen
+    said "0 matched" above a list of four names. Whatever the rule does, the
+    three numbers have to agree.
     """
     _contact(db_session, workspace.id, test_user.id, "Asha", phone="+919000000003", consent=True)
     _contact(db_session, workspace.id, test_user.id, "Bala", phone="+919000000004", consent=False)
@@ -531,7 +531,7 @@ async def test_the_preview_numbers_add_up_when_the_segment_itself_asks_about_con
     res = await client.post(
         "/v1/api/segments/preview",
         json={
-            "definition": {"match": "all", "rules": [{"field": "consent_marketing", "op": "is", "value": True}]},
+            "definition": {"match": "all", "rules": [{"field": "phone", "op": "exists", "value": None}]},
             "channel": "whatsapp",
             "template_name": "order_ready",
             "personalisation": ["{first_name|there}", "A-1024"],
@@ -545,3 +545,16 @@ async def test_the_preview_numbers_add_up_when_the_segment_itself_asks_about_con
     assert body["eligible"] == 1
     assert [s["name"] for s in body["skipped"]] == ["Bala"]
     assert body["matched"] == body["eligible"] + len(body["skipped"])
+
+
+def test_a_segment_cannot_ask_about_consent():
+    """
+    Consent is a fact about permission, not about who a record is.
+
+    Allowing it as a rule put the same question in two places - the segment and
+    the gate every send runs - which is how the two drift apart.
+    """
+    with pytest.raises(SegmentError):
+        validate_definition(
+            {"match": "all", "rules": [{"field": "consent_marketing", "op": "is", "value": True}]}
+        )

@@ -19,8 +19,9 @@ Two things are separate on purpose:
   never mixes the two: the screen shows both numbers, and the send uses the
   second one.
 
-The consent rule is the same one every outbound path asks (ConsentService), so a
-segment cannot be used to get around it.
+Consent is not part of the vocabulary: it is the eligibility gate, the same one
+every outbound path asks (ConsentService), so a segment cannot be used to get
+around it and the same fact is not written in two places.
 """
 
 import logging
@@ -64,11 +65,6 @@ FIELDS: Dict[str, Dict[str, Any]] = {
         "label": "Added to the CRM",
         "ops": ("before", "after"),
         "type": "date",
-    },
-    "consent_marketing": {
-        "label": "Agreed to marketing",
-        "ops": ("is",),
-        "type": "boolean",
     },
 }
 
@@ -189,12 +185,6 @@ def describe_definition(definition: Dict[str, Any]) -> str:
 def _rule_filter(db: Session, tenant_id: int, rule: Dict[str, Any]):
     field_name, op, value = rule["field"], rule["op"], rule["value"]
 
-    if field_name == "consent_marketing":
-        # Consent is not a column: it is a question the service answers. This is
-        # the one rule that cannot become SQL, so it is applied after the query
-        # (see resolve), and the SQL side of it is "everything".
-        return None
-
     if field_name == "company":
         column = Contact.custom_fields["company"].astext
     else:
@@ -222,10 +212,6 @@ class Resolution:
     matched: List[Contact] = field(default_factory=list)
     eligible: List[Contact] = field(default_factory=list)
     skipped: List[Tuple[Contact, str]] = field(default_factory=list)
-    # Contacts the consent rule itself kept out, with the reason. They are not
-    # "matched", but a preview that stayed silent about them would show zero
-    # recipients and no explanation, which reads as a broken segment.
-    excluded: List[Tuple[Contact, str]] = field(default_factory=list)
 
     @property
     def matched_count(self) -> int:
@@ -304,21 +290,22 @@ class SegmentService:
         """
         Who matches, and who among them may be messaged on this channel.
 
-        The consent rule is applied per contact rather than in SQL because
-        consent lives in an append-only event log: the current answer is the
-        latest event, and expressing that in a WHERE clause would be a second
-        implementation of the rule that could drift from the first.
+        The rules pick the records; consent decides who among them may be
+        messaged, and it is asked per contact because consent lives in an
+        append-only event log where the current answer is the latest event.
+        Picking the right segment never makes a send compliant on its own.
         """
         cleaned = validate_definition(definition)
         query = self.db.query(Contact).filter(Contact.tenant_id == tenant_id)
 
+        # A segment describes the records. Consent is not a rule it can hold:
+        # eligibility is the gate below, answered per contact on the sending
+        # channel, so the same fact cannot be written twice in two places that
+        # later disagree.
         clauses = []
-        consent_rules = []
         for rule in cleaned["rules"]:
             clause = _rule_filter(self.db, tenant_id, rule)
-            if clause is None:
-                consent_rules.append(rule)
-            else:
+            if clause is not None:
                 clauses.append(clause)
 
         if clauses:
@@ -329,39 +316,11 @@ class SegmentService:
 
         contacts = query.order_by(Contact.id).all()
 
-        # The consent rule, applied to the rows the SQL returned. "any" over a
-        # mixed rule list is the reason this is not a simple AND.
-        # "Matched" is who the rules name, before consent has its say: the
-        # preview then reads matched = will receive + skipped, which is the
-        # arithmetic a person does in their head while reading it.
+        # "Matched" is who the rules name. Eligibility is decided per contact
+        # below, so the preview reads matched = will receive + skipped.
         named = list(contacts)
-        excluded: List[Tuple[Contact, str]] = []
-        if consent_rules:
-            before = list(contacts)
-            wants = {bool(rule["value"]) for rule in consent_rules}
-            if cleaned["match"] == MATCH_ALL:
-                if len(wants) > 1:
-                    # "consent is yes and consent is no" can never match.
-                    contacts = []
-                else:
-                    wanted = wants.pop()
-                    contacts = [
-                        c for c in contacts if self._has_marketing_consent(tenant_id, c.id, channel) == wanted
-                    ]
-            else:
-                contacts = [
-                    c
-                    for c in contacts
-                    if self._has_marketing_consent(tenant_id, c.id, channel) in wants
-                ]
-            kept = {c.id for c in contacts}
-            excluded = [
-                (c, f"no marketing consent on {channel}")
-                for c in before
-                if c.id not in kept
-            ]
 
-        resolution = Resolution(matched=named, excluded=excluded)
+        resolution = Resolution(matched=named)
         for contact in contacts:
             if not contact.email and channel == "email":
                 resolution.skipped.append((contact, "no email address"))
@@ -375,10 +334,6 @@ class SegmentService:
             resolution.eligible.append(contact)
 
         return resolution
-
-    def _has_marketing_consent(self, tenant_id: int, contact_id: int, channel: str) -> bool:
-        return self.consent.allows(tenant_id, contact_id, channel, "marketing")
-
 
 def _and(clauses):
     from sqlalchemy import and_
