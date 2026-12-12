@@ -20,7 +20,12 @@ from httpx import AsyncClient
 from app.core.config import settings
 from app.models.ai_call import AiCall
 from app.models.crm import Contact, Deal, Lead
-from app.services.ai_query_service import CANNOT_ANSWER, MAX_MODEL_TURNS
+from app.services.ai_query_service import (
+    CANNOT_ANSWER,
+    MAX_ANSWER_TOKENS,
+    MAX_MODEL_TURNS,
+    TRUNCATED_ANSWER,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -70,8 +75,26 @@ def tool_call(name, arguments, call_id="call_1"):
     )
 
 
-def says(content):
-    return SimpleNamespace(choices=[SimpleNamespace(message=_Message(content, []))])
+def says(content, finish_reason="stop"):
+    """
+    A finished answer.
+
+    finish_reason is what the provider says about why it stopped: "stop" means
+    the sentence ended, "length" means the token cap cut it.
+    """
+    return SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=_Message(content, []),
+                finish_reason=finish_reason,
+            )
+        ]
+    )
+
+
+def says_cut(content):
+    """An answer the token cap cut off mid-sentence."""
+    return says(content, finish_reason="length")
 
 
 @pytest.fixture
@@ -335,3 +358,76 @@ async def test_every_outcome_writes_a_record(
     assert len(records) == 2
     assert {record.outcome for record in records} == {"no_match"}
     assert all(record.latency_ms is not None for record in records)
+
+
+# --- an answer the cap cut off ---------------------------------------------
+
+async def test_a_sentence_cut_by_the_token_cap_is_not_shown_as_an_answer(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    """
+    A half sentence is not an answer.
+
+    The provider says why it stopped. When the reason is the token cap, the
+    model did not finish, and showing what it managed to write would read as a
+    complete answer that happens to trail off. The rows it read are still
+    handed back, and the answer says plainly what happened.
+    """
+    user, _contact, _lead = _workspace_with_a_deal(db_session, make_workspace_user)
+    model(tool_call("list_deals", {}), says_cut("One deal, qualified, and the seller is"))
+
+    res = await client.post(
+        "/v1/api/ai/ask", json={"question": "what deals do we have?"}, headers=headers_for(user)
+    )
+
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["status"] == "truncated"
+    assert body["text"] == TRUNCATED_ANSWER
+    assert "the seller is" not in body["text"], "the cut sentence must not be passed on"
+    # The rows are still the answer's evidence, so the screen can show them.
+    assert body["row_count"] == 1
+    assert body["rows"][0][1] == "Alpha Lead"
+
+    record = db_session.query(AiCall).filter(AiCall.tenant_id == user.tenant_id).one()
+    assert record.outcome == "truncated"
+    # A truncated call still cost the workspace tokens, so it still has to be
+    # priced: a cap that hides spend from the monthly ceiling is worse than none.
+    assert record.prompt_tokens is not None
+    assert record.completion_tokens is not None
+
+
+async def test_a_finished_sentence_is_answered_normally(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    """The check has to be about the provider's reason, not about the text."""
+    user, _contact, _lead = _workspace_with_a_deal(db_session, make_workspace_user)
+    model(tool_call("list_deals", {}), says("One deal, qualified, worth 2,500.", finish_reason="stop"))
+
+    res = await client.post(
+        "/v1/api/ai/ask", json={"question": "what deals do we have?"}, headers=headers_for(user)
+    )
+
+    body = res.json()
+    assert body["status"] == "answered"
+    assert body["text"] == "One deal, qualified, worth 2,500."
+
+
+async def test_the_answer_cap_is_the_number_the_code_says_it_is(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    """
+    The cap is one constant, sent on every call.
+
+    It was 400 and a model that ignored the length rule could hit it
+    mid-sentence; 700 is the same request with room for a longer explanation.
+    """
+    user, _contact, _lead = _workspace_with_a_deal(db_session, make_workspace_user)
+    client_stub = model(tool_call("list_deals", {}), says("One deal."))
+
+    await client.post(
+        "/v1/api/ai/ask", json={"question": "what deals do we have?"}, headers=headers_for(user)
+    )
+
+    assert MAX_ANSWER_TOKENS == 700
+    assert all(call["max_tokens"] == MAX_ANSWER_TOKENS for call in client_stub.completions.requests)

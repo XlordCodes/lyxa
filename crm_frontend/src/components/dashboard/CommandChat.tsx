@@ -37,7 +37,9 @@ import { SendHorizontal } from 'lucide-react';
 /** One answer, as the backend reports it. */
 interface AskAnswer {
     text: string;
-    status: 'answered' | 'empty' | 'no_match' | 'bad_arguments' | 'error' | 'unavailable' | 'unverified';
+    // 'truncated' is an answer the model did not finish: the rows are still
+    // shown, and the panel says so rather than printing half a sentence.
+    status: 'answered' | 'empty' | 'no_match' | 'bad_arguments' | 'error' | 'unavailable' | 'unverified' | 'truncated';
     function?: string | null;
     columns: string[];
     rows: string[][];
