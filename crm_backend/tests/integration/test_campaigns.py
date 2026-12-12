@@ -417,11 +417,21 @@ async def test_clicking_unsubscribe_records_a_revocation_and_stops_the_next_send
 
     page = await client.get(f"/v1/api/unsubscribe/{token}")
 
+    # Opening the link changes nothing: a mail scanner that prefetches it must
+    # not unsubscribe somebody who never clicked.
     assert page.status_code == 200
-    assert "unsubscribed" in page.text.lower()
+    assert "stop these messages" in page.text.lower()
+    assert ConsentService(db_session).allows(workspace.id, contact.id, "whatsapp", "marketing")
+
+    pressed = await client.post(
+        f"/v1/api/unsubscribe/{token}",
+        headers={"content-type": "application/x-www-form-urlencoded"},
+    )
+    assert pressed.status_code == 200
+    assert "unsubscribed" in pressed.text.lower()
     assert not ConsentService(db_session).allows(workspace.id, contact.id, "whatsapp", "marketing")
 
-    # A second click is not an error: mail clients prefetch links.
+    # A second click is not an error.
     again = await client.post(f"/v1/api/unsubscribe/{token}")
     assert again.status_code == 200
     assert again.json()["already"] is True
