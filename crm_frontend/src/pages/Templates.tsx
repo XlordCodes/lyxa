@@ -290,10 +290,16 @@ export function Templates() {
                 <Fragment key={template.id}>
                   <tr className="hover:bg-panel-alt">
                     <td className="px-6 py-4">
-                      <p className="font-mono text-[13px] font-medium text-ink">{template.name}</p>
-                      <p className="mt-0.5 text-[12px] text-ink-3">
-                        {template.language} · {template.category.toLowerCase()}
+                      <p className="flex items-baseline gap-2 font-mono text-[13px] font-medium text-ink">
+                        {template.name}
+                        {/* One name can be approved in several languages, and
+                            two rows that look identical are how the wrong one
+                            gets picked. */}
+                        <span className="rounded border border-line px-1.5 py-0.5 font-sans text-[11px] font-medium text-ink-2">
+                          {template.language}
+                        </span>
                       </p>
+                      <p className="mt-0.5 text-[12px] text-ink-3">{template.category.toLowerCase()}</p>
                     </td>
                     <td className="px-6 py-4">
                       <StatusPill tone={STATUS_TONE[template.status]}>{template.status.toLowerCase()}</StatusPill>

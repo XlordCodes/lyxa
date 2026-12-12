@@ -59,6 +59,7 @@ export interface CampaignSummary {
   name: string;
   channel: string;
   template_name: string;
+  language_code: string;
   status: string;
   scheduled_at: string | null;
   created_at: string;

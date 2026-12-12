@@ -753,6 +753,12 @@ async def test_a_campaign_sends_the_language_that_was_chosen(
     assert hindi.status_code == 201, hindi.text
     assert hindi.json()["language_code"] == "hi"
 
+    # The list has to carry it too: a row that says only the template name
+    # cannot tell a Hindi send from an English one.
+    listed = (await client.get("/v1/api/campaigns", headers=auth_headers)).json()
+    row = [c for c in listed if c["id"] == hindi.json()["id"]][0]
+    assert row["language_code"] == "hi"
+
     unknown = await client.post(
         "/v1/api/campaigns",
         json={

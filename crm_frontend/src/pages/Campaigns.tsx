@@ -523,6 +523,7 @@ export function Campaigns() {
                       <p className="text-[13px] font-medium text-ink">{campaign.name}</p>
                       <p className="mt-0.5 text-[12px] text-ink-3">
                         {campaign.channel} · {campaign.template_name || 'no template'}
+                        {campaign.template_name ? ` (${campaign.language_code})` : ''}
                       </p>
                     </td>
                     <td className="px-6 py-4">
@@ -582,7 +583,8 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
       <SheetHeader>
         <SheetTitle className="font-semibold tracking-tight text-ink">{campaign.name}</SheetTitle>
         <SheetDescription className="text-[13px] tracking-tight text-ink-3">
-          {campaign.channel} · {campaign.template_name || 'no template'} ·{' '}
+          {campaign.channel} · {campaign.template_name || 'no template'}
+          {campaign.template_name ? ` (${campaign.language_code})` : ''} ·{' '}
           {new Date(campaign.created_at).toLocaleString()}
         </SheetDescription>
       </SheetHeader>
