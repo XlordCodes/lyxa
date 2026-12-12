@@ -34,6 +34,7 @@ from app.api.pagination import set_total
 from app.services import file_store
 from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
 from app.services.finance_service import FinanceService
+from app.services import send_throttle
 from app.services.idempotency import IdempotencyConflict, complete, release, reserve
 from app.services.whatsapp_gate import require_consent, require_open_window
 
@@ -254,6 +255,7 @@ async def send_invoice_document(
 
         require_consent(db, current_user.tenant_id, to_number, "service")
         require_open_window(db, current_user.tenant_id, to_number)
+        send_throttle.check(current_user.tenant_id, to_number)
 
         media_id = await whatsapp_client.upload_media(
             phone_number_id=creds.phone_number_id,
