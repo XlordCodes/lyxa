@@ -56,16 +56,23 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         # 4. Calculate Duration
         process_time = (time.time() - start_time) * 1000
         
-        # 5. Log structured info
-        logger.info(
-            f"Handled request",
-            extra={
-                "method": request.method,
-                "path": request.url.path,
-                "status_code": response.status_code,
-                "duration_ms": round(process_time, 2)
-            }
-        )
+        # 5. Log structured info. A request over the threshold is logged as a
+        # warning rather than an info line, because otherwise a slow request is
+        # one line among every other request and nothing downstream can pick it
+        # out. The path is logged without its query string: a query can carry a
+        # name or a phone number, and a log line is not the place for either.
+        fields = {
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "duration_ms": round(process_time, 2),
+        }
+        if process_time >= settings.SLOW_REQUEST_MS:
+            fields["slow"] = True
+            fields["slow_threshold_ms"] = settings.SLOW_REQUEST_MS
+            logger.warning("Slow request", extra=fields)
+        else:
+            logger.info("Handled request", extra=fields)
         
         # 6. Return Trace ID to client
         response.headers["X-Request-ID"] = trace_id

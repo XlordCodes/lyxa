@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     API_WORKER_PROCESSES: int = 2
     WORKER_PROCESSES: int = 1
 
+    # A request slower than this is logged as a warning instead of an ordinary
+    # line, so the one request worth looking at is findable in a log stream that
+    # otherwise records every request at the same level. One second is the point
+    # where a person notices the wait; a query that needs a different threshold
+    # sets it here rather than editing the middleware.
+    SLOW_REQUEST_MS: int = 1000
+
     # --- Security & Encryption ---
     # Used for AES-GCM encryption of sensitive database fields.
     ENCRYPTION_KEY: str
