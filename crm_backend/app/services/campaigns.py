@@ -326,6 +326,7 @@ class CampaignService:
                     "name": job.name or job.template_name,
                     "channel": job.channel,
                     "template_name": job.template_name,
+                    "language_code": job.language_code,
                     "status": job.status,
                     "scheduled_at": job.scheduled_at,
                     "created_at": job.created_at,
