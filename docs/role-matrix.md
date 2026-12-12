@@ -35,6 +35,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/deals/` | any authenticated role |
 | GET | `/v1/api/deals/export` | any authenticated role |
 | GET | `/v1/api/email/queue/{job_id}` | admin, member |
+| GET | `/v1/api/files/{file_id}` | any authenticated role |
 | GET | `/v1/api/finance/invoices` | any authenticated role |
 | GET | `/v1/api/finance/invoices/export` | any authenticated role |
 | GET | `/v1/api/finance/invoices/{invoice_id}` | any authenticated role |
@@ -76,6 +77,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |
 | POST | `/v1/api/deals/` | admin, member |
 | POST | `/v1/api/email/send-email` | admin, member |
+| POST | `/v1/api/files` | admin, member |
 | POST | `/v1/api/finance/invoices` | admin, member |
 | POST | `/v1/api/finance/payments` | admin, member |
 | POST | `/v1/api/ingest-keys` | admin |
