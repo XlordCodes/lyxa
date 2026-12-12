@@ -53,6 +53,7 @@ from app.api.privacy import router as privacy_router
 
 # 9. Campaigns: segments, campaigns, and the public unsubscribe link
 from app.api.campaigns import router as campaigns_router
+from app.api.files import router as files_router
 from app.api.unsubscribe import router as unsubscribe_router
 
 # 10. Modules (which parts of the product this workspace uses)
@@ -131,6 +132,10 @@ api_router.include_router(audit_router, prefix="/audit", tags=["Audit"])
 api_router.include_router(
     campaigns_router, tags=["Campaigns"], dependencies=[Depends(require_module("campaigns"))]
 )
+
+# 10. Files: the documents a workspace carries (an externally issued invoice,
+# a purchase order, a signed note). Not module-gated: every workspace has them.
+api_router.include_router(files_router, tags=["Files"])
 
 # The unsubscribe link is public on purpose: the person clicking it is a
 # customer, not a user, and the signed token is what protects it.

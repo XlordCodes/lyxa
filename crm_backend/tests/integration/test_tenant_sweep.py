@@ -144,6 +144,7 @@ RESOURCE_FOR_PARAM = {
     # string, and it names the same module in every workspace.
     "module": "module_name",
     "campaign_id": "campaign_id",
+    "file_id": "stored_file_id",
     "segment_id": "segment_id",
 }
 
@@ -151,6 +152,9 @@ RESOURCE_FOR_PARAM = {
 # that declare body fields appear here; the check below fails on any that does
 # not, so a new mutation route cannot be swept with an empty body and a 422.
 BODY_FOR = {
+    # Multipart, not JSON: the sweep only needs the route to be reachable, and a
+    # missing file part is answered before any workspace is consulted.
+    ("POST", "/v1/api/files"): {"file": "sweep"},
     ("PUT", "/v1/api/contacts/{contact_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/deals/{deal_id}"): {"stage": "qualified"},
@@ -401,6 +405,19 @@ def sweep(db_session, make_workspace_user, headers_for):
     db_session.add(MessageStatus(message_id=chat_message.id, wa_status="delivered"))
     db_session.commit()
 
+    # A real stored file, bytes and all: the download route reads from disk, so
+    # a row without a file would 404 for its own workspace and the positive
+    # control would be testing the wrong thing.
+    from app.services import file_store
+
+    stored_file = file_store.save(
+        db_session,
+        a.tenant.id,
+        filename="sweep.pdf",
+        content=b"%PDF-1.4\n%%EOF\n",
+        uploaded_by=a.user.id,
+    )
+
     a.resources = {
         "tenant_id": a.tenant.id,
         "contact_id": contact.id,
@@ -415,6 +432,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "user_id": a.user.id,
         "ingest_key_id": ingest_key.id,
         "whatsapp_template_id": template.id,
+        "stored_file_id": stored_file.id,
         "module_name": "deals",
         "campaign_id": campaign.id,
         "segment_id": segment.id,
