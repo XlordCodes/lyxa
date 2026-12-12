@@ -29,6 +29,7 @@ from .consent import ConsentEvent
 from .email_template import EmailTemplate
 from .whatsapp_template import WhatsAppTemplate
 from .workspace_module import WorkspaceModule
+from .idempotency import IdempotencyKey
 from .segment import Segment
 from .bulk import BulkJob, BulkMessage, EmailQueue
 
@@ -57,4 +58,5 @@ __all__ = [
     "WhatsAppTemplate",
     "WorkspaceModule",
     "Segment",
+    "IdempotencyKey",
 ]

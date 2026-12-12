@@ -12,7 +12,7 @@ SECURITY: All endpoints require JWT authentication.
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Any, Dict, Literal
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, Header, HTTPException, status, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
 # Import the unified client we just created
@@ -20,6 +20,7 @@ from app.integrations.whatsapp_client import WhatsAppAPIError, whatsapp_client
 from app.core.errors import internal_error
 from app.core.permissions import require_member
 from app.services.consent_service import ConsentRefused, ConsentService
+from app.services.idempotency import IdempotencyConflict, complete, release, reserve
 from app.models.auth import User
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -267,6 +268,7 @@ class WhatsAppTextSendIn(BaseModel):
 @router.post("/whatsapp/send-template", status_code=status.HTTP_200_OK)
 async def send_whatsapp_template(
     payload: WhatsAppTemplateSendIn,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
     current_user: User = Depends(require_member()),
     db: Session = Depends(get_db)
 ):
@@ -297,6 +299,14 @@ async def send_whatsapp_template(
 
     _require_consent(db, current_user.tenant_id, payload.to, payload.purpose)
 
+    endpoint = "POST /v1/api/whatsapp/send-template"
+    try:
+        stored = reserve(db, current_user.tenant_id, idempotency_key, endpoint, payload.model_dump())
+    except IdempotencyConflict as conflict:
+        raise HTTPException(status_code=409, detail=str(conflict))
+    if stored is not None:
+        return stored
+
     # A template this workspace has registered has to be approved before it can
     # be sent. One it has not registered is left to Meta: workspaces that were
     # sending before templates were stored here keep working, and Meta still
@@ -326,20 +336,27 @@ async def send_whatsapp_template(
             components=payload.parameters
         )
         
-        return {
+        answer = {
             "status": "sent", 
             "provider_response": response
         }
-        
+        complete(db, current_user.tenant_id, idempotency_key, 200, answer)
+        return answer
+
+    except HTTPException:
+        release(db, current_user.tenant_id, idempotency_key)
+        raise
     except WhatsAppAPIError as e:
         # Meta's own sentence, because it is the only thing that says what to
         # fix. A refusal is the caller's to correct; anything else is ours.
         logger.warning("WhatsApp refused the template send: %s (code %s)", e.message, e.code)
+        release(db, current_user.tenant_id, idempotency_key)
         if e.status_code is not None and 400 <= e.status_code < 500:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=e.message)
         raise internal_error("send WhatsApp template", e, message=WHATSAPP_UNCERTAIN)
     except Exception as e:
         logger.error(f"WhatsApp API Error: {str(e)}")
+        release(db, current_user.tenant_id, idempotency_key)
         raise internal_error(
             "send WhatsApp template",
             e,
@@ -349,12 +366,24 @@ async def send_whatsapp_template(
 @router.post("/whatsapp/send-text", status_code=status.HTTP_200_OK)
 async def send_whatsapp_text(
     payload: WhatsAppTextSendIn,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
     current_user: User = Depends(require_member()),
     db: Session = Depends(get_db)
 ):
     """
     Sends a plain text WhatsApp message and logs it to the database.
+
+    A retry with the same Idempotency-Key is answered with the first response
+    instead of sending the customer a second message.
     """
+    endpoint = "POST /v1/api/whatsapp/send-text"
+    try:
+        stored = reserve(db, current_user.tenant_id, idempotency_key, endpoint, payload.model_dump())
+    except IdempotencyConflict as conflict:
+        raise HTTPException(status_code=409, detail=str(conflict))
+    if stored is not None:
+        return stored
+
     try:
         try:
             creds = whatsapp_credentials(db, current_user.tenant_id)
@@ -398,20 +427,27 @@ async def send_whatsapp_text(
         db.commit()
         db.refresh(msg)
         
-        return {
+        answer = {
             "status": "sent",
             "provider_response": response,
             "message_id": msg.id
         }
+        complete(db, current_user.tenant_id, idempotency_key, 200, answer)
+        return answer
     except HTTPException:
+        # A refusal is a finished answer, not a crash: the key stays claimed so a
+        # retry gets the same refusal instead of a second attempt.
+        release(db, current_user.tenant_id, idempotency_key)
         raise
     except WhatsAppAPIError as e:
         logger.warning("WhatsApp refused the text send: %s (code %s)", e.message, e.code)
+        release(db, current_user.tenant_id, idempotency_key)
         if e.status_code is not None and 400 <= e.status_code < 500:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=e.message)
         raise internal_error("send WhatsApp text", e, message=WHATSAPP_UNCERTAIN)
     except Exception as e:
         logger.error(f"WhatsApp API Error: {str(e)}")
+        release(db, current_user.tenant_id, idempotency_key)
         raise internal_error(
             "send WhatsApp text",
             e,
