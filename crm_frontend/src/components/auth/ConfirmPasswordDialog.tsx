@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { answerPasswordPrompt, usePendingPasswordPrompt } from "@/lib/confirm-password"
 import {
     Dialog,
@@ -23,11 +23,29 @@ import { Label } from "@/components/ui/label"
 export function ConfirmPasswordDialog() {
     const pending = usePendingPasswordPrompt()
     const [password, setPassword] = useState("")
+    const passwordField = useRef<HTMLInputElement>(null)
+    // Where focus was before the dialog opened. The dialog is opened from a
+    // pending promise rather than from a DialogTrigger, so nothing else knows
+    // what to give focus back to.
+    const returnFocusTo = useRef<HTMLElement | null>(null)
 
     useEffect(() => {
         // A fresh question starts with an empty field: a password left in a
         // closed dialog is a password in the DOM for no reason.
-        if (pending) setPassword("")
+        if (!pending) return
+        setPassword("")
+        returnFocusTo.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null
+    }, [pending])
+
+    useEffect(() => {
+        // Hand focus back when the dialog closes. Without this the keyboard user
+        // who pressed the delete button lands on the page body and has to start
+        // tabbing from the top again.
+        if (pending) return
+        const previous = returnFocusTo.current
+        if (previous && document.contains(previous)) previous.focus()
+        returnFocusTo.current = null
     }, [pending])
 
     const submit = () => {
@@ -43,7 +61,16 @@ export function ConfirmPasswordDialog() {
                 if (!open) answerPasswordPrompt(null)
             }}
         >
-            <DialogContent className="sm:max-w-[420px]">
+            <DialogContent
+                className="sm:max-w-[420px]"
+                // Radix focuses the first focusable element, which here is
+                // Cancel. The field is what the dialog is asking for, so focus
+                // goes there and a keyboard user can type straight away.
+                onOpenAutoFocus={(event) => {
+                    event.preventDefault()
+                    passwordField.current?.focus()
+                }}
+            >
                 <DialogHeader>
                     <DialogTitle>Confirm it is you</DialogTitle>
                     <DialogDescription>
@@ -60,6 +87,7 @@ export function ConfirmPasswordDialog() {
                         <Label htmlFor="confirm-password">Your password</Label>
                         <Input
                             id="confirm-password"
+                            ref={passwordField}
                             type="password"
                             autoFocus
                             autoComplete="current-password"
