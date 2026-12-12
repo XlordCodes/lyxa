@@ -580,6 +580,41 @@ CREATE SEQUENCE public.embeddings_id_seq
 ALTER SEQUENCE public.embeddings_id_seq OWNED BY public.embeddings.id;
 
 --
+-- Name: idempotency_keys; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.idempotency_keys (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    key character varying(128) NOT NULL,
+    endpoint character varying(128) NOT NULL,
+    request_hash character varying(64) NOT NULL,
+    status_code integer DEFAULT 0 NOT NULL,
+    response json,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.idempotency_keys FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: idempotency_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.idempotency_keys_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: idempotency_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.idempotency_keys_id_seq OWNED BY public.idempotency_keys.id;
+
+--
 -- Name: ingest_keys; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1277,6 +1312,12 @@ ALTER TABLE ONLY public.email_templates ALTER COLUMN id SET DEFAULT nextval('pub
 ALTER TABLE ONLY public.embeddings ALTER COLUMN id SET DEFAULT nextval('public.embeddings_id_seq'::regclass);
 
 --
+-- Name: idempotency_keys id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys ALTER COLUMN id SET DEFAULT nextval('public.idempotency_keys_id_seq'::regclass);
+
+--
 -- Name: ingest_keys id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1491,6 +1532,13 @@ ALTER TABLE ONLY public.embeddings
     ADD CONSTRAINT embeddings_pkey PRIMARY KEY (id);
 
 --
+-- Name: idempotency_keys idempotency_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys
+    ADD CONSTRAINT idempotency_keys_pkey PRIMARY KEY (id);
+
+--
 -- Name: ingest_keys ingest_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1622,6 +1670,13 @@ ALTER TABLE ONLY public.contacts
 
 ALTER TABLE ONLY public.embeddings
     ADD CONSTRAINT uq_embeddings_source UNIQUE (tenant_id, source_type, source_id);
+
+--
+-- Name: idempotency_keys uq_idempotency_keys_tenant_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys
+    ADD CONSTRAINT uq_idempotency_keys_tenant_key UNIQUE (tenant_id, key);
 
 --
 -- Name: products uq_product_tenant_sku; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2032,6 +2087,12 @@ CREATE INDEX ix_embeddings_tenant_id ON public.embeddings USING btree (tenant_id
 --
 
 CREATE INDEX ix_embeddings_tenant_source ON public.embeddings USING btree (tenant_id, source_type);
+
+--
+-- Name: ix_idempotency_keys_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_idempotency_keys_tenant_id ON public.idempotency_keys USING btree (tenant_id);
 
 --
 -- Name: ix_ingest_keys_id; Type: INDEX; Schema: public; Owner: -
@@ -2603,6 +2664,12 @@ ALTER TABLE public.email_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.embeddings ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: idempotency_keys; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.idempotency_keys ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ingest_keys; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2739,6 +2806,12 @@ CREATE POLICY tenant_isolation ON public.email_templates USING (((NULLIF(current
 --
 
 CREATE POLICY tenant_isolation ON public.embeddings USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: idempotency_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.idempotency_keys USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: ingest_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
