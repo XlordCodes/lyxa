@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.permissions import require_viewer
+from app.core.permissions import require_admin, require_viewer
 from app.models.auth import User
 
 from app.services.audit_service import AuditService
@@ -33,11 +33,15 @@ def list_audit_logs(
     limit: int = Query(50, ge=1, le=1000),
     skip: int = Query(0, ge=0),
     service: AuditService = Depends(get_audit_service),
-    current_user: User = Depends(require_viewer())
+    current_user: User = Depends(require_admin())
 ):
     """
-    Get system-wide audit logs for the tenant.
-    Routed through AuditService for proper layering.
+    Get the workspace's audit trail.
+
+    Admin only, which is what the Audit trail screen offers. The screen and the
+    route are one permission: a route that answers more than the screen shows is
+    an access path nobody decided on. A viewer reads records, and who changed
+    whose role is not a record - it is the workspace's security history.
     """
     return service.list_logs(
         tenant_id=current_user.tenant_id,

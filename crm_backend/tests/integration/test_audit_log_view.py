@@ -172,3 +172,36 @@ async def test_another_workspaces_trail_is_not_readable(
     assert all(r["entity_id"] != 99 for r in rows), (
         "another workspace's change appeared in this one's trail"
     )
+
+
+async def test_a_viewer_is_refused_the_trail_at_the_route(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    The screen hides the trail from a viewer; the route has to refuse one.
+
+    A hidden control is not a permission. If the endpoint answered a viewer, the
+    screen would be the only thing keeping them out, and the screen is not the
+    thing an attacker talks to.
+    """
+    admin = make_workspace_user(role="admin", name="Owner")
+    viewer = make_workspace_user(role="viewer", tenant_id=admin.tenant_id, name="Reader")
+    _row(db_session, admin.tenant_id, admin.id, "User", "update", entity_id=5)
+
+    refused = await client.get("/v1/api/audit/logs", headers=headers_for(viewer))
+    assert refused.status_code == 403, refused.text
+
+    allowed = await client.get("/v1/api/audit/logs", headers=headers_for(admin))
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json(), "the admin still reads the same trail"
+
+
+async def test_a_member_is_refused_the_trail_at_the_route(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """The same for a member: operational access is not security history."""
+    admin = make_workspace_user(role="admin", name="Owner")
+    member = make_workspace_user(role="member", tenant_id=admin.tenant_id, name="Ops")
+
+    refused = await client.get("/v1/api/audit/logs", headers=headers_for(member))
+    assert refused.status_code == 403, refused.text
