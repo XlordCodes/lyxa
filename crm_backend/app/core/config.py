@@ -14,6 +14,17 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = 20
     DB_MAX_OVERFLOW: int = 10
 
+    # The database's own connection ceiling, and how many processes will open a
+    # pool. Every API worker and every Celery process holds up to
+    # DB_POOL_SIZE + DB_MAX_OVERFLOW connections, so the product of the two has
+    # to stay under DB_MAX_CONNECTIONS. Exceeding it looks like a slow app and
+    # reports as "too many clients already", which is a hard outage rather than
+    # a degradation; tests/integration/test_connection_budget.py does the
+    # arithmetic and fails when a deployment's numbers do not fit.
+    DB_MAX_CONNECTIONS: int = 100
+    API_WORKER_PROCESSES: int = 2
+    WORKER_PROCESSES: int = 1
+
     # --- Security & Encryption ---
     # Used for AES-GCM encryption of sensitive database fields.
     ENCRYPTION_KEY: str
