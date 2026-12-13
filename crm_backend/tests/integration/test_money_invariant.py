@@ -27,7 +27,7 @@ mistakes those paths would make.
 
 import random
 import uuid
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
 from httpx import AsyncClient
@@ -46,6 +46,7 @@ ZERO = Decimal("0")
 # "no money" is a mutation that cannot move a total, a payment or the ledger.
 MONEY_MUTATIONS = {
     ("POST", "/v1/api/finance/invoices"),
+    ("POST", "/v1/api/finance/invoices/issue"),
     ("POST", "/v1/api/finance/payments"),
 }
 
@@ -74,14 +75,27 @@ def assert_books_balance(db: Session, invoice_id: int) -> None:
 
     total = Decimal(str(invoice.total_amount))
     items_total = sum(
-        (Decimal(str(item.quantity)) * Decimal(str(item.unit_price)) for item in invoice.items),
+        (
+            # A line's taxable value is its rounded quantity times price; a
+            # fractional quantity times a price is not always two decimal
+            # places, and the invoice total is.
+            Decimal(str(item.taxable_value))
+            if item.taxable_value is not None
+            else (Decimal(str(item.quantity)) * Decimal(str(item.unit_price))).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            for item in invoice.items
+        ),
         ZERO,
     )
+    # An issued invoice charges tax on top of its lines; an imported one has no
+    # tax_total of ours and the two are the same number.
+    tax_total = Decimal(str(invoice.tax_total or 0))
     payments_total = sum((Decimal(str(p.amount)) for p in invoice.payments), ZERO)
 
-    assert total == items_total, (
-        f"Invoice {invoice_id}: total {total} does not equal the sum of its line "
-        f"items {items_total}"
+    assert total == items_total + tax_total, (
+        f"Invoice {invoice_id}: total {total} does not equal its line items "
+        f"{items_total} plus tax {tax_total}"
     )
     assert payments_total <= total, (
         f"Invoice {invoice_id}: {payments_total} paid against a total of {total}"
@@ -95,7 +109,7 @@ def assert_books_balance(db: Session, invoice_id: int) -> None:
         assert ZERO < payments_total < total, (
             f"Invoice {invoice_id}: status partial but {payments_total} of {total} is paid"
         )
-    elif invoice.status in ("draft", "sent", "overdue"):
+    elif invoice.status in ("draft", "sent", "overdue", "issued"):
         assert payments_total == ZERO, (
             f"Invoice {invoice_id}: status {invoice.status} with {payments_total} paid"
         )
@@ -123,6 +137,7 @@ def assert_books_balance(db: Session, invoice_id: int) -> None:
     )
 
     assert debits == total, f"Invoice {invoice_id}: ledger debits {debits} against a total of {total}"
+
     assert credits == payments_total, (
         f"Invoice {invoice_id}: ledger credits {credits} against {payments_total} paid"
     )
@@ -163,6 +178,42 @@ async def _create_invoice(client: AsyncClient, headers: dict, contact_id: int, r
     return response.json()["id"]
 
 
+
+async def _issue_invoice(client: AsyncClient, headers: dict, contact_id: int, rng: random.Random) -> int:
+    """An invoice Northstar issues itself, which carries tax the lines do not."""
+    items = [
+        {
+            "description": f"Service {n}",
+            "quantity": f"{rng.randint(1, 4)}.{rng.choice(['0', '5'])}",
+            "unit_price": f"{rng.randint(1, 250)}.{rng.choice(['00', '25', '50', '99'])}",
+            "hsn_sac": "998311",
+            "unit": "HRS",
+            "tax_rate_bp": rng.choice([0, 500, 1200, 1800]),
+        }
+        for n in range(rng.randint(1, 3))
+    ]
+    response = await client.post(
+        "/v1/api/finance/invoices/issue",
+        json={"contact_id": contact_id, "items": items},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def _make_it_a_gst_workspace(db: Session, tenant_id: int, contact: Contact) -> None:
+    """A workspace that can issue: its own tax identity and a customer state."""
+    from app.models.tenant import Tenant
+
+    tenant = db.get(Tenant, tenant_id)
+    tenant.legal_name = tenant.legal_name or "Invariant Trading"
+    tenant.gstin = "33AABCN1234M1Z5"
+    tenant.state_code = "33"
+    tenant.address_line1 = "12 Mount Road"
+    tenant.currency = "INR"
+    contact.billing_state_code = contact.billing_state_code or "29"
+    db.commit()
+
 async def _pay(client: AsyncClient, headers: dict, invoice_id: int, amount: Decimal):
     return await client.post(
         "/v1/api/finance/payments",
@@ -181,12 +232,19 @@ async def test_books_balance_after_every_operation(
 ):
     rng = random.Random(seed)
     contact = _contact(db_session, test_user.tenant_id, test_user.id)
+    _make_it_a_gst_workspace(db_session, test_user.tenant_id, contact)
     outstanding: dict[int, Decimal] = {}
 
     for _ in range(10):
-        choice = rng.choice(["new_invoice", "payment", "payment", "overpay", "payment"])
+        choice = rng.choice(["new_invoice", "issue_invoice", "payment", "payment", "overpay", "payment"])
 
-        if not outstanding or choice == "new_invoice":
+        if choice == "issue_invoice":
+            invoice_id = await _issue_invoice(client, auth_headers, contact.id, rng)
+            invoice = db_session.get(Invoice, invoice_id)
+            db_session.refresh(invoice)
+            outstanding[invoice_id] = Decimal(str(invoice.total_amount))
+
+        elif not outstanding or choice == "new_invoice":
             invoice_id = await _create_invoice(client, auth_headers, contact.id, rng)
             invoice = db_session.get(Invoice, invoice_id)
             db_session.refresh(invoice)

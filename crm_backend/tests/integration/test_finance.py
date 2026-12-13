@@ -128,10 +128,10 @@ async def test_create_invoice_success(client: AsyncClient, auth_headers, db_sess
     for item in data["items"]:
         if item["description"] == "Service A":
             assert Decimal(str(item["unit_price"])) == Decimal("50.00")
-            assert item["quantity"] == 2
+            assert Decimal(str(item["quantity"])) == Decimal("2")
         elif item["description"] == "Service B":
             assert Decimal(str(item["unit_price"])) == Decimal("25.50")
-            assert item["quantity"] == 1
+            assert Decimal(str(item["quantity"])) == Decimal("1")
 
 
 # =============================================================================

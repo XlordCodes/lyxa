@@ -17,7 +17,9 @@ from pydantic import BaseModel, Field, ConfigDict, computed_field, field_validat
 
 class InvoiceItemBase(BaseModel):
     description: str = Field(..., min_length=3, max_length=500, description="Line item description")
-    quantity: int = Field(default=1, gt=0, description="Quantity, must be positive")
+    # A line can be 2.5 hours, so this is a decimal and not an integer. The
+    # column changed with the GST work; this is the same fact in the schema.
+    quantity: Decimal = Field(default=Decimal("1"), gt=0, description="Quantity, must be positive")
     unit_price: Decimal = Field(..., gt=0, decimal_places=2, description="Price per unit")
 
 class InvoiceDocumentIn(BaseModel):

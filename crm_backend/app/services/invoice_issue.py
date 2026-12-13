@@ -299,6 +299,20 @@ def issue(
             )
         )
 
+    # The books keep the same shape they already had for an invoice: one debit
+    # for what the customer owes. Splitting revenue and tax apart is the next
+    # PR, which is where the ledger learns what each entry is owed to.
+    from app.repos.finance_repo import FinanceRepo
+
+    FinanceRepo(db).add_ledger_entry(
+        tenant_id=tenant_id,
+        tx_type="debit",
+        amount=total,
+        description=f"Invoice {number} issued",
+        ref_entity="Invoice",
+        ref_id=invoice.id,
+    )
+
     if tenant.first_invoice_issued_at is None:
         tenant.first_invoice_issued_at = moment
 
