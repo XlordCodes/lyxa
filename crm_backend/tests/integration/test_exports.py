@@ -206,3 +206,70 @@ async def test_the_async_export_body_writes_one_page_at_a_time():
     assert seen == [0]
     assert (await body.__anext__()).decode().strip().splitlines() == ["2,b"]
     assert seen == [0, 1]
+
+
+@pytest.mark.asyncio
+async def test_the_invoice_export_carries_the_serial_and_the_tax(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    An issued invoice exports with the number a buyer quotes and the tax split.
+
+    The export was written when an invoice was only a record of somebody else's
+    document, so it carried a total and nothing about tax. A workspace that
+    exports its invoices lost the whole GST side of them.
+    """
+    from decimal import Decimal as D
+
+    from app.models.tenant import Tenant
+
+    me = make_workspace_user()
+    tenant = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
+    tenant.legal_name = "Northstar Trading"
+    tenant.gstin = "33AABCN1234M1Z5"
+    tenant.state_code = "33"
+    tenant.address_line1 = "12 Mount Road"
+    tenant.currency = "INR"
+    db_session.commit()
+
+    contact = _contact(db_session, me.tenant_id, me.id, "Exported Buyer")
+    contact.billing_state_code = "29"
+    db_session.commit()
+
+    from datetime import datetime, timezone
+
+    from app.services import invoice_issue
+    from app.services.invoice_issue import IssueLine
+
+    invoice = invoice_issue.issue(
+        db_session,
+        me.tenant_id,
+        contact.id,
+        [IssueLine("Consulting", D("1"), D("1000.00"), "998311", "HRS", 1800)],
+        now=datetime(2026, 12, 13, 10, 0, tzinfo=timezone.utc),
+    )
+
+    res = await client.get("/v1/api/finance/invoices/export", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    lines = _body_lines(res)
+    header = lines[0].split(",")
+    row = lines[1].split(",")
+
+    for column in (
+        "invoice_number",
+        "financial_year",
+        "issued_at",
+        "place_of_supply_state_code",
+        "tax_treatment",
+        "subtotal",
+        "tax_total",
+    ):
+        assert column in header, (column, header)
+
+    record = dict(zip(header, row))
+    assert record["invoice_number"] == invoice.invoice_number
+    assert record["tax_treatment"] == "inter_state"
+    assert record["place_of_supply_state_code"] == "29"
+    assert D(record["subtotal"]) == D("1000.00")
+    assert D(record["tax_total"]) == D("180.00")
+    assert D(record["total_amount"]) == D("1180.00")
