@@ -25,21 +25,12 @@ from app.database import get_db
 from app.models.auth import User
 from app.core.module_gate import require_module
 from app.core.permissions import require_viewer
-from app.services import export_guard
-from app.services.contact_service import ContactService
-from app.services.deal_service import DealService
-from app.services.finance_service import FinanceService
-from app.services.lead_service import LeadService
+from app.services import export_datasets, export_guard
 
 router = APIRouter()
 
-# Rows per service call: big enough that an ordinary workspace is one round
-# trip, small enough that a huge one does not hold every ORM object at once.
-PAGE = 500
-
 # A cap with a name. A runaway export fails honestly, in the header, instead of
 # quietly taking the worker's memory with it.
-MAX_ROWS = 50000
 TRUNCATED_HEADER = "X-Export-Truncated"
 
 
@@ -130,38 +121,25 @@ def _csv_response(
     )
 
 
-def _pages(fetch: Callable[[int, int], List[Any]]):
-    """Rows a page at a time, stopping at the cap."""
-    skip = 0
-    produced = 0
-    while produced < MAX_ROWS:
-        page = fetch(skip, min(PAGE, MAX_ROWS - produced))
-        if not page:
-            return
-        produced += len(page)
-        yield page
-        if len(page) < PAGE:
-            return
-        skip += PAGE
-
-
-async def _pages_async(fetch: Callable[[int, int], Any]):
-    """The same, for the contact service, whose reads are async."""
-    skip = 0
-    produced = 0
-    while produced < MAX_ROWS:
-        page = await fetch(skip, min(PAGE, MAX_ROWS - produced))
-        if not page:
-            return
-        produced += len(page)
-        yield page
-        if len(page) < PAGE:
-            return
-        skip += PAGE
-
-
-def _stamp() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+def _deliver(dataset, db, current_user, db_session_note=None) -> Response:
+    """Count what it costs, write it down, then stream the pages out."""
+    export_guard.consume(current_user.tenant_id)
+    export_guard.record(
+        db,
+        tenant_id=current_user.tenant_id,
+        actor_id=current_user.id,
+        dataset=dataset.kind,
+        row_count=dataset.row_count,
+        truncated=dataset.truncated,
+        filters=dataset.filters,
+    )
+    return _csv_response(
+        dataset.filename,
+        dataset.header,
+        dataset.pages,
+        dataset.row_for,
+        dataset.truncated,
+    )
 
 
 # --- Contacts -------------------------------------------------------------
@@ -174,40 +152,8 @@ async def export_contacts(
     db: Session = Depends(get_db),
 ):
     """The contact list as CSV, with the same search filter as the screen."""
-    export_guard.consume(current_user.tenant_id)
-    service = ContactService(db)
-
-    async def fetch(skip: int, limit: int):
-        return await service.list_contacts(
-            tenant_id=current_user.tenant_id, skip=skip, limit=limit, q=q
-        )
-
-    total = await service.count_contacts(current_user.tenant_id, q=q)
-    truncated = total > MAX_ROWS
-    export_guard.record(
-        db,
-        tenant_id=current_user.tenant_id,
-        actor_id=current_user.id,
-        dataset="contacts",
-        row_count=min(total, MAX_ROWS),
-        truncated=truncated,
-        filters={"q": q},
-    )
-    return _csv_response(
-        f"contacts-{_stamp()}.csv",
-        ["id", "name", "email", "phone", "company", "owner_id", "created_at"],
-        _pages_async(fetch),
-        lambda c: (
-            c.id,
-            c.name,
-            c.email,
-            c.phone,
-            (c.custom_fields or {}).get("company") if isinstance(c.custom_fields, dict) else "",
-            c.owner_id,
-            c.created_at,
-        ),
-        truncated,
-    )
+    dataset = await export_datasets.contacts(db, current_user.tenant_id, q=q)
+    return _deliver(dataset, db, current_user)
 
 
 # --- Leads ----------------------------------------------------------------
@@ -223,51 +169,15 @@ def export_leads(
     db: Session = Depends(get_db),
 ):
     """The pipeline's leads as CSV, with the same filters as the pipeline."""
-    export_guard.consume(current_user.tenant_id)
-    header = ["id", "name", "email", "phone", "status", "owner_id", "created_at"]
-    service = LeadService(db)
-    safe_statuses = statuses if statuses else None
-
-    def fetch(skip: int, limit: int):
-        return service.list_leads(
-            tenant_id=current_user.tenant_id,
-            limit=limit,
-            skip=skip,
-            statuses=safe_statuses,
-            owner_id=owner_id,
-            created_after=created_after,
-            q=q,
-        )
-
-    total = service.count_leads(
-        tenant_id=current_user.tenant_id,
-        statuses=safe_statuses,
+    dataset = export_datasets.leads(
+        db,
+        current_user.tenant_id,
+        statuses=statuses,
         owner_id=owner_id,
         created_after=created_after,
         q=q,
     )
-    truncated = total > MAX_ROWS
-    export_guard.record(
-        db,
-        tenant_id=current_user.tenant_id,
-        actor_id=current_user.id,
-        dataset="leads",
-        row_count=min(total, MAX_ROWS),
-        truncated=truncated,
-        filters={
-            "statuses": safe_statuses,
-            "owner_id": owner_id,
-            "created_after": created_after.isoformat() if created_after else None,
-            "q": q,
-        },
-    )
-    return _csv_response(
-        f"leads-{_stamp()}.csv",
-        header,
-        _pages(fetch),
-        lambda l: (l.id, l.name, l.email, l.phone, l.status, l.owner_id, l.created_at),
-        truncated,
-    )
+    return _deliver(dataset, db, current_user)
 
 
 # --- Deals ----------------------------------------------------------------
@@ -286,33 +196,8 @@ def export_deals(
     currency, so the column is cents and the header says so rather than putting
     a symbol on a number nobody checked.
     """
-    export_guard.consume(current_user.tenant_id)
-    header = ["id", "lead_id", "value_cents", "seller_id", "created_at"]
-    service = DealService(db)
-
-    def fetch(skip: int, limit: int):
-        return service.list_deals(
-            tenant_id=current_user.tenant_id, limit=limit, skip=skip, q=q
-        )
-
-    total = service.count_deals(current_user.tenant_id, q=q)
-    truncated = total > MAX_ROWS
-    export_guard.record(
-        db,
-        tenant_id=current_user.tenant_id,
-        actor_id=current_user.id,
-        dataset="deals",
-        row_count=min(total, MAX_ROWS),
-        truncated=truncated,
-        filters={"q": q},
-    )
-    return _csv_response(
-        f"deals-{_stamp()}.csv",
-        header,
-        _pages(fetch),
-        lambda d: (d.id, d.lead_id, d.value_cents, d.seller_id, d.created_at),
-        truncated,
-    )
+    dataset = export_datasets.deals(db, current_user.tenant_id, q=q)
+    return _deliver(dataset, db, current_user)
 
 
 # --- Invoices -------------------------------------------------------------
@@ -324,56 +209,5 @@ def export_invoices(
     db: Session = Depends(get_db),
 ):
     """The invoice list as CSV, with paid and outstanding worked out per row."""
-    export_guard.consume(current_user.tenant_id)
-    header = [
-        "id",
-        "contact_id",
-        "total_amount",
-        "amount_paid",
-        "balance",
-        "currency",
-        "status",
-        "due_date",
-        "created_at",
-    ]
-    service = FinanceService(db)
-
-    def fetch(skip: int, limit: int):
-        return service.list_invoices(current_user.tenant_id, skip, limit)
-
-    total = service.count_invoices(current_user.tenant_id)
-    truncated = total > MAX_ROWS
-    export_guard.record(
-        db,
-        tenant_id=current_user.tenant_id,
-        actor_id=current_user.id,
-        dataset="invoices",
-        row_count=min(total, MAX_ROWS),
-        truncated=truncated,
-        filters={},
-    )
-
-    def line(invoice):
-        paid = sum(
-            (Decimal(str(p.amount)) for p in (invoice.payments or [])), Decimal("0")
-        )
-        total = Decimal(str(invoice.total_amount or 0))
-        return (
-            invoice.id,
-            invoice.contact_id,
-            total,
-            paid,
-            total - paid,
-            invoice.currency,
-            invoice.status,
-            invoice.due_date,
-            invoice.created_at,
-        )
-
-    return _csv_response(
-        f"invoices-{_stamp()}.csv",
-        header,
-        _pages(fetch),
-        line,
-        truncated,
-    )
+    dataset = export_datasets.invoices(db, current_user.tenant_id)
+    return _deliver(dataset, db, current_user)
