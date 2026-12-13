@@ -129,6 +129,18 @@ def bulk_import_leads(
         # One transaction, one commit: a failure here applied nothing, and the
         # caller is told exactly that instead of being left to guess whether a
         # half-imported batch is sitting in the workspace.
+        #
+        # The person who sent it also gets a durable record, on its own session:
+        # the import has already rolled back, and a notification that cannot be
+        # written must not change that answer.
+        from app.services import notifications
+
+        notifications.bulk_import_failed(
+            db,
+            tenant_id=current_user.tenant_id,
+            user_id=current_user.id,
+            received=len(payload.leads),
+        )
         raise internal_error(
             "bulk lead import failed",
             exc,

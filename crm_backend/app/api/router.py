@@ -43,6 +43,7 @@ from app.api.ingest import router as ingest_router
 
 # 6. Operations & Analytics
 from app.api.status import router as status_router
+from app.api.notifications import router as notifications_router
 from app.api.analytics import router as analytics_router
 from app.api.audit import router as audit_router
 
@@ -123,6 +124,7 @@ api_router.include_router(
     activities_router, prefix="/activities", tags=["Activity Capture"], dependencies=[Depends(require_module("activity"))]
 )
 api_router.include_router(ingest_router, tags=["Ingest"])
+api_router.include_router(notifications_router)
 
 # Ops & Analytics
 api_router.include_router(status_router, prefix="/status", tags=["Reliability"]) 

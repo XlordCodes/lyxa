@@ -225,7 +225,8 @@ CREATE TABLE public.bulk_jobs (
     components json,
     name character varying(160),
     segment_id integer,
-    personalisation json
+    personalisation json,
+    created_by integer
 );
 
 ALTER TABLE ONLY public.bulk_jobs FORCE ROW LEVEL SECURITY;
@@ -993,6 +994,46 @@ ALTER SEQUENCE public.messages_id_seq OWNED BY public.messages.id;
 
 
 --
+-- Name: notifications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notifications (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    user_id integer NOT NULL,
+    kind character varying(48) NOT NULL,
+    title character varying(160) NOT NULL,
+    body text,
+    link character varying(255),
+    read_at timestamp with time zone,
+    dedupe_key character varying(160),
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.notifications FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: notifications_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.notifications_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: notifications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
+
+
+--
 -- Name: password_resets; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1631,6 +1672,13 @@ ALTER TABLE ONLY public.messages ALTER COLUMN id SET DEFAULT nextval('public.mes
 
 
 --
+-- Name: notifications id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications ALTER COLUMN id SET DEFAULT nextval('public.notifications_id_seq'::regclass);
+
+
+--
 -- Name: password_resets id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1923,6 +1971,14 @@ ALTER TABLE ONLY public.messages
 
 
 --
+-- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: password_resets password_resets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2056,6 +2112,14 @@ ALTER TABLE ONLY public.embeddings
 
 ALTER TABLE ONLY public.idempotency_keys
     ADD CONSTRAINT uq_idempotency_keys_tenant_key UNIQUE (tenant_id, key);
+
+
+--
+-- Name: notifications uq_notifications_tenant_dedupe; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT uq_notifications_tenant_dedupe UNIQUE (tenant_id, dedupe_key);
 
 
 --
@@ -2746,6 +2810,20 @@ CREATE INDEX ix_messages_to_number ON public.messages USING btree (to_number);
 
 
 --
+-- Name: ix_notifications_recipient; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_notifications_recipient ON public.notifications USING btree (tenant_id, user_id, created_at);
+
+
+--
+-- Name: ix_notifications_unread; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_notifications_unread ON public.notifications USING btree (tenant_id, user_id) WHERE (read_at IS NULL);
+
+
+--
 -- Name: ix_password_resets_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3018,6 +3096,14 @@ ALTER TABLE ONLY public.email_templates
 
 
 --
+-- Name: bulk_jobs fk_bulk_jobs_created_by; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bulk_jobs
+    ADD CONSTRAINT fk_bulk_jobs_created_by FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: bulk_jobs fk_bulk_jobs_segment_id; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3111,6 +3197,14 @@ ALTER TABLE ONLY public.message_status
 
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: notifications notifications_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -3306,6 +3400,12 @@ ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: notifications; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: password_resets; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3485,6 +3585,13 @@ CREATE POLICY tenant_isolation ON public.ledger_entries USING (((NULLIF(current_
 --
 
 CREATE POLICY tenant_isolation ON public.messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: notifications tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.notifications USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 
 --

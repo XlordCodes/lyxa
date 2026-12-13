@@ -151,6 +151,9 @@ RESOURCE_FOR_PARAM = {
     # An invitation id from the other workspace. The route looks it up inside the
     # caller's workspace, so a stranger's id reads as "no longer open".
     "invite_id": "invite_id",
+    # A notification id from the other workspace: addressed to that workspace's
+    # user, so a stranger's read attempt must not find it.
+    "notification_id": "notification_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -467,8 +470,31 @@ def sweep(db_session, make_workspace_user, headers_for):
         "campaign_id": campaign.id,
         "segment_id": segment.id,
         "invite_id": _sweep_invite(db_session, a.tenant.id, a.user.id),
+        "notification_id": _sweep_notification(db_session, a.tenant.id, a.user.id),
     }
     return a, b
+
+
+def _sweep_notification(db, tenant_id: int, user_id: int) -> int:
+    """
+    One notification addressed to workspace A's user, for the mark-read route.
+
+    Written directly rather than through the service, because the sweep is about
+    whose id it is, not about how it was created.
+    """
+    from app.models.notification import Notification
+
+    row = Notification(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        kind="campaign_finished",
+        title="Sweep notification",
+        link="/campaigns",
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _sweep_invite(db, tenant_id: int, created_by: int) -> int:

@@ -49,6 +49,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/messages` | any authenticated role |
 | GET | `/v1/api/messages/{message_id}` | any authenticated role |
 | GET | `/v1/api/modules` | any authenticated role |
+| GET | `/v1/api/notifications` | any authenticated role |
 | GET | `/v1/api/roles/` | admin |
 | GET | `/v1/api/segments` | any authenticated role |
 | GET | `/v1/api/segments/fields` | any authenticated role |
@@ -91,6 +92,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/leads/{lead_id}/convert` | admin, member |
 | POST | `/v1/api/messages` | admin, member |
 | POST | `/v1/api/modules/profile` | admin |
+| POST | `/v1/api/notifications/read-all` | any authenticated role |
+| POST | `/v1/api/notifications/{notification_id}/read` | any authenticated role |
 | POST | `/v1/api/roles/` | admin |
 | POST | `/v1/api/roles/users/{user_id}/assign` | admin |
 | POST | `/v1/api/segments` | admin, member |

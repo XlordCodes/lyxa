@@ -333,6 +333,18 @@ def create_campaign(
             )
             job.status = "failed"
             db.commit()
+            from app.services import notifications
+
+            notifications.notify(
+                session=db,
+                tenant_id=job.tenant_id,
+                user_ids=[current_user.id],
+                kind="campaign_failed",
+                title=f"{job.name or f'Campaign #{job.id}'} could not be queued",
+                body="The campaign was saved but the queue would not take it, so nothing was sent.",
+                link="/campaigns",
+                dedupe_key=f"campaign:{job.id}:failed",
+            )
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail={

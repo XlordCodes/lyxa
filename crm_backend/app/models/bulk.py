@@ -44,6 +44,12 @@ class BulkJob(Base):
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Who launched it. The notification when the campaign stops is theirs, and
+    # before this nothing recorded who that was.
+    created_by = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     
     # Template variables (e.g., Header image, dynamic text)
     components = Column(JSON, default=list)

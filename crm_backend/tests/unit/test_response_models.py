@@ -50,6 +50,7 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("POST", "/v1/api/whatsapp/send-text"): "provider id for one message",
     ("POST", "/v1/api/whatsapp/send-template"): "provider id for one message",
     ("POST", "/v1/api/auth/password-reset/confirm"): "204, no body",
+    ("POST", "/v1/api/notifications/{notification_id}/read"): "204, no body",
     ("POST", "/v1/api/leads/bulk-import"): "import summary",
     ("POST", "/v1/api/leads/bulk-delete"): "delete summary",
     ("GET", "/v1/api/chat/conversations"): "conversation list with last message",

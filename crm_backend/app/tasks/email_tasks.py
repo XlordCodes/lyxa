@@ -19,6 +19,22 @@ from app.services.email_service import Emailer, EmailSuppressed
 
 logger = logging.getLogger(__name__)
 
+def _notify_invoice_failed(email_job, reason: str) -> None:
+    """Tell the workspace that an invoice email was refused.
+
+    Only for emails that are about an invoice; every other send already has its
+    own outcome on the queue row. Its own session, so this cannot fail the send.
+    """
+    from app.database import worker_session
+    from app.services import notifications
+
+    db = worker_session()
+    try:
+        notifications.invoice_email_failed(db, email_job, reason)
+    finally:
+        db.close()
+
+
 def _record_on_invoice(db, email_job, status: str, error: str = None) -> None:
     """
     Put the outcome on the invoice this email was about.
@@ -101,6 +117,7 @@ def send_email_task(self, email_job_id: int):
             email_job.last_error = str(e)
             db.commit()
             _record_on_invoice(db, email_job, "failed", str(e))
+            _notify_invoice_failed(email_job, str(e))
             return
 
         except Exception as e:
@@ -119,6 +136,7 @@ def send_email_task(self, email_job_id: int):
             db.commit()
             if email_job.status == "failed":
                 _record_on_invoice(db, email_job, "failed", failure_reason(e))
+                _notify_invoice_failed(email_job, failure_reason(e))
             
             # Trigger Celery Retry
             raise self.retry(exc=e)
@@ -276,6 +294,13 @@ def process_bulk_email_job(self, job_id: int):
         else:
             job.status = "completed"
         db.commit()
+
+        # The campaign has stopped. Told here rather than when it was queued,
+        # so nobody reads "sent" about mail that never left.
+        from app.services import notifications
+
+        notifications.campaign_finished(db, job)
+
         logger.info(f"Worker: Bulk Email Job {job_id} finished")
         return f"Completed: {job.status}"
         

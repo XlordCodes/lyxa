@@ -232,6 +232,8 @@ class CampaignService:
         job = BulkJob(
             tenant_id=tenant_id,
             channel=channel,
+            # Who launched it: the notification when it stops is theirs.
+            created_by=user_id,
             name=name,
             segment_id=segment.id if segment else None,
             template_name=template_name,

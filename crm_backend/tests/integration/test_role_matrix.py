@@ -39,6 +39,15 @@ ROLE_MATRIX = Path(__file__).resolve().parents[3] / "docs" / "role-matrix.md"
 CHECKED_ROLES = ("viewer", "member")
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
+# Routes that change only the caller's own row, not the workspace's data. A
+# viewer marking their own notification read is not a workspace write, and
+# refusing it would leave them unable to clear their own bell. Listed by hand so
+# a new route has to be thought about rather than inherit the exemption.
+PERSONAL_WRITES = {
+    ("POST", "/v1/api/notifications/{notification_id}/read"),
+    ("POST", "/v1/api/notifications/read-all"),
+}
+
 
 def _declared_roles(method: str, path: str):
     """The roles a route's own RoleChecker allows, or None for any role."""
@@ -128,6 +137,8 @@ async def test_a_viewer_changes_nothing(client: AsyncClient, owner, roles):
     offenders = []
     for method, path, params, body_fields in ROUTES:
         if method not in WRITE_METHODS:
+            continue
+        if (method, path) in PERSONAL_WRITES:
             continue
         url, body = _request_for(method, path, params, body_fields, owner)
         res = await client.request(method, url, json=body, headers=confirmed(roles["viewer"]))
