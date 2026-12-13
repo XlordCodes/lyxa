@@ -157,6 +157,34 @@ jobs:
     name: PDF in the deploy image
     runs-on: ubuntu-latest
     timeout-minutes: 25
+
+    # The container start step below runs the real entrypoint, which waits for
+    # Postgres and runs the migrations. Same images as the backend job.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password123
+          POSTGRES_DB: crm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis/redis-stack-server:7.2.0-v20
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
@@ -174,6 +202,52 @@ jobs:
         # --entrypoint python on purpose: this job tests the renderer, not the
         # container's startup, and the startup has its own guard in the image.
         run: docker run --rm --entrypoint python northstar-backend:ci scripts/render_sample_invoice.py
+
+      - name: Start the container and serve one request
+        # The row this proves: a plain build of the repository starts and serves
+        # a request. Nothing here is the deploy path - it is `docker build` on
+        # the repository and then `docker run` with the image's own entrypoint,
+        # no override. The entrypoint used to fail with "permission denied"
+        # because COPY put a 100644 entrypoint.sh back over the chmod, and only
+        # the deploy path's differences hid it; this step is why that cannot
+        # come back unnoticed.
+        run: |
+          set -euo pipefail
+          cat > /tmp/ci.env <<'ENV'
+          DATABASE_URL=postgresql://postgres:password123@127.0.0.1:5432/crm_test
+          POSTGRES_HOST=127.0.0.1
+          POSTGRES_PORT=5432
+          REDIS_URL=redis://127.0.0.1:6379/0
+          REDIS_HOST=127.0.0.1
+          ENCRYPTION_KEY=gAAAAABl-x1-y2-z3-ExampleKeyForDevOnly12345=
+          JWT_SECRET_KEY=test_jwt_secret_key_12345
+          JWT_ALGORITHM=HS256
+          ACCESS_TOKEN_EXPIRE_MINUTES=30
+          SEED_ADMIN_PASSWORD=ci_only_seed_password_12
+          RESEND_API_KEY=re.dummy_test_key_xyz
+          DEFAULT_SENDER_EMAIL=test@example.com
+          OPENAI_API_KEY=sk-test-dummy-key
+          WHATSAPP_APP_SECRET=test_secret
+          WHATSAPP_VERIFY_TOKEN=test_verify_token
+          BACKEND_CORS_ORIGINS=[]
+          ENV
+          docker run -d --name api --network host --env-file /tmp/ci.env northstar-backend:ci
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/ops/health; then
+              echo
+              echo "the image started and served a request"
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' api)" != "true" ]; then
+              echo "the container exited before it served anything"
+              docker logs api
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "the container never served a request"
+          docker logs api
+          exit 1
 
       - name: Report what it cost
         run: |
