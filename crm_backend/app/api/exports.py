@@ -18,6 +18,7 @@ from decimal import Decimal
 from typing import Any, Callable, Iterable, List, Optional
 
 from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -67,16 +68,57 @@ def _cell(value: Any) -> Any:
 def _csv_response(
     filename: str,
     header: List[str],
-    rows: Iterable[Iterable[Any]],
+    pages: Iterable[Iterable[Any]],
+    row_for: Callable[[Any], Iterable[Any]],
     truncated: bool,
 ) -> Response:
-    buf = io.StringIO()
-    writer = csv.writer(buf)
-    writer.writerow(header)
-    for row in rows:
-        writer.writerow([_cell(cell) for cell in row])
-    return Response(
-        content=buf.getvalue(),
+    """
+    The file, one page at a time.
+
+    Nothing here holds the whole export: a page of rows is fetched, written into
+    the response, and dropped before the next one is asked for. Before this, a
+    fifty-thousand row export was fifty thousand ORM objects in memory plus the
+    entire file as one string, which is what a busy workspace would have hit
+    first.
+
+    The truncation flag has to be known before the body starts, so the caller
+    counts first and passes it in.
+    """
+    def _write_page(writer, buf, page):
+        buf.seek(0)
+        buf.truncate(0)
+        for record in page:
+            writer.writerow([_cell(cell) for cell in row_for(record)])
+        return buf.getvalue().encode()
+
+    if hasattr(pages, "__aiter__"):
+        # The contact service is async, so its pages arrive from the event loop
+        # and the body has to be async with them.
+        async def _async_body():
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(header)
+            yield buf.getvalue().encode()
+            async for page in pages:
+                yield _write_page(writer, buf, page)
+
+        body = _async_body()
+    else:
+        # The other services read with a blocking session. A sync iterator is
+        # run in a worker thread by StreamingResponse, so those reads stay off
+        # the event loop instead of blocking every other request.
+        def _sync_body():
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(header)
+            yield buf.getvalue().encode()
+            for page in pages:
+                yield _write_page(writer, buf, page)
+
+        body = _sync_body()
+
+    return StreamingResponse(
+        body,
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
@@ -88,37 +130,34 @@ def _csv_response(
     )
 
 
-def _collect(fetch: Callable[[int, int], List[Any]]) -> tuple[List[Any], bool]:
-    """
-    Every row the list call would return, page by page.
-
-    Stops on a short page, which is the only signal the list endpoints give that
-    there is nothing after it.
-    """
-    rows: List[Any] = []
+def _pages(fetch: Callable[[int, int], List[Any]]):
+    """Rows a page at a time, stopping at the cap."""
     skip = 0
-    while True:
-        page = fetch(skip, PAGE)
-        rows.extend(page)
+    produced = 0
+    while produced < MAX_ROWS:
+        page = fetch(skip, min(PAGE, MAX_ROWS - produced))
+        if not page:
+            return
+        produced += len(page)
+        yield page
         if len(page) < PAGE:
-            return rows, False
+            return
         skip += PAGE
-        if len(rows) >= MAX_ROWS:
-            return rows[:MAX_ROWS], True
 
 
-async def _collect_async(fetch: Callable[[int, int], Any]) -> tuple[List[Any], bool]:
-    """Same as _collect, for the contact service, whose reads are async."""
-    rows: List[Any] = []
+async def _pages_async(fetch: Callable[[int, int], Any]):
+    """The same, for the contact service, whose reads are async."""
     skip = 0
-    while True:
-        page = await fetch(skip, PAGE)
-        rows.extend(page)
+    produced = 0
+    while produced < MAX_ROWS:
+        page = await fetch(skip, min(PAGE, MAX_ROWS - produced))
+        if not page:
+            return
+        produced += len(page)
+        yield page
         if len(page) < PAGE:
-            return rows, False
+            return
         skip += PAGE
-        if len(rows) >= MAX_ROWS:
-            return rows[:MAX_ROWS], True
 
 
 def _stamp() -> str:
@@ -143,30 +182,29 @@ async def export_contacts(
             tenant_id=current_user.tenant_id, skip=skip, limit=limit, q=q
         )
 
-    rows, truncated = await _collect_async(fetch)
+    total = await service.count_contacts(current_user.tenant_id, q=q)
+    truncated = total > MAX_ROWS
     export_guard.record(
         db,
         tenant_id=current_user.tenant_id,
         actor_id=current_user.id,
         dataset="contacts",
-        row_count=len(rows),
+        row_count=min(total, MAX_ROWS),
         truncated=truncated,
         filters={"q": q},
     )
     return _csv_response(
         f"contacts-{_stamp()}.csv",
         ["id", "name", "email", "phone", "company", "owner_id", "created_at"],
-        (
-            (
-                c.id,
-                c.name,
-                c.email,
-                c.phone,
-                (c.custom_fields or {}).get("company") if isinstance(c.custom_fields, dict) else "",
-                c.owner_id,
-                c.created_at,
-            )
-            for c in rows
+        _pages_async(fetch),
+        lambda c: (
+            c.id,
+            c.name,
+            c.email,
+            c.phone,
+            (c.custom_fields or {}).get("company") if isinstance(c.custom_fields, dict) else "",
+            c.owner_id,
+            c.created_at,
         ),
         truncated,
     )
@@ -201,13 +239,20 @@ def export_leads(
             q=q,
         )
 
-    rows, truncated = _collect(fetch)
+    total = service.count_leads(
+        tenant_id=current_user.tenant_id,
+        statuses=safe_statuses,
+        owner_id=owner_id,
+        created_after=created_after,
+        q=q,
+    )
+    truncated = total > MAX_ROWS
     export_guard.record(
         db,
         tenant_id=current_user.tenant_id,
         actor_id=current_user.id,
         dataset="leads",
-        row_count=len(rows),
+        row_count=min(total, MAX_ROWS),
         truncated=truncated,
         filters={
             "statuses": safe_statuses,
@@ -219,10 +264,8 @@ def export_leads(
     return _csv_response(
         f"leads-{_stamp()}.csv",
         header,
-        (
-            (l.id, l.name, l.email, l.phone, l.status, l.owner_id, l.created_at)
-            for l in rows
-        ),
+        _pages(fetch),
+        lambda l: (l.id, l.name, l.email, l.phone, l.status, l.owner_id, l.created_at),
         truncated,
     )
 
@@ -252,20 +295,22 @@ def export_deals(
             tenant_id=current_user.tenant_id, limit=limit, skip=skip, q=q
         )
 
-    rows, truncated = _collect(fetch)
+    total = service.count_deals(current_user.tenant_id, q=q)
+    truncated = total > MAX_ROWS
     export_guard.record(
         db,
         tenant_id=current_user.tenant_id,
         actor_id=current_user.id,
         dataset="deals",
-        row_count=len(rows),
+        row_count=min(total, MAX_ROWS),
         truncated=truncated,
         filters={"q": q},
     )
     return _csv_response(
         f"deals-{_stamp()}.csv",
         header,
-        ((d.id, d.lead_id, d.value_cents, d.seller_id, d.created_at) for d in rows),
+        _pages(fetch),
+        lambda d: (d.id, d.lead_id, d.value_cents, d.seller_id, d.created_at),
         truncated,
     )
 
@@ -296,13 +341,14 @@ def export_invoices(
     def fetch(skip: int, limit: int):
         return service.list_invoices(current_user.tenant_id, skip, limit)
 
-    rows, truncated = _collect(fetch)
+    total = service.count_invoices(current_user.tenant_id)
+    truncated = total > MAX_ROWS
     export_guard.record(
         db,
         tenant_id=current_user.tenant_id,
         actor_id=current_user.id,
         dataset="invoices",
-        row_count=len(rows),
+        row_count=min(total, MAX_ROWS),
         truncated=truncated,
         filters={},
     )
@@ -325,5 +371,9 @@ def export_invoices(
         )
 
     return _csv_response(
-        f"invoices-{_stamp()}.csv", header, (line(i) for i in rows), truncated
+        f"invoices-{_stamp()}.csv",
+        header,
+        _pages(fetch),
+        line,
+        truncated,
     )
