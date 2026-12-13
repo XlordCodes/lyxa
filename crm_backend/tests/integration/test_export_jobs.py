@@ -25,6 +25,18 @@ from app.services import export_jobs
 pytestmark = pytest.mark.asyncio
 
 
+def _lead(db, tenant_id: int, owner_id: int, status: str = "new") -> Lead:
+    row = Lead(
+        tenant_id=tenant_id,
+        name=f"Lead {uuid.uuid4().hex[:6]}",
+        owner_id=owner_id,
+        status=status,
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
 def _contact(db, tenant_id: int, owner_id: int, name: str) -> Contact:
     row = Contact(
         tenant_id=tenant_id,
@@ -237,3 +249,25 @@ async def test_the_daily_sweep_deletes_the_file_and_keeps_the_record(
     db_session.refresh(job)
     assert job.stored_name is None, "the row should no longer point at a file"
     assert job.row_count == 1, "the record of what was exported should stay"
+
+
+async def test_a_lead_export_takes_one_status_as_the_screen_sends_it(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """The screen sends statuses as a bare string when one status is picked."""
+    me = make_workspace_user()
+    _lead(db_session, me.tenant_id, me.id, status="new")
+    _lead(db_session, me.tenant_id, me.id, status="contacted")
+
+    job_id = (
+        await _start(client, me, headers_for, kind="leads", filters={"statuses": "new"})
+    ).json()["id"]
+    export_jobs.run(job_id, db_session)
+
+    download = await client.get(
+        f"/v1/api/exports/jobs/{job_id}/download", headers=headers_for(me)
+    )
+    assert download.status_code == 200, download.text
+    lines = [line for line in download.text.splitlines() if line.strip()]
+    assert len(lines) == 2, download.text  # header + the one new lead
+    assert lines[1].split(",")[4] == "new", download.text

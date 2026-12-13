@@ -108,10 +108,15 @@ def build(db: Session, job: ExportJob) -> export_datasets.Dataset:
         created_after = filters.get("created_after")
         if isinstance(created_after, str):
             created_after = datetime.fromisoformat(created_after)
+        # The screen sends one status as a bare string; the service filters on a
+        # list, and a string would be read one character at a time.
+        statuses = filters.get("statuses")
+        if isinstance(statuses, str):
+            statuses = [statuses] if statuses else None
         return export_datasets.leads(
             db,
             job.tenant_id,
-            statuses=filters.get("statuses"),
+            statuses=statuses,
             owner_id=filters.get("owner_id"),
             created_after=created_after,
             q=filters.get("q"),

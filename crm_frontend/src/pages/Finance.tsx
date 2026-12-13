@@ -339,7 +339,7 @@ export function Finance() {
                     <p className="text-ink-3 text-[13px] font-medium tracking-tight">Manage invoices and payments.</p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <ExportButton path="/finance/invoices/export" />
+                    <ExportButton kind="invoices" />
                 <RoleGuard allowedRoles={['admin', 'manager']}>
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                         <SheetTrigger asChild>
