@@ -290,3 +290,9 @@ class GstSupplierOut(BaseModel):
     address_line2: Optional[str] = None
     city: Optional[str] = None
     postal_code: Optional[str] = None
+
+
+class InvoiceVoidIn(BaseModel):
+    """Why an invoice is being voided. Required: a voided number needs a reason."""
+
+    reason: str = Field(..., min_length=3, max_length=200)
