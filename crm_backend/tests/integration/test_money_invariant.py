@@ -240,12 +240,12 @@ def test_the_finance_mutations_are_all_covered():
     payment, editing an invoice amount and voiding an invoice do not exist yet;
     the day one lands, this fails and names it.
     """
-    from fastapi.routing import APIRoute
+    from tests.route_table import app_routes
 
     mutations = {
-        (method, route.path)
-        for route in app.routes
-        if isinstance(route, APIRoute) and route.path.startswith("/v1/api/finance")
+        (method, path)
+        for path, route in app_routes()
+        if path.startswith("/v1/api/finance")
         for method in route.methods
         if method in ("POST", "PUT", "PATCH", "DELETE")
     }

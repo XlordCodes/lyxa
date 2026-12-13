@@ -39,6 +39,8 @@ from fastapi.routing import APIRoute
 from httpx import AsyncClient
 
 from app.main import app
+
+from tests.route_table import app_routes
 from app.models.auth import Role, User
 from app.models.bulk import BulkJob, EmailQueue
 from app.models.chat import ChatMessage, Conversation
@@ -81,13 +83,11 @@ def _body_fields(route: APIRoute) -> tuple[str, ...]:
 def _authenticated_routes() -> list[tuple[str, str, tuple[str, ...], tuple[str, ...]]]:
     """(method, path, path params, body fields) for every role-bearing route."""
     routes = []
-    for route in app.routes:
-        if not isinstance(route, APIRoute):
-            continue
+    for path, route in app_routes():
         if not any("RoleChecker" in name for name in _dependency_names(route)):
             continue
         for method in sorted(route.methods):
-            routes.append((method, route.path, _path_params(route.path), _body_fields(route)))
+            routes.append((method, path, _path_params(path), _body_fields(route)))
     return sorted(routes)
 
 
@@ -218,9 +218,18 @@ QUERY_FOR = {
 }
 
 
-def _required_query_fields(route: APIRoute) -> tuple[str, ...]:
+def _required_query_fields(method: str, path: str) -> tuple[str, ...]:
+    """
+    The query parameters a caller must send, read from the app's own schema.
+
+    FastAPI 0.168 no longer exposes requiredness on the dependant's query
+    fields, and the OpenAPI document is the surface that says it either way.
+    """
+    operation = app.openapi().get("paths", {}).get(path, {}).get(method.lower(), {})
     return tuple(
-        field.name for field in route.dependant.query_params if field.required
+        parameter["name"]
+        for parameter in operation.get("parameters", [])
+        if parameter.get("in") == "query" and parameter.get("required")
     )
 
 
@@ -246,7 +255,7 @@ def test_every_required_query_parameter_has_a_value():
     missing = [
         (method, path, name)
         for method, path, _, _ in ROUTES_WITH_PARAMS
-        for name in _required_query_fields(_route_for(method, path))
+        for name in _required_query_fields(method, path)
         if name not in QUERY_FOR.get((method, path), {})
     ]
     assert not missing, (
@@ -488,10 +497,10 @@ def _sweep_invite(db, tenant_id: int, created_by: int) -> int:
 
 
 def _route_for(method: str, path: str) -> APIRoute:
-    for route in app.routes:
-        if isinstance(route, APIRoute) and route.path == path and method in route.methods:
+    for route_path, route in app_routes():
+        if route_path == path and method in route.methods:
             return route
-    raise AssertionError(f"No route for {method} {path}")
+    raise AssertionError(f"no route for {method} {path}")
 
 
 def _url(path: str, values: dict[str, int], query: dict | None = None) -> str:
