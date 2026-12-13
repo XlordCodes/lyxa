@@ -271,3 +271,25 @@ async def test_a_lead_export_takes_one_status_as_the_screen_sends_it(
     lines = [line for line in download.text.splitlines() if line.strip()]
     assert len(lines) == 2, download.text  # header + the one new lead
     assert lines[1].split(",")[4] == "new", download.text
+
+
+async def test_a_queue_that_is_down_says_so_on_the_row(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, monkeypatch
+):
+    """A job nothing will pick up must not sit in "queued" for ever."""
+    me = make_workspace_user()
+
+    def no_queue(job_id):
+        raise RuntimeError("no connection to the queue")
+
+    monkeypatch.setattr("app.tasks.export_tasks.build_export_job.delay", no_queue)
+
+    res = await _start(client, me, headers_for)
+
+    assert res.status_code == 201, res.text
+    body = res.json()
+    assert body["status"] == "failed", body
+    assert body["error"] and "queue" in body["error"].lower(), body
+    row = db_session.query(ExportJob).filter(ExportJob.id == body["id"]).first()
+    db_session.refresh(row)
+    assert row.status == "failed", row.status

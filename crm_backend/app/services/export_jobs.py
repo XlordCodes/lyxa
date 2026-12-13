@@ -39,6 +39,13 @@ logger = logging.getLogger(__name__)
 EXPORT_TTL_HOURS = 24
 
 #: A failure sentence shown to a person, not a stack trace.
+#: The queue refused the job. Nothing will pick it up, so the row has to say so
+#: rather than sit in "queued" for ever.
+NOT_QUEUED_MESSAGE = (
+    "The export could not be started because the background queue is not "
+    "answering. Try again in a minute."
+)
+
 FAILED_MESSAGE = (
     "The export could not be built. Try again, and if it keeps failing tell "
     "whoever looks after this workspace."
@@ -220,6 +227,14 @@ def run(job_id: int, db: Optional[Session] = None) -> None:
     finally:
         if owns_session:
             session.close()
+
+
+def mark_failed(db: Session, job: ExportJob, message: str) -> None:
+    """Record that a job will not be built, in words the person can act on."""
+    job.status = "failed"
+    job.error = message
+    job.finished_at = datetime.now(timezone.utc)
+    db.commit()
 
 
 def read(db: Session, tenant_id: int, job_id: int) -> Optional[ExportJob]:

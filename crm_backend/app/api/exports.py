@@ -12,6 +12,7 @@ request, so scope cannot be widened by asking for a file instead of a page.
 from __future__ import annotations
 
 import csv
+import logging
 import io
 from datetime import date, datetime
 from decimal import Decimal
@@ -29,6 +30,8 @@ from app.schemas.export_jobs import ExportJobResponse, ExportJobStart
 from app.services import export_datasets, export_guard, export_jobs, module_service
 from app.tasks.export_tasks import build_export_job
 from app.services.export_datasets import cell as _cell
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -232,7 +235,14 @@ def start_export_job(
         filters=payload.filters,
         requested_by=current_user.id,
     )
-    build_export_job.delay(job.id)
+    try:
+        build_export_job.delay(job.id)
+    except Exception:  # noqa: BLE001 - the row is the record, so it says so
+        # The row exists and the allowance is spent. Leaving it queued would
+        # promise a file nothing is building, so the failure goes on the row
+        # and the screen shows the sentence.
+        logger.exception(f"Export job {job.id} could not be queued")
+        export_jobs.mark_failed(db, job, export_jobs.NOT_QUEUED_MESSAGE)
     return job
 
 
