@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/pagination'
 import { useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -65,8 +66,7 @@ export function EmailEditor({ lead }: EmailEditorProps) {
           editor.commands.setContent('<p></p>');
         },
         onError: (err: unknown) => {
-          const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-          toast.error(detail || 'Failed to send email');
+          toast.error(errorMessage(err) || 'Failed to send email');
         }
       }
     );

@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/pagination'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -39,10 +40,7 @@ export function ConsentPanel({ contactId }: { contactId: number }) {
       toast.success('Marketing consent recorded for WhatsApp')
       setWording('')
     } catch (error) {
-      const detail =
-        (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        'Could not record that consent'
-      toast.error(detail)
+      toast.error(errorMessage(error) || 'Could not record that consent')
     }
   }
 
@@ -56,10 +54,7 @@ export function ConsentPanel({ contactId }: { contactId: number }) {
       })
       toast.success('Marketing consent revoked')
     } catch (error) {
-      const detail =
-        (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        'Could not record that'
-      toast.error(detail)
+      toast.error(errorMessage(error) || 'Could not record that')
     }
   }
 

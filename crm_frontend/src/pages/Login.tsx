@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/pagination'
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Compass } from 'lucide-react';
@@ -25,10 +26,7 @@ export default function Login() {
             await login(email, password);
             navigate('/', { replace: true });
         } catch (err: unknown) {
-            const message = err instanceof Error && 'response' in err
-                ? (err as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Invalid email or password'
-                : 'Invalid email or password';
-            toast.error(message);
+            toast.error(errorMessage(err) || 'Invalid email or password');
         } finally {
             setIsLoading(false);
         }

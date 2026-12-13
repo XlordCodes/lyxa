@@ -2243,6 +2243,13 @@ CREATE INDEX ix_activity_feed_id ON public.activity_feed USING btree (id);
 
 
 --
+-- Name: ix_activity_feed_user_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_activity_feed_user_created ON public.activity_feed USING btree (user_id, created_at);
+
+
+--
 -- Name: ix_activity_feed_user_id; Type: INDEX; Schema: public; Owner: -
 --
 

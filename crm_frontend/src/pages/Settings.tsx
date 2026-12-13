@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/pagination'
 import { formatDate } from "@/lib/dates";
 import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
@@ -305,10 +306,9 @@ export default function Settings() {
     }
   }
 
-  const apiErrorDetail = (error: unknown): string | undefined => {
-    const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
-    return typeof detail === 'string' ? detail : undefined
-  }
+  // One reader for every failure on this page: the shared one knows the app's
+  // error envelope and a 422's field list, which this did not.
+  const apiErrorDetail = (error: unknown): string | undefined => errorMessage(error) || undefined
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text)

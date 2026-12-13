@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/pagination'
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
@@ -53,10 +54,7 @@ export default function Register() {
             toast.success('Account created successfully. Please sign in.');
             navigate('/login', { replace: true });
         } catch (err: unknown) {
-            const message = err instanceof Error && 'response' in err
-                ? (err as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Registration failed. Please try again.'
-                : 'Registration failed. Please try again.';
-            toast.error(typeof message === 'string' ? message : 'Registration failed');
+            toast.error(errorMessage(err) || 'Registration failed. Please try again.');
         } finally {
             setIsLoading(false);
         }

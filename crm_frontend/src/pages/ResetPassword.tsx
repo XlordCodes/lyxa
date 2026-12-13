@@ -8,6 +8,7 @@
  * the person types, not after.
  */
 
+import { errorMessage } from '@/lib/pagination'
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Compass } from 'lucide-react';
@@ -41,11 +42,7 @@ export default function ResetPassword() {
             await api.post('/auth/password-reset/confirm', { token, new_password: password });
             navigate('/login?reset=done', { replace: true });
         } catch (err: unknown) {
-            const detail =
-                err && typeof err === 'object' && 'response' in err
-                    ? (err as { response?: { data?: { detail?: string } } }).response?.data?.detail
-                    : undefined;
-            setError(detail || 'That link could not be used. Ask for a new one.');
+            setError(errorMessage(err) || 'That link could not be used. Ask for a new one.');
         } finally {
             setIsLoading(false);
         }

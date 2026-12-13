@@ -32,6 +32,6 @@ export function useDashboardKPIs() {
     staleTime: 60000, // 1 minute cache
     refetchOnMount: true,
     refetchOnWindowFocus: false,
-    refetchInterval: 5000,
+    refetchInterval: 30000,
   })
 }

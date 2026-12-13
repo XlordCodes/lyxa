@@ -18,10 +18,8 @@ import { errorMessage } from "@/lib/pagination"
 
 /** What the server said, in the words the person at the keyboard needs. */
 function describeSendFailure(error: unknown): string {
-    const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
-    if (typeof detail === "string" && detail.trim()) {
-        return `Not sent. ${detail}`
-    }
+    const detail = errorMessage(error)
+    if (detail) return `Not sent. ${detail}`
     return "Not sent. WhatsApp refused the message, so nothing left this workspace."
 }
 

@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/pagination'
 import { useState } from 'react';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import api from '@/lib/api';
@@ -404,16 +405,9 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
  * needs: which field was refused and why.
  */
 function apiErrorMessage(error: unknown, fallback: string): string {
-    const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-    if (typeof detail === 'string' && detail.trim() !== '') return detail;
-    if (Array.isArray(detail)) {
-        const messages = detail
-            .map((item) => (item as { msg?: string })?.msg)
-            .filter((msg): msg is string => typeof msg === 'string');
-        if (messages.length > 0) return messages.join(', ');
-    }
-    if (error instanceof Error && error.message) return error.message;
-    return fallback;
+    // One reader for every failure, so a 422 shows the field and the reason
+    // instead of a sentence someone wrote at the call site.
+    return errorMessage(error) || fallback;
 }
 
 /**

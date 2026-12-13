@@ -8,8 +8,8 @@
  * on the button can be trusted.
  */
 
+import { errorMessage } from '@/lib/pagination'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AxiosError } from 'axios';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 
@@ -88,13 +88,7 @@ export interface CampaignDetail extends CampaignSummary {
 }
 
 export function campaignErrorMessage(error: unknown): string {
-  if (error instanceof AxiosError && error.response?.data) {
-    const data = error.response.data as { detail?: unknown; message?: unknown };
-    if (typeof data.detail === 'string') return data.detail;
-    if (typeof data.message === 'string') return data.message;
-  }
-  if (error instanceof Error) return error.message;
-  return 'Unexpected error';
+  return errorMessage(error) || 'Unexpected error';
 }
 
 export function useSegmentFields() {

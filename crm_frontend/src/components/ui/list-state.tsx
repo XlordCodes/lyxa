@@ -91,6 +91,15 @@ export function ListState({
   }
 
   if (status === "error") {
+    /*
+      A 401 is not this panel's to report. SessionExpiredGate already answers it
+      with one sign-in dialog over the page; drawing "Couldn't load contacts /
+      Could not validate credentials" underneath it says the same thing twice and
+      blames the list for an expired session.
+    */
+    if ((error as { response?: { status?: number } } | undefined)?.response?.status === 401) {
+      return null
+    }
     return (
       <div
         data-state="error"

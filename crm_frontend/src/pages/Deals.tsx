@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/pagination'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
@@ -47,16 +48,7 @@ const COLUMNS: { id: DealStage; label: string; rule: string }[] = [
  * leaves the board lying about it.
  */
 function apiErrorMessage(error: unknown, fallback: string): string {
-    const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-    if (typeof detail === 'string' && detail.trim() !== '') return detail;
-    if (Array.isArray(detail)) {
-        const messages = detail
-            .map((item) => (item as { msg?: string })?.msg)
-            .filter((msg): msg is string => typeof msg === 'string');
-        if (messages.length > 0) return messages.join(', ');
-    }
-    if (error instanceof Error && error.message) return error.message;
-    return fallback;
+    return errorMessage(error) || fallback;
 }
 
 export default function Deals() {

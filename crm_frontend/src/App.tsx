@@ -18,6 +18,7 @@ import { InboxPage } from "./pages/InboxPage"
 import { Campaigns } from "./pages/Campaigns"
 import { Templates } from "./pages/Templates"
 import Settings from "./pages/Settings"
+import NotFound from "./pages/NotFound"
 import { Audit } from "./pages/Audit"
 
 import { ModuleRoute } from "@/components/layout/ModuleRoute"
@@ -53,6 +54,9 @@ function App() {
                 <Route path="templates" element={<ModuleRoute module="campaigns"><Templates /></ModuleRoute>} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="audit" element={<RoleRoute allowedRoles={['admin', 'manager']}><Audit /></RoleRoute>} />
+                {/* An unknown address inside the shell, so a typo lands on a
+                    page that says so instead of a blank white screen. */}
+                <Route path="*" element={<NotFound />} />
               </Route>
             </Route>
           </Routes>
