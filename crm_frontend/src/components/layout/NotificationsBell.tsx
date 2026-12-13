@@ -127,7 +127,7 @@ export function NotificationsBell({ children }: NotificationsBellProps) {
                                             {notification.body}
                                         </span>
                                     )}
-                                    <span className="mt-1 block text-[10px] uppercase tracking-wide text-ink-4">
+                                    <span className="mt-1 block text-[10px] text-ink-4">
                                         {relativeTime(notification.created_at)}
                                     </span>
                                 </span>
