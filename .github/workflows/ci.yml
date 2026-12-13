@@ -203,6 +203,23 @@ jobs:
         # container's startup, and the startup has its own guard in the image.
         run: docker run --rm --entrypoint python northstar-backend:ci scripts/render_sample_invoice.py
 
+      - name: Create the application role the API connects as
+        # The API must not connect as the postgres superuser: Postgres lets a
+        # superuser past every row level security policy, so the tenant policies
+        # would be decorative. This is the same script a deployment runs.
+        env:
+          PGHOST: 127.0.0.1
+          PGPASSWORD: password123
+          POSTGRES_USER: postgres
+          POSTGRES_DB: crm_test
+          APP_DB_USER: crm_app
+          APP_DB_PASSWORD: crm_app_ci_password
+        run: |
+          set -euo pipefail
+          # The extension needs a superuser; the role that owns the tables must not be one.
+          psql -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
+          bash crm_backend/ops/init-app-role.sh
+
       - name: Start the container and serve one request
         # The row this proves: a plain build of the repository starts and serves
         # a request. Nothing here is the deploy path - it is `docker build` on
@@ -214,7 +231,7 @@ jobs:
         run: |
           set -euo pipefail
           cat > /tmp/ci.env <<'ENV'
-          DATABASE_URL=postgresql://postgres:password123@127.0.0.1:5432/crm_test
+          DATABASE_URL=postgresql://crm_app:crm_app_ci_password@127.0.0.1:5432/crm_test
           POSTGRES_HOST=127.0.0.1
           POSTGRES_PORT=5432
           REDIS_URL=redis://127.0.0.1:6379/0
@@ -248,6 +265,31 @@ jobs:
           echo "the container never served a request"
           docker logs api
           exit 1
+
+      - name: Refuse to start on a role that can bypass row level security
+        # The other half of the check: the same image, the same entrypoint, the
+        # superuser's connection string. It must exit non-zero and say which role
+        # it found, or the refusal is a comment rather than a guard.
+        run: |
+          set -euo pipefail
+          set +e
+          docker run --rm --name api-superuser --network host \
+            -e DATABASE_URL='postgresql://postgres:password123@127.0.0.1:5432/crm_test' \
+            -e POSTGRES_HOST=127.0.0.1 -e POSTGRES_PORT=5432 \
+            northstar-backend:ci > /tmp/refusal.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/refusal.log
+          if [ "$status" -eq 0 ]; then
+            echo "the API started on a superuser connection: the refusal did not fire"
+            exit 1
+          fi
+          grep -q "Refusing to start" /tmp/refusal.log || {
+            echo "the container failed, but not with the refusal sentence"
+            exit 1
+          }
+          grep -q "superuser" /tmp/refusal.log
+          echo "the refusal fired on a superuser connection"
 
       - name: Report what it cost
         run: |
