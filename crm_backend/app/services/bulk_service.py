@@ -62,7 +62,8 @@ class BulkService:
         email_subject: Optional[str] = None,
         email_body: Optional[str] = None,
         scheduled_at: Optional[datetime] = None,
-        status: str = "queued"
+        status: str = "queued",
+        created_by: Optional[int] = None,
     ) -> BulkJob:
         """
         Creates a new bulk job and queues messages using high-performance Batch Insert.
@@ -72,6 +73,7 @@ class BulkService:
             job = BulkJob(
                 tenant_id=tenant_id,
                 channel=channel,
+                created_by=created_by,
                 template_name=template_name,
                 language_code=language_code,
                 components=components,
@@ -280,6 +282,7 @@ class BulkService:
                 except Exception as e:
                     # Capture the failure but DO NOT stop the job.
                     # Individual failure should not block the campaign.
+                    _raise_credential_event(self.db, job.tenant_id, creds, m.to_number, e)
                     error_msg = failure_reason(e)
                     logger.warning(f"Job {job_id}: Failed to send to {m.to_number}. Error: {error_msg}")
                     
@@ -324,9 +327,47 @@ class BulkService:
             job.status = "completed"
         self.db.commit()
         self.db.refresh(job)
-        
+
+        # The campaign has stopped, so this is the moment the person who
+        # launched it can be told. Its own session: a notification that cannot
+        # be written must not fail a campaign that has already sent.
+        from app.services import notifications
+
+        notifications.campaign_finished(self.db, job)
+
         logger.info(f"Bulk Job {job_id} execution completed.")
         return job
+
+# Provider answers that mean "these credentials cannot send", not "this message
+# was wrong": an HTTP 401/403, or Meta's own account-level codes for a locked,
+# restricted or unregistered account.
+CREDENTIAL_ERROR_CODES = {"190", "131031", "131042", "133010"}
+
+
+def _raise_credential_event(db, tenant_id: int, creds, to_number: str, exc: Exception) -> None:
+    """
+    Record that the provider rejected the credentials, once per number.
+
+    Read off the exception the provider actually raised: a status code or one of
+    its account codes. Everything else - a bad template, an invalid recipient -
+    is a message problem and stays on the message row.
+    """
+    from app.integrations.whatsapp_client import WhatsAppAPIError
+    from app.services import notifications
+
+    if not isinstance(exc, WhatsAppAPIError):
+        return
+    code = str(getattr(exc, "code", "") or "")
+    status_code = getattr(exc, "status_code", None)
+    if status_code not in (401, 403) and code not in CREDENTIAL_ERROR_CODES:
+        return
+    notifications.whatsapp_credentials_rejected(
+        db,
+        tenant_id=tenant_id,
+        number=getattr(creds, "display_number", None) or getattr(creds, "phone_number_id", to_number),
+        provider_code=code or (f"HTTP {status_code}" if status_code else None),
+    )
+
 
 def _describe_sent(template_name: str, components) -> str:
     """The message as the recipient would read it, as far as we can tell."""

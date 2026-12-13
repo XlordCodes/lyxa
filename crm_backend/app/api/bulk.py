@@ -69,7 +69,9 @@ def create_bulk_job(
         email_subject=email_subject,
         email_body=email_body,
         scheduled_at=target_time,
-        status=initial_status
+        status=initial_status,
+        # Who launched it, so the notification when it stops reaches them.
+        created_by=current_user.id,
     )
 
     if new_job.status == "queued":

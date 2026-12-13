@@ -1,5 +1,5 @@
-import { Bell } from "lucide-react"
 import { CommandSearch } from "./CommandSearch"
+import { NotificationsBell } from "./NotificationsBell"
 
 /*
   Topbar, per DESIGN.md section 6: 52px, panel fill, hairline bottom.
@@ -12,13 +12,9 @@ export function Header() {
                 <CommandSearch />
             </div>
             <div className="flex items-center gap-1">
-                <button
-                    type="button"
-                    aria-label="Notifications"
-                    className="flex size-7 items-center justify-center rounded-sm text-ink-2 transition-colors duration-1 ease-standard hover:bg-sunken hover:text-ink"
-                >
-                    <Bell className="size-4" strokeWidth={1.5} />
-                </button>
+                {/* The bell that used to do nothing. It opens the list, and its
+                    badge is the unread count the same request returns. */}
+                <NotificationsBell />
             </div>
         </header>
     )
