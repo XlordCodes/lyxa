@@ -486,3 +486,36 @@ def test_row_level_security_refuses_rows_outside_the_session_tenant(
 
     right = run_tool("list_deals", db_session, b["tenant_id"], {})
     assert [row[1] for row in right.rows] == ["Bravo Lead"]
+
+
+def test_an_issued_invoice_is_outstanding_and_can_be_listed(db_session, two_workspaces):
+    """
+    An invoice Northstar issued itself is money owed like any other.
+
+    The status list and the outstanding query both knew only about invoices
+    somebody else had issued, so a workspace that issues its own was told it had
+    nothing outstanding while the invoices sat there.
+    """
+    from app.models.finance import Invoice
+
+    a, _b = two_workspaces
+
+    issued = Invoice(
+        tenant_id=a["tenant_id"],
+        contact_id=a["contact"].id,
+        total_amount=1180,
+        currency="USD",
+        status="issued",
+        invoice_number="INV/2026-27/0001",
+        financial_year="2026-27",
+        subtotal=1000,
+        tax_total=180,
+    )
+    db_session.add(issued)
+    db_session.commit()
+
+    listed = run_tool("list_invoices", db_session, a["tenant_id"], {"status": ["issued"]})
+    assert [row[0] for row in listed.rows] == [str(issued.id)], listed.rows
+
+    unpaid = run_tool("unpaid_total", db_session, a["tenant_id"], {})
+    assert unpaid.rows == [["USD", "1,780.00", "2"]], unpaid.rows

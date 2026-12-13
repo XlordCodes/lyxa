@@ -52,7 +52,14 @@ MAX_ROWS = 25
 
 DEAL_STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")
 OPEN_STAGES = ("new", "qualified", "proposal", "negotiation")
-INVOICE_STATUSES = ("draft", "sent", "paid", "overdue", "cancelled")
+#: "issued" is what an invoice Northstar itself issued carries. Leaving it out
+#: here meant the assistant could not name the status, filter on it, or count
+#: one as outstanding - so a workspace that issues its own invoices was told it
+#: had nothing outstanding while the invoices sat there.
+INVOICE_STATUSES = ("draft", "issued", "sent", "paid", "overdue", "cancelled")
+#: The statuses that mean "this is owed to the workspace". An issued invoice is
+#: as outstanding as a sent one; the difference is who made the document.
+OUTSTANDING_STATUSES = ("issued", "sent", "overdue")
 
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -556,7 +563,7 @@ def _list_invoices(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolRes
     if args.get("overdue_only"):
         query = query.filter(
             Invoice.due_date < datetime.now(timezone.utc),
-            Invoice.status.in_(("sent", "overdue")),
+            Invoice.status.in_(("issued", "sent", "overdue")),
         )
 
     invoices = query.order_by(Invoice.due_date.asc().nullslast()).limit(_limit(args) + 1).all()
@@ -593,7 +600,7 @@ def _unpaid_total(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResu
             func.count(Invoice.id),
         )
         .outerjoin(paid, paid.c.invoice_id == Invoice.id)
-        .filter(Invoice.tenant_id == tenant_id, Invoice.status.in_(("sent", "overdue")))
+        .filter(Invoice.tenant_id == tenant_id, Invoice.status.in_(OUTSTANDING_STATUSES))
     )
     if args.get("contact_id"):
         query = query.filter(Invoice.contact_id == args["contact_id"])
