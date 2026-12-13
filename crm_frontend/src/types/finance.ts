@@ -15,8 +15,17 @@ export interface InvoiceItemResponse {
     id: number;
     invoice_id: number;
     description: string;
-    quantity: number;
+    /** A decimal on the server: a line can be 2.5 hours. */
+    quantity: number | string;
     unit_price: number;
+    /** What a printed GST invoice needs, per line. */
+    hsn_sac?: string | null;
+    unit?: string | null;
+    taxable_value?: number | string | null;
+    tax_rate_bp?: number | null;
+    cgst_amount?: number | string | null;
+    sgst_amount?: number | string | null;
+    igst_amount?: number | string | null;
 }
 
 export interface PaymentResponse {
@@ -57,4 +66,22 @@ export interface InvoiceResponse {
     last_email_status?: string | null;
     last_email_error?: string | null;
     last_emailed_at?: string | null;
+    /** The invoice as Northstar issued it. Null on an imported one. */
+    invoice_number?: string | null;
+    financial_year?: string | null;
+    issued_at?: string | null;
+    place_of_supply_state_code?: string | null;
+    place_of_supply_state_name?: string | null;
+    tax_treatment?: string | null;
+    reverse_charge?: boolean;
+    subtotal?: number | string | null;
+    tax_total?: number | string | null;
+    recipient_name?: string | null;
+    recipient_gstin?: string | null;
+    recipient_state_code?: string | null;
+    recipient_address?: string | null;
+    delivery_state_code?: string | null;
+    delivery_address?: string | null;
+    cancelled_at?: string | null;
+    void_reason?: string | null;
 }

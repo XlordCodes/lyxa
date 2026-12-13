@@ -154,6 +154,8 @@ async def test_the_delivery_state_decides_for_goods(db_session, make_workspace_u
 
     invoice = invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
     assert invoice.place_of_supply_state_code == "29"
+    # Rule 46 wants the state named beside the code on an inter-state invoice.
+    assert invoice.place_of_supply_state_name == "Karnataka"
     assert invoice.tax_treatment == "inter_state"
 
 

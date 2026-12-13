@@ -151,8 +151,11 @@ async def test_an_invoice_carries_the_document_that_was_issued_elsewhere(
     assert body["document_date"] == "2026-12-01"
     assert body["document_file_id"] == upload.json()["id"]
     # No number of ours: the only number on the record is the one the document
-    # carries.
-    assert "invoice_number" not in body
+    # carries. The field exists on every invoice now, because an invoice can
+    # also be one Northstar issued, so the assertion is that it is empty rather
+    # than that the key is absent.
+    assert body.get("invoice_number") is None
+    assert body.get("issued_at") is None
 
 
 async def test_a_document_from_another_workspace_cannot_be_attached(

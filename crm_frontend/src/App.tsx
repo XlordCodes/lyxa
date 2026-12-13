@@ -12,6 +12,7 @@ import Dashboard from "./pages/Dashboard"
 import Deals from "./pages/Deals"
 import Pipeline from "./pages/Pipeline"
 import { Contacts } from "./pages/Contacts"
+import PrintInvoice from "@/pages/PrintInvoice";
 import { Finance } from "./pages/Finance"
 import { Inventory } from "./pages/Inventory"
 import { InboxPage } from "./pages/InboxPage"
@@ -42,6 +43,10 @@ function App() {
             <Route path="/register" element={<Register />} />
 
             <Route element={<ProtectedRoute />}>
+              {/* The print view is the document itself, so it sits outside the
+                  shell: a printed invoice with a sidebar on it is not a
+                  document a buyer can file. */}
+              <Route path="/finance/invoices/:invoiceId/print" element={<PrintInvoice />} />
               <Route path="/" element={<RootLayout />}>
                 <Route index element={<Dashboard />} />
                 <Route path="pipeline" element={<ModuleRoute module="deals"><Pipeline /></ModuleRoute>} />

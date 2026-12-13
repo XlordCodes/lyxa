@@ -165,6 +165,17 @@ class TenantOut(TenantBase):
         description="Hours the assistant keeps referring back to a conversation, from its last question.",
     )
 
+    # The supplier block a GST invoice has to print. Null until the workspace
+    # starts issuing invoices, which is why none of it is required.
+    legal_name: Optional[str] = None
+    gstin: Optional[str] = None
+    state_code: Optional[str] = None
+    address_line1: Optional[str] = None
+    address_line2: Optional[str] = None
+    city: Optional[str] = None
+    postal_code: Optional[str] = None
+    invoice_series_prefix: Optional[str] = None
+
     # Presence indicators — True means the credential is set, False means empty.
     has_resend_key: bool = Field(False, description="Whether a Resend API key has been configured")
     has_wa_credentials: bool = Field(False, description="Whether WhatsApp credentials have been configured")
