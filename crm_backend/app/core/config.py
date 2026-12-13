@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     # enough that a link in an old mailbox is not a way in next year.
     INVITE_TTL_HOURS: int = 168
     PUBLIC_HOURLY_QUOTA: int = 10
+    # Guesses at a reset link, per network per hour. A token is 256 random
+    # bits, so this is not what makes guessing hopeless; it is what stops one
+    # caller turning the confirm route into a load test, and it is counted
+    # separately from the request quota because they cost different things.
+    RESET_ATTEMPT_QUOTA: int = 5
 
     # The header token a scraper presents for /metrics. A tenant never has it,
     # and a deployment without one refuses the scrape rather than publishing the
