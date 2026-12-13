@@ -152,6 +152,15 @@ class FinanceService:
         if not invoice:
             raise HTTPException(status_code=404, detail="Invoice not found")
 
+        # One invoice, one number. An invoice we issued already has a serial of
+        # ours; attaching somebody else's document to it would leave a record
+        # quoting two, and the buyer holding the one we did not issue.
+        if invoice.invoice_number is not None:
+            raise ValueError(
+                f"Invoice {invoice.invoice_number} was issued by this workspace, so it already "
+                "has a number. An attached document is for an invoice your accounting tool issued."
+            )
+
         invoice.document_file_id = stored.id
         invoice.document_issuer = issuer.strip()
         invoice.document_number = number.strip()

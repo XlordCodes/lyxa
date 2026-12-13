@@ -148,3 +148,59 @@ async def test_a_line_can_be_two_and_a_half_of_something(db_session, make_worksp
 
     assert str(item.quantity) == "2.500"
     assert item.tax_rate_bp == 1800
+
+
+async def test_an_issued_invoice_refuses_a_document_from_elsewhere(
+    db_session, make_workspace_user, client, headers_for
+):
+    """
+    One invoice, one number.
+
+    An invoice we issued carries a serial of ours. Attaching an uploaded
+    document to it would leave a record quoting two numbers, and the buyer
+    holding the one we did not issue.
+    """
+    from app.services import invoice_issue
+    from app.services.finance_service import FinanceService
+    from app.services.invoice_issue import IssueLine
+    from decimal import Decimal as D
+    from datetime import datetime, timezone
+    from app.models.tenant import Tenant
+
+    me = make_workspace_user()
+    tenant = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
+    tenant.legal_name = "Northstar Trading"
+    tenant.gstin = "33AABCN1234M1Z5"
+    tenant.state_code = "33"
+    tenant.address_line1 = "12 Mount Road"
+    tenant.currency = "INR"
+    db_session.commit()
+
+    contact = _contact(db_session, me)
+    contact.billing_state_code = "29"
+    db_session.commit()
+    invoice = invoice_issue.issue(
+        db_session,
+        me.tenant_id,
+        contact.id,
+        [IssueLine("Consulting", D("1"), D("1000.00"), "998311", "HRS", 1800)],
+        now=datetime(2026, 12, 13, 10, 0, tzinfo=timezone.utc),
+    )
+
+    upload = await client.post(
+        "/v1/api/files",
+        files={"file": ("tally.pdf", b"%PDF-1.4 test", "application/pdf")},
+        headers=headers_for(me),
+    )
+    assert upload.status_code == 201, upload.text
+
+    with pytest.raises(ValueError) as refused:
+        FinanceService(db_session).attach_document(
+            me.tenant_id,
+            invoice.id,
+            file_id=upload.json()["id"],
+            issuer="Tally Solutions",
+            number="TAL/2026-27/0042",
+            document_date="2026-12-01",
+        )
+    assert "already" in str(refused.value)
