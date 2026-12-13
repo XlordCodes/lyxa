@@ -61,6 +61,9 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # the row cancelled with a reason. The books are asserted after a void in
     # test_void_invoice.py, which is where that belongs.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/void"),
+    # Emails an issued invoice with its PDF. It writes no amount, no payment and
+    # no ledger entry: it renders a document and hands it to the mailer.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/send-email"),
     # Sends the attached document to the customer. It reads the invoice, uploads
     # a file and writes a chat message; it changes no amount, no payment, no
     # ledger entry and no invoice status.

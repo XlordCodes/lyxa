@@ -92,6 +92,7 @@ def send_email(
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
     retries: int = DEFAULT_RETRIES,
     extra_headers: Optional[dict] = None,
+    attachments: Optional[list] = None,
 ) -> dict:
     """
     POST one email to Resend and return the API's response body.
@@ -102,6 +103,11 @@ def send_email(
     """
     recipients = [to] if isinstance(to, str) else list(to)
     payload = {"from": sender, "to": recipients, "subject": subject, "html": html}
+    # Resend takes base64 content, one entry per file. Nothing is attached when
+    # the list is empty, so a caller that has no document sends the same message
+    # it always did.
+    if attachments:
+        payload["attachments"] = attachments
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",

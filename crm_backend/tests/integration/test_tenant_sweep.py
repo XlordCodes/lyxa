@@ -172,6 +172,9 @@ BODY_FOR = {
     # A reason is required; whether the invoice belongs to the caller is what
     # the sweep is testing, and that is answered before the body matters.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/void"): {"reason": "Sweep"},
+    # An address is optional; the sweep only needs the handler reached, and the
+    # workspace check answers before any mail is built.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/send-email"): {"to_email": "sweep@example.com"},
     ("PUT", "/v1/api/finance/invoices/{invoice_id}/document"): {
         "file_id": 1,
         "issuer": "Sweep Issuer",

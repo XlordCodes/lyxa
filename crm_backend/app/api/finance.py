@@ -24,6 +24,8 @@ from app.core.permissions import require_member, require_viewer
 # FIX: Use InvoiceResponse to match your actual schema file
 from app.schemas.finance import (
     GstRateRow,
+    InvoiceEmailIn,
+    InvoiceEmailedOut,
     InvoiceVoidIn,
     GstSupplierOut,
     GstSummaryOut,
@@ -37,9 +39,10 @@ from app.schemas.finance import (
 )
 from app.api.pagination import set_total
 from app.services import file_store
+from app.services.email_service import EmailSuppressed
 from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
 from app.services.finance_service import FinanceService
-from app.services import gst_summary, invoice_issue
+from app.services import gst_summary, invoice_email, invoice_issue
 from app.services import send_throttle
 from app.services.idempotency import IdempotencyConflict, complete, release, reserve
 from app.services.whatsapp_gate import require_consent, require_open_window
@@ -161,6 +164,36 @@ def get_invoice(
     Get a specific invoice with its line items and payment history.
     """
     return service.get_invoice(current_user.tenant_id, invoice_id)
+
+@router.post("/invoices/{invoice_id}/send-email", response_model=InvoiceEmailedOut)
+def email_issued_invoice(
+    invoice_id: int,
+    payload: InvoiceEmailIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Email an invoice we issued, with the PDF attached.
+
+    The PDF is rendered from the row at send time, so what the customer receives
+    is what the record says now rather than what it said when it was issued.
+    """
+    try:
+        recipient = invoice_email.send(
+            db,
+            current_user.tenant_id,
+            invoice_id,
+            to_email=str(payload.to_email) if payload.to_email else None,
+        )
+    except invoice_email.InvoiceNotFound as exc:
+        # 404, not 400: another workspace's id and a made-up id must look the same.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except invoice_email.InvoiceEmailRefused as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except EmailSuppressed as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return InvoiceEmailedOut(sent_to=recipient)
+
 
 @router.post("/invoices/{invoice_id}/void", response_model=InvoiceResponse)
 def void_invoice(
