@@ -5,7 +5,7 @@ import logging
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from app.core.context import set_request_id, set_user_id, set_tenant_id
-from jose import jwt, JWTError
+import jwt
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                     except (ValueError, TypeError):
                         pass
 
-            except JWTError:
+            except jwt.InvalidTokenError:
                 # Auth errors are handled by the APIRouter dependencies, not here.
                 pass
 
