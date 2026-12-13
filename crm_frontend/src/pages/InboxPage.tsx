@@ -152,14 +152,20 @@ export function InboxPage() {
     const activeConvo = conversations.find(c => c.id === selectedConvoId)
 
     return (
-        <div className="flex h-full w-full overflow-hidden bg-panel">
+        /*
+          The inbox owns the height of the screen below the top bar, so the
+          thread is the only thing that scrolls. Left as h-full it inherited an
+          auto height from the page shell, grew with the conversation, and took
+          the composer and the assistant bar off the screen with it.
+        */
+        <div className="flex h-[calc(100vh-52px)] w-full overflow-hidden bg-panel">
             {/* Left pane: conversation list */}
             <div className="flex w-[300px] flex-col border-r border-line bg-panel-alt">
                 <div className="flex h-[42px] items-center border-b border-line px-3.5">
                     <h2 className="text-body font-semibold text-ink">Active threads</h2>
                 </div>
                 
-                <div className="flex-1 overflow-y-auto">
+                <div className="min-h-0 flex-1 overflow-y-auto">
                     {isLoadingConvos || convosError || conversations.length === 0 ? (
                         <ListState
                             status={isLoadingConvos ? 'loading' : convosError ? 'error' : 'empty'}
@@ -218,7 +224,7 @@ export function InboxPage() {
                         </div>
 
                         {/* Messages Area */}
-                        <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
+                        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
                             {/* Summary block: machine output, tagged */}
                             {threadSummary && (
                                 <div className="mb-4 flex flex-col gap-1.5 rounded-md border border-line bg-sunken/50 p-3">
