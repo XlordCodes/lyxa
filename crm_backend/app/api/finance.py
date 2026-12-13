@@ -24,6 +24,7 @@ from app.core.permissions import require_member, require_viewer
 # FIX: Use InvoiceResponse to match your actual schema file
 from app.schemas.finance import (
     GstRateRow,
+    InvoiceVoidIn,
     GstSupplierOut,
     GstSummaryOut,
     InvoiceCreate,
@@ -160,6 +161,30 @@ def get_invoice(
     Get a specific invoice with its line items and payment history.
     """
     return service.get_invoice(current_user.tenant_id, invoice_id)
+
+@router.post("/invoices/{invoice_id}/void", response_model=InvoiceResponse)
+def void_invoice(
+    invoice_id: int,
+    payload: InvoiceVoidIn,
+    service: FinanceService = Depends(get_service),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Void an invoice we issued. The serial stays; the row says when and why.
+
+    A number that disappears from the register is worse than one marked
+    cancelled, which is why this does not delete anything.
+    """
+    try:
+        return service.void_invoice(
+            current_user.tenant_id,
+            invoice_id,
+            reason=payload.reason,
+            actor_id=current_user.id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
 
 @router.get("/gst/supplier", response_model=GstSupplierOut)
 def gst_supplier(

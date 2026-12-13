@@ -56,6 +56,11 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # the number, the date and a file id, and touches no amount, no ledger entry
     # and no status.
     ("PUT", "/v1/api/finance/invoices/{invoice_id}/document"),
+    # Voids an invoice we issued. It moves no money: it refuses any invoice with
+    # a payment against it, writes no amount and no ledger entry, and only marks
+    # the row cancelled with a reason. The books are asserted after a void in
+    # test_void_invoice.py, which is where that belongs.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/void"),
     # Sends the attached document to the customer. It reads the invoice, uploads
     # a file and writes a chat message; it changes no amount, no payment, no
     # ledger entry and no invoice status.

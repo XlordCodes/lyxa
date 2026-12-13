@@ -11,6 +11,7 @@ Responsible for:
 """
 
 import logging
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import List, Optional
 from fastapi import HTTPException, status
@@ -21,6 +22,7 @@ from app.schemas.finance import InvoiceCreate, PaymentCreate
 from app.repos.finance_repo import FinanceRepo
 from app.models.finance import Invoice
 from app.models.tenant import Tenant
+from app.services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +128,61 @@ class FinanceService:
         if not invoice:
             raise HTTPException(status_code=404, detail="Invoice not found")
         return self._with_contact_names([invoice])[0]
+
+    def void_invoice(
+        self, tenant_id: int, invoice_id: int, *, reason: str, actor_id: Optional[int] = None
+    ) -> Invoice:
+        """
+        Void an invoice we issued, keeping its serial.
+
+        A wrongly issued invoice cannot simply disappear: the serial was issued
+        under a rule that numbers stay unique and consecutive, and a number that
+        vanishes from the register is worse than one that is marked cancelled.
+        So the row keeps its number, records when and why it was voided, and the
+        tax summary stops counting it.
+
+        Refused, with the reason, in three cases:
+        - an invoice we did not issue, because this product never owned its
+          number and voiding it would say nothing true about anybody's document;
+        - one already voided, so a retry is a sentence rather than a second
+          timestamp;
+        - one with money against it, because refunds are not in this build and
+          voiding an invoice somebody paid is a refund with extra steps.
+        """
+        invoice = self.repo.get_invoice(invoice_id, tenant_id)
+        if invoice is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found.")
+
+        if invoice.invoice_number is None:
+            raise ValueError(
+                "That invoice carries a document your accounting tool issued, so there is "
+                "no serial of ours to void. Cancel it in that tool instead."
+            )
+        if invoice.cancelled_at is not None:
+            raise ValueError(f"Invoice {invoice.invoice_number} is already voided.")
+        if invoice.payments:
+            raise ValueError(
+                f"Invoice {invoice.invoice_number} has {len(invoice.payments)} payment(s) against it. "
+                "Refunds are not in this build, so a paid invoice cannot be voided here."
+            )
+
+        invoice.cancelled_at = datetime.now(timezone.utc)
+        invoice.void_reason = reason.strip()[:200]
+        invoice.status = "cancelled"
+        AuditService(self.db).log_event(
+            actor_id=actor_id,
+            entity="Invoice",
+            entity_id=invoice.id,
+            action="update",
+            changes={
+                "status": {"old": "issued", "new": "cancelled"},
+                "void_reason": {"old": None, "new": invoice.void_reason},
+            },
+            tenant_id=tenant_id,
+        )
+        self.db.commit()
+        self.db.refresh(invoice)
+        return invoice
 
     def attach_document(
         self, tenant_id: int, invoice_id: int, *, file_id: int, issuer: str, number: str, document_date
