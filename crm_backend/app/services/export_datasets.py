@@ -45,6 +45,18 @@ INVOICE_HEADER = [
     "status",
     "due_date",
     "created_at",
+    # An invoice we issued carries a serial and a tax breakdown. Leaving them
+    # out meant an export of a workspace's invoices lost the whole GST side of
+    # them: the serial a buyer quotes, and what was charged as tax at what rate.
+    "invoice_number",
+    "financial_year",
+    "issued_at",
+    "place_of_supply_state_code",
+    "tax_treatment",
+    "subtotal",
+    "tax_total",
+    "cancelled_at",
+    "void_reason",
 ]
 
 
@@ -245,6 +257,15 @@ def _invoice_line(invoice) -> Iterable[Any]:
         invoice.status,
         invoice.due_date,
         invoice.created_at,
+        invoice.invoice_number,
+        invoice.financial_year,
+        invoice.issued_at,
+        invoice.place_of_supply_state_code,
+        invoice.tax_treatment,
+        invoice.subtotal,
+        invoice.tax_total,
+        invoice.cancelled_at,
+        invoice.void_reason,
     )
 
 
