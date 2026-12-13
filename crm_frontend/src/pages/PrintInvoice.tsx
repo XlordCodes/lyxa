@@ -18,7 +18,7 @@ import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useInvoice } from '@/hooks/useInvoice';
 import { useGstSupplier } from '@/hooks/useGstSupplier';
-import { formatDateTime } from '@/lib/dates';
+import { formatDate, formatDateTime } from '@/lib/dates';
 
 //: A fallback for an invoice issued before the name was stored beside the code.
 const STATE_NAMES: Record<string, string> = {
@@ -247,7 +247,13 @@ export default function PrintInvoice() {
 
             <footer className="mt-10 flex items-end justify-between border-t border-line pt-4 text-[11px] text-ink-3">
                 <p>
-                    {data.cancelled_at ? `Cancelled${data.void_reason ? `: ${data.void_reason}` : ''}.` : 'Payable on receipt.'}
+                    {/* The payment term, the same sentence the PDF prints: a due
+                        date when there is one, otherwise payable on receipt. */}
+                    {data.cancelled_at
+                        ? `Cancelled${data.void_reason ? `: ${data.void_reason}` : ''}.`
+                        : data.due_date
+                            ? `Payable by ${formatDate(data.due_date)}.`
+                            : 'Payable on receipt.'}
                 </p>
                 <div className="text-right">
                     <p className="mb-6">For {supplier.data?.legal_name || 'Northstar'}</p>

@@ -91,6 +91,8 @@ async def test_the_pdf_says_what_rule_46_requires():
         "IGST",
         "8,988.00",
         "61,388.00",
+        "Payable on receipt.",       # the payment term, which is a real term
+        "Authorised signatory",
     ):
         assert required in text, (required, text)
 
@@ -120,3 +122,25 @@ async def test_an_intra_state_invoice_prints_cgst_and_sgst_separately():
     assert "CGST" in text and "SGST" in text
     assert "4,050.00" in text
     assert "IGST" not in text
+
+
+async def test_the_payment_term_is_the_due_date_when_there_is_one():
+    """
+    A due date is a term; no due date means payable on receipt.
+
+    Main caught this on a side-by-side: the print view printed a payment term
+    and the PDF did not, and a term is not decoration on the document a buyer
+    receives.
+    """
+    from app.services.invoice_pdf import PdfInvoice, render_pdf
+
+    invoice = _invoice()
+    invoice.payment_terms = "Payable by 27 Dec 2026."
+
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    text = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(render_pdf(invoice))).pages)
+    assert "Payable by 27 Dec 2026." in text
+    assert "Payable on receipt." not in text

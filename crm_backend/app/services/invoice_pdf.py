@@ -91,6 +91,9 @@ class PdfInvoice:
     sgst: Decimal = Decimal("0")
     igst: Decimal = Decimal("0")
     total: Decimal = Decimal("0")
+    #: The payment term, printed on the document the buyer receives. Not
+    #: decoration: it is the sentence that says when the money is due.
+    payment_terms: str = "Payable on receipt."
     cancelled_note: Optional[str] = None
 
 
@@ -200,8 +203,13 @@ def render_html(invoice: PdfInvoice) -> str:
   <p class="small muted right">All amounts in INR.</p>
   {cancelled}
   <div class="sign">
-    <p class="small muted">For {_escape(invoice.supplier_name)}</p>
-    <p class="small muted" style="margin-top:22pt">Authorised signatory</p>
+    <table><tr>
+      <td class="small muted" style="border:none">{_escape(invoice.payment_terms)}</td>
+      <td class="right" style="border:none">
+        <p class="small muted">For {_escape(invoice.supplier_name)}</p>
+        <p class="small muted" style="margin-top:22pt">Authorised signatory</p>
+      </td>
+    </tr></table>
   </div>
 </body></html>"""
 
