@@ -83,6 +83,22 @@ async def lifespan(app: FastAPI):
                 "(and REDIS_SSL when the connection crosses a network)."
             )
 
+    # 4. Refuse to serve when the connection's role can walk past row level
+    # security. A superuser, or a role with BYPASSRLS, is let past every tenant
+    # policy silently, which would make all 33 of them decorative.
+    if settings.ENFORCE_DB_ROLE_SAFETY:
+        from app.core.db_role import assert_safe_db_role
+        from app.database import engine
+
+        with engine.connect() as connection:
+            assert_safe_db_role(connection)
+        logger.info("Database role checked: it cannot bypass row level security.")
+    else:
+        logger.warning(
+            "ENFORCE_DB_ROLE_SAFETY is off: the database role was not checked for "
+            "superuser or BYPASSRLS, so tenant row level security is unverified."
+        )
+
     yield
     
     logger.info("🛑 Application shutdown: Cleaning up resources.")
