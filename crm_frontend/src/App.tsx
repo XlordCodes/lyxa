@@ -4,6 +4,8 @@ import { ProtectedRoute } from "./components/layout/ProtectedRoute"
 import { AuthProvider } from "./contexts/AuthContext"
 import { QueryProvider } from "./providers/QueryProvider"
 import Login from "./pages/Login"
+import ForgotPassword from "./pages/ForgotPassword"
+import ResetPassword from "./pages/ResetPassword"
 import Register from "./pages/Register"
 import Dashboard from "./pages/Dashboard"
 import Deals from "./pages/Deals"
@@ -30,6 +32,10 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
+            {/* Public by nature: somebody who cannot sign in has no session to
+                protect, and both pages are rate limited at the API. */}
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/register" element={<Register />} />
 
             <Route element={<ProtectedRoute />}>

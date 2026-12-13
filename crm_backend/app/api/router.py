@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends
 
 # 1. Auth & Core
 from app.authentication.router import router as auth_router
+from app.api.password_reset import router as password_reset_router
 from app.api.roles import router as roles_router
 from app.api.tenants import router as tenants_router
 
@@ -67,6 +68,7 @@ api_router = APIRouter()
 
 # Authentication & Identity
 api_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
+api_router.include_router(password_reset_router)
 api_router.include_router(roles_router, prefix="/roles", tags=["Roles"])
 api_router.include_router(tenants_router, tags=["Tenants"])
 

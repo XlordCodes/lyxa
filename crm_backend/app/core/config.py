@@ -60,6 +60,12 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
+    # How long a password-reset link works for, and how many a single network or
+    # account may ask for in an hour. Short and few, because both the link and
+    # the email are things an attacker would like to use.
+    PASSWORD_RESET_TTL_MINUTES: int = 30
+    PUBLIC_HOURLY_QUOTA: int = 10
+
     # --- WhatsApp Integration ---
     # Credentials for the Meta Graph API.
     WHATSAPP_APP_SECRET: str

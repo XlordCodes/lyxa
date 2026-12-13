@@ -86,6 +86,15 @@ export default function Login() {
                             {isLoading ? "Signing in..." : "Sign in"}
                         </Button>
 
+                        <p className="text-center text-sm">
+                            <Link
+                                to="/forgot-password"
+                                className="font-medium text-ink-3 transition-colors hover:text-ink"
+                            >
+                                Forgot your password?
+                            </Link>
+                        </p>
+
                         <p className="text-center text-sm text-ink-3">
                             Don't have an account?{' '}
                             <Link to="/register" className="font-medium text-ink hover:text-ink-2 transition-colors">

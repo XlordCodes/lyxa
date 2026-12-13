@@ -59,6 +59,38 @@ def override_redis_config():
     print(f"INFO: Redis configuration overridden for tests - Host: {settings.REDIS_HOST}, Port: {settings.REDIS_PORT}")
     yield
 
+@pytest.fixture(autouse=True)
+def clear_public_rate_limits():
+    """
+    Start every test with an empty public rate-limit budget.
+
+    The public routes count in Redis by caller and by hour, and every test here
+    calls from the same client address. Without this, the tenth test inherits
+    the ninth one's spend and gets a 429 that has nothing to do with what it is
+    testing. That is exactly how the reset routes went green on a machine with
+    no Redis (nothing is counted, so nothing refuses) and red in CI, where the
+    counter is real.
+    """
+    import redis as sync_redis
+
+    from app.core.cache import redis_kwargs
+    from app.services.public_rate_limit import KEY_PREFIX
+
+    def _clear() -> None:
+        try:
+            client = sync_redis.Redis(**redis_kwargs(), decode_responses=True)
+            keys = client.keys(f"{KEY_PREFIX}:*")
+            if keys:
+                client.delete(*keys)
+            client.close()
+        except Exception:  # noqa: BLE001 - no Redis means no counters to clear
+            return
+
+    _clear()
+    yield
+    _clear()
+
+
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_database():
     """

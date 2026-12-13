@@ -26,6 +26,11 @@ PUBLIC_ROUTES = {
     ("GET", "/ops/ready"),
     ("POST", "/v1/api/auth/register"),
     ("POST", "/v1/api/auth/token"),
+    # A person who cannot sign in cannot present a token. Both routes are rate
+    # limited per network and per account, and the reset one answers the same
+    # thing whether or not the address exists.
+    ("POST", "/v1/api/auth/password-reset/request"),
+    ("POST", "/v1/api/auth/password-reset/confirm"),
     # The webhook is authenticated by its HMAC signature, not by a token.
     ("GET", "/v1/api/webhooks/whatsapp"),
     ("POST", "/v1/api/webhooks/whatsapp"),
