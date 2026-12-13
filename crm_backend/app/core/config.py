@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     INVITE_TTL_HOURS: int = 168
     PUBLIC_HOURLY_QUOTA: int = 10
 
+    # The header token a scraper presents for /metrics. A tenant never has it,
+    # and a deployment without one refuses the scrape rather than publishing the
+    # service's route inventory and traffic to anyone who asks.
+    OPS_METRICS_TOKEN: Optional[str] = None
+
     # --- WhatsApp Integration ---
     # Credentials for the Meta Graph API.
     WHATSAPP_APP_SECRET: str
