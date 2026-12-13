@@ -196,6 +196,39 @@ async def get_tenant_users(
     return users
 
 
+def _role_in_workspace(db: Session, role_id: int, tenant_id: int):
+    """
+    The role this invite names, if this workspace may use it.
+
+    A role is a workspace-scoped grant, so an id from another workspace is not
+    assignable here even though the row exists.
+    """
+    role = db.query(models.Role).filter(models.Role.id == role_id).first()
+    if role is None or role.tenant_id not in (None, tenant_id):
+        raise HTTPException(status_code=400, detail="Role not found in this workspace.")
+    return role
+
+
+def _send_invite(db: Session, invite_row, token: str, tenant_id: int, invited_by: str) -> None:
+    """Mail one invitation. A failure is raised, so the caller can fall back."""
+    from app.core.config import settings as app_settings
+    from app.services.email_service import Emailer
+
+    link = f"{app_settings.PUBLIC_BASE_URL.rstrip('/')}/accept-invite?token={token}"
+    Emailer().send_mail(
+        db=db,
+        tenant_id=tenant_id,
+        to_email=invite_row.email,
+        subject=f"{invited_by} invited you to their Northstar workspace",
+        template_name="invite",
+        context={
+            "invited_by": invited_by,
+            "accept_url": link,
+            "ttl_hours": app_settings.INVITE_TTL_HOURS,
+        },
+    )
+
+
 @router.post("/users/invite", response_model=schemas.UserInviteResponse, status_code=status.HTTP_201_CREATED)
 async def invite_user(
     invite_data: schemas.UserInvite,
@@ -203,18 +236,108 @@ async def invite_user(
     db: Session = Depends(database.get_db)
 ):
     """
-    Invite a new user to the current tenant workspace.
-    Generates a secure temporary password.
-    Requires admin role.
+    Invite somebody into this workspace.
+
+    Two paths, chosen by whether this workspace can send email at all:
+
+    - **It can:** an invitation row is written and a link is emailed. The person
+      sets their own name and password, and no password ever travels through a
+      chat. Nothing appears in the team list until they accept.
+    - **It cannot:** the old path runs - the account is created now with a
+      temporary password that comes back in this response for the admin to pass
+      on however they can. That password does not expire, which is why the
+      response says ``emailed: false`` so the caller knows which shape it got.
+
+    The fallback exists because the alternative is a workspace with no email key
+    that cannot invite anybody at all.
     """
+    from app.services import invite as invite_service
+    from app.services.channel_credentials import resend_api_key
+    from app.services.email_service import EmailSuppressed
+
+    _role_in_workspace(db, invite_data.role_id, current_user.tenant_id)
+
+    can_email = bool(resend_api_key(db, current_user.tenant_id))
+    if can_email:
+        token, row = invite_service.mint(
+            db,
+            tenant_id=current_user.tenant_id,
+            email=str(invite_data.email),
+            role_id=invite_data.role_id,
+            created_by=current_user.id,
+        )
+        try:
+            _send_invite(db, row, token, current_user.tenant_id, current_user.name or current_user.email)
+            return {
+                "invited": True,
+                "emailed": True,
+                "invite_id": row.id,
+                "expires_at": row.expires_at,
+            }
+        except (EmailSuppressed, Exception) as exc:  # noqa: BLE001
+            # The email did not go. Fall through to the temporary password: an
+            # invitation nobody received is not an invitation, and the admin is
+            # standing there waiting to hand something over.
+            logger.warning(
+                "invite email failed (%s); falling back to a temporary password",
+                type(exc).__name__,
+            )
+            db.delete(row)
+            db.commit()
+
     user, temporary_password = crud.invite_user(db, current_user.tenant_id, invite_data)
-    
+
     if user and user.role:
         setattr(user, 'role_name', user.role.name)
-    
+
     return {
         "user": user,
-        "temporary_password": temporary_password
+        "temporary_password": temporary_password,
+        "emailed": False,
+    }
+
+
+@router.post(
+    "/users/invite/{invite_id}/resend",
+    response_model=schemas.UserInviteResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def resend_invite(
+    invite_id: int,
+    current_user: models.User = Depends(require_admin()),
+    db: Session = Depends(database.get_db),
+):
+    """
+    Send a fresh link for an invitation that has not been accepted.
+
+    A resend mints a new token and retires the old one, so a link that was
+    forwarded, or sat in a mailbox somebody else can read, stops working.
+    """
+    from app.models.invite import Invite
+    from app.services import invite as invite_service
+
+    row = (
+        db.query(Invite)
+        .filter(Invite.id == invite_id, Invite.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if row is None or row.used_at is not None:
+        raise HTTPException(status_code=404, detail="That invitation is no longer open.")
+
+    token, fresh = invite_service.mint(
+        db,
+        tenant_id=current_user.tenant_id,
+        email=row.email,
+        role_id=row.role_id,
+        created_by=current_user.id,
+    )
+    _send_invite(db, fresh, token, current_user.tenant_id, current_user.name or current_user.email)
+
+    return {
+        "invited": True,
+        "emailed": True,
+        "invite_id": fresh.id,
+        "expires_at": fresh.expires_at,
     }
 
 # --- API ENDPOINTS ---

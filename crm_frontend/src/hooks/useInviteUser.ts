@@ -10,8 +10,15 @@ export interface InviteUserData {
 }
 
 export interface InviteUserResponse {
-  user: User
-  temporary_password: string
+  /** Present only when the workspace could not send the email. */
+  user: User | null
+  /** Present only when the workspace could not send the email. */
+  temporary_password: string | null
+  /** True when an invitation was emailed: no account exists until it is accepted. */
+  invited: boolean
+  emailed: boolean
+  invite_id: number | null
+  expires_at: string | null
 }
 
 export function useInviteUser() {

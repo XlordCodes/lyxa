@@ -130,10 +130,21 @@ class UserInvite(BaseModel):
 
 class UserInviteResponse(BaseModel):
     """
-    Response containing created user and temporary password.
+    What an invitation answers with.
+
+    Two shapes, and which one depends on whether this workspace can send email.
+    An emailed invitation creates no user yet: it carries the invite id and the
+    moment it expires, and the person appears in the team list when they accept.
+    A workspace with no email key gets the old shape - the user is created now and
+    the temporary password comes back for the admin to pass on - because the
+    alternative is a workspace that cannot invite anybody at all.
     """
-    user: User
-    temporary_password: str
+    user: Optional[User] = None
+    temporary_password: Optional[str] = None
+    invited: bool = False
+    emailed: bool = False
+    invite_id: Optional[int] = None
+    expires_at: Optional[datetime] = None
 
 
 class TokenData(BaseModel):

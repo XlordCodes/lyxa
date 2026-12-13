@@ -331,3 +331,38 @@ async def test_a_request_runs_as_its_own_workspace_under_the_policy(
             db_session.execute(text("RESET ROLE"))
         except Exception:
             pass
+
+
+def test_every_policy_is_forced_not_only_enabled(db_session):
+    """
+    FORCE is what makes the policy apply to the table's owner.
+
+    This matters more than it looks: migrations run as the application role, so
+    the application role owns every table it creates, and Postgres lets an owner
+    past row level security unless the table says FORCE. So a table with a policy
+    and no FORCE is a table with no isolation at all in production - and the
+    suite would not have noticed, because the only existing guard checks that a
+    policy exists.
+    """
+    rows = db_session.execute(
+        text(
+            "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity "
+            "FROM pg_class c "
+            "WHERE c.relkind = 'r' "
+            "AND EXISTS (SELECT 1 FROM pg_policies p "
+            "            WHERE p.tablename = c.relname AND p.policyname = 'tenant_isolation')"
+        )
+    ).fetchall()
+
+    assert rows, "no tenant policies found at all; the guard would pass for the wrong reason"
+
+    not_enabled = [name for name, enabled, _forced in rows if not enabled]
+    not_forced = [name for name, _enabled, forced in rows if not forced]
+    assert not not_enabled, f"row level security is not enabled on: {sorted(not_enabled)}"
+    assert not not_forced, (
+        "row level security is not FORCEd on: "
+        f"{sorted(not_forced)}. The migration that created these tables needs "
+        "'ALTER TABLE ... FORCE ROW LEVEL SECURITY'; without it the table's owner "
+        "- which in production is the application role, because it runs the "
+        "migrations - reads every workspace's rows."
+    )

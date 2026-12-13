@@ -31,6 +31,9 @@ PUBLIC_ROUTES = {
     # thing whether or not the address exists.
     ("POST", "/v1/api/auth/password-reset/request"),
     ("POST", "/v1/api/auth/password-reset/confirm"),
+    # Accepting an invitation: the person has no session yet, and the token in
+    # the body is the only thing that authorises it. Single use, expiring.
+    ("POST", "/v1/api/auth/invite/accept"),
     # The webhook is authenticated by its HMAC signature, not by a token.
     ("GET", "/v1/api/webhooks/whatsapp"),
     ("POST", "/v1/api/webhooks/whatsapp"),

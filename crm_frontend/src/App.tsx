@@ -6,6 +6,7 @@ import { QueryProvider } from "./providers/QueryProvider"
 import Login from "./pages/Login"
 import ForgotPassword from "./pages/ForgotPassword"
 import ResetPassword from "./pages/ResetPassword"
+import AcceptInvite from "./pages/AcceptInvite"
 import Register from "./pages/Register"
 import Dashboard from "./pages/Dashboard"
 import Deals from "./pages/Deals"
@@ -36,6 +37,7 @@ function App() {
                 protect, and both pages are rate limited at the API. */}
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/accept-invite" element={<AcceptInvite />} />
             <Route path="/register" element={<Register />} />
 
             <Route element={<ProtectedRoute />}>
