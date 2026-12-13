@@ -132,6 +132,9 @@ async def confirm_password_reset(
     """
     client_ip = request.client.host if request.client else "unknown"
     await public_rate_limit.check("ip", client_ip)
+    # A tighter counter on this route alone: it is the one public form where a
+    # wrong answer is a guess at a secret rather than a request for mail.
+    await public_rate_limit.check_attempt("reset-token", client_ip)
 
     # The token names a row, and the row is tenant-scoped. Finding it is the same
     # cross-tenant lookup the login route does, keyed by a 256-bit secret.
@@ -141,6 +144,7 @@ async def confirm_password_reset(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
+    await public_rate_limit.clear("reset-token", client_ip)
     AuditService(db).log_event(
         actor_id=user.id,
         entity="User",

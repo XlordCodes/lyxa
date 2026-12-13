@@ -310,3 +310,56 @@ async def test_guessing_a_reset_token_is_rate_limited_before_it_is_answered(
     assert answers[3] == 429, (
         f"the fourth guess answered {answers[3]}; the ceiling should answer first"
     )
+
+
+async def test_guessing_a_reset_link_is_cut_off(
+    client: AsyncClient, monkeypatch
+):
+    """
+    Guesses run out faster than the mail quota does.
+
+    The request route's hourly quota already answers on this route, but it is
+    the quota for causing mail. A caller doing nothing but guessing is spending
+    a different thing, and gets its own smaller ceiling.
+    """
+    monkeypatch.setattr(settings, "RESET_ATTEMPT_QUOTA", 3)
+
+    answers = []
+    for _ in range(4):
+        answers.append(
+            await client.post(
+                "/v1/api/auth/password-reset/confirm",
+                json={"token": "x" * 43, "new_password": "Another-Passw0rd!"},
+            )
+        )
+
+    assert [a.status_code for a in answers] == [400, 400, 400, 429]
+    assert answers[-1].headers["Retry-After"] == "3600"
+
+
+async def test_a_link_works_after_a_couple_of_wrong_guesses(
+    client: AsyncClient, make_workspace_user, sent, monkeypatch
+):
+    """
+    Mistyping twice must not cost a person their link.
+
+    A successful use clears what this caller spent, so the next wrong guess
+    starts again at one instead of arriving already refused.
+    """
+    monkeypatch.setattr(settings, "RESET_ATTEMPT_QUOTA", 3)
+    user = make_workspace_user(name="Owner")
+    await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    token = _link_token(sent[0])
+
+    wrong = {"token": "y" * 43, "new_password": "Another-Passw0rd!"}
+    assert (await client.post("/v1/api/auth/password-reset/confirm", json=wrong)).status_code == 400
+    assert (await client.post("/v1/api/auth/password-reset/confirm", json=wrong)).status_code == 400
+
+    good = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": token, "new_password": "Another-Passw0rd!"},
+    )
+    assert good.status_code == 204
+
+    again = await client.post("/v1/api/auth/password-reset/confirm", json=wrong)
+    assert again.status_code == 400, "a used link clears the count for this caller"

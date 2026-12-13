@@ -23,7 +23,6 @@ it does not tell the caller whether the address it was given belongs to anybody.
 """
 
 import hashlib
-import hmac
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -88,21 +87,22 @@ def find(db: Session, token: str) -> Optional[PasswordReset]:
     """
     The row this token names, if it is still usable.
 
-    The comparison is constant time on the hashes, so a wrong token cannot be
-    narrowed down by timing the answer.
+    The lookup is one probe of the unique index on ``token_hash`` rather than a
+    walk over every unused row. A walk was the wrong shape: it made a wrong guess
+    cost the whole table, so the cheapest attack on this route was to guess. A
+    hash of 256 random bits has nothing to narrow by timing, so an index hit
+    gives away no more than a constant-time compare over every row did.
     """
     if not token:
         return None
-    candidate = hash_token(token)
-    rows = (
+    return (
         db.query(PasswordReset)
-        .filter(PasswordReset.used_at.is_(None))
-        .all()
+        .filter(
+            PasswordReset.token_hash == hash_token(token),
+            PasswordReset.used_at.is_(None),
+        )
+        .first()
     )
-    for row in rows:
-        if hmac.compare_digest(row.token_hash, candidate):
-            return row
-    return None
 
 
 def is_expired(row: PasswordReset, now: Optional[datetime] = None) -> bool:
