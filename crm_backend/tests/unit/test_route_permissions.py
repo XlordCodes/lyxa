@@ -15,7 +15,7 @@ rather than something that slips in.
 import pytest
 from fastapi.routing import APIRoute
 
-from app.main import app
+from tests.route_table import app_routes
 
 # Routes that are public on purpose. (method, path) exactly as FastAPI records
 # them. Adding one should be a decision someone makes in a review.
@@ -65,23 +65,21 @@ def _dependency_names(route: APIRoute) -> set[str]:
 
 
 def _authenticated_routes():
-    for route in app.routes:
-        if not isinstance(route, APIRoute):
-            continue
+    for path, route in app_routes():
         for method in sorted(route.methods):
-            yield method, route
+            yield method, path, route
 
 
 def test_every_authenticated_route_declares_a_role():
     unprotected = []
 
-    for method, route in _authenticated_routes():
-        if (method, route.path) in PUBLIC_ROUTES:
+    for method, path, route in _authenticated_routes():
+        if (method, path) in PUBLIC_ROUTES:
             continue
 
         names = _dependency_names(route)
         if not any(role in name for name in names for role in ROLE_DEPENDENCIES):
-            unprotected.append((method, route.path, sorted(names)))
+            unprotected.append((method, path, sorted(names)))
 
     assert not unprotected, (
         "These routes are reachable without a role check. Give each one "
@@ -96,7 +94,7 @@ def test_the_public_allowlist_has_no_stale_entries():
     A route that was removed or renamed should not leave its allowlist entry
     behind, or the next route to take that path would inherit its exemption.
     """
-    live = {(method, route.path) for method, route in _authenticated_routes()}
+    live = {(method, path) for method, path, _route in _authenticated_routes()}
     stale = PUBLIC_ROUTES - live
     assert not stale, f"PUBLIC_ROUTES lists routes that no longer exist: {sorted(stale)}"
 
@@ -107,10 +105,10 @@ def test_no_route_falls_back_to_bare_authentication():
     which is how a viewer ended up able to write.
     """
     offenders = []
-    for method, route in _authenticated_routes():
+    for method, path, route in _authenticated_routes():
         names = _dependency_names(route)
         if "get_current_user" in names and not any("RoleChecker" in n for n in names):
-            offenders.append((method, route.path))
+            offenders.append((method, path))
 
     assert not offenders, (
         "These routes authenticate the caller and never check their role: "

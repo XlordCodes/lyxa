@@ -14,9 +14,7 @@ real set differs from this one, so a new dict route is a decision rather than an
 accident.
 """
 
-from fastapi.routing import APIRoute
-
-from app.main import app
+from tests.route_table import app_routes
 
 # (method, path) -> why this route has no response model.
 ALLOWED_WITHOUT_SCHEMA = {
@@ -64,13 +62,11 @@ ALLOWED_WITHOUT_SCHEMA = {
 
 def _routes_without_schema():
     found = set()
-    for route in app.routes:
-        if not isinstance(route, APIRoute):
-            continue
+    for path, route in app_routes():
         if getattr(route, "response_model", None) is not None:
             continue
         for method in route.methods:
-            found.add((method, route.path))
+            found.add((method, path))
     return found
 
 
