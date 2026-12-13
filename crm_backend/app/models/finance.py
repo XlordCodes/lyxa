@@ -149,6 +149,10 @@ class LedgerEntry(Base):
     Double-entry bookkeeping log. Immutable audit trail of money movement.
     """
     __tablename__ = "ledger_entries"
+    # The tax summary reads one workspace, one account, one period.
+    __table_args__ = (
+        Index("ix_ledger_tenant_account_created", "tenant_id", "account", "created_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, index=True, nullable=False)
@@ -160,5 +164,12 @@ class LedgerEntry(Base):
     # Link to source entity (Polymorphic-style association can be done via ID + Type)
     reference_entity = Column(String, nullable=True) # e.g. "Invoice"
     reference_id = Column(Integer, nullable=True)
+
+    # What the money is owed to or by. A credit and a debit of the same amount
+    # are not the same fact: an invoice credits revenue and credits tax payable,
+    # and only the second is money owed to the government. Rows written before
+    # this column existed have no account and are left NULL rather than guessed
+    # at; the tax summary reads only rows that have one.
+    account = Column(String(16), nullable=True)  # receivable, revenue, tax_payable
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())

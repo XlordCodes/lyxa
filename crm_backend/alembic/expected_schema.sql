@@ -982,7 +982,8 @@ CREATE TABLE public.ledger_entries (
     description character varying NOT NULL,
     reference_entity character varying,
     reference_id integer,
-    created_at timestamp with time zone DEFAULT now()
+    created_at timestamp with time zone DEFAULT now(),
+    account character varying(16)
 );
 
 ALTER TABLE ONLY public.ledger_entries FORCE ROW LEVEL SECURITY;
@@ -2920,6 +2921,13 @@ CREATE INDEX ix_ledger_entries_id ON public.ledger_entries USING btree (id);
 --
 
 CREATE INDEX ix_ledger_entries_tenant_id ON public.ledger_entries USING btree (tenant_id);
+
+
+--
+-- Name: ix_ledger_tenant_account_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_ledger_tenant_account_created ON public.ledger_entries USING btree (tenant_id, account, created_at);
 
 
 --
