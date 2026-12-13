@@ -150,3 +150,55 @@ async def confirm_password_reset(
         tenant_id=user.tenant_id,
     )
     db.commit()
+
+
+class InviteAccept(BaseModel):
+    token: str = Field(..., min_length=20, max_length=200)
+    name: str = Field(..., min_length=1, max_length=120)
+    password: str = Field(..., min_length=8)
+
+    @field_validator("password")
+    @classmethod
+    def _complexity(cls, value: str) -> str:
+        return schemas.PasswordUpdate.validate_password_complexity(value)
+
+
+@router.post("/invite/accept", status_code=status.HTTP_201_CREATED)
+async def accept_invite(
+    payload: InviteAccept,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """
+    Turn an invitation into an account, once.
+
+    Public by nature: the person has no session yet. The token in the body is
+    the only thing that authorises this, it is single use, and it expires.
+    """
+    from app.services import invite as invite_service
+
+    client_ip = request.client.host if request.client else "unknown"
+    await public_rate_limit.check("ip", client_ip)
+
+    # The invite names a workspace this caller cannot claim to be in yet, so the
+    # lookup reads across tenants - the same posture as login, keyed by a
+    # 256-bit secret.
+    set_identity_lookup_mode(db)
+    try:
+        user = invite_service.accept(
+            db, payload.token, name=payload.name, password=payload.password
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    AuditService(db).log_event(
+        actor_id=user.id,
+        entity="User",
+        entity_id=user.id,
+        action="create",
+        changes={"invitation": {"old": "sent", "new": "accepted"}},
+        tenant_id=user.tenant_id,
+    )
+    db.commit()
+
+    return {"email": user.email}

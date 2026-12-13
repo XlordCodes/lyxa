@@ -30,6 +30,7 @@ anything in the other workspace.
 
 import re
 import uuid
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from decimal import Decimal
 
@@ -38,7 +39,7 @@ from fastapi.routing import APIRoute
 from httpx import AsyncClient
 
 from app.main import app
-from app.models.auth import User
+from app.models.auth import Role, User
 from app.models.bulk import BulkJob, EmailQueue
 from app.models.chat import ChatMessage, Conversation
 from app.models.crm import Contact, Deal, Lead
@@ -147,6 +148,9 @@ RESOURCE_FOR_PARAM = {
     "campaign_id": "campaign_id",
     "file_id": "stored_file_id",
     "segment_id": "segment_id",
+    # An invitation id from the other workspace. The route looks it up inside the
+    # caller's workspace, so a stranger's id reads as "no longer open".
+    "invite_id": "invite_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -453,8 +457,34 @@ def sweep(db_session, make_workspace_user, headers_for):
         "module_name": "deals",
         "campaign_id": campaign.id,
         "segment_id": segment.id,
+        "invite_id": _sweep_invite(db_session, a.tenant.id, a.user.id),
     }
     return a, b
+
+
+def _sweep_invite(db, tenant_id: int, created_by: int) -> int:
+    """
+    One open invitation in workspace A, for the resend route to be swept with.
+
+    The row is created directly rather than through the route, because the route
+    would email somebody; the sweep is about which workspace the id belongs to.
+    """
+    from app.models.invite import Invite
+    from app.services.invite import hash_token
+
+    role = db.query(Role).filter(Role.tenant_id == tenant_id).first()
+    row = Invite(
+        tenant_id=tenant_id,
+        email=f"sweep_{uuid.uuid4().hex[:6]}@example.com",
+        role_id=role.id,
+        token_hash=hash_token(uuid.uuid4().hex),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+        created_by=created_by,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _route_for(method: str, path: str) -> APIRoute:

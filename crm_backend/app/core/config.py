@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # account may ask for in an hour. Short and few, because both the link and
     # the email are things an attacker would like to use.
     PASSWORD_RESET_TTL_MINUTES: int = 30
+    # A week: long enough that an invitation is not missed over a weekend, short
+    # enough that a link in an old mailbox is not a way in next year.
+    INVITE_TTL_HOURS: int = 168
     PUBLIC_HOURLY_QUOTA: int = 10
 
     # --- WhatsApp Integration ---

@@ -71,6 +71,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/ai/replies/{convo_id}` | admin, member |
 | POST | `/v1/api/ai/sentiment/{message_id}` | admin, member |
 | POST | `/v1/api/auth/users/invite` | admin |
+| POST | `/v1/api/auth/users/invite/{invite_id}/resend` | admin |
 | POST | `/v1/api/bulk/jobs` | admin, member |
 | POST | `/v1/api/campaigns` | admin, member |
 | POST | `/v1/api/contacts` | admin, member |

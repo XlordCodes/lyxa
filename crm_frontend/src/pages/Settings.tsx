@@ -268,9 +268,20 @@ export default function Settings() {
   const onInviteSubmit = async (values: InviteFormValues) => {
     try {
       const response = await inviteUserMutation.mutateAsync(values)
-      setTemporaryPassword(response.temporary_password)
       inviteForm.reset()
-      toast.success('User invited successfully')
+      if (response.emailed) {
+        // An invitation was sent: no account exists until it is accepted, so
+        // there is no password to show and nothing to copy.
+        setTemporaryPassword(null)
+        setInviteDialogOpen(false)
+        toast.success(`Invitation sent to ${values.email}`)
+        return
+      }
+      // No email key on this workspace, so the account was created now and the
+      // password has to be handed over. The dialog says so rather than implying
+      // an email went out.
+      setTemporaryPassword(response.temporary_password)
+      toast.success('User created. Share the temporary password with them.')
     } catch (error) {
       toast.error(apiErrorDetail(error) || 'Failed to invite user')
     }

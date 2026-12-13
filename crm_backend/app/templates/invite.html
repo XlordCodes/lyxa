@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family:sans-serif;line-height:1.6;color:#333;max-width:600px;margin:0 auto;padding:20px">
+  <p>{{ invited_by }} invited you to their Northstar workspace.</p>
+  <p>Use the link below to choose your name and password. No password is sent by email, and none will be shared with you in a message.</p>
+  <p style="margin:24px 0">
+    <a href="{{ accept_url }}"
+       style="background:#111;color:#fff;text-decoration:none;padding:10px 16px;border-radius:6px">
+      Join the workspace
+    </a>
+  </p>
+  <p>The link works once and stops working in {{ (ttl_hours / 24) | round(0, 'floor') | int }} days. If you were not expecting it, ignore this message: nothing happens until the link is used.</p>
+</body>
+</html>
