@@ -152,6 +152,12 @@ async def confirm_password_reset(
     db.commit()
 
 
+class InviteAccepted(BaseModel):
+    """What the invitee gets back: their address, and nothing else."""
+
+    email: EmailStr
+
+
 class InviteAccept(BaseModel):
     token: str = Field(..., min_length=20, max_length=200)
     name: str = Field(..., min_length=1, max_length=120)
@@ -163,7 +169,11 @@ class InviteAccept(BaseModel):
         return schemas.PasswordUpdate.validate_password_complexity(value)
 
 
-@router.post("/invite/accept", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/invite/accept",
+    status_code=status.HTTP_201_CREATED,
+    response_model=InviteAccepted,
+)
 async def accept_invite(
     payload: InviteAccept,
     request: Request,
