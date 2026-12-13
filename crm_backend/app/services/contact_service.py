@@ -43,6 +43,11 @@ class ContactService:
             email=data.email,
             phone=data.phone,
             custom_fields=data.custom_fields,
+            gstin=data.gstin,
+            billing_state_code=data.billing_state_code,
+            billing_address=data.billing_address,
+            shipping_state_code=data.shipping_state_code,
+            shipping_address=data.shipping_address,
             # Provenance is decided by the route that creates the record, never
             # by the request body: a caller can say what it knows, not where the
             # record came from.

@@ -6,7 +6,7 @@ Defines Pydantic models for Contact, Lead, and Deal operations.
 Ensures strict typing and validation for API requests and responses.
 """
 
-from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
+from pydantic import model_validator, BaseModel, EmailStr, Field, ConfigDict, field_validator
 from typing import Dict, Any, List, Optional, Literal
 from datetime import datetime
 from enum import Enum
@@ -26,6 +26,39 @@ class ContactBase(BaseModel):
         max_length=10,
         description="Arbitrary JSON data for custom attributes (e.g., source, preferences)"
     )
+
+    # The customer's tax details. Exposed here because they are what a GST
+    # invoice prints, and because a value that never reaches the API can never
+    # be validated at entry.
+    gstin: Optional[str] = Field(None, description="15-character GSTIN, validated on entry")
+    billing_state_code: Optional[str] = Field(None, max_length=2, description="GST state code of the billing address")
+    billing_address: Optional[str] = Field(None, description="Billing address as it prints on an invoice")
+    shipping_state_code: Optional[str] = Field(None, max_length=2, description="GST state code of the delivery address")
+    shipping_address: Optional[str] = Field(None, description="Delivery address, which decides the place of supply for goods")
+
+    @field_validator('gstin')
+    @classmethod
+    def validate_gstin_shape(cls, v):
+        """Refuse a GSTIN that cannot be one, before it reaches a tax invoice."""
+        from app.services.gst import validate_gstin as _validate
+
+        return _validate(v)
+
+    @model_validator(mode="after")
+    def validate_gstin_state(self):
+        """
+        The prefix and the address state have to agree.
+
+        A model validator rather than a field one, because a field validator
+        cannot see a sibling declared after it, and the state is declared below
+        the GSTIN.
+        """
+        from app.services.gst import validate_gstin as _validate
+
+        state = self.billing_state_code or self.shipping_state_code
+        if self.gstin and state:
+            _validate(self.gstin, state)
+        return self
 
     @field_validator('phone')
     @classmethod
@@ -63,6 +96,27 @@ class ContactUpdate(BaseModel):
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
     custom_fields: Optional[Dict[str, Any]] = None
+    gstin: Optional[str] = None
+    billing_state_code: Optional[str] = Field(None, max_length=2)
+    billing_address: Optional[str] = None
+    shipping_state_code: Optional[str] = Field(None, max_length=2)
+    shipping_address: Optional[str] = None
+
+    @field_validator('gstin')
+    @classmethod
+    def validate_gstin_shape(cls, v):
+        from app.services.gst import validate_gstin as _validate
+
+        return _validate(v)
+
+    @model_validator(mode="after")
+    def validate_gstin_state(self):
+        from app.services.gst import validate_gstin as _validate
+
+        state = self.billing_state_code or self.shipping_state_code
+        if self.gstin and state:
+            _validate(self.gstin, state)
+        return self
     
     @field_validator('phone')
     @classmethod
