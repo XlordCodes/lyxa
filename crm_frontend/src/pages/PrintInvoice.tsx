@@ -132,7 +132,22 @@ export default function PrintInvoice() {
                 </div>
             </section>
 
-            <table className="mt-8 w-full border-collapse text-[12px]">
+            <table className="mt-8 w-full table-fixed border-collapse text-[12px]">
+                <colgroup>
+                    <col className="w-[34%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[15%]" />
+                    {intra ? (
+                        <>
+                            <col className="w-[7.5%]" />
+                            <col className="w-[7.5%]" />
+                        </>
+                    ) : (
+                        <col className="w-[15%]" />
+                    )}
+                </colgroup>
                 <thead>
                     <tr className="border-b border-line text-left text-ink-3">
                         <th className="py-2 font-medium">Description</th>
@@ -159,9 +174,11 @@ export default function PrintInvoice() {
                                 {quantity(line.quantity)} {line.unit ?? ''}
                             </td>
                             <td className="py-2 text-right text-ink-2">
-                                {money(line.unit_price)}
+                                <div className="whitespace-nowrap">{money(line.unit_price)}</div>
                                 {line.tax_rate_bp != null ? (
-                                    <span className="ml-1 text-ink-3">@{(line.tax_rate_bp / 100).toFixed(line.tax_rate_bp % 100 === 0 ? 0 : 2)}%</span>
+                                    <div className="whitespace-nowrap text-ink-3">
+                                        @{(line.tax_rate_bp / 100).toFixed(line.tax_rate_bp % 100 === 0 ? 0 : 2)}%
+                                    </div>
                                 ) : null}
                             </td>
                             <td className="py-2 text-right">{money(line.taxable_value ?? Number(line.quantity) * Number(line.unit_price))}</td>
@@ -178,35 +195,85 @@ export default function PrintInvoice() {
                 </tbody>
             </table>
 
-            <section className="mt-6 ml-auto w-64 text-[12px]">
-                <div className="flex justify-between py-1">
-                    <span className="text-ink-3">Taxable value</span>
-                    <span>{money(data.subtotal ?? 0)}</span>
-                </div>
-                {intra ? (
-                    <>
-                        <div className="flex justify-between py-1">
-                            <span className="text-ink-3">CGST</span>
-                            <span>{money(lines.reduce((sum, line) => sum + Number(line.cgst_amount ?? 0), 0))}</span>
-                        </div>
-                        <div className="flex justify-between py-1">
-                            <span className="text-ink-3">SGST</span>
-                            <span>{money(lines.reduce((sum, line) => sum + Number(line.sgst_amount ?? 0), 0))}</span>
-                        </div>
-                    </>
-                ) : (
-                    <div className="flex justify-between py-1">
-                        <span className="text-ink-3">IGST</span>
-                        <span>{money(lines.reduce((sum, line) => sum + Number(line.igst_amount ?? 0), 0))}</span>
-                    </div>
-                )}
-                <div className="mt-1 flex justify-between border-t border-line pt-2 text-[13px] font-semibold">
-                    <span>Total</span>
-                    <span>
-                        ₹{money(data.total_amount)}
-                    </span>
-                </div>
-            </section>
+            {/* The totals use the same column widths as the lines, so a figure
+                lands under the column it belongs to instead of near it. */}
+            <table className="mt-4 w-full table-fixed border-collapse text-[12px]">
+                <colgroup>
+                    <col className="w-[34%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[15%]" />
+                    {intra ? (
+                        <>
+                            <col className="w-[7.5%]" />
+                            <col className="w-[7.5%]" />
+                        </>
+                    ) : (
+                        <col className="w-[15%]" />
+                    )}
+                </colgroup>
+                <tbody>
+                    <tr>
+                        <td />
+                        <td />
+                        <td />
+                        <td colSpan={intra ? 2 : 1} className="py-1 text-right text-ink-3">
+                            Taxable value
+                        </td>
+                        <td className="py-1 text-right">{money(data.subtotal ?? 0)}</td>
+                    </tr>
+                    {intra ? (
+                        <>
+                            <tr>
+                                <td />
+                                <td />
+                                <td />
+                                <td className="py-1 text-right text-ink-3">CGST</td>
+                                <td className="py-1 text-right">
+                                    {money(lines.reduce((sum, line) => sum + Number(line.cgst_amount ?? 0), 0))}
+                                </td>
+                                <td className="py-1 text-right">
+                                    {money(lines.reduce((sum, line) => sum + Number(line.sgst_amount ?? 0), 0))}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td />
+                                <td />
+                                <td />
+                                <td className="py-1 text-right text-ink-3">SGST</td>
+                                <td className="py-1 text-right" colSpan={2}>
+                                    {money(lines.reduce((sum, line) => sum + Number(line.sgst_amount ?? 0), 0))}
+                                </td>
+                            </tr>
+                        </>
+                    ) : (
+                        <tr>
+                            <td />
+                            <td />
+                            <td />
+                            <td className="py-1 text-right text-ink-3">IGST</td>
+                            <td className="py-1 text-right" colSpan={2}>
+                                {money(lines.reduce((sum, line) => sum + Number(line.igst_amount ?? 0), 0))}
+                            </td>
+                        </tr>
+                    )}
+                    <tr className="border-t border-line text-[13px] font-semibold">
+                        <td />
+                        <td />
+                        <td />
+                        <td colSpan={intra ? 2 : 1} className="py-2 text-right">
+                            Total
+                        </td>
+                        <td className="py-2 text-right">{money(data.total_amount)}</td>
+                    </tr>
+                    <tr>
+                        <td colSpan={6} className="pt-1 text-right text-[11px] text-ink-3">
+                            All amounts in INR.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
 
             <footer className="mt-10 flex items-end justify-between border-t border-line pt-4 text-[11px] text-ink-3">
                 <p>
