@@ -198,7 +198,8 @@ class FinanceRepo:
                          amount: Decimal, 
                          description: str,
                          ref_entity: str = None,
-                         ref_id: int = None) -> LedgerEntry:
+                         ref_id: int = None,
+                         account: str = None) -> LedgerEntry:
         """
         Creates an immutable ledger entry for audit and accounting.
         """
@@ -208,7 +209,8 @@ class FinanceRepo:
             amount=amount,
             description=description,
             reference_entity=ref_entity,
-            reference_id=ref_id
+            reference_id=ref_id,
+            account=account,
         )
         self.db.add(entry)
         self.db.flush()

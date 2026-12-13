@@ -299,19 +299,41 @@ def issue(
             )
         )
 
-    # The books keep the same shape they already had for an invoice: one debit
-    # for what the customer owes. Splitting revenue and tax apart is the next
-    # PR, which is where the ledger learns what each entry is owed to.
+    # Three entries, because issuing an invoice is three facts: money owed to
+    # us, revenue earned, and tax owed to the government. The single debit it
+    # wrote before made the tax indistinguishable from revenue, which is the
+    # number a GST return is built from.
     from app.repos.finance_repo import FinanceRepo
 
-    FinanceRepo(db).add_ledger_entry(
+    repo = FinanceRepo(db)
+    repo.add_ledger_entry(
         tenant_id=tenant_id,
         tx_type="debit",
         amount=total,
         description=f"Invoice {number} issued",
         ref_entity="Invoice",
         ref_id=invoice.id,
+        account="receivable",
     )
+    repo.add_ledger_entry(
+        tenant_id=tenant_id,
+        tx_type="credit",
+        amount=subtotal,
+        description=f"Invoice {number} revenue",
+        ref_entity="Invoice",
+        ref_id=invoice.id,
+        account="revenue",
+    )
+    if tax_total:
+        repo.add_ledger_entry(
+            tenant_id=tenant_id,
+            tx_type="credit",
+            amount=tax_total,
+            description=f"Invoice {number} output tax",
+            ref_entity="Invoice",
+            ref_id=invoice.id,
+            account="tax_payable",
+        )
 
     if tenant.first_invoice_issued_at is None:
         tenant.first_invoice_issued_at = moment

@@ -217,3 +217,28 @@ class InvoiceIssueIn(BaseModel):
 
     contact_id: int
     items: List[IssueLineIn] = Field(..., min_length=1)
+
+
+class GstRateRow(BaseModel):
+    """One rate and what was charged at it."""
+
+    tax_rate_bp: int
+    taxable_value: Decimal
+    cgst: Decimal
+    sgst: Decimal
+    igst: Decimal
+    tax: Decimal
+
+
+class GstSummaryOut(BaseModel):
+    """Output tax for a period, which is what a return is filled from."""
+
+    from_date: datetime
+    to_date: datetime
+    invoice_count: int
+    taxable_value: Decimal
+    cgst: Decimal
+    sgst: Decimal
+    igst: Decimal
+    tax_total: Decimal
+    by_rate: List[GstRateRow]

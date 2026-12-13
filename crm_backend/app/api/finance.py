@@ -23,6 +23,8 @@ from app.core.permissions import require_member, require_viewer
 # --- Domain Imports ---
 # FIX: Use InvoiceResponse to match your actual schema file
 from app.schemas.finance import (
+    GstRateRow,
+    GstSummaryOut,
     InvoiceCreate,
     InvoiceIssueIn,
     InvoiceDocumentIn,
@@ -35,7 +37,7 @@ from app.api.pagination import set_total
 from app.services import file_store
 from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
 from app.services.finance_service import FinanceService
-from app.services import invoice_issue
+from app.services import gst_summary, invoice_issue
 from app.services import send_throttle
 from app.services.idempotency import IdempotencyConflict, complete, release, reserve
 from app.services.whatsapp_gate import require_consent, require_open_window
@@ -157,6 +159,43 @@ def get_invoice(
     Get a specific invoice with its line items and payment history.
     """
     return service.get_invoice(current_user.tenant_id, invoice_id)
+
+@router.get("/gst/summary", response_model=GstSummaryOut)
+def gst_output_tax(
+    from_date: datetime = Query(..., description="Inclusive start of the period"),
+    to_date: datetime = Query(..., description="Exclusive end of the period"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    Output tax for a period, by rate and by CGST/SGST against IGST.
+
+    Read from the invoice lines rather than the ledger: the ledger knows the
+    total tax, and only the lines know how much of it went out as which.
+    """
+    summary = gst_summary.summarise(db, current_user.tenant_id, from_date, to_date)
+    return GstSummaryOut(
+        from_date=summary.from_date,
+        to_date=summary.to_date,
+        invoice_count=summary.invoice_count,
+        taxable_value=summary.taxable_value,
+        cgst=summary.cgst,
+        sgst=summary.sgst,
+        igst=summary.igst,
+        tax_total=summary.tax_total,
+        by_rate=[
+            GstRateRow(
+                tax_rate_bp=row.tax_rate_bp,
+                taxable_value=row.taxable_value,
+                cgst=row.cgst,
+                sgst=row.sgst,
+                igst=row.igst,
+                tax=row.tax,
+            )
+            for row in summary.rows()
+        ],
+    )
+
 
 @router.post("/payments", response_model=InvoiceResponse)
 def record_payment(
