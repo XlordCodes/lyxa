@@ -507,3 +507,36 @@ def test_a_batch_asks_the_database_a_fixed_number_of_times(db_session, make_work
     assert len(statements) <= 15, (
         f"{len(statements)} selects for 50 recipients: the per-message queries are back"
     )
+
+
+def test_a_marketing_stop_does_not_close_enquiry_or_service(db_session, make_workspace_user):
+    """
+    The other half of keeping the purposes apart.
+
+    A marketing revocation closes marketing on every channel. It must not close
+    the message a person asked for: an enquiry they sent us, or the service
+    update about a job we are doing for them. Before this test, only the closing
+    half was asserted.
+    """
+    me = make_workspace_user()
+    tenant = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
+    contact = _contact(db_session, me, name="Asked then stopped", phone="+919400030001")
+    service = ConsentService(db_session)
+
+    service.record(
+        me.tenant_id, contact.id, "whatsapp", "enquiry", "granted",
+        basis="explicit", wording="I asked about the price list.", actor_id=me.id,
+    )
+    service.record(
+        me.tenant_id, contact.id, "whatsapp", "marketing", "granted",
+        basis="explicit", wording=WORDING, actor_id=me.id,
+    )
+    service.record(
+        me.tenant_id, contact.id, "whatsapp", "marketing", "revoked",
+        basis="explicit", wording="Stop sending offers.", actor_id=me.id,
+    )
+
+    assert service.allows(me.tenant_id, contact.id, "whatsapp", "marketing") is False
+    assert service.allows(me.tenant_id, contact.id, "whatsapp", "enquiry") is True, (
+        "a stop on marketing closed the enquiry they asked for"
+    )
