@@ -116,6 +116,9 @@ READ_ROUTE_IDS = [_id(r) for r in READ_ROUTES_WITH_PARAMS]
 # handler could not find and the positive control caught it.
 RESOURCE_FOR_ROUTE = {
     ("GET", "/v1/api/email/queue/{job_id}"): "email_job_id",
+    # The export job routes read export_jobs, not bulk_jobs.
+    ("GET", "/v1/api/exports/jobs/{job_id}"): "export_job_id",
+    ("GET", "/v1/api/exports/jobs/{job_id}/download"): "export_job_id",
 }
 
 # Routes whose path parameter names something global rather than a row in one
@@ -204,6 +207,8 @@ BODY_FOR = {
     },
     ("POST", "/v1/api/segments/preview"): {"segment_id": 1, "channel": "whatsapp"},
     ("POST", "/v1/api/modules/profile"): {"profile": "retail"},
+    # A job in the caller's own workspace: the sweep is about whose job id it is.
+    ("POST", "/v1/api/exports/jobs"): {"kind": "contacts"},
     ("POST", "/v1/api/whatsapp/templates"): {
         "name": "sweep_template",
         "language": "en_US",
@@ -471,8 +476,41 @@ def sweep(db_session, make_workspace_user, headers_for):
         "segment_id": segment.id,
         "invite_id": _sweep_invite(db_session, a.tenant.id, a.user.id),
         "notification_id": _sweep_notification(db_session, a.tenant.id, a.user.id),
+        "export_job_id": _sweep_export_job(db_session, a.tenant.id, a.user.id),
     }
     return a, b
+
+
+def _sweep_export_job(db, tenant_id: int, user_id: int) -> int:
+    """
+    One finished export in workspace A, with its file on disk.
+
+    Written directly rather than through the route, because the route queues a
+    worker task; the sweep is about whose job id it is, not about the build. The
+    file is real, so the download route has something to serve for its own
+    workspace and the positive control tests the right thing.
+    """
+    from app.models.export_job import ExportJob
+    from app.services import export_jobs
+
+    stored_name = f"{uuid.uuid4().hex}.csv"
+    path = export_jobs.exports_root() / stored_name
+    path.write_text("id,name\n1,Sweep\n", encoding="utf-8")
+    row = ExportJob(
+        tenant_id=tenant_id,
+        kind="contacts",
+        status="ready",
+        requested_by=user_id,
+        filters={},
+        row_count=1,
+        stored_name=stored_name,
+        byte_size=path.stat().st_size,
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _sweep_notification(db, tenant_id: int, user_id: int) -> int:

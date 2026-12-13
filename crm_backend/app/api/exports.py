@@ -17,43 +17,24 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Callable, Iterable, List, Optional
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
 from app.core.module_gate import require_module
-from app.core.permissions import require_viewer
-from app.services import export_datasets, export_guard
+from app.core.permissions import require_member, require_viewer
+from app.schemas.export_jobs import ExportJobResponse, ExportJobStart
+from app.services import export_datasets, export_guard, export_jobs, module_service
+from app.tasks.export_tasks import build_export_job
+from app.services.export_datasets import cell as _cell
 
 router = APIRouter()
 
 # A cap with a name. A runaway export fails honestly, in the header, instead of
 # quietly taking the worker's memory with it.
 TRUNCATED_HEADER = "X-Export-Truncated"
-
-
-# A spreadsheet evaluates a cell that begins with one of these, so a contact
-# named "=HYPERLINK(...)" becomes a live formula in the reviewer's sheet. The
-# leading apostrophe is the spreadsheet convention for "this is text" and is
-# not displayed.
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-
-
-def _cell(value: Any) -> Any:
-    """One CSV cell: enums unwrapped, dates in ISO, money as a plain decimal."""
-    if value is None:
-        return ""
-    if isinstance(value, Decimal):
-        return f"{value:.2f}"
-    if isinstance(value, (datetime, date)):
-        return value.isoformat()
-    if hasattr(value, "value"):  # str-backed enums such as LeadStatus
-        return value.value
-    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
-        return f"'{value}"
-    return value
 
 
 def _csv_response(
@@ -211,3 +192,110 @@ def export_invoices(
     """The invoice list as CSV, with paid and outstanding worked out per row."""
     dataset = export_datasets.invoices(db, current_user.tenant_id)
     return _deliver(dataset, db, current_user)
+
+
+# --- Background jobs ------------------------------------------------------
+
+
+#: A job is the same dataset as the route above it, so the module gate is the
+#: same one, checked here because one route serves all four kinds.
+MODULE_FOR_KIND = {"leads": "leads", "deals": "deals", "invoices": "finance"}
+
+
+@router.post("/exports/jobs", response_model=ExportJobResponse, status_code=201)
+def start_export_job(
+    payload: ExportJobStart,
+    # A job writes a row and spends the workspace's hourly export allowance, so
+    # it is a write even though what it produces is a file to read.
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
+):
+    """
+    Start building an export in the background.
+
+    The hourly allowance is taken here, not when the file is finished: a
+    workspace that can ask for ten exports an hour can ask for ten, whether or
+    not the worker has got to them yet.
+    """
+    module = MODULE_FOR_KIND.get(payload.kind)
+    if module and not module_service.is_enabled(db, current_user.tenant_id, module):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"The {module} module is not switched on for this workspace.",
+        )
+
+    export_guard.consume(current_user.tenant_id)
+    job = export_jobs.create(
+        db,
+        current_user.tenant_id,
+        kind=payload.kind,
+        filters=payload.filters,
+        requested_by=current_user.id,
+    )
+    build_export_job.delay(job.id)
+    return job
+
+
+@router.get("/exports/jobs/{job_id}", response_model=ExportJobResponse)
+def get_export_job(
+    job_id: int,
+    current_user: User = Depends(require_viewer()),
+    db: Session = Depends(get_db),
+):
+    """How the export is getting on, or how it ended."""
+    job = export_jobs.read(db, current_user.tenant_id, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="No such export.")
+    return job
+
+
+@router.get("/exports/jobs/{job_id}/download")
+def download_export_job(
+    job_id: int,
+    current_user: User = Depends(require_viewer()),
+    db: Session = Depends(get_db),
+):
+    """
+    The finished file, as an attachment.
+
+    Expired jobs are gone: the file is deleted by the sweep and refused here in
+    the window before it runs. The row stays so the screen can say the export
+    was made and has since been removed, rather than pretending it never was.
+    """
+    job = export_jobs.read(db, current_user.tenant_id, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="No such export.")
+    if job.status != "ready":
+        raise HTTPException(
+            status_code=409, detail="That export is not ready to download yet."
+        )
+    if export_jobs.is_expired(job):
+        raise HTTPException(
+            status_code=410, detail="That export has expired. Run it again."
+        )
+    path = export_jobs.path_for(job)
+    if path is None or not path.exists():
+        raise HTTPException(
+            status_code=410, detail="That export has expired. Run it again."
+        )
+
+    filename = f"{job.kind}-{job.created_at:%Y-%m-%d}.csv"
+    return StreamingResponse(
+        _read_file(path),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+            TRUNCATED_HEADER: "1" if job.truncated else "0",
+            "Access-Control-Expose-Headers": f"Content-Disposition, {TRUNCATED_HEADER}",
+        },
+    )
+
+
+def _read_file(path, chunk_size: int = 64 * 1024):
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(chunk_size)
+            if not chunk:
+                return
+            yield chunk

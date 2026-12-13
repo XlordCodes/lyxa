@@ -15,7 +15,7 @@ route for the truncation header, the worker for the row count it reports.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
@@ -46,6 +46,28 @@ INVOICE_HEADER = [
     "due_date",
     "created_at",
 ]
+
+
+# A spreadsheet evaluates a cell that begins with one of these, so a contact
+# named "=HYPERLINK(...)" becomes a live formula in the reviewer's sheet. The
+# leading apostrophe is the spreadsheet convention for "this is text" and is
+# not displayed.
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def cell(value: Any) -> Any:
+    """One CSV cell: enums unwrapped, dates in ISO, money as a plain decimal."""
+    if value is None:
+        return ""
+    if isinstance(value, Decimal):
+        return f"{value:.2f}"
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if hasattr(value, "value"):  # str-backed enums such as LeadStatus
+        return value.value
+    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
 
 
 @dataclass
