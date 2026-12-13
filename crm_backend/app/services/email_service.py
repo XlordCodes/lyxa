@@ -9,7 +9,7 @@ Includes Jinja2 template rendering and automatic retries for API resilience.
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
 
@@ -74,6 +74,7 @@ class Emailer:
         context: Optional[Dict[str, Any]] = None,
         from_email: Optional[str] = None,
         extra_headers: Optional[Dict[str, str]] = None,
+        attachments: Optional[List[Dict[str, str]]] = None,
     ):
         """
         Renders a template and sends an email via Resend for the supplied tenant.
@@ -117,6 +118,7 @@ class Emailer:
                 subject=subject,
                 html=html_content,
                 extra_headers=extra_headers,
+                attachments=attachments,
             )
             
             logger.info(f"✅ Email sent to {to_email} (Template: {template_name}) - Resend ID: {response.get('id', 'unknown')}")

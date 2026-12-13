@@ -88,6 +88,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/finance/invoices` | admin, member |
 | POST | `/v1/api/finance/invoices/issue` | admin, member |
 | POST | `/v1/api/finance/invoices/{invoice_id}/send-document` | admin, member |
+| POST | `/v1/api/finance/invoices/{invoice_id}/send-email` | admin, member |
 | POST | `/v1/api/finance/invoices/{invoice_id}/void` | admin, member |
 | POST | `/v1/api/finance/payments` | admin, member |
 | POST | `/v1/api/ingest-keys` | admin |

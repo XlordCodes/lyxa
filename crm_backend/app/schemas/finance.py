@@ -11,7 +11,7 @@ from typing import List, Optional
 from datetime import date
 from datetime import datetime
 from decimal import Decimal
-from pydantic import BaseModel, Field, ConfigDict, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator
 
 # --- SHARED BASES ---
 
@@ -296,3 +296,15 @@ class InvoiceVoidIn(BaseModel):
     """Why an invoice is being voided. Required: a voided number needs a reason."""
 
     reason: str = Field(..., min_length=3, max_length=200)
+
+
+class InvoiceEmailIn(BaseModel):
+    """Where to send an issued invoice. Defaults to the contact's address."""
+
+    to_email: Optional[EmailStr] = None
+
+
+class InvoiceEmailedOut(BaseModel):
+    """What the send says happened: the address, not a claim about delivery."""
+
+    sent_to: str
