@@ -17,6 +17,20 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
+-- Name: pg_trgm; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+
+
+--
+-- Name: EXTENSION pg_trgm; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON EXTENSION pg_trgm IS 'text similarity measurement and index searching based on trigrams';
+
+
+--
 -- Name: vector; Type: EXTENSION; Schema: -; Owner: -
 --
 
@@ -2513,6 +2527,13 @@ CREATE INDEX ix_consent_events_tenant_id ON public.consent_events USING btree (t
 
 
 --
+-- Name: ix_contacts_company_trgm; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_company_trgm ON public.contacts USING gin (((custom_fields ->> 'company'::text)) public.gin_trgm_ops);
+
+
+--
 -- Name: ix_contacts_email; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2520,10 +2541,24 @@ CREATE INDEX ix_contacts_email ON public.contacts USING btree (email);
 
 
 --
+-- Name: ix_contacts_email_trgm; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_email_trgm ON public.contacts USING gin (email public.gin_trgm_ops);
+
+
+--
 -- Name: ix_contacts_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_contacts_id ON public.contacts USING btree (id);
+
+
+--
+-- Name: ix_contacts_name_trgm; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_name_trgm ON public.contacts USING gin (name public.gin_trgm_ops);
 
 
 --
@@ -2538,6 +2573,13 @@ CREATE INDEX ix_contacts_owner_id ON public.contacts USING btree (owner_id);
 --
 
 CREATE INDEX ix_contacts_phone ON public.contacts USING btree (phone);
+
+
+--
+-- Name: ix_contacts_phone_trgm; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_phone_trgm ON public.contacts USING gin (phone public.gin_trgm_ops);
 
 
 --
