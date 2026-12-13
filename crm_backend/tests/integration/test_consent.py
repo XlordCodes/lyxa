@@ -373,3 +373,137 @@ def test_a_bulk_job_skips_recipients_without_marketing_consent(
     )
     assert skipped.status == "skipped"
     assert "consent" in (skipped.last_error or "").lower()
+
+
+# --- the batch answer -------------------------------------------------------
+#
+# A campaign asks "may I message this person" of every recipient. It used to ask
+# one at a time, four or five queries each; the batch answer has to give exactly
+# the same answers or a campaign sends to somebody it should not.
+
+
+def _event(db, tenant, contact, channel, purpose, action, when, wording=WORDING):
+    from datetime import timedelta
+
+    row = ConsentEvent(
+        tenant_id=tenant.id,
+        contact_id=contact.id,
+        channel=channel,
+        purpose=purpose,
+        action=action,
+        basis="explicit",
+        wording=wording,
+        created_at=when,
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def test_the_batch_answer_matches_a_single_ask(db_session, make_workspace_user):
+    from datetime import datetime, timedelta, timezone
+
+    me = make_workspace_user()
+    tenant = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
+    base = datetime.now(timezone.utc) - timedelta(days=10)
+
+    granted = _contact(db_session, me, name="Granted", phone="+919400020001")
+    revoked = _contact(db_session, me, name="Revoked", phone="+919400020002")
+    regranted = _contact(db_session, me, name="Regranted", phone="+919400020003")
+    other_channel = _contact(db_session, me, name="Email only", phone="+919400020004")
+    never = _contact(db_session, me, name="Never asked", phone="+919400020005")
+
+    _event(db_session, tenant, granted, "whatsapp", "marketing", "granted", base)
+    _event(db_session, tenant, revoked, "whatsapp", "marketing", "granted", base)
+    _event(db_session, tenant, revoked, "whatsapp", "marketing", "revoked", base + timedelta(days=1))
+    _event(db_session, tenant, regranted, "whatsapp", "marketing", "granted", base)
+    _event(db_session, tenant, regranted, "whatsapp", "marketing", "revoked", base + timedelta(days=1))
+    _event(db_session, tenant, regranted, "whatsapp", "marketing", "granted", base + timedelta(days=2))
+    _event(db_session, tenant, other_channel, "email", "marketing", "granted", base)
+
+    service = ConsentService(db_session)
+    ids = [granted.id, revoked.id, regranted.id, other_channel.id, never.id, None]
+    batch = service.decisions(me.tenant_id, ids, "whatsapp", "marketing")
+
+    assert batch[granted.id] is True, "a yes is a yes"
+    assert batch[revoked.id] is False, "a stop stays a stop"
+    assert batch[regranted.id] is True, "a later yes reopens marketing"
+    assert batch[other_channel.id] is False, "a yes on email is not a yes on WhatsApp"
+    assert batch[never.id] is False, "no record is not consent"
+    assert batch[None] is False, "a number with no contact behind it cannot consent"
+
+    for contact_id in ids:
+        assert service.allows(me.tenant_id, contact_id, "whatsapp", "marketing") == batch[contact_id]
+
+
+def test_two_revocations_are_not_erased_by_one_regrant(db_session, make_workspace_user):
+    """
+    The row-by-row version read whichever revocation row came back first, so a
+    person who stopped twice with a yes in between could be messaged. Any
+    revocation without a later yes blocks now.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    me = make_workspace_user()
+    tenant = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
+    base = datetime.now(timezone.utc) - timedelta(days=10)
+    contact = _contact(db_session, me, name="Stopped twice", phone="+919400020006")
+
+    _event(db_session, tenant, contact, "whatsapp", "marketing", "revoked", base)
+    _event(db_session, tenant, contact, "whatsapp", "marketing", "granted", base + timedelta(days=1))
+    _event(db_session, tenant, contact, "whatsapp", "marketing", "revoked", base + timedelta(days=2))
+
+    assert ConsentService(db_session).allows(
+        me.tenant_id, contact.id, "whatsapp", "marketing"
+    ) is False
+
+
+def test_a_batch_asks_the_database_a_fixed_number_of_times(db_session, make_workspace_user, monkeypatch):
+    """
+    The point of the preload: the work must not grow with the number of
+    recipients. Counted at the engine, so a query added inside the loop shows up.
+    """
+    from sqlalchemy import event
+
+    from app.models.bulk import BulkJob, BulkMessage
+    from app.services.bulk_service import BulkService
+
+    me = make_workspace_user()
+    tenant = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
+    tenant.wa_access_token = "test-token"
+    tenant.wa_phone_number_id = "123456789"
+    db_session.commit()
+
+    job = BulkJob(tenant_id=me.tenant_id, template_name="offer", language_code="en_US")
+    db_session.add(job)
+    db_session.commit()
+    db_session.refresh(job)
+
+    for i in range(50):
+        contact = _contact(db_session, me, name=f"Person {i}", phone=f"+91940003{i:04d}")
+        _event(db_session, tenant, contact, "whatsapp", "marketing", "granted", datetime.now(timezone.utc))
+        db_session.add(BulkMessage(job_id=job.id, to_number=contact.phone, status="pending"))
+    db_session.commit()
+
+    import app.services.bulk_service as bulk_module
+
+    monkeypatch.setattr(
+        bulk_module.whatsapp_client, "send_template_sync", lambda **kwargs: {"messages": [{"id": "wamid"}]}
+    )
+
+    statements = []
+
+    def _count(conn, cursor, statement, parameters, context, executemany):
+        if statement.strip().upper().startswith("SELECT"):
+            statements.append(statement)
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", _count)
+    try:
+        BulkService(db_session).run_job(job.id)
+    finally:
+        event.remove(engine, "before_cursor_execute", _count)
+
+    assert len(statements) <= 15, (
+        f"{len(statements)} selects for 50 recipients: the per-message queries are back"
+    )
