@@ -134,18 +134,18 @@ export default function PrintInvoice() {
 
             <table className="mt-8 w-full table-fixed border-collapse text-[12px]">
                 <colgroup>
-                    <col className="w-[34%]" />
-                    <col className="w-[12%]" />
+                    <col className="w-[26%]" />
                     <col className="w-[10%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[13%]" />
                     <col className="w-[14%]" />
-                    <col className="w-[15%]" />
                     {intra ? (
                         <>
-                            <col className="w-[7.5%]" />
-                            <col className="w-[7.5%]" />
+                            <col className="w-[14%]" />
+                            <col className="w-[14%]" />
                         </>
                     ) : (
-                        <col className="w-[15%]" />
+                        <col className="w-[14%]" />
                     )}
                 </colgroup>
                 <thead>
@@ -181,94 +181,64 @@ export default function PrintInvoice() {
                                     </div>
                                 ) : null}
                             </td>
-                            <td className="py-2 text-right">{money(line.taxable_value ?? Number(line.quantity) * Number(line.unit_price))}</td>
+                            <td className="py-2 pl-2 text-right">
+                                {money(line.taxable_value ?? Number(line.quantity) * Number(line.unit_price))}
+                            </td>
                             {intra ? (
                                 <>
-                                    <td className="py-2 text-right">{money(line.cgst_amount)}</td>
-                                    <td className="py-2 text-right">{money(line.sgst_amount)}</td>
+                                    <td className="py-2 pl-2 text-right">{money(line.cgst_amount)}</td>
+                                    <td className="py-2 pl-2 text-right">{money(line.sgst_amount)}</td>
                                 </>
                             ) : (
-                                <td className="py-2 text-right">{money(line.igst_amount)}</td>
+                                <td className="py-2 pl-2 text-right">{money(line.igst_amount)}</td>
                             )}
                         </tr>
                     ))}
                 </tbody>
             </table>
 
-            {/* The totals use the same column widths as the lines, so a figure
-                lands under the column it belongs to instead of near it. */}
+            {/* One label and one amount per row, spanning the columns above, so
+                the figures end flush with the last column instead of crowding
+                the labels when CGST and SGST both need a column. */}
             <table className="mt-4 w-full table-fixed border-collapse text-[12px]">
                 <colgroup>
-                    <col className="w-[34%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[10%]" />
-                    <col className="w-[14%]" />
-                    <col className="w-[15%]" />
-                    {intra ? (
-                        <>
-                            <col className="w-[7.5%]" />
-                            <col className="w-[7.5%]" />
-                        </>
-                    ) : (
-                        <col className="w-[15%]" />
-                    )}
+                    <col className="w-[72%]" />
+                    <col className="w-[28%]" />
                 </colgroup>
                 <tbody>
                     <tr>
-                        <td />
-                        <td />
-                        <td />
-                        <td colSpan={intra ? 2 : 1} className="py-1 text-right text-ink-3">
-                            Taxable value
-                        </td>
-                        <td className="py-1 text-right">{money(data.subtotal ?? 0)}</td>
+                        <td className="py-1 pr-3 text-right text-ink-3">Taxable value</td>
+                        <td className="py-1 pl-2 text-right">{money(data.subtotal ?? 0)}</td>
                     </tr>
                     {intra ? (
                         <>
                             <tr>
-                                <td />
-                                <td />
-                                <td />
-                                <td className="py-1 text-right text-ink-3">CGST</td>
-                                <td className="py-1 text-right">
+                                <td className="py-1 pr-3 text-right text-ink-3">CGST</td>
+                                <td className="py-1 pl-2 text-right">
                                     {money(lines.reduce((sum, line) => sum + Number(line.cgst_amount ?? 0), 0))}
-                                </td>
-                                <td className="py-1 text-right">
-                                    {money(lines.reduce((sum, line) => sum + Number(line.sgst_amount ?? 0), 0))}
                                 </td>
                             </tr>
                             <tr>
-                                <td />
-                                <td />
-                                <td />
-                                <td className="py-1 text-right text-ink-3">SGST</td>
-                                <td className="py-1 text-right" colSpan={2}>
+                                <td className="py-1 pr-3 text-right text-ink-3">SGST</td>
+                                <td className="py-1 pl-2 text-right">
                                     {money(lines.reduce((sum, line) => sum + Number(line.sgst_amount ?? 0), 0))}
                                 </td>
                             </tr>
                         </>
                     ) : (
                         <tr>
-                            <td />
-                            <td />
-                            <td />
-                            <td className="py-1 text-right text-ink-3">IGST</td>
-                            <td className="py-1 text-right" colSpan={2}>
+                            <td className="py-1 pr-3 text-right text-ink-3">IGST</td>
+                            <td className="py-1 pl-2 text-right">
                                 {money(lines.reduce((sum, line) => sum + Number(line.igst_amount ?? 0), 0))}
                             </td>
                         </tr>
                     )}
                     <tr className="border-t border-line text-[13px] font-semibold">
-                        <td />
-                        <td />
-                        <td />
-                        <td colSpan={intra ? 2 : 1} className="py-2 text-right">
-                            Total
-                        </td>
-                        <td className="py-2 text-right">{money(data.total_amount)}</td>
+                        <td className="py-2 pr-3 text-right">Total</td>
+                        <td className="py-2 pl-2 text-right">{money(data.total_amount)}</td>
                     </tr>
                     <tr>
-                        <td colSpan={6} className="pt-1 text-right text-[11px] text-ink-3">
+                        <td colSpan={2} className="pt-1 text-right text-[11px] text-ink-3">
                             All amounts in INR.
                         </td>
                     </tr>
