@@ -1,0 +1,150 @@
+# tests/integration/test_gst_schema.py
+"""
+The GST columns exist and the two rules the database itself keeps.
+
+This is the data half of the GST work: nothing issues an invoice yet, so what
+there is to prove is that the shape is right and that the two rules which must
+hold whatever the service does are enforced by the database.
+
+Those two rules are the serial number and the line quantity:
+
+- A serial is unique per workspace per financial year. A service can be raced;
+  a unique index cannot.
+- An imported invoice has no serial of ours, and two of them must not collide.
+- Rule 46 caps the serial at 16 characters, and a column width is not a rule
+  anybody can read, so there is a check constraint too.
+"""
+
+import pytest
+from sqlalchemy.exc import DataError, IntegrityError
+
+from app.models.crm import Contact
+from app.models.finance import Invoice, InvoiceItem
+
+pytestmark = pytest.mark.asyncio
+
+
+def _contact(db, user, name="Ananya Rao"):
+    contact = Contact(tenant_id=user.tenant_id, name=name, owner_id=user.id)
+    db.add(contact)
+    db.commit()
+    db.refresh(contact)
+    return contact
+
+
+def _invoice(db, user, contact, **overrides):
+    fields = dict(tenant_id=user.tenant_id, contact_id=contact.id, total_amount=1180, currency="INR")
+    fields.update(overrides)
+    invoice = Invoice(**fields)
+    db.add(invoice)
+    db.commit()
+    db.refresh(invoice)
+    return invoice
+
+
+async def test_a_serial_is_unique_per_workspace_per_financial_year(
+    db_session, make_workspace_user
+):
+    """Two documents with one number is a document a buyer can point at."""
+    me = make_workspace_user()
+    contact = _contact(db_session, me)
+
+    _invoice(
+        db_session, me, contact, invoice_number="INV/2026-27/0001", financial_year="2026-27"
+    )
+    with pytest.raises(IntegrityError):
+        _invoice(
+            db_session, me, contact, invoice_number="INV/2026-27/0001", financial_year="2026-27"
+        )
+    db_session.rollback()
+
+
+async def test_the_same_number_in_another_year_or_workspace_is_a_different_serial(
+    db_session, make_workspace_user
+):
+    """
+    The series restarts each financial year, and a second workspace has its own.
+
+    Both are the same index seen from the other side: if either passed, the
+    number would not identify a document.
+    """
+    me = make_workspace_user()
+    other = make_workspace_user(name="Other")
+    contact = _contact(db_session, me)
+    other_contact = _contact(db_session, other, name="Vikram Shetty")
+
+    _invoice(
+        db_session, me, contact, invoice_number="INV/2026-27/0001", financial_year="2026-27"
+    )
+    _invoice(
+        db_session, me, contact, invoice_number="INV/2026-27/0001", financial_year="2027-28"
+    )
+    _invoice(
+        db_session, other, other_contact, invoice_number="INV/2026-27/0001", financial_year="2026-27"
+    )
+
+
+async def test_two_imported_invoices_do_not_collide_on_a_missing_serial(
+    db_session, make_workspace_user
+):
+    """An invoice that carries somebody else's document has no serial of ours."""
+    me = make_workspace_user()
+    contact = _contact(db_session, me)
+
+    _invoice(db_session, me, contact, document_number="A-1", document_issuer="ClearTax")
+    _invoice(db_session, me, contact, document_number="A-2", document_issuer="ClearTax")
+
+
+async def test_a_serial_longer_than_sixteen_characters_is_refused(
+    db_session, make_workspace_user
+):
+    """
+    Rule 46 caps the serial at 16 characters, whatever the service passes.
+
+    The column width is the rule, which is why this is a DataError and not an
+    integrity error: varchar(16) refuses the value before any check could.
+    """
+    me = make_workspace_user()
+    contact = _contact(db_session, me)
+
+    with pytest.raises(DataError):
+        _invoice(
+            db_session,
+            me,
+            contact,
+            invoice_number="INV/2026-27/00000001",
+            financial_year="2026-27",
+        )
+    db_session.rollback()
+
+
+async def test_a_line_can_be_two_and_a_half_of_something(db_session, make_workspace_user):
+    """
+    Quantity is a decimal, because two and a half hours is a real line.
+
+    The column was an integer, which could not say it, and GST asks for the
+    quantity and the unit on the document.
+    """
+    me = make_workspace_user()
+    contact = _contact(db_session, me)
+    invoice = _invoice(db_session, me, contact)
+
+    item = InvoiceItem(
+        invoice_id=invoice.id,
+        description="Consulting",
+        quantity="2.500",
+        unit_price="500.00",
+        hsn_sac="998311",
+        unit="HRS",
+        taxable_value="1250.00",
+        tax_rate_bp=1800,
+        cgst_amount="112.50",
+        sgst_amount="112.50",
+        igst_amount=None,
+    )
+    db_session.add(item)
+    db_session.commit()
+    db_session.refresh(item)
+
+    assert str(item.quantity) == "2.500"
+    assert item.tax_rate_bp == 1800
