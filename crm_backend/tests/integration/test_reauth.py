@@ -195,3 +195,83 @@ async def test_the_browser_is_allowed_to_send_the_password_header(client: AsyncC
     assert res.status_code in (200, 204), res.text
     allowed = res.headers.get("access-control-allow-headers", "").lower()
     assert "x-confirm-password" in allowed, allowed
+
+
+async def test_handing_a_lead_to_somebody_else_needs_the_password(
+    client: AsyncClient, db_session, sweep  # noqa: F811
+):
+    """
+    Reassigning a lead moves a customer from one person's book to another's.
+
+    Deleting one already asks for the password; changing who owns it did not,
+    and it is the same kind of act: it decides who follows up, who gets credited
+    and whose name is on the record from then on.
+    """
+    from app.models.crm import Lead
+
+    import uuid
+
+    from app.authentication.hashing import hash_password
+    from app.models.auth import Role, User
+
+    a, _ = sweep
+    lead = db_session.query(Lead).filter(Lead.tenant_id == a.tenant.id).first()
+    assert lead is not None
+    original_owner = lead.owner_id
+
+    # A second person in the same workspace: a lead can only be handed to
+    # somebody who can see it.
+    role = db_session.query(Role).filter(Role.tenant_id == a.tenant.id).first()
+    colleague = User(
+        email=f"colleague_{uuid.uuid4().hex[:6]}@example.com",
+        hashed_password=hash_password("Colleague-Passw0rd!"),
+        name="Colleague",
+        tenant_id=a.tenant.id,
+        role_id=role.id,
+    )
+    db_session.add(colleague)
+    db_session.commit()
+    db_session.refresh(colleague)
+    other_owner = colleague.id
+
+    url = f"/v1/api/leads/{lead.id}"
+
+    # The sweep's headers already carry the password, so take it off for the
+    # call that is meant to be missing it.
+    bare = {k: v for k, v in a.headers.items() if k.lower() != "x-confirm-password"}
+    without = await client.patch(url, json={"owner_id": other_owner}, headers=bare)
+    assert without.status_code == 403, (without.status_code, without.text)
+    assert "password again" in without.json()["detail"].lower(), without.text
+
+    wrong = await client.patch(
+        url,
+        json={"owner_id": other_owner},
+        headers=a.headers | {"X-Confirm-Password": "not-my-password"},
+    )
+    assert wrong.status_code == 403, (wrong.status_code, wrong.text)
+
+    db_session.expire_all()
+    unchanged = db_session.get(Lead, lead.id)
+    assert unchanged.owner_id == original_owner, "a refused transfer still moved the lead"
+
+    right = await client.patch(url, json={"owner_id": other_owner}, headers=a.headers)
+    assert right.status_code == 200, (right.status_code, right.text)
+    db_session.expire_all()
+    assert db_session.get(Lead, lead.id).owner_id == other_owner
+
+
+async def test_editing_a_lead_without_moving_it_does_not_ask(
+    client: AsyncClient, db_session, sweep  # noqa: F811
+):
+    """A name is easy to put back. The gate belongs on the transfer, not the edit."""
+    from app.models.crm import Lead
+
+    a, _ = sweep
+    lead = db_session.query(Lead).filter(Lead.tenant_id == a.tenant.id).first()
+
+    bare = {k: v for k, v in a.headers.items() if k.lower() != "x-confirm-password"}
+    res = await client.patch(
+        f"/v1/api/leads/{lead.id}", json={"name": "Renamed By Test"}, headers=bare
+    )
+
+    assert res.status_code == 200, (res.status_code, res.text)

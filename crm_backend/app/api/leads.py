@@ -207,11 +207,17 @@ def bulk_update_leads(
 def update_lead(
     lead_id: int,
     lead_in: LeadUpdate,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
     service: LeadService = Depends(get_service),
     current_user: User = Depends(require_member())
 ):
     """
     Update a Lead's details (name, email).
+
+    Handing a lead to somebody else is a change of who owns the customer, so the
+    caller proves it is them first - the same proof deleting one needs. Editing
+    a name does not ask, because a name is easy to put back and an owner is not:
+    the trail that follows the customer changes hands with it.
     
     SECURITY: Converted leads cannot be modified.
     
@@ -222,11 +228,15 @@ def update_lead(
         400: If lead is converted (immutable)
         404: If lead not found
     """
+    updates = lead_in.model_dump(exclude_unset=True)
+    if updates.get("owner_id") is not None:
+        require_password(current_user, confirm_password)
+
     try:
         return service.update_lead(
             tenant_id=current_user.tenant_id,
             lead_id=lead_id,
-            updates=lead_in.model_dump(exclude_unset=True)
+            updates=updates
         )
     except HTTPException:
         raise
