@@ -39,11 +39,14 @@ COPY entrypoint.sh .
 # This removes Windows-style line endings (\r) so the script runs on Linux
 RUN sed -i 's/\r$//' /code/entrypoint.sh
 
-# Make it executable
-RUN chmod +x /code/entrypoint.sh
-
 # 4. Copy application code
 COPY . /code
+
+# Make the entrypoint executable *after* the copy. Doing it before meant
+# `COPY . /code` put the non-executable file from the build context back over
+# it, and the container then failed at start with "permission denied" - which
+# is exactly what the PDF job in CI caught the first time it ran.
+RUN sed -i 's/\r$//' /code/entrypoint.sh && chmod +x /code/entrypoint.sh
 
 # 5. Create non-root user for security
 RUN groupadd -r appuser && useradd -r -g appuser -d /code -s /sbin/nologin appuser

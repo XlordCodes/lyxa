@@ -171,7 +171,9 @@ jobs:
       - name: Render an invoice inside that image
         # The script is in the image because the Dockerfile copies the backend
         # into /code. No mount: this is the image's own copy of the code.
-        run: docker run --rm northstar-backend:ci python scripts/render_sample_invoice.py
+        # --entrypoint python on purpose: this job tests the renderer, not the
+        # container's startup, and the startup has its own guard in the image.
+        run: docker run --rm --entrypoint python northstar-backend:ci scripts/render_sample_invoice.py
 
       - name: Report what it cost
         run: |
