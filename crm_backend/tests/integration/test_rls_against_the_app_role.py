@@ -58,23 +58,35 @@ def app_role_connection():
 
 
 def _tenant_tables(connection):
-    """Every table in the catalog that carries a tenant_id, the policy's own view."""
-    return connection.execute(
-        text(
-            """
-            SELECT table_name FROM information_schema.columns
-            WHERE table_schema = 'public' AND column_name = 'tenant_id'
-            ORDER BY table_name
-            """
-        )
-    ).scalars().all()
+    """
+    Every table in the catalog with a policy on it, which is the set to test.
+
+    That is the tables carrying a tenant_id, the tenants table itself (whose key
+    is its own id), and the four child tables whose policy asks their parent.
+    Reading the list off the catalog rather than off the models is deliberate:
+    export_jobs has a policy and no model.
+    """
+    names = set(
+        connection.execute(
+            text(
+                """
+                SELECT table_name FROM information_schema.columns
+                WHERE table_schema = 'public' AND column_name = 'tenant_id'
+                """
+            )
+        ).scalars()
+    )
+    names |= {"tenants"}
+    names |= set(CHILD_PARENTS)
+    return sorted(names)
 
 
 def _columns(connection, table):
     return connection.execute(
         text(
             """
-            SELECT column_name, data_type, udt_name, is_nullable, column_default, is_identity
+            SELECT column_name, data_type, udt_name, is_nullable, column_default, is_identity,
+                   character_maximum_length
             FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = :table
             ORDER BY ordinal_position
@@ -135,7 +147,7 @@ def _vector_dimensions(connection, table, column_name):
     return int(match.group(1)) if match else None
 
 
-def _sample_value(connection, data_type, udt_name):
+def _sample_value(connection, data_type, udt_name, marker):
     """A value that satisfies a NOT NULL column of this type, or None to leave it NULL."""
     if data_type == "USER-DEFINED":
         label = connection.execute(
@@ -163,8 +175,8 @@ def _sample_value(connection, data_type, udt_name):
         "double precision": 0,
         "real": 0,
         "boolean": False,
-        "text": "rls probe",
-        "character varying": "rls probe",
+        "text": marker,
+        "character varying": marker,
         "character": "x",
         "uuid": str(uuid.uuid4()),
         "timestamp with time zone": "2020-01-01T00:00:00+00:00",
@@ -182,6 +194,11 @@ def _insert_probe_row(connection, table, tenant_id, overrides=None):
     """One row for `tenant_id`, with only the columns the schema forces us to name."""
     overrides = overrides or {}
     names, values, params = [], [], {}
+    # Unique per row: several of these tables have a unique index on a text
+    # column (invite tokens, stored file names, user email), and a repeated
+    # sample would collide with a row an earlier run left behind.
+    unique = uuid.uuid4().hex[:8]
+    marker = f"rls-{unique}"
     allowed = _allowed_literals(connection, table)
     columns = _columns(connection, table)
     vector_widths = {
@@ -190,7 +207,7 @@ def _insert_probe_row(connection, table, tenant_id, overrides=None):
         if udt_name == "vector"
     }
     width = next((w for w in vector_widths.values() if w), None)
-    for column_name, data_type, udt_name, nullable, default, identity in columns:
+    for column_name, data_type, udt_name, nullable, default, identity, max_length in columns:
         if column_name == "tenant_id":
             names.append("tenant_id")
             params["tenant_id"] = tenant_id
@@ -215,9 +232,15 @@ def _insert_probe_row(connection, table, tenant_id, overrides=None):
         elif column_name in allowed:
             sample = allowed[column_name][0]
         else:
-            sample = _sample_value(connection, data_type, udt_name)
+            sample = _sample_value(connection, data_type, udt_name, marker)
         if sample is None:
             raise RuntimeError(f"{table}.{column_name} is {data_type} with no default and no sample value")
+        if column_name == "email":
+            sample = f"rls-{unique}@example.com"
+        # Several of these columns are short by design (ingest_keys.prefix is
+        # 16 characters), so the sample has to fit the column it goes into.
+        if isinstance(sample, str) and max_length:
+            sample = sample[:max_length]
         key = f"c{len(names)}"
         names.append(column_name)
         params[key] = sample
@@ -247,13 +270,14 @@ def probe_workspaces():
                 text("INSERT INTO tenants (name) VALUES ('rls probe C') RETURNING id")
             ).scalar()
 
-            seeded, failed, ids = [], [], {}
+            seeded, failed, ids = [], [], {workspace_c: workspace_c}
             # Parents first: a child row whose parent does not exist is invisible
             # to every workspace, which would look like isolation and prove nothing.
-            for table in [t for t in names if t not in CHILD_PARENTS]:
+            for table in [t for t in names if t not in CHILD_PARENTS and t != "tenants"]:
                 savepoint = connection.begin_nested()
                 try:
-                    ids[table] = _insert_probe_row(connection, table, workspace_c)
+                    overrides = {"id": workspace_c} if table == "tenants" else None
+                    ids[table] = _insert_probe_row(connection, table, workspace_c, overrides)
                     savepoint.commit()
                     seeded.append(table)
                 except Exception as exc:  # noqa: BLE001 - reported, not swallowed
@@ -277,20 +301,40 @@ def probe_workspaces():
         finally:
             connection.execute(text("SET session_replication_role = DEFAULT"))
 
-    yield workspace_a, workspace_c, names, seeded, failed
+    yield workspace_a, workspace_c, names, seeded, failed, ids
 
     with superuser_connection() as connection:
         connection.execute(text("SET session_replication_role = replica"))
         for table in names:
-            connection.execute(
-                text(f'DELETE FROM "{table}" WHERE tenant_id IN (:a, :c)'),
-                {"a": workspace_a, "c": workspace_c},
-            )
+            if table == "tenants":
+                continue  # deleted below, after everything that points at it
+            where, params = _probe_row_filter(table, workspace_c, ids)
+            connection.execute(text(f'DELETE FROM "{table}" WHERE {where}'), params)
         connection.execute(
             text("DELETE FROM tenants WHERE id IN (:a, :c)"), {"a": workspace_a, "c": workspace_c}
         )
         connection.execute(text("SET session_replication_role = DEFAULT"))
         connection.commit()
+
+
+def _ids(probe_workspaces):
+    """The ids of the seeded probe rows, by table."""
+    return probe_workspaces[5]
+
+
+def _probe_row_filter(table, workspace_c, ids):
+    """
+    SQL that selects exactly the probe row seeded for workspace C in this table.
+
+    A table with a tenant column filters on it, the tenants table on its own key,
+    and a child table on the parent id it was seeded with.
+    """
+    if table == "tenants":
+        return "id = :c", {"c": workspace_c}
+    if table in CHILD_PARENTS:
+        column, parent = CHILD_PARENTS[table]
+        return f"{column} = :parent", {"parent": ids[parent]}
+    return "tenant_id = :c", {"c": workspace_c}
 
 
 def _count_as(connection, table, tenant_setting):
@@ -301,27 +345,49 @@ def _count_as(connection, table, tenant_setting):
 
 
 def test_every_policed_table_could_be_seeded(probe_workspaces):
-    _, _, names, seeded, failed = probe_workspaces
+    _, _, names, seeded, failed, _ = probe_workspaces
     assert not failed, "these tables could not be seeded, so their isolation was not tested:\n" + "\n".join(failed)
-    assert set(seeded) == set(names)
+    # tenants is its own probe row: the workspace itself is the row being read.
+    assert set(seeded) == set(names) - {"tenants"}
 
 
 def test_a_workspace_cannot_read_another_workspaces_rows(probe_workspaces):
-    workspace_a, _, names, _, _ = probe_workspaces
+    """Every policed table, one row of another workspace each, nothing visible."""
+    workspace_a, workspace_c, names, _, _, _ = probe_workspaces
     with app_role_connection() as connection:
         visible = {}
         for table in names:
-            visible[table] = _count_as(connection, table, workspace_a)
+            where, params = _probe_row_filter(table, workspace_c, _ids(probe_workspaces))
+            with connection.begin():
+                connection.execute(
+                    text("SELECT set_config('app.current_tenant', :t, true)"), {"t": str(workspace_a)}
+                )
+                visible[table] = connection.execute(
+                    text(f'SELECT count(*) FROM "{table}" WHERE {where}'), params
+                ).scalar()
     leaked = {table: count for table, count in visible.items() if count}
-    assert not leaked, f"as the application role in workspace {workspace_a}, these tables showed rows: {leaked}"
+    assert not leaked, (
+        f"as the application role in workspace {workspace_a}, these tables showed another "
+        f"workspace's row: {leaked} (of {len(names)} policed tables)"
+    )
 
 
 def test_the_seeded_workspace_can_read_its_own_rows(probe_workspaces):
     """The other half: the rows exist, so the zeros above mean hidden, not empty."""
-    _, workspace_c, names, _, _ = probe_workspaces
+    _, workspace_c, names, _, _, _ = probe_workspaces
     with app_role_connection() as connection:
-        counts = {table: _count_as(connection, table, workspace_c) for table in names}
-    assert all(counts.values()), f"workspace {workspace_c} could not read its own rows in {counts}"
+        counts = {}
+        for table in names:
+            where, params = _probe_row_filter(table, workspace_c, _ids(probe_workspaces))
+            with connection.begin():
+                connection.execute(
+                    text("SELECT set_config('app.current_tenant', :t, true)"), {"t": str(workspace_c)}
+                )
+                counts[table] = connection.execute(
+                    text(f'SELECT count(*) FROM "{table}" WHERE {where}'), params
+                ).scalar()
+    missing = {table: count for table, count in counts.items() if not count}
+    assert not missing, f"workspace {workspace_c} could not read its own row in {missing}"
 
 
 def test_the_same_query_as_the_owner_sees_everything(probe_workspaces):
@@ -332,9 +398,15 @@ def test_the_same_query_as_the_owner_sees_everything(probe_workspaces):
     all. If the API ever connected this way, every assertion above would pass
     and the data would still be readable across workspaces.
     """
-    workspace_a, _, names, _, _ = probe_workspaces
+    workspace_a, workspace_c, names, _, _, _ = probe_workspaces
+    ids = _ids(probe_workspaces)
     with superuser_connection() as connection:
-        counts = {table: _count_as(connection, table, workspace_a) for table in names}
+        counts = {}
+        for table in names:
+            where, params = _probe_row_filter(table, workspace_c, ids)
+            counts[table] = connection.execute(
+                text(f'SELECT count(*) FROM "{table}" WHERE {where}'), params
+            ).scalar()
     assert sum(counts.values()) > 0, "the owner connection saw nothing, so this test proves nothing"
 
 
