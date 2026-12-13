@@ -137,6 +137,9 @@ def ask_question(
             conversation_id=conversation_id,
             page_type=page_type,
             page_id=page_id,
+            # The assistant answers with the caller's role, so a viewer is not
+            # handed the ledger through a question instead of a screen.
+            role=current_user.role.name if current_user.role else None,
         )
     except AIBudgetExceeded as e:
         # The ceiling is the workspace's own, so the message says what it has

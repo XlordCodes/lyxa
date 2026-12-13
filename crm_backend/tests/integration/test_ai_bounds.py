@@ -91,9 +91,9 @@ async def test_a_looping_question_runs_no_more_functions_than_the_cap(
     ran = []
     original = ai_query_service.run_tool
 
-    def _counted(name, db, tenant_id, arguments):
+    def _counted(name, db, tenant_id, arguments, **kwargs):
         ran.append(name)
-        return original(name, db, tenant_id, arguments)
+        return original(name, db, tenant_id, arguments, **kwargs)
 
     monkeypatch.setattr(ai_query_service, "run_tool", _counted)
 
