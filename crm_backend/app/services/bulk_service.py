@@ -237,12 +237,25 @@ class BulkService:
                 # No more pending messages, job is done.
                 break
 
+            # One query for the batch's contacts and one for their consent,
+            # instead of four or five per message. Asked one message at a time
+            # this was the slowest part of a campaign by a wide margin.
+            contacts = consent_svc.contacts_by_number(
+                job.tenant_id, [m.to_number for m in msgs]
+            )
+            allowed = consent_svc.decisions(
+                job.tenant_id,
+                [contact.id if contact else None for contact in contacts.values()],
+                "whatsapp",
+                "marketing",
+            )
+
             for m in msgs:
                 # A campaign is marketing. Without a recorded yes for this
                 # person, the send does not happen: the message is skipped with
                 # the reason on it, so the job reports what it did not send.
-                contact = consent_svc.find_contact(job.tenant_id, m.to_number)
-                if not consent_svc.allows(job.tenant_id, contact.id if contact else None, "whatsapp", "marketing"):
+                contact = contacts.get(m.to_number)
+                if not allowed.get(contact.id if contact else None, False):
                     m.status = "skipped"
                     m.last_error = "no marketing consent for this customer"
                     logger.info(f"Job {job_id}: skipped {m.to_number}, no marketing consent")

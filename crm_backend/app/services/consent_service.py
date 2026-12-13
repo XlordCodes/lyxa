@@ -17,7 +17,7 @@ events, never from a boolean on the contact.
 """
 
 import logging
-from typing import Optional
+from typing import Dict, Iterable, Optional
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -52,6 +52,33 @@ STOP_WORDS = {
 }
 
 MARKETING = "marketing"
+
+
+def _allowed(events: list, channel: str, purpose: str) -> bool:
+    """
+    One contact's answer, from their consent events oldest first.
+
+    Split out so the batch and the single send run the same lines rather than
+    two copies of the same rule.
+    """
+    if purpose == MARKETING:
+        revocations = [e for e in events if e.purpose == MARKETING and e.action == REVOKED]
+        for revoked in revocations:
+            regranted = any(
+                e.purpose == MARKETING
+                and e.action == GRANTED
+                and e.id != revoked.id
+                and (e.created_at, e.id) >= (revoked.created_at, revoked.id)
+                for e in events
+            )
+            if not regranted:
+                return False
+
+    current = None
+    for event in events:
+        if event.channel == channel and event.purpose == purpose:
+            current = event
+    return current is not None and current.action == GRANTED
 
 
 class ConsentRefused(Exception):
@@ -110,24 +137,97 @@ class ConsentService:
         person who said stop on WhatsApp has said stop, and moving channel is not
         a fresh start. Enquiry and service are per channel, because they are
         tied to a message or a transaction on that channel.
-        """
-        if purpose == MARKETING:
-            revoked = (
-                self.db.query(ConsentEvent)
-                .filter(
-                    ConsentEvent.tenant_id == tenant_id,
-                    ConsentEvent.contact_id == contact_id,
-                    ConsentEvent.purpose == MARKETING,
-                    ConsentEvent.action == REVOKED,
-                )
-                .first()
-            )
-            if revoked is not None and not self._regranted_after(tenant_id, contact_id, revoked):
-                return False
 
-        if contact_id is None:
-            return False
-        return self.status(tenant_id, contact_id, channel, purpose) == GRANTED
+        One contact is the batch decision with one id in it, so a campaign and a
+        single send cannot answer this question differently.
+        """
+        return self.decisions(tenant_id, [contact_id], channel, purpose).get(contact_id, False)
+
+    def decisions(
+        self,
+        tenant_id: int,
+        contact_ids: Iterable[Optional[int]],
+        channel: str,
+        purpose: str,
+    ) -> Dict[Optional[int], bool]:
+        """
+        The same answer for many contacts, with one query instead of five each.
+
+        A campaign asks this of every recipient. Asked one at a time it is four
+        or five round trips per message before anything is sent, which is what
+        made a few thousand recipients slow rather than the sending itself.
+
+        The rule, in one place: a marketing revocation closes marketing until a
+        later explicit yes, and with more than one revocation the send is
+        blocked if any of them was not followed by a yes. The previous
+        row-by-row version read whichever revocation row the database returned
+        first, which could be a regranted one while another still stood.
+        """
+        wanted = {cid for cid in contact_ids if cid is not None}
+        if not wanted:
+            return {}
+
+        events = (
+            self.db.query(ConsentEvent)
+            .filter(
+                ConsentEvent.tenant_id == tenant_id,
+                ConsentEvent.contact_id.in_(wanted),
+                ConsentEvent.purpose.in_({MARKETING, purpose}),
+            )
+            .order_by(ConsentEvent.created_at.asc(), ConsentEvent.id.asc())
+            .all()
+        )
+
+        by_contact: Dict[int, list] = {}
+        for event in events:
+            by_contact.setdefault(event.contact_id, []).append(event)
+
+        answers: Dict[Optional[int], bool] = {}
+        for contact_id in contact_ids:
+            if contact_id is None:
+                answers[None] = False
+                continue
+            answers[contact_id] = _allowed(by_contact.get(contact_id, []), channel, purpose)
+        return answers
+
+    def contacts_by_number(self, tenant_id: int, numbers: Iterable[str]) -> Dict[str, Optional[object]]:
+        """
+        The contact behind each phone number, in one query.
+
+        Contacts created before phone normalisation hold whatever was typed, so
+        both the normalised spelling and the raw one are matched, the same way
+        find_contact does it one number at a time.
+        """
+        from app.core.phones import normalise_phone
+
+        wanted = set()
+        for number in numbers:
+            if not number:
+                continue
+            wanted.add(number)
+            normalised = normalise_phone(number)
+            if normalised:
+                wanted.add(normalised)
+        if not wanted:
+            return {}
+
+        rows = (
+            self.db.query(Contact)
+            .filter(Contact.tenant_id == tenant_id, Contact.phone.in_(wanted))
+            .order_by(Contact.id.asc())
+            .all()
+        )
+        by_phone: Dict[str, Contact] = {}
+        for contact in rows:
+            by_phone.setdefault(contact.phone, contact)
+
+        found: Dict[str, Optional[object]] = {}
+        for number in numbers:
+            if not number:
+                continue
+            normalised = normalise_phone(number)
+            found[number] = by_phone.get(normalised) or by_phone.get(number)
+        return found
 
     def _regranted_after(self, tenant_id: int, contact_id: int, revoked: ConsentEvent) -> bool:
         """A later explicit yes on the same channel reopens marketing."""
