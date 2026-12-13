@@ -99,6 +99,27 @@ async def lifespan(app: FastAPI):
             "superuser or BYPASSRLS, so tenant row level security is unverified."
         )
 
+    # 5. The platform's sending domain has to be a subdomain dedicated to
+    # sending. A bare domain here would put every workspace on the platform key
+    # in the recipient's inbox as the apex, sharing its reputation and its SPF
+    # and DKIM records with the real mail.
+    from app.services.sender_identity import platform_domain_problem
+
+    sending_problem = platform_domain_problem(settings.PLATFORM_SENDING_DOMAIN)
+    if sending_problem:
+        raise RuntimeError(sending_problem)
+    if not settings.PLATFORM_SENDING_DOMAIN_VERIFIED:
+        # Not fatal: workspaces that brought their own Resend key send as
+        # themselves and are unaffected. But every workspace on the platform key
+        # cannot send until this is real, so say it at startup rather than at the
+        # first campaign.
+        logger.warning(
+            "Platform email is disabled: %s is not confirmed as a verified sending "
+            "domain (PLATFORM_SENDING_DOMAIN_VERIFIED=false). Workspaces on the platform "
+            "key will refuse to send; workspaces with their own key are unaffected.",
+            settings.PLATFORM_SENDING_DOMAIN,
+        )
+
     yield
     
     logger.info("🛑 Application shutdown: Cleaning up resources.")

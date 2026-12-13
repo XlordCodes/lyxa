@@ -1453,6 +1453,8 @@ CREATE TABLE public.tenants (
     invoice_series_prefix character varying(8),
     next_invoice_serial integer DEFAULT 1 NOT NULL,
     first_invoice_issued_at timestamp with time zone,
+    email_from_address character varying(254),
+    email_from_name character varying(120),
     CONSTRAINT ck_tenants_activity_retention_positive CHECK (((activity_retention_days IS NULL) OR (activity_retention_days >= 1))),
     CONSTRAINT ck_tenants_ai_context_ttl_positive CHECK (((ai_context_ttl_hours >= 1) AND (ai_context_ttl_hours <= 8760))),
     CONSTRAINT ck_tenants_message_retention_positive CHECK (((message_retention_days IS NULL) OR (message_retention_days >= 1)))
