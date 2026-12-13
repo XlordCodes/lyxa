@@ -14,6 +14,14 @@ load_dotenv()
 # This prevents connection errors when running tests on Windows (where Redis hostname "redis" doesn't resolve)
 os.environ["REDIS_HOST"] = "localhost"
 
+# The suite connects as the database owner, which is a superuser on the CI
+# service, and it has to: fixtures create workspaces, users and every other
+# tenant's rows directly. So the startup refusal is switched off here and tested
+# on its own in tests/integration/test_db_role_safety.py, and the isolation the
+# refusal protects is tested against the application role in
+# tests/integration/test_rls_against_the_app_role.py.
+os.environ.setdefault("ENFORCE_DB_ROLE_SAFETY", "false")
+
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy import create_engine, inspect as sa_inspect, text
 from sqlalchemy.orm import sessionmaker, Session

@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     # protection against a machine in the middle, so a deployment sets this to
     # verify-full and supplies the CA in DATABASE_SSLROOTCERT.
     DATABASE_SSLMODE: Optional[str] = None
+    # Refuse to start when the connection's role can bypass row level security
+    # (a superuser, or any role with BYPASSRLS). Off only where the suite has to
+    # connect as the owner role to seed data; the check itself is tested.
+    ENFORCE_DB_ROLE_SAFETY: bool = True
+
     DATABASE_SSLROOTCERT: Optional[str] = None
     DB_MAX_CONNECTIONS: int = 100
     API_WORKER_PROCESSES: int = 2

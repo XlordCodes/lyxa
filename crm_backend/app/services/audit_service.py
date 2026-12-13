@@ -13,6 +13,7 @@ from typing import Dict, Any, Optional
 from app.models.audit import AuditLog, ActivityFeed
 from app.repos.audit_repo import AuditRepo, ActivityRepo
 from app.models.auth import User
+from app.core.context import get_tenant_id
 
 # Import context helpers
 try:
@@ -114,12 +115,28 @@ class AuditService:
     def post_activity(self, user_id: int, message: str, category: str = "general") -> ActivityFeed:
         """
         Posts a user-facing activity message.
+
+        The row carries its own tenant, taken from the user it belongs to. The
+        feed has no policed parent to inherit from, so a row written without a
+        tenant would either be invisible or, worse, land in whichever workspace
+        the session happened to be on. The user's own workspace is the answer,
+        with the request's tenant as a fallback for a user row that is gone.
         """
-        # --- CRITICAL MAPPING ---
-        # The ActivityFeed Model expects 'user_id'.
+        tenant_id = (
+            self.db.query(User.tenant_id).filter(User.id == user_id).scalar()
+        )
+        if tenant_id is None:
+            tenant_id = get_tenant_id()
+        if tenant_id is None:
+            raise ValueError(
+                f"Cannot post activity for user {user_id}: no workspace on the user "
+                f"and none in the request context, so the row would belong to nobody."
+            )
+
         feed = ActivityFeed(
-            user_id=user_id,     
-            message=message, 
+            user_id=user_id,
+            tenant_id=tenant_id,
+            message=message,
             category=category
         )
         return self.activity_repo.add(feed)

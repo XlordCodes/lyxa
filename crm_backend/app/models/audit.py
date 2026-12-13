@@ -63,6 +63,13 @@ class ActivityFeed(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     
+    # Tenant: the workspace this row belongs to, carried on the row itself.
+    # The feed has no policed parent to inherit from, so without this column its
+    # isolation was whatever the query happened to filter on.
+    # No index=True: the composite (tenant_id, created_at) below is the index
+    # this table is read by, and a second single-column one would only be written.
+    tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+
     # User: The specific user this feed item belongs to (or who generated it).
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     
@@ -83,6 +90,7 @@ class ActivityFeed(Base):
     # sorted the whole table.
     __table_args__ = (
         Index("ix_activity_feed_user_created", "user_id", "created_at"),
+        Index("ix_activity_feed_tenant_created", "tenant_id", "created_at"),
     )
 
     # Relationships

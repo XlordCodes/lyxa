@@ -100,8 +100,11 @@ CREATE TABLE public.activity_feed (
     user_id integer,
     message character varying NOT NULL,
     category character varying,
-    created_at timestamp with time zone DEFAULT now()
+    created_at timestamp with time zone DEFAULT now(),
+    tenant_id integer NOT NULL
 );
+
+ALTER TABLE ONLY public.activity_feed FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -281,6 +284,8 @@ CREATE TABLE public.bulk_messages (
     contact_id integer,
     rendered text
 );
+
+ALTER TABLE ONLY public.bulk_messages FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -847,6 +852,8 @@ CREATE TABLE public.invoice_items (
     igst_amount numeric(12,2)
 );
 
+ALTER TABLE ONLY public.invoice_items FORCE ROW LEVEL SECURITY;
+
 
 --
 -- Name: invoice_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -1020,6 +1027,8 @@ CREATE TABLE public.message_status (
     updated_at timestamp with time zone DEFAULT now(),
     last_error character varying
 );
+
+ALTER TABLE ONLY public.message_status FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -1247,6 +1256,8 @@ CREATE TABLE public.reply_suggestions (
     rank integer,
     created_at timestamp with time zone
 );
+
+ALTER TABLE ONLY public.reply_suggestions FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -2357,6 +2368,13 @@ CREATE INDEX ix_activity_feed_id ON public.activity_feed USING btree (id);
 
 
 --
+-- Name: ix_activity_feed_tenant_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_activity_feed_tenant_created ON public.activity_feed USING btree (tenant_id, created_at);
+
+
+--
 -- Name: ix_activity_feed_user_created; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3288,6 +3306,14 @@ ALTER TABLE ONLY public.export_jobs
 
 
 --
+-- Name: activity_feed fk_activity_feed_tenant_id_tenants; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_feed
+    ADD CONSTRAINT fk_activity_feed_tenant_id_tenants FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: bulk_jobs fk_bulk_jobs_created_by; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3478,6 +3504,12 @@ ALTER TABLE ONLY public.workspace_modules
 ALTER TABLE public.activities ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: activity_feed; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.activity_feed ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ai_calls; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3494,6 +3526,12 @@ ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.bulk_jobs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: bulk_messages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bulk_messages ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: chat_messages; Type: ROW SECURITY; Schema: public; Owner: -
@@ -3574,6 +3612,12 @@ ALTER TABLE public.ingest_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invites ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: invoice_items; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.invoice_items ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: invoices; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3590,6 +3634,12 @@ ALTER TABLE public.leads ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: message_status; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.message_status ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: messages; Type: ROW SECURITY; Schema: public; Owner: -
@@ -3620,6 +3670,12 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: reply_suggestions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reply_suggestions ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: roles; Type: ROW SECURITY; Schema: public; Owner: -
@@ -3653,6 +3709,13 @@ CREATE POLICY tenant_isolation ON public.activities USING (((NULLIF(current_sett
 
 
 --
+-- Name: activity_feed tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.activity_feed USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
 -- Name: ai_calls tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3671,6 +3734,17 @@ CREATE POLICY tenant_isolation ON public.audit_logs USING (((NULLIF(current_sett
 --
 
 CREATE POLICY tenant_isolation ON public.bulk_jobs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: bulk_messages tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.bulk_messages USING ((EXISTS ( SELECT 1
+   FROM public.bulk_jobs parent_row
+  WHERE (parent_row.id = bulk_messages.job_id)))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.bulk_jobs parent_row
+  WHERE (parent_row.id = bulk_messages.job_id))));
 
 
 --
@@ -3765,6 +3839,17 @@ CREATE POLICY tenant_isolation ON public.invites USING (((NULLIF(current_setting
 
 
 --
+-- Name: invoice_items tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.invoice_items USING ((EXISTS ( SELECT 1
+   FROM public.invoices parent_row
+  WHERE (parent_row.id = invoice_items.invoice_id)))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.invoices parent_row
+  WHERE (parent_row.id = invoice_items.invoice_id))));
+
+
+--
 -- Name: invoices tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3783,6 +3868,17 @@ CREATE POLICY tenant_isolation ON public.leads USING (((NULLIF(current_setting('
 --
 
 CREATE POLICY tenant_isolation ON public.ledger_entries USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: message_status tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.message_status USING ((EXISTS ( SELECT 1
+   FROM public.chat_messages parent_row
+  WHERE (parent_row.id = message_status.message_id)))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.chat_messages parent_row
+  WHERE (parent_row.id = message_status.message_id))));
 
 
 --
@@ -3818,6 +3914,17 @@ CREATE POLICY tenant_isolation ON public.payments USING (((NULLIF(current_settin
 --
 
 CREATE POLICY tenant_isolation ON public.products USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: reply_suggestions tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.reply_suggestions USING ((EXISTS ( SELECT 1
+   FROM public.chat_messages parent_row
+  WHERE (parent_row.id = reply_suggestions.message_id)))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.chat_messages parent_row
+  WHERE (parent_row.id = reply_suggestions.message_id))));
 
 
 --
