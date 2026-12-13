@@ -28,3 +28,16 @@ def test_the_installed_redis_client_satisfies_the_broker():
         "kombu's Redis transport needs redis-py 6.1 or later; "
         f"{redis.__version__} would raise VersionMismatch on every task.delay()"
     )
+
+
+def test_every_task_module_is_loaded_by_the_worker():
+    """
+    A worker only knows the tasks it has imported.
+
+    A task that is not in the import list is enqueued happily and then rejected
+    by the worker with "unregistered task", which looks like a queue problem and
+    is really a missing line here. Found the hard way with the export task.
+    """
+    from app.core.celery_app import celery_app
+
+    assert "app.tasks.export_tasks" in celery_app.conf.imports

@@ -61,6 +61,7 @@ celery_app.conf.imports = [
     "app.tasks.event_tasks",
     "app.tasks.activity_tasks",
     "app.tasks.retention_tasks",
+    "app.tasks.export_tasks",
 ]
 
 # 4. Beat Schedule (Periodic Tasks)
