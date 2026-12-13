@@ -281,3 +281,32 @@ async def test_one_caller_asking_over_and_over_is_refused(
     assert [a.status_code for a in answers] == [202, 202, 429]
     assert len(sent) == 2, "the refused request must not send a third email"
     assert answers[-1].headers["Retry-After"] == "3600"
+
+
+async def test_guessing_a_reset_token_is_rate_limited_before_it_is_answered(
+    client: AsyncClient, monkeypatch
+):
+    """
+    A guessed token is bounded by the request ceiling, not by luck.
+
+    The token itself is 256 bits and stored as a hash, so guessing it is not a
+    realistic attack; what matters is that the endpoint cannot be used as an
+    oracle at unlimited speed. This drives one address past the ceiling and
+    expects the limiter to answer, not the token check.
+    """
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "PUBLIC_HOURLY_QUOTA", 3)
+
+    answers = []
+    for _ in range(4):
+        res = await client.post(
+            "/v1/api/auth/password-reset/confirm",
+            json={"token": "x" * 43, "new_password": "Another-Passw0rd!"},
+        )
+        answers.append(res.status_code)
+
+    assert answers[:3] == [400, 400, 400], answers
+    assert answers[3] == 429, (
+        f"the fourth guess answered {answers[3]}; the ceiling should answer first"
+    )

@@ -230,3 +230,31 @@ async def test_a_contact_records_where_it_came_from(client: AsyncClient, auth_he
     assert res.status_code == 201, res.text
     assert res.json()["source"] == "manual"
     assert db_session.query(Contact).filter(Contact.id == res.json()["id"]).one().source == "manual"
+
+
+async def test_a_new_contact_records_where_it_came_from(client: AsyncClient, db_session, auth_headers):
+    """
+    Provenance is the one field a contact can never be given later.
+
+    Every contact in this build is typed in by a person, so every one of them
+    should say so. The check that caught this looked for a creation path that
+    wrote nothing at all: it was dead code, and it is gone.
+    """
+    from app.models.crm import Contact
+
+    res = await client.post(
+        "/v1/api/contacts",
+        json={"name": "Provenance Check", "email": "provenance@example.com"},
+        headers=auth_headers,
+    )
+    assert res.status_code == 201, res.text
+
+    row = (
+        db_session.query(Contact)
+        .filter(Contact.email == "provenance@example.com")
+        .one()
+    )
+    assert row.source == "manual", (
+        f"a contact created through the form recorded source={row.source!r}; "
+        "nothing can backfill this later"
+    )
