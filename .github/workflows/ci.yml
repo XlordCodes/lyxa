@@ -112,7 +112,21 @@ jobs:
       - name: Build the schema from the migrations
         run: alembic upgrade head
 
+      - name: Create the application role the API connects as
+        # The suite connects as postgres, a superuser, so row level security is
+        # bypassed for every test in it. This creates the role the API actually
+        # uses, so tests/integration/test_rls_against_the_app_role.py can ask the
+        # database - as that role - whether one workspace can see another's rows.
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: crm_test
+          APP_DB_USER: crm_app
+          APP_DB_PASSWORD: crm_app_ci_password
+        run: bash ops/init-app-role.sh
+
       - name: Run pytest
+        env:
+          RLS_APP_DATABASE_URL: postgresql://crm_app:crm_app_ci_password@localhost:5432/crm_test
         run: pytest -v
 
   frontend:
