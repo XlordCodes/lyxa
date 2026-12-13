@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from httpx import AsyncClient
 
+from app.core.config import settings
 from app.models.audit import AuditLog
 from app.models.auth import User
 from app.models.password_reset import PasswordReset
@@ -254,3 +255,29 @@ async def test_a_weak_password_is_refused_before_the_token_is_used(
 
     row = db_session.query(PasswordReset).filter(PasswordReset.user_id == user.id).one()
     assert row.used_at is None, "a rejected password must not spend the link"
+
+
+async def test_one_caller_asking_over_and_over_is_refused(
+    client: AsyncClient, make_workspace_user, sent, monkeypatch
+):
+    """
+    The public form sends mail on demand, so one caller cannot loop it.
+
+    The count happens before the account is looked up, so an address that does
+    not exist spends the same budget as a real one and the refusal cannot be
+    used to tell the two apart.
+    """
+    monkeypatch.setattr(settings, "PUBLIC_HOURLY_QUOTA", 2)
+    user = make_workspace_user(name="Owner")
+
+    answers = []
+    for _ in range(3):
+        answers.append(
+            await client.post(
+                "/v1/api/auth/password-reset/request", json={"email": user.email}
+            )
+        )
+
+    assert [a.status_code for a in answers] == [202, 202, 429]
+    assert len(sent) == 2, "the refused request must not send a third email"
+    assert answers[-1].headers["Retry-After"] == "3600"

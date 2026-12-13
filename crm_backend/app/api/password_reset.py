@@ -36,6 +36,12 @@ class ResetRequest(BaseModel):
     email: EmailStr
 
 
+class ResetAck(BaseModel):
+    """The one answer the request route ever gives, whatever happened behind it."""
+
+    message: str
+
+
 class ResetConfirm(BaseModel):
     token: str = Field(..., min_length=20, max_length=200)
     new_password: str = Field(..., min_length=8)
@@ -47,7 +53,11 @@ class ResetConfirm(BaseModel):
         return schemas.PasswordUpdate.validate_password_complexity(value)
 
 
-@router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/password-reset/request",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ResetAck,
+)
 async def request_password_reset(
     payload: ResetRequest,
     request: Request,
