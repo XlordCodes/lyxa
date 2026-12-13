@@ -94,6 +94,11 @@ def workspace(db_session):
         wa_phone_number_id="109900000000001",
         wa_access_token="EAAG_workspace_token",
         resend_api_key="re_workspace_key",
+        # A workspace with its own key sends from its own verified address; the
+        # identity is resolved before the send, so a workspace without one is
+        # refused for that reason and never reaches the template error.
+        email_from_address="hello@acme.example",
+        email_from_name="Acme",
     )
     db_session.add(tenant)
     db_session.commit()
@@ -383,6 +388,10 @@ def test_bulk_email_job_sends_with_the_workspaces_resend_key(db_session, workspa
 
 def test_email_falls_back_to_the_platform_key(db_session, bare_workspace, mocker, resend_stub):
     mocker.patch.object(settings, "RESEND_API_KEY", "re_platform_key")
+    # A workspace with no key of its own sends on the platform identity, which
+    # the product refuses until the platform's sending domain is verified. This
+    # test is about which credential is used, so it asserts the verified case.
+    mocker.patch.object(settings, "PLATFORM_SENDING_DOMAIN_VERIFIED", True)
 
     Emailer().send_mail(
         db=db_session,
@@ -395,6 +404,11 @@ def test_email_falls_back_to_the_platform_key(db_session, bare_workspace, mocker
 
     assert len(resend_stub.requests) == 1
     assert resend_stub.requests[-1]["headers"]["Authorization"] == "Bearer re_platform_key"
+    # And it leaves as the workspace, on the platform's dedicated sending
+    # subdomain, rather than as one constant for the whole product.
+    from_header = resend_stub.requests[-1]["json"]["from"]
+    assert from_header.startswith(f"{bare_workspace.name} <")
+    assert from_header.endswith(f"@{settings.PLATFORM_SENDING_DOMAIN}>")
 
 
 # ---------------------------------------------------------------------------
