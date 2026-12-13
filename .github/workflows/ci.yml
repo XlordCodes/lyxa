@@ -291,9 +291,12 @@ jobs:
         run: |
           set -euo pipefail
           set +e
+          # The same environment as the run that started, with only the
+          # connection string swapped: the point is which role it connects as,
+          # not a second way to fail.
           docker run --rm --name api-superuser --network host \
+            --env-file /tmp/ci.env \
             -e DATABASE_URL='postgresql://postgres:password123@127.0.0.1:5432/crm_test' \
-            -e POSTGRES_HOST=127.0.0.1 -e POSTGRES_PORT=5432 \
             northstar-backend:ci > /tmp/refusal.log 2>&1
           status=$?
           set -e
