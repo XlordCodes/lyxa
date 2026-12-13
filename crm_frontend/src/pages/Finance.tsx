@@ -590,6 +590,19 @@ export function Finance() {
                                                         <Mail className="w-3.5 h-3.5" />
                                                         Send via Email
                                                     </DropdownMenuItem>
+                                                    {inv.invoice_number ? (
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                // A print view, not a generated file: what
+                                                                // the buyer gets is what this page shows.
+                                                                window.open(`/finance/invoices/${inv.id}/print`, '_blank')
+                                                            }}
+                                                            className="text-[13px] cursor-pointer"
+                                                        >
+                                                            <FileText className="w-3.5 h-3.5" />
+                                                            Print invoice
+                                                        </DropdownMenuItem>
+                                                    ) : null}
                                                     <DropdownMenuItem
                                                         onClick={() => {
                                                             setDocumentInvoice(inv)

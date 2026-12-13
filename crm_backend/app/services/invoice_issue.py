@@ -42,6 +42,24 @@ logger = logging.getLogger(__name__)
 #: The day a financial year starts. India runs 1 April to 31 March.
 FINANCIAL_YEAR_START_MONTH = 4
 
+#: The state codes GST uses, and the names Rule 46 wants printed beside the
+#: place of supply when the sale crosses a state line. Kept here rather than in a
+#: table because it is a fixed list the law defines, not data a workspace edits.
+STATE_NAMES: dict[str, str] = {
+    "01": "Jammu and Kashmir", "02": "Himachal Pradesh", "03": "Punjab",
+    "04": "Chandigarh", "05": "Uttarakhand", "06": "Haryana", "07": "Delhi",
+    "08": "Rajasthan", "09": "Uttar Pradesh", "10": "Bihar", "11": "Sikkim",
+    "12": "Arunachal Pradesh", "13": "Nagaland", "14": "Manipur",
+    "15": "Mizoram", "16": "Tripura", "17": "Meghalaya", "18": "Assam",
+    "19": "West Bengal", "20": "Jharkhand", "21": "Odisha",
+    "22": "Chhattisgarh", "23": "Madhya Pradesh", "24": "Gujarat",
+    "26": "Dadra and Nagar Haveli and Daman and Diu", "27": "Maharashtra",
+    "29": "Karnataka", "30": "Goa", "31": "Lakshadweep", "32": "Kerala",
+    "33": "Tamil Nadu", "34": "Puducherry", "35": "Andaman and Nicobar Islands",
+    "36": "Telangana", "37": "Andhra Pradesh", "38": "Ladakh",
+    "97": "Other Territory",
+}
+
 #: What an invoice line must carry for Rule 46.
 class IssueLine(NamedTuple):
     description: str
@@ -260,6 +278,7 @@ def issue(
         financial_year=year,
         issued_at=moment,
         place_of_supply_state_code=state,
+        place_of_supply_state_name=STATE_NAMES.get(state),
         tax_treatment="intra_state" if intra_state else "inter_state",
         reverse_charge=False,
         subtotal=subtotal,

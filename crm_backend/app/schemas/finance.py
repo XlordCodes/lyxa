@@ -92,6 +92,16 @@ class PaymentCreate(PaymentBase):
 class InvoiceItemResponse(InvoiceItemBase):
     id: int
     invoice_id: int
+
+    # What the printed document needs, per line: the HSN or SAC code, the unit,
+    # the taxable value and the tax, split the way Rule 46 asks for it.
+    hsn_sac: Optional[str] = None
+    unit: Optional[str] = None
+    taxable_value: Optional[Decimal] = None
+    tax_rate_bp: Optional[int] = None
+    cgst_amount: Optional[Decimal] = None
+    sgst_amount: Optional[Decimal] = None
+    igst_amount: Optional[Decimal] = None
     
     # Allow SQLAlchemy models to be converted to Pydantic
     model_config = ConfigDict(from_attributes=True)
@@ -135,6 +145,26 @@ class InvoiceResponse(BaseModel):
     document_issuer: Optional[str] = None
     document_number: Optional[str] = None
     document_date: Optional[date] = None
+
+    # The invoice as Northstar issued it. Null on an imported one, which is how
+    # a caller tells the two apart without asking which endpoint made it.
+    invoice_number: Optional[str] = None
+    financial_year: Optional[str] = None
+    issued_at: Optional[datetime] = None
+    place_of_supply_state_code: Optional[str] = None
+    place_of_supply_state_name: Optional[str] = None
+    tax_treatment: Optional[str] = None
+    reverse_charge: bool = False
+    subtotal: Optional[Decimal] = None
+    tax_total: Optional[Decimal] = None
+    recipient_name: Optional[str] = None
+    recipient_gstin: Optional[str] = None
+    recipient_state_code: Optional[str] = None
+    recipient_address: Optional[str] = None
+    delivery_state_code: Optional[str] = None
+    delivery_address: Optional[str] = None
+    cancelled_at: Optional[datetime] = None
+    void_reason: Optional[str] = None
 
     # Nested relations
     items: List[InvoiceItemResponse] = []
@@ -242,3 +272,21 @@ class GstSummaryOut(BaseModel):
     igst: Decimal
     tax_total: Decimal
     by_rate: List[GstRateRow]
+
+
+class GstSupplierOut(BaseModel):
+    """
+    The supplier block a printed invoice carries.
+
+    Readable by any member because a print view is not an administrative act,
+    and because the alternative - the tenant endpoint - is admin-only and also
+    returns credential presence flags that a document has no use for.
+    """
+
+    legal_name: Optional[str] = None
+    gstin: Optional[str] = None
+    state_code: Optional[str] = None
+    address_line1: Optional[str] = None
+    address_line2: Optional[str] = None
+    city: Optional[str] = None
+    postal_code: Optional[str] = None

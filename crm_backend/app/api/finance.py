@@ -24,6 +24,7 @@ from app.core.permissions import require_member, require_viewer
 # FIX: Use InvoiceResponse to match your actual schema file
 from app.schemas.finance import (
     GstRateRow,
+    GstSupplierOut,
     GstSummaryOut,
     InvoiceCreate,
     InvoiceIssueIn,
@@ -159,6 +160,28 @@ def get_invoice(
     Get a specific invoice with its line items and payment history.
     """
     return service.get_invoice(current_user.tenant_id, invoice_id)
+
+@router.get("/gst/supplier", response_model=GstSupplierOut)
+def gst_supplier(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """The workspace's own tax identity, which every issued invoice prints."""
+    from app.models.tenant import Tenant
+
+    tenant = db.query(Tenant).filter(Tenant.id == current_user.tenant_id).first()
+    if tenant is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such workspace.")
+    return GstSupplierOut(
+        legal_name=tenant.legal_name,
+        gstin=tenant.gstin,
+        state_code=tenant.state_code,
+        address_line1=tenant.address_line1,
+        address_line2=tenant.address_line2,
+        city=tenant.city,
+        postal_code=tenant.postal_code,
+    )
+
 
 @router.get("/gst/summary", response_model=GstSummaryOut)
 def gst_output_tax(
