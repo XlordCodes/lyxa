@@ -240,25 +240,30 @@ async def test_a_row_that_names_a_contact_carries_a_link_to_it(
     client: AsyncClient, db_session, make_workspace_user, headers_for, model
 ):
     user, contact, _lead, _deal = _workspace(db_session, make_workspace_user)
+    # The id is read before the request: the ask route releases the session for
+    # the length of the model call, so an ORM object is not a safe thing to hold
+    # across it.
+    contact_id = contact.id
     model(tool_call("list_contacts", {}), says("One contact."))
 
     res = await _ask(client, headers_for(user), "who are my customers?")
 
     body = res.json()
     assert body["status"] == "answered"
-    assert body["links"] == [f"/contacts?contact={contact.id}"]
+    assert body["links"] == [f"/contacts?contact={contact_id}"]
 
 
 async def test_a_row_that_names_a_lead_carries_a_link_to_it(
     client: AsyncClient, db_session, make_workspace_user, headers_for, model
 ):
     user, _contact, lead, _deal = _workspace(db_session, make_workspace_user)
+    lead_id = lead.id
     model(tool_call("list_leads", {}), says("One lead."))
 
     res = await _ask(client, headers_for(user), "what leads came in?")
 
     body = res.json()
-    assert body["links"] == [f"/pipeline?lead={lead.id}"]
+    assert body["links"] == [f"/pipeline?lead={lead_id}"]
 
 
 async def test_a_result_with_no_page_carries_no_link(

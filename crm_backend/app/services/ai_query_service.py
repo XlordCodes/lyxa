@@ -400,10 +400,18 @@ def _ask(
 
     for _turn in range(MAX_MODEL_TURNS):
         try:
+            # The tool list needs the database; the model call does not. Build
+            # the list first, then hand the connection back before waiting on a
+            # provider that can take seconds: a question holding a connection
+            # while it waits is how a handful of concurrent questions exhaust
+            # the pool and stall every other request. The session re-opens a
+            # transaction by itself the next time a tool reads.
+            tools = tool_specs(db, tenant_id)
+            db.close()
             response = client.chat.completions.create(
                 model=settings.AI_MODEL,
                 messages=messages,
-                tools=tool_specs(db, tenant_id),
+                tools=tools,
                 tool_choice="auto",
                 temperature=0,
                 max_tokens=MAX_ANSWER_TOKENS,
