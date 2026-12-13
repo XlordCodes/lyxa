@@ -39,6 +39,7 @@ from typing import Any, Callable, Dict, List, Optional
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.roles import ROLE_VIEWER
 from app.models.activity import Activity
 from app.models.auth import User
 from app.models.chat import ChatMessage, Conversation, Message
@@ -105,6 +106,12 @@ class Tool:
     # module. A tool whose module is switched off is never offered to the model
     # and is refused if it asks for it anyway.
     module: Optional[str] = None
+    # Whether the answer is money that exists: invoiced, paid, owed. A viewer is
+    # read-only and read-only does not include the ledger, so these are neither
+    # offered to the model nor run for a viewer. Pipeline value and deal
+    # estimates are deliberately not flagged: they are sales activity, not
+    # billing, and a salesperson reads them all day.
+    billing: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -877,6 +884,7 @@ TOOL_LIST: List[Tool] = [
         handler=_revenue_for_period,
         label="your revenue",
         module="finance",
+        billing=True,
     ),
     Tool(
         name="list_contacts",
@@ -944,6 +952,7 @@ TOOL_LIST: List[Tool] = [
         handler=_list_invoices,
         label="your invoices",
         module="finance",
+        billing=True,
     ),
     Tool(
         name="unpaid_total",
@@ -962,6 +971,7 @@ TOOL_LIST: List[Tool] = [
         handler=_unpaid_total,
         label="what you are owed",
         module="finance",
+        billing=True,
     ),
     Tool(
         name="search_messages",
@@ -1008,7 +1018,7 @@ TOOL_LIST: List[Tool] = [
 TOOLS: Dict[str, Tool] = {tool.name: tool for tool in TOOL_LIST}
 
 
-def tools_for(db: Session, tenant_id: int) -> List[Tool]:
+def tools_for(db: Session, tenant_id: int, role: Optional[str] = None) -> List[Tool]:
     """
     The tools this workspace can actually use.
 
@@ -1020,10 +1030,15 @@ def tools_for(db: Session, tenant_id: int) -> List[Tool]:
     from app.services.module_service import enabled_modules
 
     enabled = enabled_modules(db, tenant_id)
-    return [tool for tool in TOOL_LIST if tool.module is None or tool.module in enabled]
+    return [
+        tool
+        for tool in TOOL_LIST
+        if (tool.module is None or tool.module in enabled)
+        and not (tool.billing and role == ROLE_VIEWER)
+    ]
 
 
-def tool_specs(db: Session = None, tenant_id: Optional[int] = None) -> List[Dict[str, Any]]:
+def tool_specs(db: Session = None, tenant_id: Optional[int] = None, role: Optional[str] = None) -> List[Dict[str, Any]]:
     """
     The function list in the shape the provider expects.
 
@@ -1044,7 +1059,13 @@ def tool_specs(db: Session = None, tenant_id: Optional[int] = None) -> List[Dict
     ]
 
 
-def run_tool(name: str, db: Session, tenant_id: int, arguments: Any) -> ToolResult:
+def run_tool(
+    name: str,
+    db: Session,
+    tenant_id: int,
+    arguments: Any,
+    role: Optional[str] = None,
+) -> ToolResult:
     """
     Validate and run one tool.
 
@@ -1054,6 +1075,13 @@ def run_tool(name: str, db: Session, tenant_id: int, arguments: Any) -> ToolResu
     tool = TOOLS.get(name)
     if tool is None:
         raise ToolError(f"there is no function called {name}")
+    if tool.billing and role == ROLE_VIEWER:
+        # Named, and with the way out: a bare denial leaves the person with a
+        # question they cannot answer from the screen they are on.
+        raise ToolError(
+            "A viewer cannot read billing, so this answer is not available to your "
+            "role. Ask a workspace admin to change your role, or ask a member to run it."
+        )
     if tool.module is not None:
         from app.services.module_service import is_enabled
 

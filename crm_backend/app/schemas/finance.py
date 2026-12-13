@@ -187,6 +187,57 @@ class InvoiceResponse(BaseModel):
     def balance(self) -> Decimal:
         return Decimal(str(self.total_amount)) - self.amount_paid
 
+class InvoiceSummaryResponse(BaseModel):
+    """
+    An invoice as a read-only role sees it: what it is and where it stands.
+
+    A viewer is read-only, and read-only does not include money. The amounts,
+    the tax split, the customer's GSTIN and the payment history are all left out
+    rather than blanked, so the shape itself says what this role may read - a
+    column added to InvoiceResponse later cannot appear here by accident.
+
+    Everything that says which document this is stays: the number, the status,
+    the due date, who it is for. That is what a salesperson needs to answer
+    "has this been invoiced yet" without seeing what it is worth.
+    """
+
+    id: int
+    tenant_id: int
+    contact_id: int
+    contact_name: Optional[str] = None
+
+    currency: str
+    status: str
+    due_date: Optional[datetime]
+    created_at: datetime
+    updated_at: Optional[datetime]
+
+    last_email_status: Optional[str] = None
+    last_emailed_at: Optional[datetime] = None
+
+    document_file_id: Optional[int] = None
+    document_issuer: Optional[str] = None
+    document_number: Optional[str] = None
+    document_date: Optional[date] = None
+
+    invoice_number: Optional[str] = None
+    financial_year: Optional[str] = None
+    issued_at: Optional[datetime] = None
+    cancelled_at: Optional[datetime] = None
+    void_reason: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+def invoice_view(role_name: Optional[str], invoice):
+    """The invoice as this role may read it."""
+    from app.core.roles import ROLE_VIEWER
+
+    if role_name == ROLE_VIEWER:
+        return InvoiceSummaryResponse.model_validate(invoice, from_attributes=True)
+    return InvoiceResponse.model_validate(invoice, from_attributes=True)
+
+
 class LedgerEntryResponse(BaseModel):
     id: int
     transaction_type: str

@@ -39,8 +39,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/exports/jobs/{job_id}` | any authenticated role |
 | GET | `/v1/api/exports/jobs/{job_id}/download` | any authenticated role |
 | GET | `/v1/api/files/{file_id}` | any authenticated role |
-| GET | `/v1/api/finance/gst/summary` | any authenticated role |
-| GET | `/v1/api/finance/gst/supplier` | any authenticated role |
+| GET | `/v1/api/finance/gst/summary` | admin, member |
+| GET | `/v1/api/finance/gst/supplier` | admin, member |
 | GET | `/v1/api/finance/invoices` | any authenticated role |
 | GET | `/v1/api/finance/invoices/export` | any authenticated role |
 | GET | `/v1/api/finance/invoices/{invoice_id}` | any authenticated role |

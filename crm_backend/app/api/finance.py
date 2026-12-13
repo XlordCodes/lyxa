@@ -9,7 +9,7 @@ Delegates logic to FinanceService (Double-Entry Bookkeeping).
 
 import logging
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Union
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
@@ -36,6 +36,8 @@ from app.schemas.finance import (
     InvoiceDocumentSent,
     InvoiceResponse,
     PaymentCreate,
+    InvoiceSummaryResponse,
+    invoice_view,
 )
 from app.api.pagination import set_total
 from app.services import file_store
@@ -140,7 +142,7 @@ def attach_invoice_document(
     )
 
 
-@router.get("/invoices", response_model=List[InvoiceResponse])
+@router.get("/invoices", response_model=List[Union[InvoiceResponse, InvoiceSummaryResponse]])
 def list_invoices(
     response: Response,
     skip: int = Query(0, ge=0),
@@ -152,9 +154,16 @@ def list_invoices(
     List all invoices for the authenticated user's tenant.
     """
     set_total(response, service.count_invoices(current_user.tenant_id))
-    return service.list_invoices(current_user.tenant_id, skip, limit)
+    role = current_user.role.name if current_user.role else None
+    return [
+        invoice_view(role, invoice)
+        for invoice in service.list_invoices(current_user.tenant_id, skip, limit)
+    ]
 
-@router.get("/invoices/{invoice_id}", response_model=InvoiceResponse)
+@router.get(
+    "/invoices/{invoice_id}",
+    response_model=Union[InvoiceResponse, InvoiceSummaryResponse],
+)
 def get_invoice(
     invoice_id: int,
     service: FinanceService = Depends(get_service),
@@ -163,7 +172,9 @@ def get_invoice(
     """
     Get a specific invoice with its line items and payment history.
     """
-    return service.get_invoice(current_user.tenant_id, invoice_id)
+    invoice = service.get_invoice(current_user.tenant_id, invoice_id)
+    role = current_user.role.name if current_user.role else None
+    return invoice_view(role, invoice)
 
 @router.post("/invoices/{invoice_id}/send-email", response_model=InvoiceEmailedOut)
 def email_issued_invoice(
@@ -222,7 +233,9 @@ def void_invoice(
 @router.get("/gst/supplier", response_model=GstSupplierOut)
 def gst_supplier(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_viewer()),
+    # The workspace's own tax identity is billing, so a read-only role does not
+    # get it. A member still can: they print invoices.
+    current_user: User = Depends(require_member()),
 ):
     """The workspace's own tax identity, which every issued invoice prints."""
     from app.models.tenant import Tenant
@@ -246,7 +259,7 @@ def gst_output_tax(
     from_date: datetime = Query(..., description="Inclusive start of the period"),
     to_date: datetime = Query(..., description="Exclusive end of the period"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_viewer()),
+    current_user: User = Depends(require_member()),
 ):
     """
     Output tax for a period, by rate and by CGST/SGST against IGST.

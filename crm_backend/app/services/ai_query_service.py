@@ -307,6 +307,7 @@ def ask(
     conversation_id: Optional[str] = None,
     page_type: Optional[str] = None,
     page_id: Optional[int] = None,
+    role: Optional[str] = None,
     client=None,
 ) -> AskResult:
     """
@@ -406,7 +407,7 @@ def _ask(
             # while it waits is how a handful of concurrent questions exhaust
             # the pool and stall every other request. The session re-opens a
             # transaction by itself the next time a tool reads.
-            tools = tool_specs(db, tenant_id)
+            tools = tool_specs(db, tenant_id, role=role)
             db.close()
             response = client.chat.completions.create(
                 model=settings.AI_MODEL,
@@ -528,7 +529,9 @@ def _ask(
                     )
 
             try:
-                result = run_tool(call.function.name, db, tenant_id, raw_arguments)
+                result = run_tool(
+                    call.function.name, db, tenant_id, raw_arguments, role=role
+                )
             except ToolError as exc:
                 latency = int((time.monotonic() - started) * 1000)
                 call_id = _record(
