@@ -22,6 +22,16 @@ from sqlalchemy import create_engine, text
 APP_ROLE_URL = os.environ.get("RLS_APP_DATABASE_URL")
 POLICY = "tenant_isolation"
 
+# Child tables have no tenant of their own: their policy asks the parent. A probe
+# row therefore has to point at a parent row in the same probe workspace, or it
+# is invisible to everyone and the test would read that as isolation.
+CHILD_PARENTS = {
+    "invoice_items": ("invoice_id", "invoices"),
+    "message_status": ("message_id", "chat_messages"),
+    "reply_suggestions": ("message_id", "chat_messages"),
+    "bulk_messages": ("job_id", "bulk_jobs"),
+}
+
 pytestmark = pytest.mark.skipif(
     not APP_ROLE_URL,
     reason="RLS_APP_DATABASE_URL is not set, so there is no application-role connection to test",
@@ -168,8 +178,9 @@ def _sample_value(connection, data_type, udt_name):
     }.get(data_type)
 
 
-def _insert_probe_row(connection, table, tenant_id):
+def _insert_probe_row(connection, table, tenant_id, overrides=None):
     """One row for `tenant_id`, with only the columns the schema forces us to name."""
+    overrides = overrides or {}
     names, values, params = [], [], {}
     allowed = _allowed_literals(connection, table)
     columns = _columns(connection, table)
@@ -184,6 +195,12 @@ def _insert_probe_row(connection, table, tenant_id):
             names.append("tenant_id")
             params["tenant_id"] = tenant_id
             values.append(":tenant_id")
+            continue
+        if column_name in overrides:
+            key = f"o{len(names)}"
+            names.append(column_name)
+            params[key] = overrides[column_name]
+            values.append(f":{key}")
             continue
         if identity == "YES" or default is not None:
             continue
@@ -205,8 +222,10 @@ def _insert_probe_row(connection, table, tenant_id):
         names.append(column_name)
         params[key] = sample
         values.append(f":{key}")
-    statement = f'INSERT INTO "{table}" ({", ".join(names)}) VALUES ({", ".join(values)})'
-    connection.execute(text(statement), params)
+    statement = (
+        f'INSERT INTO "{table}" ({", ".join(names)}) VALUES ({", ".join(values)}) RETURNING id'
+    )
+    return connection.execute(text(statement), params).scalar()
 
 
 @pytest.fixture(scope="module")
@@ -228,11 +247,26 @@ def probe_workspaces():
                 text("INSERT INTO tenants (name) VALUES ('rls probe C') RETURNING id")
             ).scalar()
 
-            seeded, failed = [], []
-            for table in names:
+            seeded, failed, ids = [], [], {}
+            # Parents first: a child row whose parent does not exist is invisible
+            # to every workspace, which would look like isolation and prove nothing.
+            for table in [t for t in names if t not in CHILD_PARENTS]:
                 savepoint = connection.begin_nested()
                 try:
-                    _insert_probe_row(connection, table, workspace_c)
+                    ids[table] = _insert_probe_row(connection, table, workspace_c)
+                    savepoint.commit()
+                    seeded.append(table)
+                except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+                    savepoint.rollback()
+                    failed.append(f"{table}: {type(exc).__name__}: {exc}")
+
+            for table in [t for t in names if t in CHILD_PARENTS]:
+                column, parent = CHILD_PARENTS[table]
+                savepoint = connection.begin_nested()
+                try:
+                    if parent not in ids:
+                        raise RuntimeError(f"its parent {parent} could not be seeded")
+                    _insert_probe_row(connection, table, workspace_c, {column: ids[parent]})
                     savepoint.commit()
                     seeded.append(table)
                 except Exception as exc:  # noqa: BLE001 - reported, not swallowed
