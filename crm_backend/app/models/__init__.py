@@ -30,6 +30,7 @@ from .email_template import EmailTemplate
 from .whatsapp_template import WhatsAppTemplate
 from .workspace_module import WorkspaceModule
 from .idempotency import IdempotencyKey
+from .password_reset import PasswordReset
 from .stored_file import StoredFile
 from .segment import Segment
 from .bulk import BulkJob, BulkMessage, EmailQueue
@@ -60,5 +61,6 @@ __all__ = [
     "WorkspaceModule",
     "Segment",
     "IdempotencyKey",
+    "PasswordReset",
     "StoredFile",
 ]

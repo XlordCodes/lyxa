@@ -1,0 +1,256 @@
+# tests/integration/test_password_reset.py
+"""
+The way back into an account, and the ways it must not become a way in.
+
+The flow is standard, so what these tests pin down is the parts a standard flow
+gets wrong: the answer that must not depend on whether the account exists, the
+token that must be single use and short lived, the session that must die with
+the old password, and the database row that must not contain a working link.
+
+The email sender is stubbed at the service boundary: the point is the token that
+reaches it and the row that is written, not Resend's own behaviour.
+"""
+
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from httpx import AsyncClient
+
+from app.models.audit import AuditLog
+from app.models.auth import User
+from app.models.password_reset import PasswordReset
+from app.services import password_reset
+
+pytestmark = pytest.mark.asyncio
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    """
+    Capture what the reset route asks the emailer to send.
+
+    Patched at the class the route constructs, so the route's own code - the
+    token, the link, the template context - runs for real.
+    """
+    sent: list[dict] = []
+
+    def _send(self, **kwargs):
+        sent.append(kwargs)
+        return {"id": "stub"}
+
+    monkeypatch.setattr("app.services.email_service.Emailer.send_mail", _send)
+    return sent
+
+
+def _link_token(message: dict) -> str:
+    url = message["context"]["reset_url"]
+    return url.split("token=", 1)[1]
+
+
+async def test_a_reset_sets_a_new_password_and_ends_the_old_session(
+    client: AsyncClient, make_workspace_user, headers_for, sent
+):
+    """
+    The whole flow, once: ask, receive the link, set the password, and find that
+    the session opened under the old password is gone.
+    """
+    user = make_workspace_user(name="Owner")
+    old_token = headers_for(user)
+    assert (await client.get("/v1/api/auth/users/me", headers=old_token)).status_code == 200
+
+    asked = await client.post(
+        "/v1/api/auth/password-reset/request", json={"email": user.email}
+    )
+    assert asked.status_code == 202, asked.text
+    assert len(sent) == 1, "one email for one request"
+    assert sent[0]["to_email"] == user.email
+    token = _link_token(sent[0])
+
+    done = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": token, "new_password": "BrandNewPass123!"},
+    )
+    assert done.status_code == 204, done.text
+
+    # The old session is dead, because the token version moved.
+    assert (await client.get("/v1/api/auth/users/me", headers=old_token)).status_code == 401
+
+    # The new password works, the old one does not.
+    good = await client.post(
+        "/v1/api/auth/token",
+        data={"username": user.email, "password": "BrandNewPass123!"},
+    )
+    assert good.status_code == 200, good.text
+    bad = await client.post(
+        "/v1/api/auth/token",
+        data={"username": user.email, "password": "SecurePass123!"},
+    )
+    assert bad.status_code == 401
+
+
+async def test_an_unknown_address_gets_the_same_answer_and_no_email(
+    client: AsyncClient, make_workspace_user, sent
+):
+    """
+    The form must not be an account-enumeration oracle.
+
+    Same status, same body, and nothing sent - because a different answer here
+    is a way to ask "does this person use this product?" one address at a time.
+    """
+    user = make_workspace_user(name="Owner")
+
+    known = await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    unknown = await client.post(
+        "/v1/api/auth/password-reset/request", json={"email": f"nobody_{uuid.uuid4().hex[:6]}@example.com"}
+    )
+
+    assert known.status_code == unknown.status_code == 202
+    assert known.json() == unknown.json()
+    assert len(sent) == 1, "only the real account gets an email"
+
+
+async def test_the_token_is_stored_only_as_a_hash(
+    client: AsyncClient, db_session, make_workspace_user, sent
+):
+    """
+    A database read must not hand somebody a working reset link.
+    """
+    user = make_workspace_user(name="Owner")
+    await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    token = _link_token(sent[0])
+
+    row = db_session.query(PasswordReset).filter(PasswordReset.user_id == user.id).one()
+    assert row.token_hash == password_reset.hash_token(token)
+    assert token not in row.token_hash
+    assert len(row.token_hash) == 64
+
+
+async def test_a_link_works_once(
+    client: AsyncClient, make_workspace_user, sent
+):
+    user = make_workspace_user(name="Owner")
+    await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    token = _link_token(sent[0])
+
+    first = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": token, "new_password": "FirstNewPass123!"},
+    )
+    assert first.status_code == 204
+
+    second = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": token, "new_password": "SecondNewPass123!"},
+    )
+    assert second.status_code == 400, "a used link has to be refused"
+
+    # And the first password is the one that works: the replay changed nothing.
+    ok = await client.post(
+        "/v1/api/auth/token",
+        data={"username": user.email, "password": "FirstNewPass123!"},
+    )
+    assert ok.status_code == 200
+
+
+async def test_an_expired_link_is_refused(
+    client: AsyncClient, db_session, make_workspace_user, sent
+):
+    user = make_workspace_user(name="Owner")
+    await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    token = _link_token(sent[0])
+
+    row = db_session.query(PasswordReset).filter(PasswordReset.user_id == user.id).one()
+    row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db_session.commit()
+
+    res = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": token, "new_password": "TooLatePass123!"},
+    )
+    assert res.status_code == 400
+    assert "no longer usable" in res.json()["detail"]
+
+
+async def test_a_made_up_token_is_refused_the_same_way(
+    client: AsyncClient, make_workspace_user
+):
+    """An invented token and an expired one say the same thing, so neither is a probe."""
+    res = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": "x" * 43, "new_password": "MadeUpPass123!"},
+    )
+    assert res.status_code == 400
+    assert "no longer usable" in res.json()["detail"]
+
+
+async def test_asking_twice_leaves_only_the_newest_link_working(
+    client: AsyncClient, make_workspace_user, sent
+):
+    """
+    A person who asks twice gets two emails; only the second link works.
+
+    Otherwise an older link - one that may have been forwarded or copied - stays
+    live after the person has already done the sensible thing and asked again.
+    """
+    user = make_workspace_user(name="Owner")
+    await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    first_token = _link_token(sent[0])
+    await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    second_token = _link_token(sent[1])
+
+    stale = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": first_token, "new_password": "StalePass1234!"},
+    )
+    assert stale.status_code == 400
+
+    fresh = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": second_token, "new_password": "FreshPass1234!"},
+    )
+    assert fresh.status_code == 204
+
+
+async def test_the_reset_is_written_to_the_workspace_trail(
+    client: AsyncClient, db_session, make_workspace_user, sent
+):
+    """
+    A password change is a security event, and the workspace's own trail is where
+    its owner looks for one.
+    """
+    user = make_workspace_user(name="Owner")
+    await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    token = _link_token(sent[0])
+    await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": token, "new_password": "TrailPass1234!"},
+    )
+
+    row = (
+        db_session.query(AuditLog)
+        .filter(AuditLog.tenant_id == user.tenant_id, AuditLog.entity == "User")
+        .order_by(AuditLog.id.desc())
+        .first()
+    )
+    assert row is not None
+    assert row.entity_id == user.id
+    assert row.changes["password"]["new"].startswith("reset")
+
+
+async def test_a_weak_password_is_refused_before_the_token_is_used(
+    client: AsyncClient, db_session, make_workspace_user, sent
+):
+    """The same complexity rule as registration, and a rejected password does not burn the link."""
+    user = make_workspace_user(name="Owner")
+    await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    token = _link_token(sent[0])
+
+    weak = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": token, "new_password": "short"},
+    )
+    assert weak.status_code == 422, weak.text
+
+    row = db_session.query(PasswordReset).filter(PasswordReset.user_id == user.id).one()
+    assert row.used_at is None, "a rejected password must not spend the link"
