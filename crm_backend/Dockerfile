@@ -11,10 +11,21 @@ WORKDIR /code
 # 1. Install system dependencies
 # postgresql-client is for the suite, not the app: the schema tests dump the
 # database with pg_dump and fail without it rather than skipping.
+# The pango and harfbuzz libraries are for WeasyPrint, which renders an issued
+# invoice to PDF. Debian slim carries none of them: without them the import
+# fails at run time, not at build time, so the CI job that builds this image and
+# renders a sample invoice is what keeps this honest.
+# fonts-dejavu-core is not optional: a PDF with no font renders every glyph as a
+# box, and it looks like a code bug rather than a missing package.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
     postgresql-client \
+    libpango-1.0-0 \
+    libpangoft2-1.0-0 \
+    libharfbuzz-subset0 \
+    libffi8 \
+    fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Install Python dependencies
