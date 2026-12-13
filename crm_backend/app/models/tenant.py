@@ -74,6 +74,11 @@ class Tenant(Base):
     # The column holds a Fernet token; code reads the property below.
     # -------------------------------------------------------------------------
     _resend_api_key = Column("resend_api_key", String, nullable=True)
+    # The identity recipients see. The address only applies when the workspace
+    # has its own key, since that is the account that verified the domain; the
+    # display name is theirs either way. See app/services/sender_identity.py.
+    email_from_address = Column(String(254), nullable=True)
+    email_from_name = Column(String(120), nullable=True)
 
     # -------------------------------------------------------------------------
     # BYON: WhatsApp (Meta Cloud API)

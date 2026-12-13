@@ -99,6 +99,16 @@ async def lifespan(app: FastAPI):
             "superuser or BYPASSRLS, so tenant row level security is unverified."
         )
 
+    # 5. The platform's sending domain has to be a subdomain dedicated to
+    # sending. A bare domain here would put every workspace on the platform key
+    # in the recipient's inbox as the apex, sharing its reputation and its SPF
+    # and DKIM records with the real mail.
+    from app.services.sender_identity import platform_domain_problem
+
+    sending_problem = platform_domain_problem(settings.PLATFORM_SENDING_DOMAIN)
+    if sending_problem:
+        raise RuntimeError(sending_problem)
+
     yield
     
     logger.info("🛑 Application shutdown: Cleaning up resources.")

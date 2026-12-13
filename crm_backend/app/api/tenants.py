@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.auth import User
 from app.models.tenant import Tenant
+from app.services.sender_identity import sending_mode
 from app.core.permissions import require_admin
 from app.schemas.tenant import TenantCredentialsUpdate, TenantOut, TenantUpdate
 
@@ -59,6 +60,7 @@ def update_tenant_credentials(
     response = TenantOut.model_validate(tenant)
     response.has_resend_key = bool(tenant.resend_api_key)
     response.has_wa_credentials = bool(tenant.wa_access_token and tenant.wa_phone_number_id)
+    response.sending_mode = sending_mode(db, tenant.id).value
     
     return response
 
@@ -100,6 +102,7 @@ def update_tenant(
     response = TenantOut.model_validate(tenant)
     response.has_resend_key = bool(tenant.resend_api_key)
     response.has_wa_credentials = bool(tenant.wa_access_token and tenant.wa_phone_number_id)
+    response.sending_mode = sending_mode(db, tenant.id).value
 
     return response
 
@@ -131,5 +134,6 @@ def get_tenant(
     response = TenantOut.model_validate(tenant)
     response.has_resend_key = bool(tenant.resend_api_key)
     response.has_wa_credentials = bool(tenant.wa_access_token and tenant.wa_phone_number_id)
+    response.sending_mode = sending_mode(db, tenant.id).value
     
     return response

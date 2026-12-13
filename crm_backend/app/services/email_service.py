@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.integrations.email_client import send_email as resend_send_email
 from app.services.channel_credentials import resend_api_key
+from app.services.sender_identity import sender_identity
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +93,15 @@ class Emailer:
                 "No Resend API key configured for this workspace; the email was not sent."
             )
 
-        sender = from_email or settings.DEFAULT_SENDER_EMAIL or "onboarding@resend.dev"
+        # The From header is the workspace's identity, not a constant: its own
+        # verified address when it has its own key, otherwise a per-workspace
+        # local part on the platform's dedicated sending subdomain.
+        if from_email:
+            sender = from_email
+        elif db is not None and tenant_id is not None:
+            sender = sender_identity(db, tenant_id).header
+        else:
+            sender = settings.DEFAULT_SENDER_EMAIL or "onboarding@resend.dev"
         
         try:
             # 1. Render Template

@@ -110,7 +110,14 @@ class Settings(BaseSettings):
     # --- Email Integration (Resend) ---
     # Optional: If not provided, email features will be disabled or log-only.
     RESEND_API_KEY: Optional[str] = None
+    # The fallback From address for callers that pass no workspace (a health
+    # check, a script). Product email never uses it: app/services/sender_identity.py
+    # resolves the workspace's own identity.
     DEFAULT_SENDER_EMAIL: str = "onboarding@resend.dev"
+    # The domain platform-key email sends from. Must be a subdomain dedicated to
+    # sending and verified in the platform Resend account - never an apex, whose
+    # reputation and SPF/DKIM records also carry the real mail. Checked at startup.
+    PLATFORM_SENDING_DOMAIN: str = "send.northstar.app"
 
     # --- AI Services (OpenAI) ---
     # Required for RAG (Embeddings). Replaces Cohere.

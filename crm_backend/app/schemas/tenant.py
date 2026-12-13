@@ -46,6 +46,14 @@ class TenantUpdate(BaseModel):
     All fields are optional — only supplied fields are patched.
     """
     name: Optional[str] = Field(None, min_length=1)
+    email_from_address: Optional[str] = Field(
+        None,
+        description="The address this workspace sends email from, verified in its own Resend account",
+    )
+    email_from_name: Optional[str] = Field(
+        None,
+        description="The display name recipients see on this workspace's email",
+    )
     currency: Optional[str] = Field(
         None,
         description="ISO 4217 code, three letters, for amounts with no code of their own",
@@ -163,6 +171,16 @@ class TenantOut(TenantBase):
     ai_context_ttl_hours: int = Field(
         24,
         description="Hours the assistant keeps referring back to a conversation, from its last question.",
+    )
+    email_from_address: Optional[str] = Field(
+        None, description="The address this workspace sends email from, when it has its own Resend account"
+    )
+    email_from_name: Optional[str] = Field(
+        None, description="The display name recipients see on this workspace's email"
+    )
+    sending_mode: Optional[str] = Field(
+        None,
+        description="'own_domain' when the workspace sends on its own verified address, 'platform' when it sends on the platform's sending subdomain",
     )
 
     # The supplier block a GST invoice has to print. Null until the workspace
