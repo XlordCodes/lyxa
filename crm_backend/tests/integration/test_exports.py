@@ -138,3 +138,71 @@ async def test_a_name_that_looks_like_a_formula_is_exported_as_text(
     assert "'=HYPERLINK" in body, body
     assert "\n=HYPERLINK" not in body, "the formula must not start a cell unquoted"
     assert "'-1+1" in body, body
+
+
+# The export used to build the whole file in memory before sending a byte.
+# These two tests watch the body directly: a page must not be fetched until the
+# response is being written, and each chunk must carry one page, not the file.
+def _page_generator(pages, seen):
+    for index, page in enumerate(pages):
+        seen.append(index)
+        yield page
+
+
+async def _page_generator_async(pages, seen):
+    for index, page in enumerate(pages):
+        seen.append(index)
+        yield page
+
+
+@pytest.mark.asyncio
+async def test_the_sync_export_body_writes_one_page_at_a_time():
+    from app.api.exports import _csv_response
+
+    seen = []
+    pages = [[(1, "a"), (2, "b")], [(3, "c")], [(4, "d")]]
+    response = _csv_response(
+        "contacts.csv",
+        ["id", "name"],
+        _page_generator(pages, seen),
+        lambda row: row,
+        False,
+    )
+
+    assert seen == [], "no page should be read before the body is written"
+
+    body = response.body_iterator
+    first = await body.__anext__()
+    assert first.decode().strip() == "id,name"
+    assert seen == [], "the header alone should not pull a page"
+
+    second = await body.__anext__()
+    assert second.decode().strip().splitlines() == ["1,a", "2,b"]
+    assert seen == [0], "exactly one page should be read per chunk"
+
+    third = await body.__anext__()
+    assert third.decode().strip().splitlines() == ["3,c"]
+    assert seen == [0, 1]
+
+
+@pytest.mark.asyncio
+async def test_the_async_export_body_writes_one_page_at_a_time():
+    from app.api.exports import _csv_response
+
+    seen = []
+    pages = [[(1, "a")], [(2, "b")]]
+    response = _csv_response(
+        "contacts.csv",
+        ["id", "name"],
+        _page_generator_async(pages, seen),
+        lambda row: row,
+        False,
+    )
+
+    body = response.body_iterator
+    assert (await body.__anext__()).decode().strip() == "id,name"
+    assert seen == []
+    assert (await body.__anext__()).decode().strip().splitlines() == ["1,a"]
+    assert seen == [0]
+    assert (await body.__anext__()).decode().strip().splitlines() == ["2,b"]
+    assert seen == [0, 1]
