@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Date, Integer, String, Text, DateTime, ForeignKey, Enum, Numeric, Index, text
+from sqlalchemy import Boolean, Column, Date, Integer, String, Text, DateTime, ForeignKey, Enum, Numeric, Index, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from datetime import datetime, timezone
@@ -9,6 +9,19 @@ class Invoice(Base):
     Represents a financial invoice issued to a Contact.
     """
     __tablename__ = "invoices"
+    # One number, one workspace, one financial year. The service assigns serials
+    # inside the issue transaction; this index is what makes a collision a
+    # database error rather than a document a buyer can point at.
+    __table_args__ = (
+        Index(
+            "uq_invoice_tenant_fy_number",
+            "tenant_id",
+            "financial_year",
+            "invoice_number",
+            unique=True,
+            postgresql_where=text("invoice_number IS NOT NULL"),
+        ),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, index=True, nullable=False)
@@ -40,6 +53,32 @@ class Invoice(Base):
     document_number = Column(String(64), nullable=True)
     document_date = Column(Date, nullable=True)
 
+    # ------------------------------------------------------------------
+    # Issued invoices (GST). An invoice is now one of two kinds: imported,
+    # where document_number and document_issuer are what somebody else's
+    # accounting tool printed, or issued, where invoice_number is ours.
+    #
+    # Every recipient field is a snapshot taken at issue, not a join to the
+    # contact: editing a contact must not rewrite a document already sent.
+    # ------------------------------------------------------------------
+    invoice_number = Column(String(16), nullable=True)
+    financial_year = Column(String(7), nullable=True)
+    issued_at = Column(DateTime(timezone=True), nullable=True)
+    place_of_supply_state_code = Column(String(2), nullable=True)
+    place_of_supply_state_name = Column(String(80), nullable=True)
+    tax_treatment = Column(String(16), nullable=True)  # intra_state, inter_state, none
+    reverse_charge = Column(Boolean, nullable=False, server_default=text("false"))
+    subtotal = Column(Numeric(12, 2), nullable=True)
+    tax_total = Column(Numeric(12, 2), nullable=True)
+    recipient_name = Column(String(160), nullable=True)
+    recipient_gstin = Column(String(15), nullable=True)
+    recipient_state_code = Column(String(2), nullable=True)
+    recipient_address = Column(Text, nullable=True)
+    delivery_state_code = Column(String(2), nullable=True)
+    delivery_address = Column(Text, nullable=True)
+    cancelled_at = Column(DateTime(timezone=True), nullable=True)
+    void_reason = Column(String(200), nullable=True)
+
     due_date = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
@@ -56,8 +95,23 @@ class InvoiceItem(Base):
     invoice_id = Column(Integer, ForeignKey("invoices.id"), nullable=False, index=True)
     
     description = Column(String, nullable=False)
-    quantity = Column(Integer, default=1)
+    # A line can be 2.5 hours or 1.25 kg. Integer quantities could not say so,
+    # and GST asks for the quantity and the unit on the document.
+    quantity = Column(Numeric(12, 3), default=1)
     unit_price = Column(Numeric(10, 2), nullable=False)
+
+    # ------------------------------------------------------------------
+    # Tax on the line. The rate is basis points (18% is 1800) so it is an
+    # integer and never a float: test_money_units walks every amount column
+    # and fails on one, and a rate stored as 0.18 is a rate that rounds.
+    # ------------------------------------------------------------------
+    hsn_sac = Column(String(8), nullable=True)
+    unit = Column(String(16), nullable=True)
+    taxable_value = Column(Numeric(12, 2), nullable=True)
+    tax_rate_bp = Column(Integer, nullable=True)
+    cgst_amount = Column(Numeric(12, 2), nullable=True)
+    sgst_amount = Column(Numeric(12, 2), nullable=True)
+    igst_amount = Column(Numeric(12, 2), nullable=True)
     
     invoice = relationship("Invoice", back_populates="items")
 

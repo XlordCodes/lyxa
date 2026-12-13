@@ -45,6 +45,30 @@ class Tenant(Base):
     currency = Column(String(3), nullable=False, server_default="USD")
 
     # -------------------------------------------------------------------------
+    # Tax identity (GST). Null until a workspace starts issuing invoices.
+    #
+    # These are the supplier's own details, and every document that is issued
+    # quotes them. Once the first invoice exists they are frozen: a GSTIN or a
+    # state that changes afterwards would make documents already in a buyer's
+    # hands disagree with the register. The service refuses the change; the
+    # first_invoice_issued_at column is what it reads to know the freeze is on.
+    # -------------------------------------------------------------------------
+    legal_name = Column(String(160), nullable=True)
+    gstin = Column(String(15), nullable=True)
+    state_code = Column(String(2), nullable=True)
+    address_line1 = Column(String(160), nullable=True)
+    address_line2 = Column(String(160), nullable=True)
+    city = Column(String(80), nullable=True)
+    postal_code = Column(String(10), nullable=True)
+
+    #: The series an issued invoice's number is built from, and the next number
+    #: in it. Serial assignment happens in one statement so two issues racing
+    #: cannot take the same number; the unique index on invoices is the backstop.
+    invoice_series_prefix = Column(String(8), nullable=True)
+    next_invoice_serial = Column(Integer, nullable=False, server_default="1")
+    first_invoice_issued_at = Column(DateTime(timezone=True), nullable=True)
+
+    # -------------------------------------------------------------------------
     # BYON: Email (Resend)
     # Stored nullable — if absent, the system falls back to the global key.
     # The column holds a Fernet token; code reads the property below.

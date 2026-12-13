@@ -404,7 +404,12 @@ CREATE TABLE public.contacts (
     national_id character varying,
     created_at timestamp with time zone DEFAULT now(),
     owner_id integer NOT NULL,
-    source character varying(32)
+    source character varying(32),
+    gstin character varying(15),
+    billing_state_code character varying(2),
+    billing_address text,
+    shipping_state_code character varying(2),
+    shipping_address text
 );
 
 ALTER TABLE ONLY public.contacts FORCE ROW LEVEL SECURITY;
@@ -831,8 +836,15 @@ CREATE TABLE public.invoice_items (
     id integer NOT NULL,
     invoice_id integer NOT NULL,
     description character varying NOT NULL,
-    quantity integer,
-    unit_price numeric(10,2) NOT NULL
+    quantity numeric(12,3),
+    unit_price numeric(10,2) NOT NULL,
+    hsn_sac character varying(8),
+    unit character varying(16),
+    taxable_value numeric(12,2),
+    tax_rate_bp integer,
+    cgst_amount numeric(12,2),
+    sgst_amount numeric(12,2),
+    igst_amount numeric(12,2)
 );
 
 
@@ -876,7 +888,24 @@ CREATE TABLE public.invoices (
     document_file_id integer,
     document_issuer character varying(120),
     document_number character varying(64),
-    document_date date
+    document_date date,
+    invoice_number character varying(16),
+    financial_year character varying(7),
+    issued_at timestamp with time zone,
+    place_of_supply_state_code character varying(2),
+    place_of_supply_state_name character varying(80),
+    tax_treatment character varying(16),
+    reverse_charge boolean DEFAULT false NOT NULL,
+    subtotal numeric(12,2),
+    tax_total numeric(12,2),
+    recipient_name character varying(160),
+    recipient_gstin character varying(15),
+    recipient_state_code character varying(2),
+    recipient_address text,
+    delivery_state_code character varying(2),
+    delivery_address text,
+    cancelled_at timestamp with time zone,
+    void_reason character varying(200)
 );
 
 ALTER TABLE ONLY public.invoices FORCE ROW LEVEL SECURITY;
@@ -1402,6 +1431,16 @@ CREATE TABLE public.tenants (
     message_retention_days integer,
     ai_context_ttl_hours integer DEFAULT 24 NOT NULL,
     activity_retention_days integer,
+    legal_name character varying(160),
+    gstin character varying(15),
+    state_code character varying(2),
+    address_line1 character varying(160),
+    address_line2 character varying(160),
+    city character varying(80),
+    postal_code character varying(10),
+    invoice_series_prefix character varying(8),
+    next_invoice_serial integer DEFAULT 1 NOT NULL,
+    first_invoice_issued_at timestamp with time zone,
     CONSTRAINT ck_tenants_activity_retention_positive CHECK (((activity_retention_days IS NULL) OR (activity_retention_days >= 1))),
     CONSTRAINT ck_tenants_ai_context_ttl_positive CHECK (((ai_context_ttl_hours >= 1) AND (ai_context_ttl_hours <= 8760))),
     CONSTRAINT ck_tenants_message_retention_positive CHECK (((message_retention_days IS NULL) OR (message_retention_days >= 1)))
@@ -3112,6 +3151,13 @@ CREATE INDEX ix_whatsapp_templates_tenant_id ON public.whatsapp_templates USING 
 --
 
 CREATE INDEX ix_workspace_modules_tenant_id ON public.workspace_modules USING btree (tenant_id);
+
+
+--
+-- Name: uq_invoice_tenant_fy_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_invoice_tenant_fy_number ON public.invoices USING btree (tenant_id, financial_year, invoice_number) WHERE (invoice_number IS NOT NULL);
 
 
 --

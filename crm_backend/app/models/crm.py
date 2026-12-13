@@ -23,6 +23,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -54,7 +55,17 @@ class Contact(Base):
     source = Column(String(32), nullable=True)
 
     # Stores dynamic attributes like 'segment', 'source', 'preferences'
-    custom_fields = Column(JSON, default={}) 
+    custom_fields = Column(JSON, default={})
+
+    # Tax details for the customer. Billing and shipping are separate because
+    # for goods the place of supply is where the goods go, not where the bill
+    # is addressed, and a GST invoice has to say which it used.
+    gstin = Column(String(15), nullable=True)
+    billing_state_code = Column(String(2), nullable=True)
+    billing_address = Column(Text, nullable=True)
+    shipping_state_code = Column(String(2), nullable=True)
+    shipping_address = Column(Text, nullable=True)
+
 
     # The database stores the encrypted string, but Python sees the plain text.
     _national_id = Column("national_id", String, nullable=True)
