@@ -118,6 +118,11 @@ class Settings(BaseSettings):
     # sending and verified in the platform Resend account - never an apex, whose
     # reputation and SPF/DKIM records also carry the real mail. Checked at startup.
     PLATFORM_SENDING_DOMAIN: str = "send.northstar.app"
+    # Whether that domain is actually verified in the platform Resend account.
+    # Off by default: a placeholder domain that nobody verified sends into a
+    # void, so a platform-key send refuses until an operator says the domain is
+    # real. Workspaces with their own key are unaffected either way.
+    PLATFORM_SENDING_DOMAIN_VERIFIED: bool = False
 
     # --- AI Services (OpenAI) ---
     # Required for RAG (Embeddings). Replaces Cohere.

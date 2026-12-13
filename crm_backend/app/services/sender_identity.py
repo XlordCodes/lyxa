@@ -119,6 +119,17 @@ def sender_identity(db: Session, tenant_id: int) -> SenderIdentity:
     problem = platform_domain_problem(settings.PLATFORM_SENDING_DOMAIN)
     if problem:
         raise SenderIdentityNotConfigured(problem)
+    if not settings.PLATFORM_SENDING_DOMAIN_VERIFIED:
+        # Sending from a domain nobody verified bounces or is dropped, and the
+        # sender never learns: the API accepted the message. Refusing is the
+        # only honest answer until an operator confirms the domain is real.
+        raise SenderIdentityNotConfigured(
+            f"Platform email is not configured: {settings.PLATFORM_SENDING_DOMAIN} has not "
+            f"been confirmed as a verified sending domain in the platform Resend account. "
+            f"Set PLATFORM_SENDING_DOMAIN to a domain verified there and "
+            f"PLATFORM_SENDING_DOMAIN_VERIFIED=true. A workspace with its own Resend key "
+            f"and address is unaffected."
+        )
 
     address = f"{_local_part(tenant)}@{settings.PLATFORM_SENDING_DOMAIN}"
     header = f"{name} <{address}>" if name else address

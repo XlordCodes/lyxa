@@ -40,6 +40,13 @@ class _RecordingClient:
         return httpx.Response(200, json={"id": "recorded"}, request=httpx.Request("POST", url))
 
 
+@pytest.fixture(autouse=True)
+def platform_domain_is_verified(monkeypatch):
+    """A verified domain, so the platform-mode tests exercise the identity, not the refusal."""
+    monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN", "send.northstar.app")
+    monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN_VERIFIED", True)
+
+
 @pytest.fixture
 def recorded_sends(monkeypatch):
     _RecordingClient.calls = []
@@ -118,6 +125,21 @@ def test_a_workspace_with_its_own_key_and_no_address_is_refused(db_session, test
     with pytest.raises(SenderIdentityNotConfigured) as refused:
         sender_identity(db_session, tenant.id)
     assert "no sending address" in str(refused.value)
+
+
+def test_an_unverified_platform_domain_refuses_rather_than_sending(monkeypatch, db_session, test_user):
+    """
+    The default. A placeholder domain that nobody verified would bounce, and the
+    sender would never hear about it, so the send is refused with the reason.
+    """
+    tenant = _tenant(db_session, test_user.tenant_id)
+    tenant.resend_api_key = None
+    db_session.commit()
+
+    monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN_VERIFIED", False)
+    with pytest.raises(SenderIdentityNotConfigured) as refused:
+        sender_identity(db_session, tenant.id)
+    assert "has not been confirmed" in str(refused.value)
 
 
 def test_the_platform_domain_must_be_a_subdomain(monkeypatch, db_session, test_user):
