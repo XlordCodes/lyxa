@@ -92,3 +92,12 @@ def test_every_table_with_a_tenant_column_has_a_policy():
         "these tables carry a tenant_id but are not protected by a forced "
         f"{POLICY} policy: {unprotected}"
     )
+
+
+@contextmanager
+def engine_connection():
+    """A plain connection to the database this suite runs against."""
+    from app.database import engine
+
+    with engine.connect() as connection:
+        yield connection
