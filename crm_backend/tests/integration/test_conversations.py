@@ -130,7 +130,9 @@ async def test_webhook_flow_creates_conversation(client: AsyncClient, auth_heade
     msg_res = await client.get(f"/v1/api/chat/conversations/{my_convo['id']}", headers=auth_headers)
     assert msg_res.status_code == 200
     
-    messages = msg_res.json()
+    # The route answers a page: the messages plus the cursor for the one before
+    # them, because a thread longer than fifty used to stop without saying so.
+    messages = msg_res.json()["items"]
     assert len(messages) > 0
     assert any(m["text"] == "I want to buy a cake" for m in messages)
 
@@ -196,5 +198,5 @@ async def test_the_same_number_in_two_shapes_is_one_thread(
 
     detail = await client.get(f"/v1/api/chat/conversations/{matching[0]['id']}", headers=auth_headers)
     assert detail.status_code == 200, detail.text
-    texts = {m["text"] for m in detail.json()}
+    texts = {m["text"] for m in detail.json()["items"]}
     assert {"inbound half of the story", "outbound half"} <= texts

@@ -84,7 +84,9 @@ async def test_send_text_stores_the_message_and_returns_the_provider_id(
         f"/v1/api/chat/conversations/{convo_id}", headers=auth_headers
     )
     assert thread.status_code == 200
-    rows = thread.json()
+    # The route answers a page now: the messages plus the cursor for the one
+    # before them, so a thread longer than fifty can be read backwards.
+    rows = thread.json()["items"]
     sent = next(m for m in rows if m["text"] == "Yes, it is still available.")
     assert sent["from_number"] == "system"
     assert sent["message_id"] == "wamid.TEST123"

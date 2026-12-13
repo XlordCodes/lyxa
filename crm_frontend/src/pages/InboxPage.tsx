@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useConversations } from "@/hooks/useConversations"
 import { useMessages } from "@/hooks/useMessages"
 import { useAISuggestions } from "@/hooks/useAISuggestions"
@@ -40,13 +40,39 @@ export function InboxPage() {
     }
 
     const {
-        data: messages = [],
+        messages,
         isLoading: isLoadingMessages,
         isError: messagesError,
         error: messagesErrorObj,
         isFetching: messagesFetching,
         refetch: refetchMessages,
+        hasNextPage: hasOlderMessages,
+        fetchNextPage: loadOlderMessages,
+        isFetchingNextPage: isLoadingOlder,
     } = useMessages(selectedConvoId)
+    /*
+      Loading older messages inserts them above what is on screen, so the reader
+      would be thrown to the oldest message. Record the height before asking for
+      the page, and move the scroll by the difference once it has been painted.
+      The inbox scrolls with the document rather than inside a pane, so the
+      height that matters is the document's.
+    */
+    const heightBeforeOlder = useRef<number | null>(null)
+    const loadOlder = () => {
+        heightBeforeOlder.current = document.scrollingElement?.scrollHeight ?? null
+        loadOlderMessages()
+    }
+    useEffect(() => {
+        if (heightBeforeOlder.current === null) return
+        const scroller = document.scrollingElement
+        if (!scroller) return
+        const delta = scroller.scrollHeight - heightBeforeOlder.current
+        heightBeforeOlder.current = null
+        if (delta <= 0) return
+        // After paint, so the new page is part of the height being measured.
+        requestAnimationFrame(() => window.scrollBy(0, delta))
+    }, [messages.length])
+
     const aiSuggestions = useAISuggestions()
     const summarize = useAiSummary()
     const sentimentMut = useSentiment()
@@ -226,7 +252,25 @@ export function InboxPage() {
                                     emptyBody="The first message from this contact will land here."
                                 />
                             ) : (
-                                messages.slice().reverse().map((msg) => {
+                                <>
+                                {/* The thread is read from the bottom, so older
+                                    messages load upwards from here. Without this
+                                    a conversation past fifty messages simply
+                                    stopped, with nothing saying so. */}
+                                {hasOlderMessages && (
+                                    <div className="flex justify-center pb-1">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => loadOlder()}
+                                            disabled={isLoadingOlder}
+                                            className="h-7 text-[11px] text-ink-3 hover:text-ink"
+                                        >
+                                            {isLoadingOlder ? 'Loading earlier messages…' : 'Load earlier messages'}
+                                        </Button>
+                                    </div>
+                                )}
+                                {messages.slice().reverse().map((msg) => {
                                     // Temporary heuristic for UI testing without true inbound/outbound flag:
                                     const isCustomer = msg.from_number === activeConvo.customer_number;
                                     
@@ -265,7 +309,8 @@ export function InboxPage() {
                                             </div>
                                         </div>
                                     )
-                                })
+                                })}
+                                </>
                             )}
                         </div>
 
