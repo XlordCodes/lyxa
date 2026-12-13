@@ -9,7 +9,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useHealth } from "@/hooks/useHealth"
 import { useModuleEnabled } from "@/hooks/useModules"
 import { useAuth } from "@/contexts/AuthContext"
 import { RoleGuard } from "@/components/auth/RoleGuard"
@@ -46,7 +45,6 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 }
 
 export function Sidebar() {
-    const { data: healthStatus = 'up' } = useHealth();
     const { user, logout } = useAuth();
     // A module the workspace does not have is not in the sidebar at all: a
     // disabled row would be an invitation to a 404.
@@ -64,7 +62,6 @@ export function Sidebar() {
 
     const displayName = user?.name || 'User';
     const displayRole = user?.role_name || 'Member';
-    const healthy = healthStatus === 'up';
 
     return (
         <aside className="fixed left-0 top-0 z-50 flex h-full w-[232px] flex-col border-r border-line bg-panel-alt px-2.5 pb-3 pt-3.5">
@@ -162,14 +159,14 @@ export function Sidebar() {
                             </span>
                             <span className="min-w-0 flex-1">
                                 <span className="block truncate text-label font-medium text-ink">{displayName}</span>
-                                <span className="flex items-center gap-1.5 text-micro font-normal text-ink-3">
-                                    <span
-                                        aria-hidden
-                                        className={`size-1.5 rounded-full ${healthy ? 'bg-positive' : 'bg-risk'}`}
-                                    />
-                                    <span className="capitalize">{displayRole}</span>
-                                    <span aria-hidden className="text-ink-4">·</span>
-                                    {healthy ? 'All systems up' : 'Degraded'}
+                                {/*
+                                  The role, and nothing about the service. The
+                                  dot that used to sit here was app health: it
+                                  told every tenant user whether our machinery
+                                  was up, from a probe that could not fail.
+                                */}
+                                <span className="text-micro font-normal capitalize text-ink-3">
+                                    {displayRole}
                                 </span>
                             </span>
                         </button>

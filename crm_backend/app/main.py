@@ -205,20 +205,16 @@ install_error_handlers(app)
 # 1. Main API Group (/v1/api/...)
 app.include_router(api_router, prefix="/v1/api")
 
-# 2. Health Checks
-ops_router = APIRouter(tags=["Operations"])
+# 2. Health checks.
+#
+# The probes that answered here were stubs: liveness returned a version string,
+# and readiness returned "ready" without touching the database, so a load
+# balancer was told a process with no database was fine. The real readiness
+# check already existed in app/core/health.py and nothing mounted it. This mounts
+# it and deletes the stubs.
+from app.core.health import router as health_router
 
-@ops_router.get("/health")
-def health_check():
-    """Kubernetes Liveness Probe"""
-    return {"status": "ok", "version": "1.0.0"}
-
-@ops_router.get("/ready")
-def readiness_check():
-    """Kubernetes Readiness Probe"""
-    return {"status": "ready"}
-
-app.include_router(ops_router, prefix="/ops")
+app.include_router(health_router)
 
 @app.get("/", tags=["Root"])
 def root():
