@@ -23,7 +23,7 @@ bcrypt==4.1.2
 cryptography==51.0.1
 
 # --- Caching & Performance ---
-redis==5.0.3
+redis==6.4.0
 
 # --- Async Task Queue ---
 celery==5.7.0

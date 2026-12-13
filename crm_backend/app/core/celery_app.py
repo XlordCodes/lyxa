@@ -61,6 +61,7 @@ celery_app.conf.imports = [
     "app.tasks.event_tasks",
     "app.tasks.activity_tasks",
     "app.tasks.retention_tasks",
+    "app.tasks.export_tasks",
 ]
 
 # 4. Beat Schedule (Periodic Tasks)
@@ -89,6 +90,11 @@ celery_app.conf.beat_schedule = {
     # A workspace with no window keeps everything; the task skips those.
     "prune-messages-daily": {
         "task": "prune_messages_past_retention",
+        "schedule": 86400.0,
+    },
+    # Finished exports: delete the file a day after it was built. The row stays.
+    "sweep-expired-exports-daily": {
+        "task": "sweep_expired_exports",
         "schedule": 86400.0,
     },
     # Assistant context: clear the personal half of calls past their window.

@@ -196,8 +196,8 @@ export default function Pipeline() {
                         </Button>
                     </div>
                     <ExportButton
-                        path="/leads/export"
-                        params={{
+                        kind="leads"
+                        filters={{
                             statuses: statusFilter === 'all' ? undefined : statusFilter,
                             created_after: createdAfter,
                         }}

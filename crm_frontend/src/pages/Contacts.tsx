@@ -96,7 +96,7 @@ export function Contacts() {
                     <p className="text-sm text-ink-3 mt-1">Manage all your external customers and partners.</p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <ExportButton path="/contacts/export" />
+                    <ExportButton kind="contacts" />
                 <RoleGuard allowedRoles={['admin', 'manager', 'staff']}>
                     <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                         <SheetTrigger asChild>

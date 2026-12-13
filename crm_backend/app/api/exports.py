@@ -12,57 +12,32 @@ request, so scope cannot be widened by asking for a file instead of a page.
 from __future__ import annotations
 
 import csv
+import logging
 import io
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Callable, Iterable, List, Optional
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
 from app.core.module_gate import require_module
-from app.core.permissions import require_viewer
-from app.services import export_guard
-from app.services.contact_service import ContactService
-from app.services.deal_service import DealService
-from app.services.finance_service import FinanceService
-from app.services.lead_service import LeadService
+from app.core.permissions import require_member, require_viewer
+from app.schemas.export_jobs import ExportJobResponse, ExportJobStart
+from app.services import export_datasets, export_guard, export_jobs, module_service
+from app.tasks.export_tasks import build_export_job
+from app.services.export_datasets import cell as _cell
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# Rows per service call: big enough that an ordinary workspace is one round
-# trip, small enough that a huge one does not hold every ORM object at once.
-PAGE = 500
-
 # A cap with a name. A runaway export fails honestly, in the header, instead of
 # quietly taking the worker's memory with it.
-MAX_ROWS = 50000
 TRUNCATED_HEADER = "X-Export-Truncated"
-
-
-# A spreadsheet evaluates a cell that begins with one of these, so a contact
-# named "=HYPERLINK(...)" becomes a live formula in the reviewer's sheet. The
-# leading apostrophe is the spreadsheet convention for "this is text" and is
-# not displayed.
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-
-
-def _cell(value: Any) -> Any:
-    """One CSV cell: enums unwrapped, dates in ISO, money as a plain decimal."""
-    if value is None:
-        return ""
-    if isinstance(value, Decimal):
-        return f"{value:.2f}"
-    if isinstance(value, (datetime, date)):
-        return value.isoformat()
-    if hasattr(value, "value"):  # str-backed enums such as LeadStatus
-        return value.value
-    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
-        return f"'{value}"
-    return value
 
 
 def _csv_response(
@@ -130,38 +105,25 @@ def _csv_response(
     )
 
 
-def _pages(fetch: Callable[[int, int], List[Any]]):
-    """Rows a page at a time, stopping at the cap."""
-    skip = 0
-    produced = 0
-    while produced < MAX_ROWS:
-        page = fetch(skip, min(PAGE, MAX_ROWS - produced))
-        if not page:
-            return
-        produced += len(page)
-        yield page
-        if len(page) < PAGE:
-            return
-        skip += PAGE
-
-
-async def _pages_async(fetch: Callable[[int, int], Any]):
-    """The same, for the contact service, whose reads are async."""
-    skip = 0
-    produced = 0
-    while produced < MAX_ROWS:
-        page = await fetch(skip, min(PAGE, MAX_ROWS - produced))
-        if not page:
-            return
-        produced += len(page)
-        yield page
-        if len(page) < PAGE:
-            return
-        skip += PAGE
-
-
-def _stamp() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+def _deliver(dataset, db, current_user, db_session_note=None) -> Response:
+    """Count what it costs, write it down, then stream the pages out."""
+    export_guard.consume(current_user.tenant_id)
+    export_guard.record(
+        db,
+        tenant_id=current_user.tenant_id,
+        actor_id=current_user.id,
+        dataset=dataset.kind,
+        row_count=dataset.row_count,
+        truncated=dataset.truncated,
+        filters=dataset.filters,
+    )
+    return _csv_response(
+        dataset.filename,
+        dataset.header,
+        dataset.pages,
+        dataset.row_for,
+        dataset.truncated,
+    )
 
 
 # --- Contacts -------------------------------------------------------------
@@ -174,40 +136,8 @@ async def export_contacts(
     db: Session = Depends(get_db),
 ):
     """The contact list as CSV, with the same search filter as the screen."""
-    export_guard.consume(current_user.tenant_id)
-    service = ContactService(db)
-
-    async def fetch(skip: int, limit: int):
-        return await service.list_contacts(
-            tenant_id=current_user.tenant_id, skip=skip, limit=limit, q=q
-        )
-
-    total = await service.count_contacts(current_user.tenant_id, q=q)
-    truncated = total > MAX_ROWS
-    export_guard.record(
-        db,
-        tenant_id=current_user.tenant_id,
-        actor_id=current_user.id,
-        dataset="contacts",
-        row_count=min(total, MAX_ROWS),
-        truncated=truncated,
-        filters={"q": q},
-    )
-    return _csv_response(
-        f"contacts-{_stamp()}.csv",
-        ["id", "name", "email", "phone", "company", "owner_id", "created_at"],
-        _pages_async(fetch),
-        lambda c: (
-            c.id,
-            c.name,
-            c.email,
-            c.phone,
-            (c.custom_fields or {}).get("company") if isinstance(c.custom_fields, dict) else "",
-            c.owner_id,
-            c.created_at,
-        ),
-        truncated,
-    )
+    dataset = await export_datasets.contacts(db, current_user.tenant_id, q=q)
+    return _deliver(dataset, db, current_user)
 
 
 # --- Leads ----------------------------------------------------------------
@@ -223,51 +153,15 @@ def export_leads(
     db: Session = Depends(get_db),
 ):
     """The pipeline's leads as CSV, with the same filters as the pipeline."""
-    export_guard.consume(current_user.tenant_id)
-    header = ["id", "name", "email", "phone", "status", "owner_id", "created_at"]
-    service = LeadService(db)
-    safe_statuses = statuses if statuses else None
-
-    def fetch(skip: int, limit: int):
-        return service.list_leads(
-            tenant_id=current_user.tenant_id,
-            limit=limit,
-            skip=skip,
-            statuses=safe_statuses,
-            owner_id=owner_id,
-            created_after=created_after,
-            q=q,
-        )
-
-    total = service.count_leads(
-        tenant_id=current_user.tenant_id,
-        statuses=safe_statuses,
+    dataset = export_datasets.leads(
+        db,
+        current_user.tenant_id,
+        statuses=statuses,
         owner_id=owner_id,
         created_after=created_after,
         q=q,
     )
-    truncated = total > MAX_ROWS
-    export_guard.record(
-        db,
-        tenant_id=current_user.tenant_id,
-        actor_id=current_user.id,
-        dataset="leads",
-        row_count=min(total, MAX_ROWS),
-        truncated=truncated,
-        filters={
-            "statuses": safe_statuses,
-            "owner_id": owner_id,
-            "created_after": created_after.isoformat() if created_after else None,
-            "q": q,
-        },
-    )
-    return _csv_response(
-        f"leads-{_stamp()}.csv",
-        header,
-        _pages(fetch),
-        lambda l: (l.id, l.name, l.email, l.phone, l.status, l.owner_id, l.created_at),
-        truncated,
-    )
+    return _deliver(dataset, db, current_user)
 
 
 # --- Deals ----------------------------------------------------------------
@@ -286,33 +180,8 @@ def export_deals(
     currency, so the column is cents and the header says so rather than putting
     a symbol on a number nobody checked.
     """
-    export_guard.consume(current_user.tenant_id)
-    header = ["id", "lead_id", "value_cents", "seller_id", "created_at"]
-    service = DealService(db)
-
-    def fetch(skip: int, limit: int):
-        return service.list_deals(
-            tenant_id=current_user.tenant_id, limit=limit, skip=skip, q=q
-        )
-
-    total = service.count_deals(current_user.tenant_id, q=q)
-    truncated = total > MAX_ROWS
-    export_guard.record(
-        db,
-        tenant_id=current_user.tenant_id,
-        actor_id=current_user.id,
-        dataset="deals",
-        row_count=min(total, MAX_ROWS),
-        truncated=truncated,
-        filters={"q": q},
-    )
-    return _csv_response(
-        f"deals-{_stamp()}.csv",
-        header,
-        _pages(fetch),
-        lambda d: (d.id, d.lead_id, d.value_cents, d.seller_id, d.created_at),
-        truncated,
-    )
+    dataset = export_datasets.deals(db, current_user.tenant_id, q=q)
+    return _deliver(dataset, db, current_user)
 
 
 # --- Invoices -------------------------------------------------------------
@@ -324,56 +193,119 @@ def export_invoices(
     db: Session = Depends(get_db),
 ):
     """The invoice list as CSV, with paid and outstanding worked out per row."""
+    dataset = export_datasets.invoices(db, current_user.tenant_id)
+    return _deliver(dataset, db, current_user)
+
+
+# --- Background jobs ------------------------------------------------------
+
+
+#: A job is the same dataset as the route above it, so the module gate is the
+#: same one, checked here because one route serves all four kinds.
+MODULE_FOR_KIND = {"leads": "leads", "deals": "deals", "invoices": "finance"}
+
+
+@router.post("/exports/jobs", response_model=ExportJobResponse, status_code=201)
+def start_export_job(
+    payload: ExportJobStart,
+    # A job writes a row and spends the workspace's hourly export allowance, so
+    # it is a write even though what it produces is a file to read.
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
+):
+    """
+    Start building an export in the background.
+
+    The hourly allowance is taken here, not when the file is finished: a
+    workspace that can ask for ten exports an hour can ask for ten, whether or
+    not the worker has got to them yet.
+    """
+    module = MODULE_FOR_KIND.get(payload.kind)
+    if module and not module_service.is_enabled(db, current_user.tenant_id, module):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"The {module} module is not switched on for this workspace.",
+        )
+
     export_guard.consume(current_user.tenant_id)
-    header = [
-        "id",
-        "contact_id",
-        "total_amount",
-        "amount_paid",
-        "balance",
-        "currency",
-        "status",
-        "due_date",
-        "created_at",
-    ]
-    service = FinanceService(db)
-
-    def fetch(skip: int, limit: int):
-        return service.list_invoices(current_user.tenant_id, skip, limit)
-
-    total = service.count_invoices(current_user.tenant_id)
-    truncated = total > MAX_ROWS
-    export_guard.record(
+    job = export_jobs.create(
         db,
-        tenant_id=current_user.tenant_id,
-        actor_id=current_user.id,
-        dataset="invoices",
-        row_count=min(total, MAX_ROWS),
-        truncated=truncated,
-        filters={},
+        current_user.tenant_id,
+        kind=payload.kind,
+        filters=payload.filters,
+        requested_by=current_user.id,
+    )
+    try:
+        build_export_job.delay(job.id)
+    except Exception:  # noqa: BLE001 - the row is the record, so it says so
+        # The row exists and the allowance is spent. Leaving it queued would
+        # promise a file nothing is building, so the failure goes on the row
+        # and the screen shows the sentence.
+        logger.exception(f"Export job {job.id} could not be queued")
+        export_jobs.mark_failed(db, job, export_jobs.NOT_QUEUED_MESSAGE)
+    return job
+
+
+@router.get("/exports/jobs/{job_id}", response_model=ExportJobResponse)
+def get_export_job(
+    job_id: int,
+    current_user: User = Depends(require_viewer()),
+    db: Session = Depends(get_db),
+):
+    """How the export is getting on, or how it ended."""
+    job = export_jobs.read(db, current_user.tenant_id, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="No such export.")
+    return job
+
+
+@router.get("/exports/jobs/{job_id}/download")
+def download_export_job(
+    job_id: int,
+    current_user: User = Depends(require_viewer()),
+    db: Session = Depends(get_db),
+):
+    """
+    The finished file, as an attachment.
+
+    Expired jobs are gone: the file is deleted by the sweep and refused here in
+    the window before it runs. The row stays so the screen can say the export
+    was made and has since been removed, rather than pretending it never was.
+    """
+    job = export_jobs.read(db, current_user.tenant_id, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="No such export.")
+    if job.status != "ready":
+        raise HTTPException(
+            status_code=409, detail="That export is not ready to download yet."
+        )
+    if export_jobs.is_expired(job):
+        raise HTTPException(
+            status_code=410, detail="That export has expired. Run it again."
+        )
+    path = export_jobs.path_for(job)
+    if path is None or not path.exists():
+        raise HTTPException(
+            status_code=410, detail="That export has expired. Run it again."
+        )
+
+    filename = f"{job.kind}-{job.created_at:%Y-%m-%d}.csv"
+    return StreamingResponse(
+        _read_file(path),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+            TRUNCATED_HEADER: "1" if job.truncated else "0",
+            "Access-Control-Expose-Headers": f"Content-Disposition, {TRUNCATED_HEADER}",
+        },
     )
 
-    def line(invoice):
-        paid = sum(
-            (Decimal(str(p.amount)) for p in (invoice.payments or [])), Decimal("0")
-        )
-        total = Decimal(str(invoice.total_amount or 0))
-        return (
-            invoice.id,
-            invoice.contact_id,
-            total,
-            paid,
-            total - paid,
-            invoice.currency,
-            invoice.status,
-            invoice.due_date,
-            invoice.created_at,
-        )
 
-    return _csv_response(
-        f"invoices-{_stamp()}.csv",
-        header,
-        _pages(fetch),
-        line,
-        truncated,
-    )
+def _read_file(path, chunk_size: int = 64 * 1024):
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(chunk_size)
+            if not chunk:
+                return
+            yield chunk

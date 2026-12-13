@@ -261,6 +261,44 @@ def expire_ai_context_task() -> dict:
         db.close()
 
 
+def sweep_expired_exports(db: Session, now: datetime | None = None) -> dict:
+    """
+    Delete the files of exports nobody can download any more.
+
+    The row stays and keeps its row count: "you exported 12,000 contacts on
+    Tuesday" is a fact worth keeping, and the file itself is the part that does
+    not need to live on disk for a week.
+    """
+    from app.models.export_job import ExportJob
+    from app.services import export_jobs
+
+    moment = now or datetime.now(timezone.utc)
+    jobs = (
+        db.query(ExportJob)
+        .filter(ExportJob.stored_name.isnot(None), ExportJob.expires_at <= moment)
+        .all()
+    )
+    freed = 0
+    for job in jobs:
+        path = export_jobs.path_for(job)
+        if path is not None and path.exists():
+            freed += path.stat().st_size
+            path.unlink(missing_ok=True)
+        job.stored_name = None
+    db.commit()
+    return {"exports": len(jobs), "bytes_freed": freed}
+
+
+@celery_app.task(name="sweep_expired_exports")
+def sweep_expired_exports_task() -> dict:
+    """Once a day, with the other retention sweeps."""
+    db = worker_session()
+    try:
+        return sweep_expired_exports(db)
+    finally:
+        db.close()
+
+
 @celery_app.task(name="prune_messages_past_retention")
 def prune_messages_past_retention() -> dict:
     """Once a day: delete messages older than each workspace's window."""

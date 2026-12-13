@@ -291,7 +291,18 @@ def mock_celery_tasks(monkeypatch):
     mock_event = MagicMock()
     monkeypatch.setattr("app.tasks.event_tasks.process_domain_event.delay", mock_event)
 
-    return {"email": mock_email, "bulk": mock_bulk, "ai": mock_ai, "event": mock_event}
+    # An export job builds a file. The route only queues it; the worker is
+    # exercised directly by the export job tests.
+    mock_export = MagicMock()
+    monkeypatch.setattr("app.tasks.export_tasks.build_export_job.delay", mock_export)
+
+    return {
+        "email": mock_email,
+        "bulk": mock_bulk,
+        "ai": mock_ai,
+        "event": mock_event,
+        "export": mock_export,
+    }
 
 @pytest.fixture(scope="function")
 def make_workspace_user(db_session):

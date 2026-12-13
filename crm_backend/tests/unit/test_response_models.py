@@ -27,6 +27,7 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("GET", "/v1/api/leads/export"): "file download",
     ("GET", "/v1/api/deals/export"): "file download",
     ("GET", "/v1/api/finance/invoices/export"): "file download",
+    ("GET", "/v1/api/exports/jobs/{job_id}/download"): "file download",
     ("GET", "/v1/api/unsubscribe/{token}"): "HTML page for a customer",
     ("POST", "/v1/api/unsubscribe/{token}"): "HTML page or a provider's one-click ack",
     ("GET", "/v1/api/webhooks/whatsapp"): "Meta's verification challenge",

@@ -646,6 +646,51 @@ ALTER SEQUENCE public.embeddings_id_seq OWNED BY public.embeddings.id;
 
 
 --
+-- Name: export_jobs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.export_jobs (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    kind character varying(24) NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    requested_by integer,
+    filters json,
+    row_count integer,
+    truncated boolean DEFAULT false NOT NULL,
+    stored_name character varying(64),
+    byte_size integer,
+    error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    expires_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.export_jobs FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: export_jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.export_jobs_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: export_jobs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.export_jobs_id_seq OWNED BY public.export_jobs.id;
+
+
+--
 -- Name: idempotency_keys; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1609,6 +1654,13 @@ ALTER TABLE ONLY public.embeddings ALTER COLUMN id SET DEFAULT nextval('public.e
 
 
 --
+-- Name: export_jobs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.export_jobs ALTER COLUMN id SET DEFAULT nextval('public.export_jobs_id_seq'::regclass);
+
+
+--
 -- Name: idempotency_keys id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1888,6 +1940,14 @@ ALTER TABLE ONLY public.email_templates
 
 ALTER TABLE ONLY public.embeddings
     ADD CONSTRAINT embeddings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: export_jobs export_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.export_jobs
+    ADD CONSTRAINT export_jobs_pkey PRIMARY KEY (id);
 
 
 --
@@ -2607,6 +2667,27 @@ CREATE INDEX ix_embeddings_tenant_source ON public.embeddings USING btree (tenan
 
 
 --
+-- Name: ix_export_jobs_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_export_jobs_expiry ON public.export_jobs USING btree (expires_at) WHERE (stored_name IS NOT NULL);
+
+
+--
+-- Name: ix_export_jobs_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_export_jobs_status ON public.export_jobs USING btree (status);
+
+
+--
+-- Name: ix_export_jobs_tenant_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_export_jobs_tenant_created ON public.export_jobs USING btree (tenant_id, created_at);
+
+
+--
 -- Name: ix_idempotency_keys_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3103,6 +3184,14 @@ ALTER TABLE ONLY public.email_templates
 
 
 --
+-- Name: export_jobs export_jobs_requested_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.export_jobs
+    ADD CONSTRAINT export_jobs_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: bulk_jobs fk_bulk_jobs_created_by; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3365,6 +3454,12 @@ ALTER TABLE public.email_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.embeddings ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: export_jobs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.export_jobs ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: idempotency_keys; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3543,6 +3638,13 @@ CREATE POLICY tenant_isolation ON public.email_templates USING (((NULLIF(current
 --
 
 CREATE POLICY tenant_isolation ON public.embeddings USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: export_jobs tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.export_jobs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 
 --
