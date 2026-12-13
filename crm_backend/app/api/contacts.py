@@ -9,6 +9,8 @@ Delegates all business logic, validation, and caching to ContactService.
 
 from typing import List, Literal, Optional
 
+import logging
+
 from fastapi import APIRouter, HTTPException, Depends, Query, Response, status, Header
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -23,6 +25,8 @@ from app.schemas.crm import ContactCreate, ContactUpdate, ContactOut
 from app.models.crm import Contact
 from app.services.audit_service import AuditService
 from app.services.consent_service import BASIS_EXPLICIT, ConsentService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -57,8 +61,18 @@ async def create_contact(
     except ValueError as e:
         # Catch duplicate email/phone errors from service
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Internal Server Error")
+    except Exception:
+        # A bare 500 with the exception dropped leaves nothing to work from:
+        # the caller sees "Internal Server Error" and so does the log. The
+        # message stays generic to the caller and the cause goes to the log.
+        logger.exception(
+            "contact create failed",
+            extra={"tenant_id": current_user.tenant_id, "user_id": current_user.id},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal Server Error",
+        )
 
 @router.get("/contacts", response_model=List[ContactOut])
 async def get_contacts(

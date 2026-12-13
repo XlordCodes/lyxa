@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     REDIS_HOST: str = "redis"
     REDIS_PORT: int = 6379
     REDIS_DB: int = 0
+    # Seconds to wait on a Redis socket before giving up. Small: a cache that
+    # cannot answer in a second is not worth holding a request for.
+    REDIS_SOCKET_TIMEOUT_SECONDS: float = 1.0
     # Redis holds queue payloads, rate-limit counters and cached rows, so a Redis
     # with no password on a host anything else can reach is a way to read the
     # workspace without going through the API. Both are off by default because a

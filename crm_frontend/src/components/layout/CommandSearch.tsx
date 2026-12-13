@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/pagination'
 import { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import axios from "axios"
@@ -150,11 +151,7 @@ export function CommandSearch() {
                 if (axios.isCancel(error) || error?.name === "CanceledError") return
                 if (controller.signal.aborted) return
                 setHits([])
-                setFailure(
-                    error?.response?.data?.detail ||
-                        error?.message ||
-                        "The search request failed."
-                )
+                setFailure(errorMessage(error) || "The search request failed.")
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoading(false)

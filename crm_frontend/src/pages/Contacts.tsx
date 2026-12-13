@@ -42,6 +42,14 @@ export function Contacts() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [search, setSearch] = useState('');
+    // What the server is actually asked for. Typing updates `search`; this
+    // follows 250ms after the last keystroke, so a five letter name is one
+    // request instead of five - the same rule CommandSearch already used.
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    useEffect(() => {
+        const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+        return () => clearTimeout(timer);
+    }, [search]);
     // The order is the workspace's, not the page's: it goes to the server with
     // the query. Default is newest first, which is what the list has always
     // shown before anyone touches a header.
@@ -50,7 +58,7 @@ export function Contacts() {
         id: (sorting[0]?.id ?? 'created_at') as ContactSort['id'],
         desc: sorting[0]?.desc ?? true,
     };
-    const { data, isLoading, isError, error, isFetching, refetch } = useContacts(page, pageSize, search, sort);
+    const { data, isLoading, isError, error, isFetching, refetch } = useContacts(page, pageSize, debouncedSearch, sort);
     const createContact = useCreateContact();
 
     const contacts = data?.items ?? [];
