@@ -135,8 +135,10 @@ def bulk_import_leads(
         # written must not change that answer.
         from app.services import notifications
 
+        # The service holds the session this request used; the import has
+        # already rolled back, and notify catches its own failures.
         notifications.bulk_import_failed(
-            db,
+            service.db,
             tenant_id=current_user.tenant_id,
             user_id=current_user.id,
             received=len(payload.leads),
