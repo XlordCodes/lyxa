@@ -19,6 +19,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.models.bulk import BulkJob, BulkMessage, EmailQueue
 # Import Unified Client
 from app.integrations.whatsapp_client import whatsapp_client
+from app.services import send_quota
 from app.services.channel_credentials import whatsapp_credentials
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,12 @@ class BulkService:
         """
         Creates a new bulk job and queues messages using high-performance Batch Insert.
         """
+        # The day's allowance, before anything is written: a campaign that would
+        # take the workspace past it is refused with a sentence rather than
+        # starting and stopping halfway through.
+        if channel == "whatsapp":
+            send_quota.check(tenant_id, len(numbers))
+
         try:
             # 1. Create the Job Parent
             job = BulkJob(
@@ -289,6 +296,9 @@ class BulkService:
                         components=message_components
                     )
                     m.status = "sent"
+                    # Counted only once the provider took it: a message that
+                    # failed never left and does not spend the allowance.
+                    send_quota.record(job.tenant_id)
                     # What this person was sent, for the campaign report.
                     m.rendered = _describe_sent(template_name, message_components)
                     

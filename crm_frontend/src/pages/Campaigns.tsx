@@ -29,6 +29,7 @@ import {
   useSegments,
 } from '@/hooks/useCampaigns';
 import { useWhatsAppTemplates } from '@/hooks/useWhatsAppTemplates';
+import { useSendAllowance } from '@/hooks/useSendAllowance';
 import { ListState } from '@/components/ui/list-state';
 import { StatusPill, type StatusTone } from '@/components/ui/status-pill';
 import { Button } from '@/components/ui/button';
@@ -81,6 +82,7 @@ export function Campaigns() {
   const approvedTemplates = templates.filter((t) => t.status === 'APPROVED');
 
   const createCampaign = useCreateCampaign();
+  const allowance = useSendAllowance();
   const createSegment = useCreateSegment();
   const preview = usePreviewSegment();
 
@@ -457,6 +459,39 @@ export function Campaigns() {
                       </p>
                     ))
                   )}
+                </div>
+              ) : null}
+
+              {allowance.data && allowance.data.limit > 0 ? (
+                <div className="rounded-md border border-line bg-panel-alt px-3 py-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-[12px] font-medium text-ink">
+                      {allowance.data.remaining} of {allowance.data.limit} messages left today
+                    </p>
+                    <p className="text-[12px] text-ink-3">{allowance.data.percent_used}% used</p>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-valuenow={allowance.data.percent_used ?? 0}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="Messages sent today"
+                    className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line"
+                  >
+                    <div
+                      className={
+                        (allowance.data.percent_used ?? 0) >= 90
+                          ? 'h-full rounded-full bg-risk'
+                          : (allowance.data.percent_used ?? 0) >= 70
+                            ? 'h-full rounded-full bg-attention'
+                            : 'h-full rounded-full bg-primary'
+                      }
+                      style={{ width: `${Math.min(100, allowance.data.percent_used ?? 0)}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-[12px] text-ink-3">
+                    The day resets at midnight IST.
+                  </p>
                 </div>
               ) : null}
 

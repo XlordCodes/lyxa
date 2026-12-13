@@ -124,6 +124,10 @@ class Settings(BaseSettings):
     # the read that leaves the product as a file, so it is both a support task
     # and what taking a customer list looks like; 0 disables the limit.
     EXPORT_HOURLY_QUOTA: int = 30
+    # Messages a workspace may send in a UTC day, across every campaign. 0
+    # disables the cap. WhatsApp restricts a number that suddenly sends far
+    # more than it usually does, and that number is not replaceable.
+    SEND_DAILY_QUOTA: int = 1000
 
     # How many WhatsApp messages one workspace may send to one number in a
     # minute. Protects the customer and the workspace's own number reputation;

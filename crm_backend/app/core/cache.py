@@ -94,7 +94,7 @@ async def increment_counter(key: str, expire_seconds: int) -> Optional[int]:
 _sync_client = None
 
 
-def increment_counter_sync(key: str, expire_seconds: int) -> Optional[int]:
+def increment_counter_sync(key: str, expire_seconds: int, amount: int = 1) -> Optional[int]:
     """
     The same counter for Celery workers and other synchronous callers.
 
@@ -109,10 +109,34 @@ def increment_counter_sync(key: str, expire_seconds: int) -> Optional[int]:
                 **redis_kwargs(),
                 decode_responses=True,
             )
-        value = _sync_client.incr(key)
-        if value == 1:
+        # incr for the ordinary case, so a client that only implements the one
+        # command (and every test double written for it) keeps working.
+        value = _sync_client.incr(key) if amount == 1 else _sync_client.incrby(key, amount)
+        if value == amount:
             _sync_client.expire(key, expire_seconds)
         return int(value)
     except Exception as e:
         logger.error(f"Redis INCR error (sync): {e}")
+        return None
+
+
+def get_counter_sync(key: str) -> Optional[int]:
+    """
+    Read a counter without counting anything.
+
+    A missing key is zero: nothing has been counted yet today. Redis being
+    unavailable is None, which every caller treats as "cannot count, allow".
+    """
+    global _sync_client
+    try:
+        if _sync_client is None:
+            import redis as sync_redis
+            _sync_client = sync_redis.Redis(
+                **redis_kwargs(),
+                decode_responses=True,
+            )
+        value = _sync_client.get(key)
+        return int(value) if value is not None else 0
+    except Exception as e:
+        logger.error(f"Redis GET error (sync): {e}")
         return None

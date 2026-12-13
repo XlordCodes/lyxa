@@ -24,6 +24,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/auth/users/me` | any authenticated role |
 | GET | `/v1/api/bulk/jobs` | any authenticated role |
 | GET | `/v1/api/bulk/jobs/{job_id}` | any authenticated role |
+| GET | `/v1/api/bulk/quota` | any authenticated role |
 | GET | `/v1/api/campaigns` | any authenticated role |
 | GET | `/v1/api/campaigns/{campaign_id}` | any authenticated role |
 | GET | `/v1/api/chat/conversations` | any authenticated role |

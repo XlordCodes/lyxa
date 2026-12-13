@@ -56,3 +56,12 @@ class BulkJobStatus(BaseModel):
     messages: List[BulkMessage]
 
     model_config = ConfigDict(from_attributes=True)
+
+class SendAllowanceResponse(BaseModel):
+    """How much of the day's sending allowance is left, for the bar a person sees."""
+
+    limit: int
+    used: int
+    remaining: Optional[int] = None
+    percent_used: Optional[int] = None
+    resets_in_seconds: Optional[int] = None
