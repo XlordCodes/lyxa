@@ -346,6 +346,7 @@ def ask(
         conversation_id=conversation_id,
         client=client,
         view=view,
+        role=role,
     )
     result.conversation_id = conversation_id
     if view is not None:
@@ -364,6 +365,7 @@ def _ask(
     conversation_id: Optional[str] = None,
     client=None,
     view: Optional[ContextView] = None,
+    role: Optional[str] = None,
 ) -> AskResult:
     started = time.monotonic()
     client = client if client is not None else build_client()
