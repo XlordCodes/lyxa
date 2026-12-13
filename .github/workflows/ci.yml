@@ -118,6 +118,9 @@ jobs:
         # uses, so tests/integration/test_rls_against_the_app_role.py can ask the
         # database - as that role - whether one workspace can see another's rows.
         env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: password123
           POSTGRES_USER: postgres
           POSTGRES_DB: crm_test
           APP_DB_USER: crm_app
@@ -223,6 +226,7 @@ jobs:
         # would be decorative. This is the same script a deployment runs.
         env:
           PGHOST: 127.0.0.1
+          PGUSER: postgres
           PGPASSWORD: password123
           POSTGRES_USER: postgres
           POSTGRES_DB: crm_test
@@ -231,7 +235,7 @@ jobs:
         run: |
           set -euo pipefail
           # The extension needs a superuser; the role that owns the tables must not be one.
-          psql -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
+          psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
           bash crm_backend/ops/init-app-role.sh
 
       - name: Start the container and serve one request
