@@ -54,7 +54,6 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("POST", "/v1/api/leads/bulk-import"): "import summary",
     ("POST", "/v1/api/leads/bulk-delete"): "delete summary",
     ("GET", "/v1/api/chat/conversations"): "conversation list with last message",
-    ("GET", "/v1/api/chat/conversations/{cid}"): "conversation with its messages",
     ("GET", "/v1/api/contacts/{contact_id}/consent"): "consent event list",
     ("POST", "/v1/api/contacts/{contact_id}/consent"): "consent event",
 }

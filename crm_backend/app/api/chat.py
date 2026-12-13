@@ -1,7 +1,10 @@
 # --- app/api/chat.py ---
+from datetime import datetime
+from typing import Any, List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
-from typing import List, Any
 
 from app.database import get_db 
 from app.services.chat_service import ChatService
@@ -30,16 +33,45 @@ def list_conversations(
     )
     return conversations
 
-@router.get("/conversations/{cid}")
+class ChatMessageOut(BaseModel):
+    """One message as the thread shows it. A new column has to be added here
+    before anyone can read it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    conversation_id: Optional[int] = None
+    message_id: Optional[str] = None
+    from_number: Optional[str] = None
+    text: Optional[str] = None
+    message_type: Optional[str] = None
+    language: Optional[str] = None
+    intent: Optional[str] = None
+    sentiment: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class ChatPage(BaseModel):
+    """A page of a thread, newest first, with the cursor for the one before it."""
+
+    items: List[ChatMessageOut]
+    next_before: Optional[int] = None
+
+
+@router.get("/conversations/{cid}", response_model=ChatPage)
 def get_messages(
     cid: int, 
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=200),
+    before: Optional[int] = Query(None, description="Return messages older than this id"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_viewer())
 ):
     """
-    Fetches message history for a specific conversation ID.
-    Scoped to the authenticated user's tenant.
+    One page of message history for a conversation, newest first.
+
+    Scoped to the authenticated user's tenant. The cursor is a message id, so a
+    thread longer than one page can be read backwards without duplicates or
+    gaps, which is what the fifty-message limit used to hide.
     """
     service = ChatService(db)
     try:
@@ -47,4 +79,10 @@ def get_messages(
     except ValueError:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
-    return service.list_conversation(current_user.tenant_id, cid, limit=limit)
+    rows, next_before = service.list_conversation(
+        current_user.tenant_id, cid, limit=limit, before=before
+    )
+    return ChatPage(
+        items=[ChatMessageOut.model_validate(row) for row in rows],
+        next_before=next_before,
+    )

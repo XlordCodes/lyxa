@@ -40,12 +40,15 @@ export function InboxPage() {
     }
 
     const {
-        data: messages = [],
+        messages,
         isLoading: isLoadingMessages,
         isError: messagesError,
         error: messagesErrorObj,
         isFetching: messagesFetching,
         refetch: refetchMessages,
+        hasNextPage: hasOlderMessages,
+        fetchNextPage: loadOlderMessages,
+        isFetchingNextPage: isLoadingOlder,
     } = useMessages(selectedConvoId)
     const aiSuggestions = useAISuggestions()
     const summarize = useAiSummary()
@@ -226,7 +229,25 @@ export function InboxPage() {
                                     emptyBody="The first message from this contact will land here."
                                 />
                             ) : (
-                                messages.slice().reverse().map((msg) => {
+                                <>
+                                {/* The thread is read from the bottom, so older
+                                    messages load upwards from here. Without this
+                                    a conversation past fifty messages simply
+                                    stopped, with nothing saying so. */}
+                                {hasOlderMessages && (
+                                    <div className="flex justify-center pb-1">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => loadOlderMessages()}
+                                            disabled={isLoadingOlder}
+                                            className="h-7 text-[11px] text-ink-3 hover:text-ink"
+                                        >
+                                            {isLoadingOlder ? 'Loading earlier messages…' : 'Load earlier messages'}
+                                        </Button>
+                                    </div>
+                                )}
+                                {messages.slice().reverse().map((msg) => {
                                     // Temporary heuristic for UI testing without true inbound/outbound flag:
                                     const isCustomer = msg.from_number === activeConvo.customer_number;
                                     
@@ -265,7 +286,8 @@ export function InboxPage() {
                                             </div>
                                         </div>
                                     )
-                                })
+                                })}
+                                </>
                             )}
                         </div>
 

@@ -63,15 +63,33 @@ class ChatService:
         
         return convo
 
-    def list_conversation(self, tenant_id: int, convo_id: int, limit=50) -> List[ChatMessage]:
+    def list_conversation(
+        self, tenant_id: int, convo_id: int, limit: int = 50, before: Optional[int] = None
+    ) -> tuple[List[ChatMessage], Optional[int]]:
         """
-        List messages for a specific conversation ID, scoped to tenant.
+        One page of a conversation, newest first, scoped to the tenant.
+
+        ``before`` is the id of the oldest message the caller already has, so the
+        next page is the fifty that came before it. Ids are monotonic, so the
+        cursor is exact where a created_at cursor would tie or skip when two
+        messages share a second.
+
+        Returns the rows and the cursor for the page before them, or None when
+        there is nothing older.
         """
-        return self.db.query(ChatMessage)\
-            .filter(ChatMessage.tenant_id == tenant_id,
-                    ChatMessage.conversation_id == convo_id)\
-            .order_by(ChatMessage.created_at.desc())\
-            .limit(limit).all()
+        query = self.db.query(ChatMessage).filter(
+            ChatMessage.tenant_id == tenant_id,
+            ChatMessage.conversation_id == convo_id,
+        )
+        if before is not None:
+            query = query.filter(ChatMessage.id < before)
+
+        # One more than asked for: if it comes back, there is an older page.
+        rows = query.order_by(ChatMessage.id.desc()).limit(limit + 1).all()
+        has_more = len(rows) > limit
+        page = rows[:limit]
+        next_before = page[-1].id if has_more and page else None
+        return page, next_before
 
     def get_conversation(self, tenant_id: int, convo_id: int) -> Conversation:
         """
