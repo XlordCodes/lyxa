@@ -96,6 +96,14 @@ jobs:
         # installing it here means the guard does not depend on that.
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
 
+      - name: System libraries the PDF renderer needs
+        # The same packages the deploy image carries. Without them the renderer
+        # test fails here rather than in production, which is the point.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 libffi8 fonts-dejavu-core
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -140,3 +148,42 @@ jobs:
 
       - name: Type-check and build
         run: npm run build
+
+  # The renderer needs system libraries that a slim image does not carry, and a
+  # missing one fails at run time rather than at build time. So this builds the
+  # image the app actually deploys in, renders an invoice inside it, and prints
+  # what it cost. A local `pip install` proves the library, not the image.
+  pdf:
+    name: PDF in the deploy image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build the backend image
+        id: build
+        run: |
+          start=$(date +%s)
+          docker build -t northstar-backend:ci ./crm_backend
+          echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+          echo "size=$(docker image inspect northstar-backend:ci --format '{{.Size}}' | numfmt --to=iec)" >> "$GITHUB_OUTPUT"
+
+      - name: Render an invoice inside that image
+        # The script is in the image because the Dockerfile copies the backend
+        # into /code. No mount: this is the image's own copy of the code.
+        # --entrypoint python on purpose: this job tests the renderer, not the
+        # container's startup, and the startup has its own guard in the image.
+        run: docker run --rm --entrypoint python northstar-backend:ci scripts/render_sample_invoice.py
+
+      - name: Report what it cost
+        run: |
+          echo "image size: ${{ steps.build.outputs.size }}"
+          echo "build seconds: ${{ steps.build.outputs.seconds }}"
+          {
+            echo "### PDF renderer in the deploy image"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| image size | ${{ steps.build.outputs.size }} |"
+            echo "| build time | ${{ steps.build.outputs.seconds }}s |"
+          } >> "$GITHUB_STEP_SUMMARY"

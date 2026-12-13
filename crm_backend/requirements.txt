@@ -46,3 +46,13 @@ pytest==8.2.0
 pytest-asyncio==0.23.6
 pytest-mock==3.17.0
 watchfiles==1.3.0
+
+# --- PDF ---
+# Renders an issued invoice to the file a buyer expects. Chosen over a
+# headless browser because it needs no browser and no Chromium download, and
+# over a PDF drawing library because the layout stays HTML, which is the same
+# shape as the print view it has to agree with.
+weasyprint==70.0
+# Reads back the PDF the renderer wrote, so the test asserts the text on the
+# page rather than that a file exists.
+pypdf==6.4.0
