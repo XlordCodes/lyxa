@@ -1,0 +1,235 @@
+# tests/integration/test_invoice_issue.py
+"""
+Issuing an invoice: the serial, the split, and the refusals.
+
+Rule 46 fixes the field list, so what these tests pin down is the arithmetic and
+the four ways an issue must refuse rather than guess:
+
+- the serial comes from one statement, so consecutive issues never share one and
+  a refused issue burns none;
+- the split is decided by the place of supply, which for goods is where the
+  goods go;
+- a customer with no state is refused, never assumed intra-state;
+- a workspace without its own tax identity cannot issue at all;
+- the printed lines add up to the printed total, to the paisa.
+"""
+
+from datetime import datetime, timezone
+from decimal import Decimal
+
+import pytest
+
+from app.models.crm import Contact
+from app.models.finance import InvoiceItem
+from app.services import invoice_issue
+from app.services.invoice_issue import IssueLine, IssueRefused
+
+pytestmark = pytest.mark.asyncio
+
+MOMENT = datetime(2026, 12, 13, 10, 0, tzinfo=timezone.utc)
+
+
+def _workspace(db, user, **overrides):
+    from app.models.tenant import Tenant
+
+    tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).one()
+    fields = dict(
+        legal_name="Northstar Trading",
+        gstin="33AABCN1234M1Z5",
+        state_code="33",
+        address_line1="12 Mount Road",
+        city="Chennai",
+        currency="INR",
+    )
+    fields.update(overrides)
+    for key, value in fields.items():
+        setattr(tenant, key, value)
+    db.commit()
+    db.refresh(tenant)
+    return tenant
+
+
+def _contact(db, user, **overrides):
+    fields = dict(
+        tenant_id=user.tenant_id,
+        name="Ananya Rao",
+        owner_id=user.id,
+        gstin="29AAGCR5678N1Z2",
+        billing_state_code="29",
+        billing_address="4 Residency Road, Bengaluru",
+    )
+    fields.update(overrides)
+    contact = Contact(**fields)
+    db.add(contact)
+    db.commit()
+    db.refresh(contact)
+    return contact
+
+
+def _lines(rate=1800, quantity="2", price="500.00", count=1):
+    return [
+        IssueLine(
+            description=f"Consulting {i}",
+            quantity=Decimal(quantity),
+            unit_price=Decimal(price),
+            hsn_sac="998311",
+            unit="HRS",
+            tax_rate_bp=rate,
+        )
+        for i in range(count)
+    ]
+
+
+async def test_two_issues_get_consecutive_numbers_and_the_second_is_two(
+    db_session, make_workspace_user
+):
+    me = make_workspace_user()
+    _workspace(db_session, me)
+    contact = _contact(db_session, me)
+
+    first = invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
+    second = invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
+
+    assert first.invoice_number.endswith("/0001"), first.invoice_number
+    assert second.invoice_number.endswith("/0002"), second.invoice_number
+    assert first.financial_year == "2026-27"
+    assert len(first.invoice_number) <= 16
+
+
+async def test_a_refused_issue_burns_no_number(db_session, make_workspace_user):
+    """A refusal happens before the counter moves, so the next invoice is 0001."""
+    me = make_workspace_user()
+    _workspace(db_session, me)
+    no_state = _contact(db_session, me, name="No State", billing_state_code=None)
+
+    with pytest.raises(IssueRefused):
+        invoice_issue.issue(db_session, me.tenant_id, no_state.id, _lines(), now=MOMENT)
+    db_session.rollback()
+
+    contact = _contact(db_session, me, name="Has State")
+    invoice = invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
+    assert invoice.invoice_number.endswith("/0001"), invoice.invoice_number
+
+
+async def test_an_inter_state_sale_is_igst_and_an_intra_state_sale_is_cgst_sgst(
+    db_session, make_workspace_user
+):
+    """The workspace is in Tamil Nadu; Karnataka is another state, TN is not."""
+    me = make_workspace_user()
+    _workspace(db_session, me)
+    outside = _contact(db_session, me, name="Karnataka buyer")
+
+    inter = invoice_issue.issue(db_session, me.tenant_id, outside.id, _lines(), now=MOMENT)
+    inter_line = db_session.query(InvoiceItem).filter(InvoiceItem.invoice_id == inter.id).one()
+    assert inter.tax_treatment == "inter_state"
+    assert inter_line.igst_amount == Decimal("180.00")
+    assert inter_line.cgst_amount is None and inter_line.sgst_amount is None
+
+    inside = _contact(
+        db_session,
+        me,
+        name="Chennai buyer",
+        billing_state_code="33",
+        shipping_state_code="33",
+    )
+    intra = invoice_issue.issue(db_session, me.tenant_id, inside.id, _lines(), now=MOMENT)
+    intra_line = db_session.query(InvoiceItem).filter(InvoiceItem.invoice_id == intra.id).one()
+    assert intra.tax_treatment == "intra_state"
+    assert intra_line.cgst_amount == Decimal("90.00")
+    assert intra_line.sgst_amount == Decimal("90.00")
+    assert intra_line.igst_amount is None
+
+
+async def test_the_delivery_state_decides_for_goods(db_session, make_workspace_user):
+    """Billed in Chennai, delivered to Bengaluru: the tax is IGST, not CGST."""
+    me = make_workspace_user()
+    _workspace(db_session, me)
+    contact = _contact(
+        db_session,
+        me,
+        billing_state_code="33",
+        shipping_state_code="29",
+        shipping_address="4 Residency Road, Bengaluru",
+    )
+
+    invoice = invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
+    assert invoice.place_of_supply_state_code == "29"
+    assert invoice.tax_treatment == "inter_state"
+
+
+async def test_a_customer_with_no_state_is_refused_not_assumed(
+    db_session, make_workspace_user
+):
+    me = make_workspace_user()
+    _workspace(db_session, me)
+    contact = _contact(db_session, me, billing_state_code=None)
+
+    with pytest.raises(IssueRefused) as refused:
+        invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
+    assert "place of supply" in str(refused.value)
+    db_session.rollback()
+
+
+async def test_a_workspace_without_its_own_tax_identity_cannot_issue(
+    db_session, make_workspace_user
+):
+    me = make_workspace_user()
+    _workspace(db_session, me, gstin=None)
+    contact = _contact(db_session, me)
+
+    with pytest.raises(IssueRefused) as refused:
+        invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
+    assert "GSTIN" in str(refused.value)
+    db_session.rollback()
+
+
+async def test_the_lines_add_up_to_the_total_to_the_paisa(db_session, make_workspace_user):
+    """
+    Three equal lines at 5%: 999.99 taxed at 5% is 50.00.
+
+    Each line on its own rounds to 16.67 and three of those make 50.01, a paisa
+    more than the invoice. Rounding only the total leaves lines that do not add
+    up to it. The largest-remainder allocation keeps both true.
+    """
+    me = make_workspace_user()
+    _workspace(db_session, me)
+    contact = _contact(db_session, me)
+    lines = [
+        IssueLine("A", Decimal("1"), Decimal("333.33"), "998311", "HRS", 500),
+        IssueLine("B", Decimal("1"), Decimal("333.33"), "998311", "HRS", 500),
+        IssueLine("C", Decimal("1"), Decimal("333.33"), "998311", "HRS", 500),
+    ]
+
+    invoice = invoice_issue.issue(db_session, me.tenant_id, contact.id, lines, now=MOMENT)
+    items = (
+        db_session.query(InvoiceItem).filter(InvoiceItem.invoice_id == invoice.id).all()
+    )
+
+    line_tax = sum(
+        (item.cgst_amount or Decimal("0"))
+        + (item.sgst_amount or Decimal("0"))
+        + (item.igst_amount or Decimal("0"))
+        for item in items
+    )
+    assert line_tax == invoice.tax_total, (line_tax, invoice.tax_total)
+    assert invoice.subtotal == Decimal("999.99")
+    assert invoice.tax_total == Decimal("50.00")
+    assert invoice.total_amount == Decimal("1049.99")
+
+
+async def test_the_supplier_identity_is_frozen_after_the_first_invoice(
+    db_session, make_workspace_user
+):
+    from app.models.tenant import Tenant
+
+    me = make_workspace_user()
+    tenant = _workspace(db_session, me)
+    contact = _contact(db_session, me)
+
+    invoice_issue.assert_identity_editable(tenant)  # nothing issued yet
+    invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
+    db_session.refresh(tenant)
+
+    with pytest.raises(IssueRefused) as refused:
+        invoice_issue.assert_identity_editable(tenant)
+    assert "fixed" in str(refused.value)
