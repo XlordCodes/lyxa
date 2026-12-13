@@ -24,6 +24,7 @@ from app.core.permissions import require_member, require_viewer
 # FIX: Use InvoiceResponse to match your actual schema file
 from app.schemas.finance import (
     InvoiceCreate,
+    InvoiceIssueIn,
     InvoiceDocumentIn,
     InvoiceDocumentSendIn,
     InvoiceDocumentSent,
@@ -34,6 +35,7 @@ from app.api.pagination import set_total
 from app.services import file_store
 from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
 from app.services.finance_service import FinanceService
+from app.services import invoice_issue
 from app.services import send_throttle
 from app.services.idempotency import IdempotencyConflict, complete, release, reserve
 from app.services.whatsapp_gate import require_consent, require_open_window
@@ -70,6 +72,43 @@ def create_invoice(
         # A contact id that is not ours is a request to fix, not a failure to
         # report as ours.
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+@router.post("/invoices/issue", response_model=InvoiceResponse, status_code=status.HTTP_201_CREATED)
+def issue_invoice(
+    payload: InvoiceIssueIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Issue an invoice: Northstar is the supplier on this one.
+
+    Every refusal is a sentence rather than a default, because the four things
+    that go wrong here - an unknown place of supply, an incomplete tax identity,
+    a serial that would be too long, a currency that is not rupees - all produce
+    a document somebody else has to fix.
+    """
+    try:
+        invoice = invoice_issue.issue(
+            db,
+            current_user.tenant_id,
+            payload.contact_id,
+            [
+                invoice_issue.IssueLine(
+                    description=line.description,
+                    quantity=line.quantity,
+                    unit_price=line.unit_price,
+                    hsn_sac=line.hsn_sac,
+                    unit=line.unit,
+                    tax_rate_bp=line.tax_rate_bp,
+                )
+                for line in payload.items
+            ],
+            actor_id=current_user.id,
+        )
+    except invoice_issue.IssueRefused as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return invoice
+
 
 @router.put("/invoices/{invoice_id}/document", response_model=InvoiceResponse)
 def attach_invoice_document(

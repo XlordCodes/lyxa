@@ -17,7 +17,9 @@ from pydantic import BaseModel, Field, ConfigDict, computed_field, field_validat
 
 class InvoiceItemBase(BaseModel):
     description: str = Field(..., min_length=3, max_length=500, description="Line item description")
-    quantity: int = Field(default=1, gt=0, description="Quantity, must be positive")
+    # A line can be 2.5 hours, so this is a decimal and not an integer. The
+    # column changed with the GST work; this is the same fact in the schema.
+    quantity: Decimal = Field(default=Decimal("1"), gt=0, description="Quantity, must be positive")
     unit_price: Decimal = Field(..., gt=0, decimal_places=2, description="Price per unit")
 
 class InvoiceDocumentIn(BaseModel):
@@ -189,3 +191,29 @@ class InvoiceDocumentSent(BaseModel):
     to_number: str
     file_id: int
     filename: str
+
+
+class IssueLineIn(BaseModel):
+    """One line of an invoice Northstar issues itself."""
+
+    description: str = Field(..., min_length=1, max_length=200)
+    quantity: Decimal = Field(..., gt=0)
+    unit_price: Decimal = Field(..., ge=0)
+    hsn_sac: str = Field(..., min_length=4, max_length=8, description="HSN for goods, SAC for services")
+    unit: str = Field(..., min_length=1, max_length=16)
+    tax_rate_bp: int = Field(..., ge=0, le=2800, description="Rate in basis points: 18% is 1800")
+
+    @field_validator("hsn_sac")
+    @classmethod
+    def _digits(cls, value: str) -> str:
+        digits = value.strip()
+        if not digits.isdigit():
+            raise ValueError("HSN and SAC codes are digits.")
+        return digits
+
+
+class InvoiceIssueIn(BaseModel):
+    """What it takes to issue an invoice: who it is for, and what is on it."""
+
+    contact_id: int
+    items: List[IssueLineIn] = Field(..., min_length=1)
