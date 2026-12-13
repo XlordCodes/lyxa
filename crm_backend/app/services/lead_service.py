@@ -578,6 +578,12 @@ class LeadService:
             return deal
 
         except SQLAlchemyError as e:
-            # Rollback ensuring no partial data state (e.g. Deal created but Lead not updated)
+            # Rollback ensuring no partial data state (e.g. Deal created but Lead not updated).
+            # The re-raise is right; doing it silently was not - the caller gets
+            # a 500 and the log had nothing to say about why.
             self.db.rollback()
+            logger.exception(
+                "promote_to_deal failed",
+                extra={"tenant_id": tenant_id, "lead_id": lead_id},
+            )
             raise e

@@ -37,6 +37,18 @@ celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,
     broker_connection_retry_on_startup=True,
+    # A provider that never answers used to hold a worker until the process was
+    # restarted: no time limit was set, and tasks were acknowledged before they
+    # ran, so a killed worker lost the job silently. Now a task is stopped at
+    # five minutes and killed at six, and it is acknowledged only after it
+    # finishes, so a crash puts it back on the queue.
+    task_soft_time_limit=300,
+    task_time_limit=360,
+    task_acks_late=True,
+    # One prefetch, so a worker takes the next job only when it has finished
+    # this one: a batch of slow sends cannot pile up behind a single slot.
+    worker_prefetch_multiplier=1,
+    worker_concurrency=4,
 )
 
 # 3. Auto-discover tasks

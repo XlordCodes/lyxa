@@ -21,6 +21,13 @@ def redis_kwargs() -> dict:
         "host": settings.REDIS_HOST,
         "port": settings.REDIS_PORT,
         "db": settings.REDIS_DB,
+        # A hung Redis must not become a hung request. Without these, a socket
+        # that never answers holds the worker until the client gives up, which
+        # is how a cache outage turns into a whole-service outage.
+        "socket_timeout": settings.REDIS_SOCKET_TIMEOUT_SECONDS,
+        "socket_connect_timeout": settings.REDIS_SOCKET_TIMEOUT_SECONDS,
+        "socket_keepalive": True,
+        "health_check_interval": 30,
     }
     if settings.REDIS_PASSWORD:
         kwargs["password"] = settings.REDIS_PASSWORD

@@ -9,7 +9,7 @@ Defines the core entities for tracking system changes and user activity.
 """
 
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, String, DateTime, JSON, ForeignKey, func
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, JSON, String, func
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -75,7 +75,14 @@ class ActivityFeed(Base):
     # Timestamp: When the activity occurred.
     created_at = Column(
         DateTime(timezone=True), 
-        server_default=func.now()
+        server_default=func.now(),
+    )
+
+    # The feed is always "this person's, newest first" (audit_repo.recent_for_user),
+    # so that pair is what the index covers. Without it every dashboard load
+    # sorted the whole table.
+    __table_args__ = (
+        Index("ix_activity_feed_user_created", "user_id", "created_at"),
     )
 
     # Relationships
