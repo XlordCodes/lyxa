@@ -44,7 +44,6 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("GET", "/v1/api/analytics/avg-response"): "aggregate numbers only",
     ("GET", "/v1/api/analytics/sentiment"): "aggregate numbers only",
     ("GET", "/v1/api/status/summary"): "queue counters",
-    ("GET", "/v1/api/status/queues"): "queue counters",
     ("GET", "/v1/api/status/message/{msg_id}"): "delivery status for one message",
     ("GET", "/v1/api/email/queue/{job_id}"): "queue row",
     ("POST", "/v1/api/email/send-email"): "one-line ack",

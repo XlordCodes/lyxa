@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, Activity, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History } from "lucide-react"
+import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import {
   DropdownMenu,
@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useHealth } from "@/hooks/useHealth"
 import { useModuleEnabled } from "@/hooks/useModules"
-import { SystemQueuesSheet } from "@/components/layout/SystemQueuesSheet"
 import { useAuth } from "@/contexts/AuthContext"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 
@@ -150,16 +149,6 @@ export function Sidebar() {
             </nav>
 
             {/* Operator tooling: a utility row, not a peer of the product's own pages. */}
-            <RoleGuard allowedRoles={['admin']}>
-                <div className="mt-3 border-t border-line pt-2">
-                    <SystemQueuesSheet>
-                        <button className="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-micro text-ink-3 transition-colors duration-1 ease-standard hover:bg-sunken/70 hover:text-ink-2">
-                            <Activity className="size-3.5 shrink-0 text-ink-4" strokeWidth={1.5} />
-                            <span>System queues</span>
-                        </button>
-                    </SystemQueuesSheet>
-                </div>
-            </RoleGuard>
 
             <div className="mt-auto pt-3">
                 <DropdownMenu>

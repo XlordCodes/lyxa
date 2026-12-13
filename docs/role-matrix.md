@@ -53,7 +53,6 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/segments` | any authenticated role |
 | GET | `/v1/api/segments/fields` | any authenticated role |
 | GET | `/v1/api/status/message/{msg_id}` | any authenticated role |
-| GET | `/v1/api/status/queues` | any authenticated role |
 | GET | `/v1/api/status/summary` | any authenticated role |
 | GET | `/v1/api/tenants/{tenant_id}` | admin |
 | GET | `/v1/api/vector/summarize/{cid}` | any authenticated role |
