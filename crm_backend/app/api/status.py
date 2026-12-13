@@ -32,48 +32,6 @@ def status_summary(
     """
     return service.get_metrics(current_user.tenant_id)
 
-@router.get("/queues")
-def system_queues(
-    current_user: User = Depends(require_viewer())
-):
-    """
-    Returns known Celery worker tasks and their schedules.
-    """
-    return {
-        "tasks": [
-            {
-                "name": "process_bulk_whatsapp_job",
-                "description": "Executing bulk WhatsApp broadcast jobs",
-                "schedule_seconds": None,
-                "category": "messaging"
-            },
-            {
-                "name": "send_email_task",
-                "description": "Processing email queue (transactional emails)",
-                "schedule_seconds": None,
-                "category": "email"
-            },
-            {
-                "name": "process_message_ai",
-                "description": "Sentiment analysis and vector embedding",
-                "schedule_seconds": None,
-                "category": "ai"
-            },
-            {
-                "name": "check_scheduled_jobs",
-                "description": "Triggering scheduled broadcast campaigns",
-                "schedule_seconds": 60,
-                "category": "scheduler"
-            },
-            {
-                "name": "retry_failed_bulk_messages",
-                "description": "Retrying failed WhatsApp messages",
-                "schedule_seconds": 300,
-                "category": "retry"
-            }
-        ]
-    }
-
 @router.get("/message/{msg_id}")
 def message_status(
     msg_id: int, 

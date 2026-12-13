@@ -53,14 +53,3 @@ export interface EmailResponse {
     status: string;
     job_id: number;
 }
-
-export interface SystemQueueTask {
-    name: string;
-    description: string;
-    schedule_seconds: number | null;
-    category: string;
-}
-
-export interface SystemQueuesResponse {
-    tasks: SystemQueueTask[];
-}
