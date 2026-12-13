@@ -14,9 +14,15 @@ from datetime import datetime, timezone
 # --- Imports ---
 from app.database import get_db
 from app.models.auth import User
-from app.schemas.bulk import BulkJobCreate, BulkJobResponse, BulkJobStatus
+from app.schemas.bulk import (
+    BulkJobCreate,
+    BulkJobResponse,
+    BulkJobStatus,
+    SendAllowanceResponse,
+)
 from app.core.permissions import require_member, require_viewer
 from app.api.pagination import set_total
+from app.services import send_quota
 from app.services.bulk_service import BulkService
 
 # Import the Celery tasks
@@ -27,6 +33,20 @@ router = APIRouter()
 
 def get_service(db: Session = Depends(get_db)) -> BulkService:
     return BulkService(db)
+
+@router.get("/quota", response_model=SendAllowanceResponse)
+def send_allowance(
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    What is left of this workspace's day.
+
+    Read before a campaign is built rather than only when one is refused: the
+    number is the same one the refusal uses, so the bar and the sentence can
+    never disagree.
+    """
+    return send_quota.allowance(current_user.tenant_id)
+
 
 @router.post("/jobs", response_model=BulkJobResponse, status_code=status.HTTP_201_CREATED)
 def create_bulk_job(

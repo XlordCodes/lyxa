@@ -182,3 +182,70 @@ def test_a_quota_of_zero_turns_the_cap_off(db_session, make_workspace_user, coun
     )
 
     assert job.id is not None
+
+
+async def test_the_day_is_the_workspaces_own_day_not_utc(monkeypatch):
+    """
+    Midnight is the workspace's midnight.
+
+    India is five and a half hours ahead of UTC, so between 18:30 and 24:00 UTC
+    it is already tomorrow there. A UTC counter would hand a workspace a fresh
+    allowance in the middle of its evening and take it away mid-morning, which
+    is the opposite of what a "today" a person reads should do.
+    """
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(settings, "SEND_DAILY_QUOTA", 100)
+
+    before_midnight = datetime(2026, 12, 13, 18, 29, tzinfo=timezone.utc)  # 23:59 IST
+    after_midnight = datetime(2026, 12, 13, 18, 31, tzinfo=timezone.utc)   # 00:01 IST, 14 Dec
+
+    assert send_quota.day_key(before_midnight) == "2026-12-13"
+    assert send_quota.day_key(after_midnight) == "2026-12-14"
+    assert send_quota.quota_key(7, before_midnight) != send_quota.quota_key(7, after_midnight)
+
+    # The reset is to the workspace's midnight, so at 23:59 IST it is a minute away.
+    assert send_quota.seconds_until_reset(before_midnight) == 60 + 60
+
+
+async def test_the_bar_and_the_refusal_agree(db_session, make_workspace_user, counter, monkeypatch):
+    """
+    The number the screen draws and the number the refusal quotes are one number.
+
+    A bar that says 700 left above a refusal that says 690 left is worse than no
+    bar: the person cannot tell which one to believe.
+    """
+    me = make_workspace_user()
+    monkeypatch.setattr(settings, "SEND_DAILY_QUOTA", 10)
+
+    send_quota.record(me.tenant_id, 3)
+
+    bar = send_quota.allowance(me.tenant_id)
+    assert bar["limit"] == 10
+    assert bar["used"] == 3
+    assert bar["remaining"] == 7
+    assert bar["percent_used"] == 30
+    assert bar["resets_in_seconds"] > 0
+
+    with pytest.raises(HTTPException) as refused:
+        send_quota.check(me.tenant_id, 8)
+    assert refused.value.status_code == 429
+    assert "7 left today" in refused.value.detail
+
+
+async def test_the_allowance_endpoint_answers_before_a_campaign(
+    client: AsyncClient, make_workspace_user, headers_for, counter, monkeypatch
+):
+    """The bar is readable before anything is built, not only on refusal."""
+    me = make_workspace_user(name="Owner")
+    headers = headers_for(me)
+    monkeypatch.setattr(settings, "SEND_DAILY_QUOTA", 20)
+    send_quota.record(me.tenant_id, 5)
+
+    response = await client.get("/v1/api/bulk/quota", headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["limit"] == 20
+    assert body["used"] == 5
+    assert body["remaining"] == 15
+    assert body["percent_used"] == 25

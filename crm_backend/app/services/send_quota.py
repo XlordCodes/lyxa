@@ -12,7 +12,7 @@ workspace that imports a list and blasts it can lose the number, and that is the
 one asset in this product that cannot be replaced by trying again.
 
 So a campaign is refused before it starts if the workspace would go past its
-daily allowance. The counter is per workspace per UTC day, next to the AI and
+daily allowance. The counter is per workspace per business day (IST), next to the AI and
 export budgets, because it is the same kind of thing: a shared allowance rather
 than a per-person one.
 
@@ -27,6 +27,7 @@ Deliberate choices, matching the other guards:
 
 import logging
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import Optional
 
 from fastapi import HTTPException, status
@@ -38,22 +39,39 @@ logger = logging.getLogger(__name__)
 
 KEY_PREFIX = "send:quota"
 
+#: The day this product counts in. A workspace in India asking "how many have I
+#: sent today" means their day, not UTC's: at 05:00 IST the UTC day is still
+#: yesterday, so a UTC counter gives somebody a fresh allowance in the morning
+#: and takes it away in the evening.
+BUSINESS_DAY = ZoneInfo("Asia/Kolkata")
+
 
 def daily_limit() -> int:
     """The configured limit, read per call so a deployment can change it."""
     return int(settings.SEND_DAILY_QUOTA or 0)
 
 
+def day_key(now: Optional[datetime] = None) -> str:
+    """The business day a moment falls in, as YYYY-MM-DD."""
+    moment = now or datetime.now(timezone.utc)
+    if moment.tzinfo is None:  # a naive value is taken to be UTC, as before
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(BUSINESS_DAY).strftime("%Y-%m-%d")
+
+
 def quota_key(tenant_id: int, now: Optional[datetime] = None) -> str:
-    """One counter per workspace per UTC day."""
-    day = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
-    return f"{KEY_PREFIX}:{tenant_id}:{day}"
+    """One counter per workspace per business day."""
+    return f"{KEY_PREFIX}:{tenant_id}:{day_key(now)}"
 
 
 def seconds_until_reset(now: Optional[datetime] = None) -> int:
+    """Seconds until the workspace's allowance comes back, at its own midnight."""
     current = now or datetime.now(timezone.utc)
-    tomorrow = (current + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return int((tomorrow - current).total_seconds()) + 60
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    local = current.astimezone(BUSINESS_DAY)
+    tomorrow = (local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(1, int((tomorrow - local).total_seconds()) + 60)
 
 
 def used(tenant_id: int) -> Optional[int]:
@@ -61,6 +79,36 @@ def used(tenant_id: int) -> Optional[int]:
     from app.core.cache import get_counter_sync
 
     return get_counter_sync(quota_key(tenant_id))
+
+
+def allowance(tenant_id: int) -> dict:
+    """
+    What is left of today, in the shape a screen needs to draw it.
+
+    The same numbers the refusal uses, read before anybody presses send, so the
+    bar and the refusal can never disagree about how much of the day is gone.
+    """
+    limit = daily_limit()
+    already = used(tenant_id)
+    if limit <= 0:
+        # No cap configured: the screen says so rather than drawing an empty bar.
+        return {
+            "limit": 0,
+            "used": already or 0,
+            "remaining": None,
+            "percent_used": None,
+            "resets_in_seconds": None,
+        }
+    spent = already or 0
+    remaining = max(0, limit - spent)
+    percent = min(100, round(spent * 100 / limit)) if limit else 0
+    return {
+        "limit": limit,
+        "used": spent,
+        "remaining": remaining,
+        "percent_used": percent,
+        "resets_in_seconds": seconds_until_reset(),
+    }
 
 
 def check(tenant_id: int, how_many: int) -> None:
