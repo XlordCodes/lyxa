@@ -32,9 +32,98 @@ async def test_a_pdf_is_stored_and_served_as_an_attachment(client: AsyncClient, 
     download = await client.get(f"/v1/api/files/{upload.json()['id']}", headers=auth_headers)
     assert download.status_code == 200
     assert download.content == PDF
-    assert download.headers["content-type"].startswith("application/pdf")
+    assert download.headers["content-type"] == "application/octet-stream"
     assert download.headers["content-disposition"].startswith("attachment;")
     assert download.headers["x-content-type-options"] == "nosniff"
+    assert download.headers["content-security-policy"] == "sandbox"
+
+
+async def test_a_download_cannot_be_rendered_by_the_browser(
+    client: AsyncClient, auth_headers
+):
+    """
+    The three headers that stop a stored document becoming a script on this
+    app's origin, each checked on its own so removing one fails a test.
+    """
+    upload = await client.post(
+        "/v1/api/files",
+        files={"file": (f"render-{uuid.uuid4().hex[:6]}.pdf", PDF, "application/pdf")},
+        headers=auth_headers,
+    )
+    assert upload.status_code == 201, upload.text
+
+    download = await client.get(f"/v1/api/files/{upload.json()['id']}", headers=auth_headers)
+
+    assert download.status_code == 200
+    assert download.headers["content-type"] == "application/octet-stream"
+    assert download.headers["x-content-type-options"] == "nosniff"
+    assert download.headers["content-security-policy"] == "sandbox"
+    assert download.headers["content-disposition"].startswith("attachment;")
+
+
+async def test_a_script_or_a_page_is_refused_by_name(client: AsyncClient, auth_headers):
+    """
+    An HTML or SVG document runs its own script when a browser renders it, which
+    is why the store refuses the kind of file rather than trusting the bytes
+    alone to be harmless.
+    """
+    for name, content in (
+        ("invoice.html", PDF),
+        ("invoice.svg", PDF),
+        ("invoice.js", PDF),
+        ("invoice.exe", PDF),
+    ):
+        refused = await client.post(
+            "/v1/api/files",
+            files={"file": (name, content, "application/octet-stream")},
+            headers=auth_headers,
+        )
+        assert refused.status_code == 400, name
+        assert "not kept here" in refused.json()["detail"], name
+
+
+async def test_a_name_that_disagrees_with_the_bytes_is_refused(
+    client: AsyncClient, auth_headers
+):
+    """A PDF called .png is refused rather than relabelled as a PNG."""
+    refused = await client.post(
+        "/v1/api/files",
+        files={"file": ("scan.png", PDF, "image/png")},
+        headers=auth_headers,
+    )
+    assert refused.status_code == 400
+    assert "the bytes are application/pdf" in refused.json()["detail"]
+
+
+async def test_the_size_cap_is_enforced(client: AsyncClient, auth_headers, monkeypatch):
+    from app.services import file_store
+
+    monkeypatch.setattr(file_store, "max_bytes", lambda: 16)
+    too_big = await client.post(
+        "/v1/api/files",
+        files={"file": ("big.pdf", PDF, "application/pdf")},
+        headers=auth_headers,
+    )
+    assert too_big.status_code == 400
+    assert "larger than" in too_big.json()["detail"]
+
+
+async def test_a_quote_in_the_name_cannot_break_the_header(
+    client: AsyncClient, auth_headers
+):
+    upload = await client.post(
+        "/v1/api/files",
+        files={"file": ('we"ird name.pdf', PDF, "application/pdf")},
+        headers=auth_headers,
+    )
+    assert upload.status_code == 201, upload.text
+    download = await client.get(f"/v1/api/files/{upload.json()['id']}", headers=auth_headers)
+    disposition = download.headers["content-disposition"]
+    # The name reaches the header quoted once and encoded once: a client cannot
+    # close the quote early and append a header of its own.
+    assert disposition.count('"') == 2
+    assert "filename*=UTF-8''" in disposition
+    assert "name.pdf" in disposition
 
 
 async def test_a_file_that_is_not_one_of_the_three_types_is_refused(
