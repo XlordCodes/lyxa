@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.roles import ROLE_ADMIN, ROLE_MEMBER
 from app.models.auth import Role, User
 from app.models.chat import Conversation
+from app.services import notifications
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,49 @@ def next_assignee_id(db: Session, tenant_id: int) -> Optional[int]:
     return min(members, key=lambda user: (counts.get(user.id, 0), user.id)).id
 
 
+def notify_assignee(
+    *,
+    tenant_id: int,
+    user_id: Optional[int],
+    conversation: Conversation,
+    automatic: bool,
+) -> bool:
+    """
+    Tell the person a conversation landed on them.
+
+    ``automatic`` separates the two cases, because they are different news. A
+    first message that was routed by the balancing rule reads as new work nobody
+    chose; a hand reassignment reads as somebody handing it over. The title says
+    which, so the bell does not read as a reassignment when no person decided
+    anything.
+
+    Runs through ``notifications.notify``, which writes on its own session after
+    this one has committed and swallows its own failures: a bell that cannot be
+    rung must never undo the assignment it describes.
+    """
+    if not user_id:
+        return False
+    who = conversation.customer_number or "A customer"
+    try:
+        return notifications.notify(
+            tenant_id=tenant_id,
+            user_ids=[user_id],
+            kind="conversation_assigned",
+            title=(
+                f"New conversation: {who}"
+                if automatic
+                else f"{who} was assigned to you"
+            ),
+            body="Open the thread to reply.",
+            link=f"/inbox?thread={conversation.id}",
+        )
+    except Exception:  # noqa: BLE001 - the assignment has already committed
+        logger.exception(
+            "Could not tell user %s about conversation %s", user_id, conversation.id
+        )
+        return False
+
+
 def assign_new_conversation(db: Session, tenant_id: int, conversation: Conversation) -> Optional[int]:
     """
     Give a new conversation an owner, and return that owner's id.
@@ -78,4 +122,13 @@ def assign_new_conversation(db: Session, tenant_id: int, conversation: Conversat
     db.add(conversation)
     db.commit()
     db.refresh(conversation)
+
+    # Nobody chose this owner, so the bell is the only way the person learns the
+    # thread is theirs. It runs after the commit, on its own session.
+    notify_assignee(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        conversation=conversation,
+        automatic=True,
+    )
     return user_id
