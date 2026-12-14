@@ -3806,7 +3806,7 @@ CREATE POLICY tenant_isolation ON public.invites USING (((NULLIF(current_setting
 -- Name: invoice_history tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY tenant_isolation ON public.invoice_history USING ((tenant_id = (current_setting('app.current_tenant'::text, true))::integer)) WITH CHECK ((tenant_id = (current_setting('app.current_tenant'::text, true))::integer));
+CREATE POLICY tenant_isolation ON public.invoice_history USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: invoice_items tenant_isolation; Type: POLICY; Schema: public; Owner: -

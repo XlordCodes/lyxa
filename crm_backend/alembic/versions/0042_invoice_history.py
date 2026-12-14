@@ -28,6 +28,8 @@ from typing import Sequence, Union
 
 from alembic import op
 
+from app.core.rls import policy_statements
+
 revision: str = "0042_invoice_history"
 down_revision: Union[str, Sequence[str], None] = "0041_message_search_index"
 branch_labels: Union[str, Sequence[str], None] = None
@@ -71,15 +73,12 @@ def upgrade() -> None:
         "CREATE INDEX ix_invoice_history_invoice ON invoice_history "
         "(tenant_id, invoice_id, changed_at DESC)"
     )
-    op.execute("ALTER TABLE invoice_history ENABLE ROW LEVEL SECURITY")
-    op.execute("ALTER TABLE invoice_history FORCE ROW LEVEL SECURITY")
-    op.execute(
-        """
-        CREATE POLICY tenant_isolation ON invoice_history
-        USING (tenant_id = current_setting('app.current_tenant', true)::int)
-        WITH CHECK (tenant_id = current_setting('app.current_tenant', true)::int)
-        """
-    )
+    # The same policy every other tenant table carries, from the same helper.
+    # Written by hand it was missing the cross-tenant bypass branch, and the
+    # schema guard caught it: a table with its own version of the policy is a
+    # table that behaves differently from the rest of the product.
+    for statement in policy_statements("invoice_history", "tenant_id"):
+        op.execute(statement)
 
     # Append only: the trail is not a table the application may edit.
     op.execute(
