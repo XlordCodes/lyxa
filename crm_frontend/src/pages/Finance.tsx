@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
+import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { ExportButton } from "@/components/export/ExportButton"
 import {
     Sheet,
@@ -502,6 +503,9 @@ export function Finance() {
                         </Button>
                     }
                 >
+                <div className="mb-6">
+                    <ReceivablesBoard />
+                </div>
                 {/* Eight columns do not fit a 1280 screen without squeezing the
                     document, so the table scrolls inside its card rather than
                     clipping the last column. */}
