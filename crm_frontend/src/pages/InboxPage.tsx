@@ -203,7 +203,7 @@ export function InboxPage() {
                                 setAssignFilter(kind)
                                 setSelectedConvoId(null)
                             }}
-                            className={`rounded px-2 py-0.5 text-micro font-medium transition-colors duration-1 ease-standard ${
+                            className={`tap-24 rounded px-2 py-0.5 text-micro font-medium transition-colors duration-1 ease-standard ${
                                 assignFilter === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
                             }`}
                         >
@@ -268,7 +268,7 @@ export function InboxPage() {
                                         setPendingInvoice(chosen)
                                         setInvoiceCaption(defaultCaption(chosen))
                                     }}
-                                    className="rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
+                                    className="tap-24 rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
                                 >
                                     <option value="">
                                         {sendInvoice.isPending ? 'Sending…' : 'Send invoice'}
@@ -300,7 +300,7 @@ export function InboxPage() {
                                             },
                                         )
                                     }}
-                                    className="rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
+                                    className="tap-24 rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
                                 >
                                     <option value="">Unassigned</option>
                                     {assignees.map(person => (

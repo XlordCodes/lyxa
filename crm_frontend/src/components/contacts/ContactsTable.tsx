@@ -67,7 +67,7 @@ export function ContactsTable({
             accessorKey: 'name',
             header: ({ column }) => (
                 <button
-                    className="flex cursor-pointer items-center gap-1 transition-colors duration-1 ease-standard hover:text-ink"
+                    className="tap-24 flex cursor-pointer items-center gap-1 transition-colors duration-1 ease-standard hover:text-ink"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Name
@@ -96,7 +96,7 @@ export function ContactsTable({
             accessorKey: 'created_at',
             header: ({ column }) => (
                 <button
-                    className="flex cursor-pointer items-center gap-1 transition-colors duration-1 ease-standard hover:text-ink"
+                    className="tap-24 flex cursor-pointer items-center gap-1 transition-colors duration-1 ease-standard hover:text-ink"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Created

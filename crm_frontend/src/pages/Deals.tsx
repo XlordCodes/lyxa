@@ -163,7 +163,7 @@ export default function Deals() {
                                 const el = boardRef.current;
                                 if (el) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
                             }}
-                            className="rounded-md border border-line bg-panel px-2.5 py-1 text-micro font-medium text-ink-3 hover:text-ink"
+                            className="tap-24 rounded-md border border-line bg-panel px-2.5 py-1 text-micro font-medium text-ink-3 hover:text-ink"
                             aria-label="Scroll the board to the last stage, Lost"
                         >
                             Lost →
@@ -174,7 +174,7 @@ export default function Deals() {
                             type="button"
                             onClick={() => setView('board')}
                             aria-pressed={view === 'board'}
-                            className={`flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-micro font-medium transition-colors ${view === 'board' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink'}`}
+                            className={`tap-24 flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-micro font-medium transition-colors ${view === 'board' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink'}`}
                         >
                             <LayoutGrid className="size-3.5" strokeWidth={1.5} />
                             Board
@@ -183,7 +183,7 @@ export default function Deals() {
                             type="button"
                             onClick={() => setView('list')}
                             aria-pressed={view === 'list'}
-                            className={`flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-micro font-medium transition-colors ${view === 'list' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink'}`}
+                            className={`tap-24 flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-micro font-medium transition-colors ${view === 'list' ? 'bg-sunken text-ink' : 'text-ink-3 hover:text-ink'}`}
                         >
                             <List className="size-3.5" strokeWidth={1.5} />
                             List

@@ -65,7 +65,7 @@ export function ReceivablesBoard() {
                                 <td className="px-4 py-2">
                                     <Link
                                         to={`/contacts?contact=${row.contact_id}`}
-                                        className="text-body text-ink underline-offset-2 hover:underline"
+                                        className="tap-24 text-body text-ink underline-offset-2 hover:underline"
                                     >
                                         {row.contact_name || row.phone || `Contact ${row.contact_id}`}
                                     </Link>

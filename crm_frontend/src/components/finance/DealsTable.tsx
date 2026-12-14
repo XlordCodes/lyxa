@@ -44,7 +44,7 @@ export function DealsTable({ deals }: DealsTableProps) {
             accessorKey: 'value_cents',
             header: ({ column }) => (
                 <button
-                    className="flex items-center gap-1 cursor-pointer hover:text-ink-2 transition-colors"
+                    className="tap-24 flex items-center gap-1 cursor-pointer hover:text-ink-2 transition-colors"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Value
@@ -59,7 +59,7 @@ export function DealsTable({ deals }: DealsTableProps) {
             accessorKey: 'created_at',
             header: ({ column }) => (
                 <button
-                    className="flex items-center gap-1 cursor-pointer hover:text-ink-2 transition-colors"
+                    className="tap-24 flex items-center gap-1 cursor-pointer hover:text-ink-2 transition-colors"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Date Closed

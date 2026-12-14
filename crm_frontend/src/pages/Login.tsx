@@ -108,7 +108,7 @@ export default function Login() {
                         <p className="text-center text-sm">
                             <Link
                                 to="/forgot-password"
-                                className="font-medium text-ink-3 transition-colors hover:text-ink"
+                                className="tap-24 font-medium text-ink-3 transition-colors hover:text-ink"
                             >
                                 Forgot your password?
                             </Link>
@@ -116,7 +116,7 @@ export default function Login() {
 
                         <p className="text-center text-sm text-ink-3">
                             Don't have an account?{' '}
-                            <Link to="/register" className="font-medium text-ink hover:text-ink-2 transition-colors">
+                            <Link to="/register" className="tap-24 font-medium text-ink hover:text-ink-2 transition-colors">
                                 Sign up
                             </Link>
                         </p>
