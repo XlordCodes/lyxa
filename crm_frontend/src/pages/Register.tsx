@@ -93,9 +93,11 @@ export default function Register() {
                                         onBlur={field.onBlur}
                                         name={field.name}
                                         ref={field.ref}
+                                        aria-invalid={errors.name ? true : undefined}
+                                        aria-describedby={errors.name ? "name-error" : undefined}
                                         className="h-9"
                                     />
-                                    {errors.name && <p className="text-micro font-normal text-risk">{errors.name.message}</p>}
+                                    {errors.name && <p id="name-error" role="alert" className="text-micro font-normal text-risk">{errors.name.message}</p>}
                                 </div>
                             )}
                         />
@@ -115,9 +117,11 @@ export default function Register() {
                                         onBlur={field.onBlur}
                                         name={field.name}
                                         ref={field.ref}
+                                        aria-invalid={errors.email ? true : undefined}
+                                        aria-describedby={errors.email ? "email-error" : undefined}
                                         className="h-9"
                                     />
-                                    {errors.email && <p className="text-micro font-normal text-risk">{errors.email.message}</p>}
+                                    {errors.email && <p id="email-error" role="alert" className="text-micro font-normal text-risk">{errors.email.message}</p>}
                                 </div>
                             )}
                         />
@@ -137,10 +141,12 @@ export default function Register() {
                                         onBlur={field.onBlur}
                                         name={field.name}
                                         ref={field.ref}
+                                        aria-invalid={errors.password ? true : undefined}
+                                        aria-describedby={errors.password ? "password-error" : undefined}
                                         className="h-9"
                                     />
                                     {errors.password ? (
-                                        <p className="text-micro font-normal text-risk">{errors.password.message}</p>
+                                        <p id="password-error" role="alert" className="text-micro font-normal text-risk">{errors.password.message}</p>
                                     ) : (
                                         <p className="text-[11px] text-ink-3">
                                             Min 8 chars, uppercase, lowercase, digit, and special character.
