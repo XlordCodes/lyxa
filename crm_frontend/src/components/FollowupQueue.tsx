@@ -53,7 +53,7 @@ export function FollowupQueue({ onOpenConversation }: Props) {
                         role="tab"
                         aria-selected={activeKind === kind}
                         onClick={() => setActive(kind)}
-                        className={`shrink-0 whitespace-nowrap rounded-sm px-2 py-1 text-micro transition-colors duration-1 ease-standard ${
+                        className={`tap-24 shrink-0 whitespace-nowrap rounded-sm px-2 py-1 text-micro transition-colors duration-1 ease-standard ${
                             activeKind === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
                         }`}
                     >

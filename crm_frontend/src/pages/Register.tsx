@@ -166,7 +166,7 @@ export default function Register() {
 
                         <p className="text-center text-sm text-ink-3">
                             Already have an account?{' '}
-                            <Link to="/login" className="font-medium text-ink hover:text-ink-2 transition-colors">
+                            <Link to="/login" className="tap-24 font-medium text-ink hover:text-ink-2 transition-colors">
                                 Sign in
                             </Link>
                         </p>
