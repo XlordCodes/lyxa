@@ -150,7 +150,15 @@ class LeadService:
         self.db.refresh(lead)
         return self._with_contact_names([lead])[0]
 
-    def bulk_create_leads(self, tenant_id: int, owner_id: int, leads_data: List[LeadCreate]) -> dict:
+    def bulk_create_leads(
+        self,
+        tenant_id: int,
+        owner_id: int,
+        leads_data: List[LeadCreate],
+        *,
+        consent_basis: str,
+        source_file: Optional[str] = None,
+    ) -> dict:
         """
         Import leads, skipping the ones this workspace already has.
 
@@ -188,6 +196,7 @@ class LeadService:
 
         seen = set()
         new_leads = []
+        created_from = []
         duplicates = 0
         for lead in leads_data:
             keys = set()
@@ -199,6 +208,7 @@ class LeadService:
                 duplicates += 1
                 continue
             seen |= keys
+            created_from.append(lead)
             new_leads.append(
                 Lead(
                     tenant_id=tenant_id,
@@ -212,6 +222,25 @@ class LeadService:
             )
 
         self.db.add_all(new_leads)
+        # One provenance row per lead that is actually created, in the same
+        # transaction: a row that exists without saying where it came from is the
+        # state this work removes.
+        if new_leads:
+            self.db.flush()
+            from app.models.lead_provenance import LeadProvenance
+
+            for lead, source in zip(new_leads, created_from):
+                self.db.add(
+                    LeadProvenance(
+                        tenant_id=tenant_id,
+                        lead_id=lead.id,
+                        source="csv_import",
+                        source_file=(source_file or "")[:255] or None,
+                        source_line=getattr(source, "source_line", None),
+                        consent_basis=consent_basis,
+                        imported_by=owner_id,
+                    )
+                )
 
         count = len(new_leads)
         # The activity entry joins the leads' transaction: it is added before the

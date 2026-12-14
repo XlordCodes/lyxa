@@ -26,6 +26,8 @@ async def test_importing_the_same_file_twice_does_not_double_the_list(
 
     me = make_workspace_user()
     payload = {
+        "consent_basis": "customer_provided",
+        "source_file": "list.csv",
         "leads": [
             {"name": "Asha Rao", "email": "asha@buyer.example", "phone": "+919400020001"},
             {"name": "Vikram Shah", "email": "vikram@buyer.example", "phone": "+919400020002"},
@@ -53,6 +55,8 @@ async def test_a_duplicate_inside_one_file_is_reported_not_inserted_twice(
 
     me = make_workspace_user()
     payload = {
+        "consent_basis": "customer_provided",
+        "source_file": "list.csv",
         "leads": [
             {"name": "Asha Rao", "email": "asha@buyer.example", "phone": "+919400020003"},
             {"name": "Asha R", "email": "ASHA@buyer.example", "phone": "+919400020003"},
