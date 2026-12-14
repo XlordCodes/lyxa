@@ -147,3 +147,33 @@ async def test_five_copies_of_one_delivery_arriving_together_create_one_message(
     # One side effect: the AI pipeline is queued for the message that was kept,
     # not once per delivery.
     assert mock_celery_tasks["ai"].call_count == 1
+
+
+async def test_a_sender_over_the_ceiling_creates_nothing(
+    client: AsyncClient, db_session: Session, monkeypatch
+):
+    """
+    Past the ceiling a message is not stored, no contact is created and nobody
+    is notified. Meta still gets its 200: a retry would only repeat the refusal.
+    """
+    from app.services import inbound_limit
+
+    tenant = db_session.query(Tenant).filter(Tenant.id == 1).first()
+    if tenant is None:
+        tenant = Tenant(id=1, name="Webhook Ceiling Workspace")
+        db_session.add(tenant)
+    tenant.wa_phone_number_id = "1234567890"
+    db_session.commit()
+
+    async def refuse(tenant_id: int, sender: str, **kwargs) -> bool:
+        return False
+
+    monkeypatch.setattr(inbound_limit, "allow", refuse)
+
+    wamid = f"wamid.{uuid.uuid4().hex}"
+    body, headers = _signed(_delivery(f"91{uuid.uuid4().int}"[:12], wamid))
+    response = await client.post("/v1/api/webhooks/whatsapp", content=body, headers=headers)
+
+    assert response.status_code == 200
+    stored = db_session.query(ChatMessage).filter(ChatMessage.message_id == wamid).all()
+    assert stored == []

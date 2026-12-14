@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, validator, ValidationError
 
 # --- Core Imports ---
 from app.database import get_db
+from app.services import inbound_limit
 from app.core.config import settings
 
 # --- Service Imports ---
@@ -361,6 +362,14 @@ async def whatsapp_webhook(
                                 )
                                 text_body = text_body[:MAX_TEXT_LENGTH]
                             
+                            # One stranger can message this number as often as
+                            # they like. Past the ceiling the message is not
+                            # stored, no contact is created and nobody is
+                            # notified: Meta still gets its 200, because a retry
+                            # would only repeat the same refusal.
+                            if not await inbound_limit.allow(webhook_tenant_id, sender):
+                                continue
+
                             # Save to DB (ChatService handles Contact lookup logic)
                             stored = chat_svc.save_incoming(webhook_tenant_id, sender, text_body, message_id=wamid)
                             logger.info(f"📩 Saved message {wamid} from {sender}")
