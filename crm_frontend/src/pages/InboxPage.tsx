@@ -42,6 +42,8 @@ export function InboxPage() {
     const [selectedConvoId, setSelectedConvoId] = useState<number | null>(null)
     const [searchParams] = useSearchParams()
     const wantedThread = Number(searchParams.get('thread'))
+    const wantedMessage = Number(searchParams.get('message'))
+    const [flashMessageId, setFlashMessageId] = useState<number | null>(null)
     const { data: threadInvoices = [] } = useThreadInvoices(selectedConvoId, true)
     const sendInvoice = useSendInvoice(selectedConvoId)
     // The invoice being sent, and the line the customer will read. Choosing one
@@ -80,6 +82,23 @@ export function InboxPage() {
         fetchNextPage: loadOlderMessages,
         isFetchingNextPage: isLoadingOlder,
     } = useMessages(selectedConvoId)
+
+    // A search result names the message that matched, not just the thread, so
+    // the person lands on the sentence they were looking for instead of the top
+    // of a long conversation. It runs once the messages are on screen, because
+    // an element that does not exist yet cannot be scrolled to, and the mark
+    // fades: it is a pointer, not a permanent highlight.
+    useEffect(() => {
+        if (!Number.isInteger(wantedMessage) || wantedMessage <= 0) return
+        if (selectedConvoId !== wantedThread) return
+        const target = document.getElementById(`message-${wantedMessage}`)
+        if (!target) return
+        target.scrollIntoView({ block: 'center' })
+        setFlashMessageId(wantedMessage)
+        const clear = setTimeout(() => setFlashMessageId(null), 2500)
+        return () => clearTimeout(clear)
+    }, [wantedMessage, wantedThread, selectedConvoId, messages.length])
+
     /*
       Loading older messages inserts them above what is on screen, so the reader
       would be thrown to the oldest message. Record the height before asking for
@@ -449,7 +468,13 @@ export function InboxPage() {
                                     const isCustomer = msg.from_number === activeConvo.customer_number;
                                     
                                     return (
-                                        <div key={msg.id} className={`group flex ${isCustomer ? 'justify-start' : 'justify-end'}`}>
+                                        <div
+                                            key={msg.id}
+                                            id={`message-${msg.id}`}
+                                            className={`group flex rounded-sm transition-shadow duration-2 ${isCustomer ? 'justify-start' : 'justify-end'} ${
+                                                flashMessageId === msg.id ? 'ring-2 ring-accent/40' : ''
+                                            }`}
+                                        >
                                             <div className={`relative max-w-[70%] rounded-md px-3 py-2 text-body leading-5 ${
                                                 isCustomer 
                                                     ? 'bg-sunken text-ink' 

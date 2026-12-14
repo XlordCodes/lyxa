@@ -8,6 +8,7 @@ import {
     DollarSign,
     Inbox as InboxIcon,
     LayoutDashboard,
+    MessageSquare,
     Network,
     Package,
     Receipt,
@@ -44,8 +45,39 @@ const DEBOUNCE_MS = 220
 const MIN_QUERY = 2
 const PER_KIND = 5
 
+/** What /inbox/search answers with, per matched message. */
+interface MessageSearchRow {
+    message_id: number
+    conversation_id: number
+    customer_number: string | null
+    snippet: string
+}
+
+interface ContactRow {
+    id: number
+    name: string
+    email?: string
+    phone?: string
+    custom_fields?: { company?: string }
+}
+
+interface LeadRow {
+    id: number
+    name: string
+    status?: string
+    email?: string
+}
+
+interface DealRow {
+    id: number
+    lead?: { name?: string }
+    lead_name?: string
+    value_cents: number
+    lead_id: number
+}
+
 interface Hit {
-    kind: "contact" | "lead" | "deal"
+    kind: "contact" | "lead" | "deal" | "message"
     id: number
     title: string
     detail: string
@@ -68,7 +100,7 @@ export function CommandSearch() {
     // workspace without them is the same lie as a nav row that 404s.
     const leadsEnabled = useModuleEnabled("leads")
     const dealsEnabled = useModuleEnabled("deals")
-    const placeholder = `Search ${["contacts", dealsEnabled ? "deals" : null, leadsEnabled ? "leads" : null]
+    const placeholder = `Search ${["contacts", "messages", dealsEnabled ? "deals" : null, leadsEnabled ? "leads" : null]
         .filter(Boolean)
         .join(", ")}`
 
@@ -107,18 +139,32 @@ export function CommandSearch() {
         // Only the modules this workspace has. Asking for a disabled module's
         // list answers 404, and one rejected request would empty the whole
         // search instead of the part that is missing.
-        const wanted: string[] = ["/contacts"]
-        if (leadsEnabled) wanted.push("/leads/")
-        if (dealsEnabled) wanted.push("/deals/")
+        // Named rather than positional: the message search was added beside the
+        // three record searches, and an index that shifts when a module is off
+        // is how the wrong rows end up under the wrong heading.
+        const wanted: { kind: Hit["kind"]; path: string }[] = [
+            { kind: "contact", path: "/contacts" },
+            { kind: "message", path: "/inbox/search" },
+        ]
+        if (leadsEnabled) wanted.push({ kind: "lead", path: "/leads/" })
+        if (dealsEnabled) wanted.push({ kind: "deal", path: "/deals/" })
 
-        Promise.all(wanted.map(get))
+        Promise.all(wanted.map((want) => get(want.path)))
             .then((results) => {
-                const contacts = results[0]
-                const leads = leadsEnabled ? results[1] : { data: [] }
-                const deals = dealsEnabled ? results[results.length - 1] : { data: [] }
+                const byKind = new Map<Hit["kind"], unknown[]>()
+                wanted.forEach((want, index) => byKind.set(want.kind, results[index].data ?? []))
                 if (controller.signal.aborted) return
                 const next: Hit[] = []
-                for (const c of contacts.data ?? []) {
+                for (const m of (byKind.get("message") ?? []) as MessageSearchRow[]) {
+                    next.push({
+                        kind: "message",
+                        id: m.message_id,
+                        title: m.customer_number || `Conversation #${m.conversation_id}`,
+                        detail: m.snippet,
+                        href: `/inbox?thread=${m.conversation_id}&message=${m.message_id}`,
+                    })
+                }
+                for (const c of (byKind.get("contact") ?? []) as ContactRow[]) {
                     next.push({
                         kind: "contact",
                         id: c.id,
@@ -127,7 +173,7 @@ export function CommandSearch() {
                         href: `/contacts?contact=${c.id}`,
                     })
                 }
-                for (const l of leads.data ?? []) {
+                for (const l of (byKind.get("lead") ?? []) as LeadRow[]) {
                     next.push({
                         kind: "lead",
                         id: l.id,
@@ -136,7 +182,7 @@ export function CommandSearch() {
                         href: `/pipeline?lead=${l.id}`,
                     })
                 }
-                for (const d of deals.data ?? []) {
+                for (const d of (byKind.get("deal") ?? []) as DealRow[]) {
                     next.push({
                         kind: "deal",
                         id: d.id,
@@ -169,11 +215,11 @@ export function CommandSearch() {
     )
 
     const searching = debounced.length >= MIN_QUERY
-    const grouped: Record<Hit["kind"], Hit[]> = { contact: [], lead: [], deal: [] }
+    const grouped: Record<Hit["kind"], Hit[]> = { contact: [], lead: [], deal: [], message: [] }
     for (const hit of hits) grouped[hit.kind].push(hit)
 
     const icon = (kind: Hit["kind"]) =>
-        kind === "contact" ? Users : kind === "lead" ? Network : DollarSign
+        kind === "contact" ? Users : kind === "lead" ? Network : kind === "message" ? MessageSquare : DollarSign
 
     return (
         <>
@@ -195,7 +241,7 @@ export function CommandSearch() {
                 <CommandInput
                     value={query}
                     onValueChange={setQuery}
-                    placeholder="Search by name, email, phone or company"
+                    placeholder="Search by name, email, phone, company or what was said"
                 />
                 <CommandList>
                     {/* Loading: no empty-state words, because we do not know yet. */}
@@ -233,14 +279,19 @@ export function CommandSearch() {
 
                     {searching && !loading && !failure && hits.length > 0 && (
                         <>
-                            {(["contact", "lead", "deal"] as const).map((kind) => {
+                            {(["message", "contact", "lead", "deal"] as const).map((kind) => {
                                 const Icon = icon(kind)
                                 const rows = grouped[kind]
                                 if (rows.length === 0) return null
                                 return (
                                     <CommandGroup
                                         key={kind}
-                                        heading={kind === "contact" ? "Contacts" : kind === "lead" ? "Leads" : "Deals"}
+                                        heading={
+                                            kind === "contact" ? "Contacts"
+                                                : kind === "lead" ? "Leads"
+                                                    : kind === "deal" ? "Deals"
+                                                        : "Messages"
+                                        }
                                     >
                                         {rows.map((hit) => (
                                             <CommandItem

@@ -2412,6 +2412,12 @@ CREATE UNIQUE INDEX ix_chat_messages_message_id ON public.chat_messages USING bt
 CREATE INDEX ix_chat_messages_tenant_id ON public.chat_messages USING btree (tenant_id);
 
 --
+-- Name: ix_chat_messages_text_fts; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_chat_messages_text_fts ON public.chat_messages USING gin (to_tsvector('simple'::regconfig, text));
+
+--
 -- Name: ix_consent_events_lookup; Type: INDEX; Schema: public; Owner: -
 --
 
