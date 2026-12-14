@@ -1,5 +1,6 @@
 # app/models/chat.py
-from sqlalchemy import Column, Integer, String, Text, DateTime, JSON, ForeignKey, func
+from sqlalchemy import Column, Index, Integer, String, Text, DateTime, JSON, ForeignKey, func
+from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
@@ -96,6 +97,17 @@ class ChatMessage(Base):
     # webhook stores it, so the conversation is auditable from its first message.
     basis = Column(String(32), nullable=True)
     basis_at = Column(DateTime(timezone=True), nullable=True)
+
+    # The index message search reads. Declared here as well as in the migration
+    # because the two are compared: an index the migrations create and the model
+    # does not describe is drift, and the test that says so is right to fail.
+    __table_args__ = (
+        Index(
+            "ix_chat_messages_text_fts",
+            sql_text("to_tsvector('simple', text)"),
+            postgresql_using="gin",
+        ),
+    )
 
     # --- Relationships ---
     
