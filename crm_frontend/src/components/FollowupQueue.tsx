@@ -1,0 +1,109 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { FOLLOWUP_LABELS, FOLLOWUP_LONG_LABELS, useDismissFollowup, useFollowupQueue, type FollowupKind, type FollowupRow } from '@/hooks/useFollowupQueue';
+
+interface Props {
+    onOpenConversation: (conversationId: number) => void;
+}
+
+const ORDER: FollowupKind[] = ['needs_reply', 'owes_money', 'waiting'];
+
+/**
+ * The queue, beside the inbox rather than inside it.
+ *
+ * Every row is a computed statement with its reason written out, so a person can
+ * disagree with the reason instead of with a score. Dismissing hides the row for
+ * a week and touches nothing else: the thread, the invoice and the messages stay
+ * exactly as they are.
+ */
+export function FollowupQueue({ onOpenConversation }: Props) {
+    const { data, isLoading, isError, refetch, isFetching } = useFollowupQueue();
+    const dismiss = useDismissFollowup();
+    const [active, setActive] = useState<FollowupKind>('needs_reply');
+
+    const rows: FollowupRow[] = data?.lists?.[active] ?? [];
+    const total = data ? ORDER.reduce((sum, kind) => sum + (data.counts[kind] ?? 0), 0) : 0;
+
+    return (
+        <section className="border-b border-line bg-panel" aria-label="Follow-up queue">
+            <div className="flex h-[38px] items-center justify-between border-b border-line px-3.5">
+                <h2 className="text-body font-semibold text-ink">Follow-up queue</h2>
+                <span className="text-micro text-ink-3">
+                    {isLoading
+                        ? 'reading the inbox…'
+                        : isError
+                            ? 'could not be read'
+                            : total === 0
+                                ? 'nothing needs a person'
+                                : `${total} to look at`}
+                </span>
+            </div>
+
+            <div className="flex items-center gap-1 overflow-x-auto px-2.5 py-1.5" role="tablist">
+                {ORDER.map(kind => (
+                    <button
+                        key={kind}
+                        role="tab"
+                        aria-selected={active === kind}
+                        aria-label={`${FOLLOWUP_LONG_LABELS[kind]}, ${data?.counts?.[kind] ?? 0} rows`}
+                        onClick={() => setActive(kind)}
+                        className={`shrink-0 whitespace-nowrap rounded-sm px-2 py-1 text-micro transition-colors duration-1 ease-standard ${
+                            active === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
+                        }`}
+                    >
+                        {FOLLOWUP_LABELS[kind]}
+                        <span className="ml-1.5 font-mono text-ink-3">{data?.counts?.[kind] ?? 0}</span>
+                    </button>
+                ))}
+                {isError && (
+                    <button
+                        className="ml-auto shrink-0 whitespace-nowrap px-2 text-micro text-ink-3 underline"
+                        onClick={() => refetch()}
+                        disabled={isFetching}
+                    >
+                        Try again
+                    </button>
+                )}
+            </div>
+
+            {!isLoading && !isError && rows.length === 0 && (
+                <p className="px-3.5 pb-2 text-micro text-ink-3">
+                    {active === 'needs_reply'
+                        ? 'Every customer message has been answered.'
+                        : active === 'owes_money'
+                            ? 'No invoice is past its due date.'
+                            : 'Nobody is sitting on a reply from us.'}
+                </p>
+            )}
+
+            {rows.length > 0 && (
+                <ul className="max-h-[168px] overflow-y-auto">
+                    {rows.map(row => (
+                        <li key={`${row.kind}-${row.conversation_id}`} className="flex items-start gap-2 border-t border-line px-3.5 py-1.5">
+                            <button className="min-w-0 flex-1 text-left" onClick={() => onOpenConversation(row.conversation_id)}>
+                                <span className="block truncate text-[12px] font-medium text-ink">
+                                    {row.contact_name || row.customer_number}
+                                </span>
+                                <span className="block text-micro text-ink-3">{row.reason}</span>
+                            </button>
+                            <button
+                                className="shrink-0 text-micro text-ink-3 underline disabled:opacity-50"
+                                aria-label={`Dismiss ${row.contact_name || row.customer_number} for a week`}
+                                disabled={dismiss.isPending}
+                                onClick={() => dismiss.mutate(
+                                    { kind: row.kind, conversation_id: row.conversation_id },
+                                    {
+                                        onSuccess: () => toast.success('Hidden for a week. The conversation is untouched.'),
+                                        onError: () => toast.error('Could not dismiss that row.'),
+                                    },
+                                )}
+                            >
+                                Dismiss
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}

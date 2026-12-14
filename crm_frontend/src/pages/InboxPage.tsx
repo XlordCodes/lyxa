@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useConversations } from "@/hooks/useConversations"
+import { FollowupQueue } from "@/components/FollowupQueue"
 import { useMessages } from "@/hooks/useMessages"
 import { useAISuggestions } from "@/hooks/useAISuggestions"
 import { useAiSummary } from "@/hooks/useAiSummary"
@@ -165,6 +166,8 @@ export function InboxPage() {
                     <h2 className="text-body font-semibold text-ink">Active threads</h2>
                 </div>
                 
+                <FollowupQueue onOpenConversation={(id) => handleSelectThread(id)} />
+
                 <div className="min-h-0 flex-1 overflow-y-auto">
                     {isLoadingConvos || convosError || conversations.length === 0 ? (
                         <ListState
