@@ -37,6 +37,7 @@ from app.api.leads import router as leads_router
 # 5. AI & Intelligence (Pod C)
 from app.api.vector import router as vector_router
 from app.api.chat import router as chat_router
+from app.api.inbox_assign import router as inbox_assign_router
 from app.api.replies import router as replies_router
 from app.api.ai_query import router as ai_query_router
 from app.api.activities import router as activities_router
@@ -142,6 +143,7 @@ api_router.include_router(
 # a purchase order, a signed note). Not module-gated: every workspace has them.
 api_router.include_router(files_router, tags=["Files"])
 api_router.include_router(followup_router, prefix="/inbox", tags=["Inbox"])
+api_router.include_router(inbox_assign_router, prefix="/inbox", tags=["Inbox"])
 
 # The unsubscribe link is public on purpose: the person clicking it is a
 # customer, not a user, and the signed token is what protects it.

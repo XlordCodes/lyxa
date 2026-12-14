@@ -44,6 +44,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/finance/invoices` | any authenticated role |
 | GET | `/v1/api/finance/invoices/export` | any authenticated role |
 | GET | `/v1/api/finance/invoices/{invoice_id}` | any authenticated role |
+| GET | `/v1/api/inbox/assignees` | any authenticated role |
+| GET | `/v1/api/inbox/conversations` | any authenticated role |
 | GET | `/v1/api/inbox/followups` | any authenticated role |
 | GET | `/v1/api/ingest-keys` | admin |
 | GET | `/v1/api/inventory/products` | any authenticated role |
@@ -92,6 +94,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/finance/invoices/{invoice_id}/send-email` | admin, member |
 | POST | `/v1/api/finance/invoices/{invoice_id}/void` | admin, member |
 | POST | `/v1/api/finance/payments` | admin, member |
+| POST | `/v1/api/inbox/conversations/{cid}/assign` | admin, member |
 | POST | `/v1/api/inbox/followups/dismiss` | admin, member |
 | POST | `/v1/api/ingest-keys` | admin |
 | POST | `/v1/api/ingest-keys/{key_id}/rotate` | admin |

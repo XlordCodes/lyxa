@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { useConversations } from "@/hooks/useConversations"
+import { useAssignedConversations, useAssignConversation, useAssignees, type AssignFilter } from "@/hooks/useAssignment"
 import { FollowupQueue } from "@/components/FollowupQueue"
 import { useMessages } from "@/hooks/useMessages"
 import { useAISuggestions } from "@/hooks/useAISuggestions"
@@ -25,6 +25,7 @@ function describeSendFailure(error: unknown): string {
 }
 
 export function InboxPage() {
+    const [assignFilter, setAssignFilter] = useState<AssignFilter>('all')
     const {
         data: conversations = [],
         isLoading: isLoadingConvos,
@@ -32,7 +33,9 @@ export function InboxPage() {
         error: convosErrorObj,
         isFetching: convosFetching,
         refetch: refetchConvos,
-    } = useConversations()
+    } = useAssignedConversations(assignFilter)
+    const { data: assignees = [] } = useAssignees()
+    const assignConversation = useAssignConversation()
     const [selectedConvoId, setSelectedConvoId] = useState<number | null>(null)
     
     // Auto-select latest if None selected and loaded
@@ -100,7 +103,10 @@ export function InboxPage() {
     const handleSendMessage = () => {
         const text = messageInput.trim()
         const convo = conversations.find(c => c.id === selectedConvoId)
-        if (!text || !convo || !canSend || sendMessage.isPending) return
+        // A thread with no customer number cannot be replied to: there is no
+        // number to send to, and the composer stays inert rather than sending
+        // a message into nothing.
+        if (!text || !convo || !convo.customer_number || !canSend || sendMessage.isPending) return
         sendMessage.mutate(
             { to_number: convo.customer_number, message: text, conversationId: convo.id },
             {
@@ -162,11 +168,34 @@ export function InboxPage() {
         <div className="flex h-[calc(100vh-52px)] w-full overflow-hidden bg-panel">
             {/* Left pane: conversation list */}
             <div className="flex w-[300px] flex-col border-r border-line bg-panel-alt">
-                <div className="flex h-[42px] items-center border-b border-line px-3.5">
+                <div className="flex h-[42px] items-center justify-between border-b border-line px-3.5">
                     <h2 className="text-body font-semibold text-ink">Active threads</h2>
                 </div>
-                
+
                 <FollowupQueue onOpenConversation={(id) => handleSelectThread(id)} />
+
+                {/*
+                  Whose threads these are: everything, the ones nobody has
+                  picked up, and the ones this person owns.
+                */}
+                <div className="flex items-center gap-1 border-b border-line px-2.5 py-1.5" role="tablist" aria-label="Whose threads">
+                    {(['all', 'unassigned', 'me'] as AssignFilter[]).map(kind => (
+                        <button
+                            key={kind}
+                            role="tab"
+                            aria-selected={assignFilter === kind}
+                            onClick={() => {
+                                setAssignFilter(kind)
+                                setSelectedConvoId(null)
+                            }}
+                            className={`rounded px-2 py-0.5 text-micro font-medium transition-colors duration-1 ease-standard ${
+                                assignFilter === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
+                            }`}
+                        >
+                            {kind === 'all' ? 'All' : kind === 'unassigned' ? 'Unassigned' : 'Mine'}
+                        </button>
+                    ))}
+                </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto">
                     {isLoadingConvos || convosError || conversations.length === 0 ? (
@@ -192,7 +221,9 @@ export function InboxPage() {
                                 <div className="mb-0.5 flex items-baseline justify-between gap-2">
                                     <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number}</h3>
                                     <span className="shrink-0 text-micro font-normal text-ink-3">
-                                        {formatDistanceToNow(new Date(convo.last_message_at), { addSuffix: true })}
+                                        {convo.last_message_at
+                                            ? formatDistanceToNow(new Date(convo.last_message_at), { addSuffix: true })
+                                            : 'no messages'}
                                     </span>
                                 </div>
                             </button>
@@ -210,7 +241,38 @@ export function InboxPage() {
                                 <h2 className="font-mono text-[12px] text-ink">{activeConvo.customer_number}</h2>
                                 <p className="text-micro font-normal text-ink-3">WhatsApp</p>
                             </div>
-                            <Button 
+                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2">
+                                <label htmlFor="thread-owner" className="text-micro text-ink-3">
+                                    Owner
+                                </label>
+                                <select
+                                    id="thread-owner"
+                                    value={activeConvo.assigned_user_id ?? ''}
+                                    disabled={assignConversation.isPending}
+                                    onChange={(event) => {
+                                        const raw = event.target.value
+                                        assignConversation.mutate(
+                                            {
+                                                conversationId: activeConvo.id,
+                                                userId: raw === '' ? null : Number(raw),
+                                            },
+                                            {
+                                                onError: () => toast.error('Not reassigned. The server refused it.'),
+                                            },
+                                        )
+                                    }}
+                                    className="rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
+                                >
+                                    <option value="">Unassigned</option>
+                                    {assignees.map(person => (
+                                        <option key={person.id} value={person.id}>
+                                            {person.name || person.email}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <Button
                                 onClick={() => {
                                     setSummaryError(null)
                                     summarize.mutate(selectedConvoId, {
@@ -224,6 +286,7 @@ export function InboxPage() {
                             >
                                 {summarize.isPending ? "Summarising" : "Summarise"}
                             </Button>
+                            </div>
                         </div>
 
                         {/* Messages Area */}

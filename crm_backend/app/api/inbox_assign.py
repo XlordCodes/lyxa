@@ -1,0 +1,182 @@
+# app/api/inbox_assign.py
+"""
+Conversation assignment: who in the workspace is carrying a thread.
+
+Reads are open to any role, because assignment is shown in the inbox a viewer
+may already read. Changing it is a member's job: it decides whose queue a
+customer lands in, and a viewer cannot answer.
+"""
+from datetime import datetime
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.orm import Session
+
+from app.authentication.deps import get_current_user
+from app.core.permissions import require_member, require_viewer
+from app.core.roles import ROLE_VIEWER
+from app.database import get_db
+from app.models.auth import Role, User
+from app.models.chat import Conversation
+from app.services import assignment
+
+router = APIRouter()
+
+
+class ConversationRow(BaseModel):
+    """A thread with its owner, as the inbox list shows it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    customer_number: Optional[str] = None
+    last_message_at: Optional[datetime] = None
+    assigned_user_id: Optional[int] = None
+    assigned_user_name: Optional[str] = None
+
+
+class AssigneeRow(BaseModel):
+    id: int
+    name: Optional[str] = None
+    email: str
+    role: Optional[str] = None
+
+
+class AssignIn(BaseModel):
+    user_id: Optional[int] = None
+
+
+@router.get("/conversations", response_model=List[ConversationRow])
+def list_conversations(
+    assigned: Optional[str] = Query(
+        None,
+        description="unassigned, me, or a user id. Omit for every thread.",
+    ),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    The threads, newest first, with who is carrying each one.
+
+    ``assigned`` is the filter the inbox needs: unassigned is its own state, and
+    ``me`` is the one every member asks for.
+    """
+    query = db.query(Conversation).filter(Conversation.tenant_id == current_user.tenant_id)
+
+    if assigned == "unassigned":
+        query = query.filter(Conversation.assigned_user_id.is_(None))
+    elif assigned == "me":
+        query = query.filter(Conversation.assigned_user_id == current_user.id)
+    elif assigned is not None:
+        try:
+            wanted = int(assigned)
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="assigned must be unassigned, me, or a user id",
+            )
+        query = query.filter(Conversation.assigned_user_id == wanted)
+
+    rows = (
+        query.order_by(Conversation.last_message_at.desc().nullslast())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+    names = dict(
+        db.query(User.id, User.name)
+        .filter(User.tenant_id == current_user.tenant_id, User.id.in_([r.assigned_user_id for r in rows if r.assigned_user_id]))
+        .all()
+    ) if any(r.assigned_user_id for r in rows) else {}
+
+    return [
+        ConversationRow(
+            id=row.id,
+            customer_number=row.customer_number,
+            last_message_at=row.last_message_at,
+            assigned_user_id=row.assigned_user_id,
+            assigned_user_name=names.get(row.assigned_user_id),
+        )
+        for row in rows
+    ]
+
+
+@router.get("/assignees", response_model=List[AssigneeRow])
+def list_assignees(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """The people a thread may be given to. A viewer is not among them."""
+    return [
+        AssigneeRow(
+            id=user.id,
+            name=user.name,
+            email=user.email,
+            role=user.role.name if user.role else None,
+        )
+        for user in assignment.assignable_members(db, current_user.tenant_id)
+    ]
+
+
+@router.post("/conversations/{cid}/assign", response_model=ConversationRow)
+def assign_conversation(
+    cid: int,
+    payload: AssignIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Give a thread to someone, or clear it with a null user_id.
+
+    A thread in another workspace and a thread that does not exist answer the
+    same 404, so the route cannot be used to learn which ids are real. A target
+    user outside the workspace answers 404 for the same reason; a viewer answers
+    422, because they cannot answer the customer.
+    """
+    conversation = (
+        db.query(Conversation)
+        .filter(Conversation.id == cid, Conversation.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if conversation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
+    if payload.user_id is not None:
+        target = (
+            db.query(User)
+            .filter(User.id == payload.user_id, User.tenant_id == current_user.tenant_id)
+            .first()
+        )
+        if target is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        role = target.role.name if target.role else None
+        if role == ROLE_VIEWER or role not in assignment.ASSIGNABLE_ROLES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="A viewer cannot be assigned a conversation",
+            )
+
+    conversation.assigned_user_id = payload.user_id
+    db.add(conversation)
+    db.commit()
+    db.refresh(conversation)
+
+    name = None
+    if conversation.assigned_user_id is not None:
+        name = (
+            db.query(User.name)
+            .filter(User.id == conversation.assigned_user_id)
+            .scalar()
+        )
+
+    return ConversationRow(
+        id=conversation.id,
+        customer_number=conversation.customer_number,
+        last_message_at=conversation.last_message_at,
+        assigned_user_id=conversation.assigned_user_id,
+        assigned_user_name=name,
+    )

@@ -56,6 +56,15 @@ class Conversation(Base):
     # Updated whenever a new message is received; used for sorting in UI
     last_message_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+    # Who in the workspace is carrying this thread. Nullable on purpose: a
+    # workspace can have no one to assign to yet, and an unassigned thread is a
+    # state the inbox has to show rather than an error. SET NULL on user delete,
+    # so removing a person returns their threads to the unassigned list instead
+    # of failing the delete or leaving a dangling id.
+    assigned_user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+
 
 class ChatMessage(Base):
     """
