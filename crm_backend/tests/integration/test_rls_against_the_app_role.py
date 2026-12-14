@@ -9,7 +9,10 @@ role, seeds one row per policed table for a workspace the caller does not belong
 to, and asks the database - not the application - whether that row is visible.
 
 Set RLS_APP_DATABASE_URL to a DSN for the application role (ops/init-app-role.sh
-creates it). CI sets it; without it these tests skip and say so.
+creates it). CI sets it. Without it these tests FAIL rather than skip: a skip
+reports success for a check that never ran, and a local run that looks green
+while the isolation tests were skipped is the exact failure this file exists to
+catch.
 """
 import os
 import re
@@ -32,10 +35,25 @@ CHILD_PARENTS = {
     "bulk_messages": ("job_id", "bulk_jobs"),
 }
 
-pytestmark = pytest.mark.skipif(
-    not APP_ROLE_URL,
-    reason="RLS_APP_DATABASE_URL is not set, so there is no application-role connection to test",
-)
+@pytest.fixture(autouse=True)
+def _the_application_role_connection_is_required():
+    """
+    No variable, no green run.
+
+    A skip here would report success for the isolation tests without running
+    them, and the suite would look clean on a machine where the only checks that
+    can see past the owner connection never ran. So the absence is a failure,
+    and the message says exactly how to create the role and point at it.
+    """
+    if not APP_ROLE_URL:
+        pytest.fail(
+            "RLS_APP_DATABASE_URL is not set, so the application-role isolation tests did "
+            "not run. This fails rather than skips because a skip reports success for a check "
+            "that never ran. Create the role with `PGHOST=... PGUSER=... POSTGRES_DB=crm_test "
+            "APP_DB_USER=crm_app APP_DB_PASSWORD=... bash ops/init-app-role.sh`, then export "
+            "RLS_APP_DATABASE_URL=postgresql://crm_app:<password>@127.0.0.1:5432/crm_test and "
+            "run the suite again. CI sets it on the pytest step."
+        )
 
 
 @contextmanager
