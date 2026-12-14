@@ -103,7 +103,10 @@ export function InboxPage() {
     const handleSendMessage = () => {
         const text = messageInput.trim()
         const convo = conversations.find(c => c.id === selectedConvoId)
-        if (!text || !convo || !canSend || sendMessage.isPending) return
+        // A thread with no customer number cannot be replied to: there is no
+        // number to send to, and the composer stays inert rather than sending
+        // a message into nothing.
+        if (!text || !convo || !convo.customer_number || !canSend || sendMessage.isPending) return
         sendMessage.mutate(
             { to_number: convo.customer_number, message: text, conversationId: convo.id },
             {
@@ -218,7 +221,9 @@ export function InboxPage() {
                                 <div className="mb-0.5 flex items-baseline justify-between gap-2">
                                     <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number}</h3>
                                     <span className="shrink-0 text-micro font-normal text-ink-3">
-                                        {formatDistanceToNow(new Date(convo.last_message_at), { addSuffix: true })}
+                                        {convo.last_message_at
+                                            ? formatDistanceToNow(new Date(convo.last_message_at), { addSuffix: true })
+                                            : 'no messages'}
                                     </span>
                                 </div>
                             </button>
