@@ -270,8 +270,11 @@ class InvoiceDocumentSent(BaseModel):
     message_id: int
     provider_message_id: Optional[str] = None
     to_number: str
-    file_id: int
+    # None when the PDF was rendered from an invoice this workspace issued: there
+    # is no stored file behind it.
+    file_id: Optional[int] = None
     filename: str
+    caption: Optional[str] = None
 
 
 class IssueLineIn(BaseModel):

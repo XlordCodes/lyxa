@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 from app.authentication.deps import get_current_user
 from app.core.permissions import require_member, require_viewer
 from app.core.roles import ROLE_VIEWER
+from app.models.crm import Contact
+from app.models.finance import Invoice
 from app.database import get_db
 from app.models.auth import Role, User
 from app.models.chat import Conversation
@@ -45,6 +47,17 @@ class AssigneeRow(BaseModel):
 
 class AssignIn(BaseModel):
     user_id: Optional[int] = None
+
+
+class SendableInvoice(BaseModel):
+    """An invoice this workspace issued, as the send menu shows it."""
+
+    id: int
+    invoice_number: Optional[str] = None
+    status: Optional[str] = None
+    due_date: Optional[datetime] = None
+    total_amount: Optional[str] = None
+    currency: Optional[str] = None
 
 
 @router.get("/conversations", response_model=List[ConversationRow])
@@ -180,3 +193,66 @@ def assign_conversation(
         assigned_user_id=conversation.assigned_user_id,
         assigned_user_name=name,
     )
+
+
+def _phone_key(value: Optional[str]) -> str:
+    return "".join(ch for ch in (value or "") if ch.isdigit())
+
+
+@router.get("/conversations/{cid}/invoices", response_model=List[SendableInvoice])
+def list_invoices_for_thread(
+    cid: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    The invoices that can be sent into this thread.
+
+    Sending is a member action and the list carries amounts, so this needs a
+    member rather than the viewer the thread list allows. The customer is
+    matched on the phone number, digits only, the same way the follow-up queue
+    matches a thread to a contact - a number written with spaces is the same
+    person.
+    """
+    conversation = (
+        db.query(Conversation)
+        .filter(Conversation.id == cid, Conversation.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if conversation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
+    number = _phone_key(conversation.customer_number)
+    if not number:
+        return []
+
+    contact_ids = [
+        contact.id
+        for contact in db.query(Contact).filter(Contact.tenant_id == current_user.tenant_id).all()
+        if _phone_key(contact.phone) == number
+    ]
+    if not contact_ids:
+        return []
+
+    invoices = (
+        db.query(Invoice)
+        .filter(
+            Invoice.tenant_id == current_user.tenant_id,
+            Invoice.contact_id.in_(contact_ids),
+            Invoice.invoice_number.isnot(None),
+            Invoice.cancelled_at.is_(None),
+        )
+        .order_by(Invoice.due_date.desc().nullslast())
+        .all()
+    )
+    return [
+        SendableInvoice(
+            id=invoice.id,
+            invoice_number=invoice.invoice_number,
+            status=invoice.status,
+            due_date=invoice.due_date,
+            total_amount=str(invoice.total_amount) if invoice.total_amount is not None else None,
+            currency=invoice.currency,
+        )
+        for invoice in invoices
+    ]

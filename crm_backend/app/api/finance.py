@@ -384,21 +384,35 @@ async def send_invoice_document(
         invoice = FinanceService(db).repo.get_invoice(invoice_id, current_user.tenant_id)
         if invoice is None:
             raise HTTPException(status_code=404, detail="Invoice not found")
-        if invoice.document_file_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    "This invoice has no document attached, so there is nothing to send. "
-                    "Attach the invoice the accounting tool issued first."
-                ),
-            )
-
-        try:
-            stored_file, content = file_store.read(
-                db, current_user.tenant_id, invoice.document_file_id
-            )
-        except file_store.FileRefused as refused:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
+        if invoice.document_file_id is not None:
+            try:
+                stored_file, content = file_store.read(
+                    db, current_user.tenant_id, invoice.document_file_id
+                )
+            except file_store.FileRefused as refused:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
+            send_filename = stored_file.filename
+            send_mime = stored_file.mime_type
+            send_file_id = stored_file.id
+        else:
+            # No uploaded document: this is an invoice we issued ourselves, so
+            # the PDF is rendered from the row at send time. A document stored at
+            # issue would go stale the moment the row changed, and a stale
+            # invoice is worse than a slow send.
+            try:
+                content, send_filename = invoice_email.render_for_customer(
+                    db, current_user.tenant_id, invoice
+                )
+            except invoice_email.InvoiceEmailRefused as refused:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
+            send_mime = "application/pdf"
+            send_file_id = None
+            # Nothing typed: the customer still needs to know what arrived and
+            # when it is due, so the caption is composed from the invoice.
+            if not (payload.caption or "").strip():
+                payload = payload.model_copy(
+                    update={"caption": invoice_email.default_caption(invoice)}
+                )
 
         to_number = (payload.to_number or "").strip()
         if not to_number:
@@ -432,8 +446,8 @@ async def send_invoice_document(
         media_id = await whatsapp_client.upload_media(
             phone_number_id=creds.phone_number_id,
             access_token=creds.access_token,
-            filename=stored_file.filename,
-            mime_type=stored_file.mime_type,
+            filename=send_filename,
+            mime_type=send_mime,
             content=content,
         )
         response = await whatsapp_client.send_document_message(
@@ -441,7 +455,7 @@ async def send_invoice_document(
             access_token=creds.access_token,
             to_phone=to_number,
             media_id=media_id,
-            filename=stored_file.filename,
+            filename=send_filename,
             caption=payload.caption,
         )
 
@@ -455,7 +469,7 @@ async def send_invoice_document(
             tenant_id=current_user.tenant_id,
             conversation_id=convo.id,
             from_number="system",  # outgoing
-            text=payload.caption or stored_file.filename,
+            text=payload.caption or send_filename,
             message_id=provider_message_id,
             message_type="outgoing_document",
             created_at=datetime.now(timezone.utc),
@@ -470,8 +484,9 @@ async def send_invoice_document(
             message_id=msg.id,
             provider_message_id=provider_message_id,
             to_number=to_number,
-            file_id=stored_file.id,
-            filename=stored_file.filename,
+            file_id=send_file_id,
+            filename=send_filename,
+            caption=payload.caption,
         ).model_dump()
         complete(db, current_user.tenant_id, idempotency_key, 200, answer)
         return answer

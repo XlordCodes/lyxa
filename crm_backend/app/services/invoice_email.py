@@ -22,7 +22,13 @@ from app.models.crm import Contact
 from app.models.finance import Invoice
 from app.models.tenant import Tenant
 from app.services.email_service import Emailer, EmailSuppressed
-from app.services.invoice_pdf import PdfInvoice, PdfLine, place_of_supply_name, render_pdf
+from app.services.invoice_pdf import (
+    PdfInvoice,
+    PdfLine,
+    _money,
+    place_of_supply_name,
+    render_pdf,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +101,49 @@ def _document(db: Session, tenant: Tenant, invoice: Invoice) -> PdfInvoice:
             f"Cancelled: {invoice.void_reason}." if invoice.cancelled_at and invoice.void_reason else None
         ),
     )
+
+
+def default_caption(invoice: Invoice) -> str:
+    """
+    The one line a buyer needs before opening the file.
+
+    "Invoice INV/2026-27/0008 - 61,388.00, due 5 Dec 2026". An empty caption
+    leaves the customer to open a PDF to find out what it is for and when it is
+    due, and a chat is where they will read it first.
+    """
+    parts = [f"Invoice {invoice.invoice_number}"]
+    if invoice.total_amount is not None:
+        parts[0] = f"{parts[0]} - {_money(invoice.total_amount)}"
+    if invoice.due_date is not None:
+        parts.append(f"due {invoice.due_date.strftime('%-d %b %Y')}")
+    return ", ".join(parts)
+
+
+def render_for_customer(db: Session, tenant_id: int, invoice: Invoice) -> tuple[bytes, str]:
+    """
+    The invoice as a PDF and the filename to send it under.
+
+    The same renderer the email path uses, exposed because WhatsApp needs the
+    bytes rather than an attachment. Refused, with a sentence, when the invoice
+    is not one this workspace issued (there is no PDF to render) or is voided: a
+    cancelled invoice must not reach the customer as if it were owed.
+    """
+    if invoice.invoice_number is None:
+        raise InvoiceEmailRefused(
+            "That invoice has no document attached and no serial of its own, so there is "
+            "nothing to send. Attach the document your accounting tool issued, or issue the "
+            "invoice from here first."
+        )
+    if invoice.cancelled_at is not None:
+        raise InvoiceEmailRefused(
+            f"Invoice {invoice.invoice_number} is voided. A cancelled invoice is not sent "
+            "to the customer as if it were owed."
+        )
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if tenant is None:
+        raise InvoiceEmailRefused("That workspace no longer exists.")
+    pdf = render_pdf(_document(db, tenant, invoice))
+    return pdf, f"{(invoice.invoice_number or 'invoice').replace('/', '-')}.pdf"
 
 
 def send(
