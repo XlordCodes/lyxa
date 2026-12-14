@@ -486,7 +486,7 @@ export function InboxPage() {
                                                     ? 'bg-sunken text-ink' 
                                                     : 'bg-ink text-ink-inverse'
                                             }`}>
-                                                <p className="whitespace-pre-wrap">{msg.text}</p>
+                                                <p className="whitespace-pre-wrap" data-message-body>{msg.text}</p>
                                                 
                                                 {/* Sentiment: tint plus word, never colour alone */}
                                                 {isCustomer && msg.sentiment && (
