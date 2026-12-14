@@ -216,9 +216,15 @@ export function InboxPage() {
           auto height from the page shell, grew with the conversation, and took
           the composer and the assistant bar off the screen with it.
         */
-        <div className="flex h-[calc(100vh-52px)] w-full overflow-hidden bg-panel">
-            {/* Left pane: conversation list */}
-            <div className="flex w-[300px] flex-col border-r border-line bg-panel-alt">
+        <div className="flex w-full flex-col bg-panel lg:h-[calc(100vh-52px)] lg:flex-row lg:overflow-hidden">
+            {/* Left pane: conversation list.
+
+                Stacked above the thread on a narrow screen rather than beside it:
+                at 200 percent zoom the viewport is 640 CSS pixels wide, and two
+                panes side by side there leave the thread in a clipped box with
+                no way to reach the right-hand side of a message. Stacked, the
+                page itself scrolls and the thread gets the full width. */}
+            <div className="flex w-full flex-col border-b border-line bg-panel-alt lg:h-full lg:w-[300px] lg:shrink-0 lg:border-b-0 lg:border-r">
                 <div className="flex h-[42px] items-center justify-between border-b border-line px-3.5">
                     <h1 className="sr-only">Inbox</h1>
                     <h2 className="text-body font-semibold text-ink">Active threads</h2>
@@ -285,7 +291,7 @@ export function InboxPage() {
             </div>
 
             {/* Right Pane: Chat Thread */}
-            <div className="flex flex-1 flex-col bg-panel">
+            <div className="flex w-full flex-1 flex-col bg-panel lg:min-h-0 lg:min-w-0">
                 {selectedConvoId && activeConvo ? (
                     <>
                         <div className="z-10 flex h-[42px] items-center justify-between border-b border-line bg-panel px-3.5">
