@@ -23,6 +23,7 @@ from .ingest_key import IngestKey
 # 4. CRM & Communication (Pod A & Pod B Module 1)
 from .crm import Contact, Lead, Deal
 from .chat import Message, Conversation, ChatMessage, ConversationMerge
+from .followup import FollowupDismissal
 from .consent import ConsentEvent
 
 # 4b. BYON: Email Templates (Pod C - Phase 17)
