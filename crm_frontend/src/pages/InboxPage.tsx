@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useAssignedConversations, useAssignConversation, useAssignees, type AssignFilter } from "@/hooks/useAssignment"
 import { defaultCaption, useSendInvoice, useThreadInvoices, type SendableInvoice } from "@/hooks/useSendInvoice"
+import { useSavedReplies, useSaveReply } from "@/hooks/useSavedReplies"
 import { FollowupQueue } from "@/components/FollowupQueue"
 import { useMessages } from "@/hooks/useMessages"
 import { useAISuggestions } from "@/hooks/useAISuggestions"
@@ -96,6 +97,12 @@ export function InboxPage() {
     
     // Message input state
     const [messageInput, setMessageInput] = useState("")
+    const { data: savedReplies = [] } = useSavedReplies()
+    const saveReply = useSaveReply()
+    // Saving the box as a canned answer: the title is asked for inline, because a
+    // picker full of untitled answers is a picker nobody uses.
+    const [savingReply, setSavingReply] = useState(false)
+    const [replyTitle, setReplyTitle] = useState("")
     const inputRef = useRef<HTMLInputElement>(null)
 
     // A suggestion is a draft, not a send. It goes into the box where it can be
@@ -525,6 +532,66 @@ export function InboxPage() {
                                     <span>Suggest replies</span>
                                 </Button>
                                 
+                                {savedReplies.length > 0 && (
+                                    <select
+                                        aria-label="Insert a saved reply"
+                                        value=""
+                                        onChange={(event) => {
+                                            const chosen = savedReplies.find(reply => reply.id === Number(event.target.value))
+                                            if (!chosen) return
+                                            // Insert, never send: the text lands in the box and can be edited.
+                                            setMessageInput(current => (current.trim() ? `${current.trim()}\n${chosen.body}` : chosen.body))
+                                            inputRef.current?.focus()
+                                        }}
+                                        className="rounded-sm border border-line-strong bg-panel px-1.5 py-1 text-micro text-ink"
+                                    >
+                                        <option value="">Saved replies</option>
+                                        {savedReplies.map(reply => (
+                                            <option key={reply.id} value={reply.id}>{reply.title}</option>
+                                        ))}
+                                    </select>
+                                )}
+
+                                {savingReply ? (
+                                    <div className="flex items-center gap-1">
+                                        <input
+                                            value={replyTitle}
+                                            onChange={(event) => setReplyTitle(event.target.value)}
+                                            placeholder="Name this reply"
+                                            aria-label="Name this saved reply"
+                                            className="h-8 w-36 rounded-sm border border-line-strong bg-panel px-2 text-micro text-ink"
+                                        />
+                                        <Button
+                                            size="sm"
+                                            disabled={!replyTitle.trim() || !messageInput.trim() || saveReply.isPending}
+                                            onClick={() => {
+                                                saveReply.mutate(
+                                                    { title: replyTitle.trim(), body: messageInput.trim() },
+                                                    {
+                                                        onSuccess: () => {
+                                                            toast.success('Saved. It is in the picker now.')
+                                                            setSavingReply(false)
+                                                            setReplyTitle("")
+                                                        },
+                                                        onError: (error) => toast.error(`Not saved. ${errorMessage(error) || 'The server refused it.'}`),
+                                                    },
+                                                )
+                                            }}
+                                        >
+                                            Save
+                                        </Button>
+                                        <Button size="sm" variant="secondary" onClick={() => { setSavingReply(false); setReplyTitle("") }}>
+                                            Cancel
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    messageInput.trim() && (
+                                        <Button size="sm" variant="secondary" onClick={() => setSavingReply(true)}>
+                                            Save as reply
+                                        </Button>
+                                    )
+                                )}
+
                                 <div className="relative flex-1">
                                     <input 
                                         ref={inputRef}
