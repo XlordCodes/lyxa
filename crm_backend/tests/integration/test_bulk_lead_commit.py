@@ -35,6 +35,7 @@ def test_a_failed_activity_write_leaves_no_leads_behind(db_session, test_user, m
             tenant_id=test_user.tenant_id,
             owner_id=test_user.id,
             leads_data=[LeadCreate(name="Ada", email="ada@example.com")],
+            consent_basis="customer_provided",
         )
 
     db_session.rollback()
@@ -53,7 +54,10 @@ async def test_a_failed_import_answers_500_saying_nothing_was_applied(
 
     response = await client.post(
         "/v1/api/leads/bulk-import",
-        json={"leads": [{"name": "Ada", "email": "ada@example.com"}]},
+        json={
+            "leads": [{"name": "Ada", "email": "ada@example.com"}],
+            "consent_basis": "customer_provided",
+        },
         headers=auth_headers,
     )
 
@@ -82,7 +86,10 @@ async def test_a_500_detail_outside_the_allowlist_is_still_replaced(
 
     response = await client.post(
         "/v1/api/leads/bulk-import",
-        json={"leads": [{"name": "Ada", "email": "ada@example.com"}]},
+        json={
+            "leads": [{"name": "Ada", "email": "ada@example.com"}],
+            "consent_basis": "customer_provided",
+        },
         headers=auth_headers,
     )
 
