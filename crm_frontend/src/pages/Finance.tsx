@@ -415,11 +415,11 @@ export function Finance() {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
                                         <Label className="text-[13px] font-medium text-ink">Currency</Label>
-                                        <Input value={currency} onChange={e => setCurrency(e.target.value)} className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]" />
+                                        <Input id="invoice-currency" aria-label="Currency" value={currency} onChange={e => setCurrency(e.target.value)} className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]" />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-[13px] font-medium text-ink">Due Date</Label>
-                                        <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]" />
+                                        <Label htmlFor="invoice-due-date" className="text-[13px] font-medium text-ink">Due Date</Label>
+                                        <Input id="invoice-due-date" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]" />
                                     </div>
                                 </div>
                             </div>
@@ -441,17 +441,17 @@ export function Finance() {
                                         )}
                                         <div className="space-y-3">
                                             <div className="space-y-1">
-                                                <Label className="text-[11px] text-ink-3">Description</Label>
-                                                <Input required value={item.description} onChange={e => handleItemChange(index, 'description', e.target.value)} className="h-8 text-[12px] border-line-strong" />
+                                                <Label htmlFor={`item-description-${index}`} className="text-[11px] text-ink-3">Description</Label>
+                                                <Input id={`item-description-${index}`} required value={item.description} onChange={e => handleItemChange(index, 'description', e.target.value)} className="h-8 text-[12px] border-line-strong" />
                                             </div>
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div className="space-y-1">
-                                                    <Label className="text-[11px] text-ink-3">Qty</Label>
-                                                    <Input required type="number" min="1" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', Number(e.target.value))} className="h-8 text-[12px] border-line-strong" />
+                                                    <Label htmlFor={`item-quantity-${index}`} className="text-[11px] text-ink-3">Qty</Label>
+                                                    <Input id={`item-quantity-${index}`} required type="number" min="1" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', Number(e.target.value))} className="h-8 text-[12px] border-line-strong" />
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <Label className="text-[11px] text-ink-3">Unit Price</Label>
-                                                    <Input required type="number" step="0.01" min="0" value={item.unit_price} onChange={e => handleItemChange(index, 'unit_price', Number(e.target.value))} className="h-8 text-[12px] border-line-strong" />
+                                                    <Label htmlFor={`item-unit-price-${index}`} className="text-[11px] text-ink-3">Unit Price</Label>
+                                                    <Input id={`item-unit-price-${index}`} required type="number" step="0.01" min="0" value={item.unit_price} onChange={e => handleItemChange(index, 'unit_price', Number(e.target.value))} className="h-8 text-[12px] border-line-strong" />
                                                 </div>
                                             </div>
                                         </div>
