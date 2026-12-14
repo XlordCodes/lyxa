@@ -96,9 +96,25 @@ def upgrade() -> None:
         WHERE feed.user_id = users.id
         """
     )
-    # A row whose user is gone belongs to no workspace. The feed is read per
-    # user, so such a row could never be shown; leaving it would only mean a
-    # NULL tenant under a policy that has no NULL branch.
+    # A row with no user is shown to nobody. Both read paths require a non-null
+    # user_id: recent_for_user filters on equality, and the tenant feed inner
+    # joins users, so a NULL can never match either. The earlier wording here
+    # said "rows whose user no longer exists", which cannot happen - user_id has
+    # a foreign key to users and deleting a user who still has feed rows is
+    # refused - so what this actually removes is system and general activity
+    # that was recorded with no actor. Invisible, but not nothing, so the count
+    # is printed into the deploy log rather than the rows going quietly.
+    # tests/integration/test_activity_feed_unattributed.py holds the invariant
+    # this relies on: if a read path ever surfaces such a row, that test fails.
+    unattributed = (
+        op.get_bind()
+        .execute(sa.text("SELECT count(*) FROM activity_feed WHERE tenant_id IS NULL"))
+        .scalar()
+    )
+    print(
+        f"0036: deleting {unattributed} activity_feed row(s) that have no user and are "
+        "not shown by any read path"
+    )
     op.execute("DELETE FROM activity_feed WHERE tenant_id IS NULL")
     op.alter_column("activity_feed", "tenant_id", nullable=False)
     op.create_foreign_key(
