@@ -177,11 +177,11 @@ export function CommandSearch() {
 
     return (
         <>
+            {/* No aria-label here on purpose: the visible text names the button.
+                An aria-label that does not contain what is on screen breaks voice
+                control ("click Search") even when it reads well to a person. */}
             <button
                 onClick={() => setOpen(true)}
-                // No aria-label: the visible text already names this button, and
-                // an aria-label that does not contain what is seen breaks voice
-                // control ("click Search") even when it reads well to a person.
                 className="group flex h-[30px] w-full items-center gap-2 rounded-sm border border-line bg-panel px-2 text-body text-ink-3 transition-colors duration-1 ease-standard hover:border-line-strong hover:text-ink-2 focus-visible:border-accent"
             >
                 <Search className="size-3.5 shrink-0" strokeWidth={1.5} />

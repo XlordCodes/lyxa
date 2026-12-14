@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { FOLLOWUP_LABELS, FOLLOWUP_LONG_LABELS, useDismissFollowup, useFollowupQueue, type FollowupKind, type FollowupRow } from '@/hooks/useFollowupQueue';
+import { FOLLOWUP_LABELS, useDismissFollowup, useFollowupQueue, type FollowupKind, type FollowupRow } from '@/hooks/useFollowupQueue';
 
 interface Props {
     onOpenConversation: (conversationId: number) => void;
