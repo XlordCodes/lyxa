@@ -21,6 +21,7 @@ from app.nlp.simple_nlp import SimpleNLPService
 # Import task for async processing
 from app.tasks.ai_tasks import process_message_ai
 from app.core.phones import normalise_phone
+from app.services import assignment
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +61,10 @@ class ChatService:
             self.db.add(convo)
             self.db.commit()
             self.db.refresh(convo)
+            # A customer writing in for the first time lands on a person rather
+            # than in a shared pool nobody watches. A failure here leaves the
+            # thread unassigned instead of losing the message.
+            assignment.assign_new_conversation(self.db, tenant_id, convo)
         
         return convo
 
