@@ -15,6 +15,7 @@ from app.reports.service_report import ReportService
 from app.models import User, Contact, Deal, Invoice, Payment
 from app.models.tenant import Tenant
 from app.core.permissions import require_viewer
+from app.services import dashboard_cache
 from app.schemas.analytics import DashboardKPIs, RevenueInOtherCurrency
 
 router = APIRouter()
@@ -30,7 +31,15 @@ def get_dashboard_kpis(
     All metrics are strictly isolated by tenant_id to prevent cross-workspace data leaks.
     """
     tenant_id = current_user.tenant_id
-    
+
+    # Six counting queries per open. Kept for a minute per workspace so a burst
+    # of reloads costs one set, and computed again the moment it is stale.
+    return dashboard_cache.cached(
+        tenant_id, lambda: _compute_dashboard_kpis(db, tenant_id)
+    )
+
+
+def _compute_dashboard_kpis(db: Session, tenant_id: int) -> DashboardKPIs:
     total_contacts = db.query(func.count(Contact.id))\
         .filter(Contact.tenant_id == tenant_id)\
         .scalar() or 0
