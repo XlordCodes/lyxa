@@ -6,6 +6,7 @@ The box has to find a half-typed word, stay inside the caller's workspace, let a
 viewer search without widening what they can see, and answer an empty result
 plainly instead of failing.
 """
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -168,3 +169,128 @@ async def test_the_query_keeps_every_word_and_prefixes_the_last():
     assert message_search.to_tsquery("delivery dat") == "delivery & dat:*"
     assert message_search.to_tsquery("  ") is None
     assert message_search.to_tsquery("a&|!b") == "a & b:*"
+
+
+# ---------------------------------------------------------------------------
+# The same question, asked by the role the API connects as.
+#
+# The rest of this file runs on the owner connection, which is a superuser on
+# the CI service, so row level security is bypassed for it: a passing isolation
+# test there would pass whether the policy existed or not. This one opens a
+# connection as the application role, seeds a workspace the caller does not
+# belong to, and asks the search for it anyway.
+# ---------------------------------------------------------------------------
+import os  # noqa: E402
+
+from sqlalchemy import create_engine, text as sql_text  # noqa: E402
+from sqlalchemy.orm import Session as RawSession  # noqa: E402
+
+APP_ROLE_URL = os.environ.get("RLS_APP_DATABASE_URL")
+
+
+async def test_the_search_cannot_reach_another_workspace_as_the_app_role():
+    if not APP_ROLE_URL:
+        pytest.fail(
+            "RLS_APP_DATABASE_URL is not set, so the application-role check did not run. "
+            "This fails rather than skips: a skip reports success for a check that never ran."
+        )
+
+    from app.database import engine as owner_engine
+
+    marker = f"leakprobe{uuid.uuid4().hex[:8]}"
+    with owner_engine.begin() as seed:
+        caller = seed.execute(
+            sql_text("INSERT INTO tenants (name) VALUES (:n) RETURNING id"),
+            {"n": f"caller {marker}"},
+        ).scalar_one()
+        other = seed.execute(
+            sql_text("INSERT INTO tenants (name) VALUES (:n) RETURNING id"),
+            {"n": f"other {marker}"},
+        ).scalar_one()
+        caller_convo = seed.execute(
+            sql_text(
+                "INSERT INTO conversations (tenant_id, customer_number) "
+                "VALUES (:t, :n) RETURNING id"
+            ),
+            {"t": caller, "n": "+919000000601"},
+        ).scalar_one()
+        other_convo = seed.execute(
+            sql_text(
+                "INSERT INTO conversations (tenant_id, customer_number) "
+                "VALUES (:t, :n) RETURNING id"
+            ),
+            {"t": other, "n": "+919000000602"},
+        ).scalar_one()
+        for tenant, convo, number in (
+            (caller, caller_convo, "+919000000601"),
+            (other, other_convo, "+919000000602"),
+        ):
+            seed.execute(
+                sql_text(
+                    "INSERT INTO chat_messages "
+                    "(tenant_id, conversation_id, message_id, from_number, text, message_type, created_at) "
+                    "VALUES (:t, :c, :m, :n, :body, 'text', now())"
+                ),
+                {
+                    "t": tenant,
+                    "c": convo,
+                    "m": f"wamid.{marker}.{tenant}",
+                    "n": number,
+                    "body": f"{marker} refund for order 98765",
+                },
+            )
+
+    try:
+        role_engine = create_engine(APP_ROLE_URL, pool_size=1, max_overflow=0)
+        try:
+            with RawSession(role_engine) as session:
+                session.execute(
+                    sql_text("SELECT set_config('app.current_tenant', :v, true)"),
+                    {"v": str(caller)},
+                )
+
+                # Asked for the caller's workspace: only the caller's message.
+                own = message_search.search(session, tenant_id=caller, query=marker, limit=10)
+                assert [hit.customer_number for hit in own] == ["+919000000601"], own
+
+                # Asked for the other workspace on purpose. The application filter
+                # would already hide it; the policy has to hide it too, so a bug
+                # in that filter cannot become a leak.
+                session.execute(
+                    sql_text("SELECT set_config('app.current_tenant', :v, true)"),
+                    {"v": str(caller)},
+                )
+                leaked = message_search.search(session, tenant_id=other, query=marker, limit=10)
+                assert leaked == [], leaked
+
+                # And the row is really there, so the empty answer above is the
+                # policy working rather than a probe that seeded nothing.
+                both = session.execute(
+                    sql_text(
+                        "SELECT count(*) FROM chat_messages WHERE message_id LIKE :p"
+                    ),
+                    {"p": f"wamid.{marker}.%"},
+                ).scalar_one()
+                assert both == 1, both
+        finally:
+            role_engine.dispose()
+        with owner_engine.connect() as check:
+            seen_by_owner = check.execute(
+                sql_text("SELECT count(*) FROM chat_messages WHERE message_id LIKE :p"),
+                {"p": f"wamid.{marker}.%"},
+            ).scalar_one()
+        assert seen_by_owner == 2, seen_by_owner
+    finally:
+        with owner_engine.begin() as cleanup:
+            cleanup.execute(
+                sql_text("DELETE FROM chat_messages WHERE message_id LIKE :p"),
+                {"p": f"wamid.{marker}.%"},
+            )
+            cleanup.execute(
+                sql_text("DELETE FROM conversations WHERE id IN (:a, :b)"),
+                {"a": caller_convo, "b": other_convo},
+            )
+            cleanup.execute(
+                sql_text("DELETE FROM tenants WHERE id IN (:a, :b)"),
+                {"a": caller, "b": other},
+            )
