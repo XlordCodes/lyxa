@@ -185,3 +185,58 @@ def test_the_counter_key_is_one_per_workspace_per_hour():
     assert export_guard.quota_key(7, at) == export_guard.quota_key(7, at.replace(minute=5))
     assert export_guard.quota_key(7, at) != export_guard.quota_key(8, at)
     assert export_guard.quota_key(7, at) != export_guard.quota_key(7, at.replace(hour=22))
+
+
+def test_a_job_that_is_not_queued_is_not_built_again(db_session, test_user):
+    """
+    A retried job, or the same job delivered twice, must not rebuild its file:
+    the file it already produced may be downloading, and overwriting it is how a
+    customer gets half a spreadsheet.
+    """
+    from app.models.export_job import ExportJob
+    from app.services import export_jobs
+
+    for status in ("running", "completed", "failed"):
+        job = ExportJob(
+            tenant_id=test_user.tenant_id,
+            kind="contacts",
+            status=status,
+            filters={},
+            requested_by=test_user.id,
+        )
+        db_session.add(job)
+        db_session.commit()
+        db_session.refresh(job)
+        stored_before = job.stored_name
+        row_count_before = job.row_count
+
+        export_jobs.run(job.id, db=db_session)
+
+        db_session.refresh(job)
+        assert job.status == status, f"a {status} job was rebuilt"
+        assert job.stored_name == stored_before
+        assert job.row_count == row_count_before
+
+
+def test_a_queued_job_is_built(db_session, test_user):
+    """The guard must not be a wall: a queued job still runs."""
+    from app.models.export_job import ExportJob
+    from app.services import export_jobs
+
+    job = ExportJob(
+        tenant_id=test_user.tenant_id,
+        kind="contacts",
+        status="queued",
+        filters={},
+        requested_by=test_user.id,
+    )
+    db_session.add(job)
+    db_session.commit()
+    db_session.refresh(job)
+
+    export_jobs.run(job.id, db=db_session)
+
+    db_session.refresh(job)
+    assert job.status == "ready", job.status
+    assert job.stored_name is not None
+    assert job.row_count is not None
