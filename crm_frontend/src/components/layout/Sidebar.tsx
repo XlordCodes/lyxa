@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useModuleEnabled } from "@/hooks/useModules"
-import { useAuth } from "@/contexts/AuthContext"
+import { useAuth } from "@/hooks/useAuth"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 
 /*

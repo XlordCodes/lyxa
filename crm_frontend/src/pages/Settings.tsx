@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { toast } from 'sonner'
 import { CheckCircle2, Copy } from 'lucide-react'
 
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/hooks/useAuth'
 import { useUpdateProfile } from '@/hooks/useUpdateProfile'
 import { useUpdatePassword } from '@/hooks/useUpdatePassword'
 import { useTenantUsers } from '@/hooks/useTenantUsers'

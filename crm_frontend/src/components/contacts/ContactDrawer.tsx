@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { ListState } from '@/components/ui/list-state'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { askAbout } from '@/components/ai/AskPanel'
+import { askAbout } from '@/components/ai/ask';
 import { Sparkles } from 'lucide-react'
 import { useDeals } from '@/hooks/useDeals'
 import { formatMoneyFromCents } from '@/lib/money'

@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { Compass } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { useAuth } from '@/contexts/AuthContext';
+import { useAuth } from '@/hooks/useAuth';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';

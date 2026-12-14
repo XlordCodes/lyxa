@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom"
 import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, Loader2 } from "lucide-react"
 
-import { useAuth } from "@/contexts/AuthContext"
+import { useAuth } from "@/hooks/useAuth"
 import { onSessionExpired } from "@/lib/session"
 import { errorMessage } from "@/lib/pagination"
 import { Button } from "@/components/ui/button"

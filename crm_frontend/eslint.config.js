@@ -25,4 +25,14 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // The UI kit's shadcn-style files export their variants function beside the
+    // component (buttonVariants, tabsListVariants). That is the pattern the
+    // generated code arrives in, and the rule is about Fast Refresh in files
+    // that only export components, so it is off for this directory alone.
+    files: ['src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 )

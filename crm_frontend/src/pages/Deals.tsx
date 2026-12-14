@@ -54,7 +54,9 @@ function apiErrorMessage(error: unknown, fallback: string): string {
 export default function Deals() {
     const [view, setView] = useState<'board' | 'list'>('board');
     const { data, isLoading, isError, error, refetch, isFetching } = useDeals(1, 200);
-    const deals = data?.items ?? [];
+    // A fresh array every render would make the effect below fire forever, so the
+    // list is memoised on the response it came from.
+    const deals = useMemo(() => data?.items ?? [], [data]);
     const currency = useWorkspaceCurrency();
     const queryClient = useQueryClient();
     const [localDeals, setLocalDeals] = useState<DealOut[]>(deals);

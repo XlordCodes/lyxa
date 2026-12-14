@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { CommandChat } from '@/components/dashboard/CommandChat'
+import { ASK_EVENT, contextFromSearch } from '@/components/ai/ask'
+import type { AskContext } from '@/components/ai/ask'
 
 /*
   The assistant, anywhere.
@@ -19,28 +21,6 @@ import { CommandChat } from '@/components/dashboard/CommandChat'
     - Ctrl/Cmd + J anywhere (J for "just ask"; Cmd+K is the command palette)
     - askAbout(...) from a record's own screen
 */
-
-export interface AskContext {
-    type: 'contact' | 'lead' | 'deal'
-    id: number
-}
-
-export const ASK_EVENT = 'northstar:ask'
-
-/** Open the panel with a record in view, from anywhere in the app. */
-export function askAbout(context: AskContext) {
-    window.dispatchEvent(new CustomEvent<AskContext>(ASK_EVENT, { detail: context }))
-}
-
-/** The record the current URL is showing, if it is showing one. */
-export function contextFromSearch(search: string): AskContext | null {
-    const params = new URLSearchParams(search)
-    const contact = params.get('contact')
-    if (contact && /^\d+$/.test(contact)) return { type: 'contact', id: Number(contact) }
-    const lead = params.get('lead')
-    if (lead && /^\d+$/.test(lead)) return { type: 'lead', id: Number(lead) }
-    return null
-}
 
 export function AskPanel() {
     const { search } = useLocation()

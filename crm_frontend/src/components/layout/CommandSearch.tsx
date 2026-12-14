@@ -158,7 +158,7 @@ export function CommandSearch() {
             })
 
         return () => controller.abort()
-    }, [debounced, attempt, currency])
+    }, [debounced, attempt, currency, dealsEnabled, leadsEnabled])
 
     const runCommand = useCallback(
         (command: () => void) => {
