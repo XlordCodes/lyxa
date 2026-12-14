@@ -99,7 +99,17 @@ async def lifespan(app: FastAPI):
             "superuser or BYPASSRLS, so tenant row level security is unverified."
         )
 
-    # 5. The platform's sending domain has to be a subdomain dedicated to
+    # 5. Documents must not be written to the container's own disk, where the
+    # next deploy throws them away. Same shape as the database role check: a
+    # wrong setting stops the service rather than quietly losing customer files.
+    from app.services.file_store import storage_problem
+
+    storage_problem_text = storage_problem()
+    if storage_problem_text:
+        raise RuntimeError(storage_problem_text)
+    logger.info("Document storage checked: %s", settings.FILE_STORAGE_DIR)
+
+    # 6. The platform's sending domain has to be a subdomain dedicated to
     # sending. A bare domain here would put every workspace on the platform key
     # in the recipient's inbox as the apex, sharing its reputation and its SPF
     # and DKIM records with the real mail.

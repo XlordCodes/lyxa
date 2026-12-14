@@ -17,5 +17,23 @@ if echo "$@" | grep -q "uvicorn"; then
     alembic upgrade head
 fi
 
-# 3. Exec the passed command
+# 3. The document volume, then drop privileges.
+#
+# A mounted volume arrives owned by root, and this image runs as appuser, so the
+# app cannot write to it. The container therefore starts as root on the deploy
+# (RAILWAY_RUN_UID=0) only so this block can take ownership of the storage path
+# and hand the process back to appuser: running the API itself as root would undo
+# the non-root user the image sets up. The alternative, chown at build time, does
+# nothing because the mount replaces the directory.
+#
+# Startup refuses to serve when the storage path is not a mount or is not
+# writable, so a wrong setting fails loudly instead of losing files quietly.
+if [ -n "${FILE_STORAGE_DIR:-}" ] && [ "$(id -u)" = "0" ]; then
+    mkdir -p "$FILE_STORAGE_DIR"
+    chown -R appuser:appuser "$FILE_STORAGE_DIR"
+    echo "Document storage $FILE_STORAGE_DIR owned by appuser"
+    exec gosu appuser "$@"
+fi
+
+# 4. Exec the passed command
 exec "$@"
