@@ -181,6 +181,10 @@ BODY_FOR = {
         "number": "SWEEP-1",
         "document_date": "2026-12-01",
     },
+    # A dismissal names a thread, and the sweep only needs the handler reached:
+    # the conversation id in the path/body belongs to another workspace, which is
+    # what the route has to answer 404 for rather than 400.
+    ("POST", "/v1/api/inbox/followups/dismiss"): {"kind": "needs_reply", "conversation_id": 1},
     ("PUT", "/v1/api/contacts/{contact_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/deals/{deal_id}"): {"stage": "qualified"},

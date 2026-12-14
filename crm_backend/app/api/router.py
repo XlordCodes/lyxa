@@ -23,6 +23,7 @@ from app.api.whatsapp import router as whatsapp_router
 from app.api.webhooks import router as webhooks_router
 from app.api.bulk import router as bulk_router
 from app.api.exports import router as exports_router
+from app.api.followup import router as followup_router
 
 # 3. CRM Data (Pod A/B)
 from app.api.contacts import router as contacts_router
@@ -140,6 +141,7 @@ api_router.include_router(
 # 10. Files: the documents a workspace carries (an externally issued invoice,
 # a purchase order, a signed note). Not module-gated: every workspace has them.
 api_router.include_router(files_router, tags=["Files"])
+api_router.include_router(followup_router, prefix="/inbox", tags=["Inbox"])
 
 # The unsubscribe link is public on purpose: the person clicking it is a
 # customer, not a user, and the signed token is what protects it.

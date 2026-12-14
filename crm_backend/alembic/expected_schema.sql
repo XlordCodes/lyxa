@@ -715,6 +715,43 @@ ALTER SEQUENCE public.export_jobs_id_seq OWNED BY public.export_jobs.id;
 
 
 --
+-- Name: followup_dismissals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.followup_dismissals (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    kind character varying(32) NOT NULL,
+    conversation_id integer NOT NULL,
+    dismissed_until timestamp with time zone NOT NULL,
+    dismissed_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.followup_dismissals FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: followup_dismissals_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.followup_dismissals_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: followup_dismissals_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.followup_dismissals_id_seq OWNED BY public.followup_dismissals.id;
+
+
+--
 -- Name: idempotency_keys; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1728,6 +1765,13 @@ ALTER TABLE ONLY public.export_jobs ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
+-- Name: followup_dismissals id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.followup_dismissals ALTER COLUMN id SET DEFAULT nextval('public.followup_dismissals_id_seq'::regclass);
+
+
+--
 -- Name: idempotency_keys id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2018,6 +2062,14 @@ ALTER TABLE ONLY public.export_jobs
 
 
 --
+-- Name: followup_dismissals followup_dismissals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.followup_dismissals
+    ADD CONSTRAINT followup_dismissals_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: idempotency_keys idempotency_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2231,6 +2283,14 @@ ALTER TABLE ONLY public.contacts
 
 ALTER TABLE ONLY public.embeddings
     ADD CONSTRAINT uq_embeddings_source UNIQUE (tenant_id, source_type, source_id);
+
+
+--
+-- Name: followup_dismissals uq_followup_dismissal_row; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.followup_dismissals
+    ADD CONSTRAINT uq_followup_dismissal_row UNIQUE (tenant_id, kind, conversation_id);
 
 
 --
@@ -2787,6 +2847,20 @@ CREATE INDEX ix_export_jobs_status ON public.export_jobs USING btree (status);
 --
 
 CREATE INDEX ix_export_jobs_tenant_created ON public.export_jobs USING btree (tenant_id, created_at);
+
+
+--
+-- Name: ix_followup_dismissals_conversation_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_followup_dismissals_conversation_id ON public.followup_dismissals USING btree (conversation_id);
+
+
+--
+-- Name: ix_followup_dismissals_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_followup_dismissals_tenant_id ON public.followup_dismissals USING btree (tenant_id);
 
 
 --
@@ -3356,6 +3430,30 @@ ALTER TABLE ONLY public.leads
 
 
 --
+-- Name: followup_dismissals followup_dismissals_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.followup_dismissals
+    ADD CONSTRAINT followup_dismissals_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: followup_dismissals followup_dismissals_dismissed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.followup_dismissals
+    ADD CONSTRAINT followup_dismissals_dismissed_by_fkey FOREIGN KEY (dismissed_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: followup_dismissals followup_dismissals_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.followup_dismissals
+    ADD CONSTRAINT followup_dismissals_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
 -- Name: ingest_keys ingest_keys_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3596,6 +3694,12 @@ ALTER TABLE public.embeddings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.export_jobs ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: followup_dismissals; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.followup_dismissals ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: idempotency_keys; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3817,6 +3921,13 @@ CREATE POLICY tenant_isolation ON public.embeddings USING (((NULLIF(current_sett
 --
 
 CREATE POLICY tenant_isolation ON public.export_jobs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: followup_dismissals tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.followup_dismissals USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 
 --
