@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useAssignedConversations, useAssignConversation, useAssignees, type AssignFilter } from "@/hooks/useAssignment"
+import { useSendInvoice, useThreadInvoices } from "@/hooks/useSendInvoice"
 import { FollowupQueue } from "@/components/FollowupQueue"
 import { useMessages } from "@/hooks/useMessages"
 import { useAISuggestions } from "@/hooks/useAISuggestions"
@@ -37,6 +38,8 @@ export function InboxPage() {
     const { data: assignees = [] } = useAssignees()
     const assignConversation = useAssignConversation()
     const [selectedConvoId, setSelectedConvoId] = useState<number | null>(null)
+    const { data: threadInvoices = [] } = useThreadInvoices(selectedConvoId, true)
+    const sendInvoice = useSendInvoice(selectedConvoId)
     
     // Auto-select latest if None selected and loaded
     if (!selectedConvoId && conversations.length > 0) {
@@ -242,6 +245,31 @@ export function InboxPage() {
                                 <p className="text-micro font-normal text-ink-3">WhatsApp</p>
                             </div>
                             <div className="flex items-center gap-3">
+                            {threadInvoices.length > 0 && (
+                                <select
+                                    aria-label="Send an invoice into this chat"
+                                    value=""
+                                    disabled={sendInvoice.isPending}
+                                    onChange={(event) => {
+                                        const id = Number(event.target.value)
+                                        if (!id) return
+                                        sendInvoice.mutate(id, {
+                                            onSuccess: () => toast.success('Invoice sent into the chat.'),
+                                            onError: (error) => toast.error(`Not sent. ${errorMessage(error) || 'The server refused it.'}`),
+                                        })
+                                    }}
+                                    className="rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
+                                >
+                                    <option value="">
+                                        {sendInvoice.isPending ? 'Sending…' : 'Send invoice'}
+                                    </option>
+                                    {threadInvoices.map(invoice => (
+                                        <option key={invoice.id} value={invoice.id}>
+                                            {invoice.invoice_number}{invoice.total_amount ? ` · ${invoice.total_amount}` : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
                             <div className="flex items-center gap-2">
                                 <label htmlFor="thread-owner" className="text-micro text-ink-3">
                                     Owner
