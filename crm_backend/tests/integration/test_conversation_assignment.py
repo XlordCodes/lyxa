@@ -141,3 +141,50 @@ async def test_assigning_a_missing_thread_is_404(
         headers=headers_for(member),
     )
     assert missing.status_code == 404, missing.text
+
+
+async def test_the_thread_lists_the_invoices_that_can_be_sent(
+    client, headers_for, make_workspace_user, workspace, owner, db_session
+):
+    """The send menu needs the invoices that belong to this thread's customer."""
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from app.models.crm import Contact
+    from app.models.finance import Invoice
+
+    member = make_workspace_user(role=ROLE_MEMBER, tenant_id=workspace.id, name="Member")
+    viewer = make_workspace_user(role=ROLE_VIEWER, tenant_id=workspace.id, name="Viewer")
+    contact = Contact(
+        tenant_id=workspace.id, name="Priya", phone="+91 90000 00310", owner_id=owner.id
+    )
+    db_session.add(contact)
+    db_session.commit()
+    convo = Conversation(tenant_id=workspace.id, customer_number="+919000000310")
+    db_session.add(convo)
+    db_session.commit()
+    db_session.add(
+        Invoice(
+            tenant_id=workspace.id,
+            contact_id=contact.id,
+            total_amount=Decimal("1180.00"),
+            currency="INR",
+            status="issued",
+            invoice_number="INV/2026-27/0310",
+            due_date=datetime.now(timezone.utc),
+        )
+    )
+    db_session.commit()
+
+    listed = await client.get(
+        f"/v1/api/inbox/conversations/{convo.id}/invoices", headers=headers_for(member)
+    )
+    assert listed.status_code == 200, listed.text
+    numbers = [row["invoice_number"] for row in listed.json()]
+    assert "INV/2026-27/0310" in numbers, numbers
+
+    # A viewer cannot send, so the list with amounts is not theirs to read.
+    refused = await client.get(
+        f"/v1/api/inbox/conversations/{convo.id}/invoices", headers=headers_for(viewer)
+    )
+    assert refused.status_code == 403, refused.text

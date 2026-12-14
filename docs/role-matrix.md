@@ -46,6 +46,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/finance/invoices/{invoice_id}` | any authenticated role |
 | GET | `/v1/api/inbox/assignees` | any authenticated role |
 | GET | `/v1/api/inbox/conversations` | any authenticated role |
+| GET | `/v1/api/inbox/conversations/{cid}/invoices` | admin, member |
 | GET | `/v1/api/inbox/followups` | any authenticated role |
 | GET | `/v1/api/ingest-keys` | admin |
 | GET | `/v1/api/inventory/products` | any authenticated role |
