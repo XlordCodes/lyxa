@@ -89,9 +89,10 @@ def download_file(
     """
     Serve one stored document to the workspace that owns it.
 
-    Always an attachment, always with the type we sniffed, and never sniffed
-    again by the browser: that combination is what stops a stored file being
-    rendered as a page in the app's own origin.
+    Always an attachment, always served as opaque bytes, sandboxed, and never
+    sniffed again by the browser: that combination is what stops a stored file
+    being rendered as a page in the app's own origin, where a script inside it
+    would run with the reader's session.
     """
     try:
         row, content = file_store.read(db, current_user.tenant_id, file_id)
@@ -100,10 +101,17 @@ def download_file(
 
     return Response(
         content=content,
-        media_type=row.mime_type,
+        # The stored type is not sent back. A browser that is told "text/html" has
+        # to be trusted not to render it; one that is told "application/octet-stream"
+        # has nothing to render. What the file actually is stays in the database.
+        media_type="application/octet-stream",
         headers={
-            "Content-Disposition": f'attachment; filename="{row.filename}"',
+            "Content-Disposition": file_store.content_disposition(row.filename),
             "X-Content-Type-Options": "nosniff",
+            # Belt and braces for the case the first two fail: a sandboxed document
+            # is a unique opaque origin, so a script inside it cannot reach this
+            # app's cookies, storage or session even if a browser renders it.
+            "Content-Security-Policy": "sandbox",
             "Cache-Control": "private, no-store",
         },
     )

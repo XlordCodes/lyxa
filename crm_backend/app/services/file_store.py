@@ -18,6 +18,9 @@ that later gets served back to a person:
 - **The name on disk is ours.** The original name is stored as data and used only
   in the download's Content-Disposition, so a name like ``../../etc/passwd``
   never touches the filesystem.
+- **The extension has to agree with the bytes.** A name that claims a type the
+  bytes are not is refused, and so is a name from the list of things a browser
+  would run.
 
 Files live outside the web root and are only ever served through a route that
 checks the workspace first.
@@ -44,6 +47,26 @@ SIGNATURES: Tuple[Tuple[str, bytes], ...] = (
     ("application/pdf", b"%PDF-"),
     ("image/png", b"\x89PNG\r\n\x1a\n"),
     ("image/jpeg", b"\xff\xd8\xff"),
+)
+
+#: The extensions that go with those types. A name whose extension is not here,
+#: or is here with a different type than the bytes, is refused: a document whose
+#: name says one thing and whose contents are another is how a stored file gets
+#: opened as something other than a document.
+ALLOWED_EXTENSIONS = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+}
+
+#: Refused by name, with a message that says why rather than "not supported".
+#: The byte check already rejects these - none of them starts with a PDF, PNG or
+#: JPEG signature - so this exists to refuse them clearly and to refuse them even
+#: if a later signature is ever added.
+REFUSED_EXTENSIONS = frozenset(
+    {".html", ".htm", ".xhtml", ".svg", ".svgz", ".js", ".mjs", ".xml", ".exe", ".scr",
+     ".bat", ".cmd", ".com", ".jar", ".msi", ".lnk", ".vbs", ".ps1", ".hta"}
 )
 
 #: 10 MB. A GST invoice is a page or two; anything larger is a mistake or an
@@ -124,6 +147,22 @@ def safe_display_name(name: str) -> str:
     return cleaned[:200] or "document"
 
 
+def content_disposition(name: str) -> str:
+    """
+    An attachment header that survives a name outside ASCII.
+
+    The plain ``filename`` is a fallback for old clients and is reduced to ASCII;
+    ``filename*`` carries the real name percent-encoded, which is what a browser
+    uses. Without the second form an invoice named in Devanagari arrives as a row
+    of question marks.
+    """
+    from urllib.parse import quote
+
+    clean = safe_display_name(name)
+    fallback = clean.encode("ascii", "replace").decode("ascii").replace("?", "_")
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(clean, safe='')}"
+
+
 @dataclass
 class Stored:
     row: StoredFile
@@ -151,6 +190,23 @@ def save(
         raise FileRefused(
             "That file is not a PDF, PNG or JPEG. The store keeps those three "
             "because they cannot run code when they are opened."
+        )
+
+    extension = Path(filename or "").suffix.lower()
+    if extension in REFUSED_EXTENSIONS:
+        raise FileRefused(
+            f"A {extension} file is not kept here. That kind of file is opened as a "
+            "program rather than a document, so it is refused whatever it contains."
+        )
+    if extension and extension not in ALLOWED_EXTENSIONS:
+        raise FileRefused(
+            f"Only PDF, PNG and JPEG documents are kept, and this one is named {extension}. "
+            "Rename it to the type it actually is, or attach a PDF."
+        )
+    if extension and ALLOWED_EXTENSIONS[extension] != mime:
+        raise FileRefused(
+            f"The name says {extension} but the bytes are {mime}. A document has to be "
+            "what its name says it is, so this one was refused rather than relabelled."
         )
 
     digest = hashlib.sha256(content).hexdigest()
