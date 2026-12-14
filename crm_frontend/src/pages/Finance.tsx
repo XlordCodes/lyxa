@@ -514,7 +514,19 @@ export function Finance() {
                 {/* Eight columns do not fit a 1280 screen without squeezing the
                     document, so the table scrolls inside its card rather than
                     clipping the last column. */}
-                <div className="overflow-x-auto">
+                {/* Focusable so the table can be scrolled by keyboard at 200
+                    percent zoom, where six columns do not fit in 640 pixels.
+                    Without a tab stop the columns past the right edge were
+                    unreachable unless one of them happened to hold a button;
+                    the reader had to reach them by tabbing to a control that
+                    did not exist. tabIndex makes the scroller itself a stop,
+                    and the ring says so when it is. */}
+                <div
+                    className="overflow-x-auto rounded-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Invoice table, scrollable"
+                >
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
