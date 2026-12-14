@@ -97,6 +97,33 @@ def _document(db: Session, tenant: Tenant, invoice: Invoice) -> PdfInvoice:
     )
 
 
+def render_for_customer(db: Session, tenant_id: int, invoice: Invoice) -> tuple[bytes, str]:
+    """
+    The invoice as a PDF and the filename to send it under.
+
+    The same renderer the email path uses, exposed because WhatsApp needs the
+    bytes rather than an attachment. Refused, with a sentence, when the invoice
+    is not one this workspace issued (there is no PDF to render) or is voided: a
+    cancelled invoice must not reach the customer as if it were owed.
+    """
+    if invoice.invoice_number is None:
+        raise InvoiceEmailRefused(
+            "That invoice has no document attached and no serial of its own, so there is "
+            "nothing to send. Attach the document your accounting tool issued, or issue the "
+            "invoice from here first."
+        )
+    if invoice.cancelled_at is not None:
+        raise InvoiceEmailRefused(
+            f"Invoice {invoice.invoice_number} is voided. A cancelled invoice is not sent "
+            "to the customer as if it were owed."
+        )
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if tenant is None:
+        raise InvoiceEmailRefused("That workspace no longer exists.")
+    pdf = render_pdf(_document(db, tenant, invoice))
+    return pdf, f"{(invoice.invoice_number or 'invoice').replace('/', '-')}.pdf"
+
+
 def send(
     db: Session,
     tenant_id: int,
