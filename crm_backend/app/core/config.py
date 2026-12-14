@@ -7,6 +7,10 @@ class Settings(BaseSettings):
     # "unpublished" is the honest default: a fresh deployment has not dropped in
     # a legal pack, and a signup that records it says so rather than inventing a
     # version number. Set both when the text is in place.
+    #: How many inbound WhatsApp messages one sender may put into one workspace
+    #: in an hour before the rest are dropped. Zero disables the ceiling.
+    INBOUND_HOURLY_QUOTA: int = 60
+
     LEGAL_TERMS_VERSION: str = "unpublished"
     LEGAL_PRIVACY_VERSION: str = "unpublished"
 
