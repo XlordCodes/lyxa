@@ -73,7 +73,7 @@ class LeadRepo:
 
         return (
             query
-            .order_by(desc(Lead.created_at))
+            .order_by(desc(Lead.created_at), Lead.id.asc())
             .offset(skip)
             .limit(limit)
             .all()

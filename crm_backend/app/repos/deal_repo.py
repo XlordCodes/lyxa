@@ -146,7 +146,7 @@ class DealRepo:
         query = self._apply_scope(query, lead_id=lead_id, contact_id=contact_id)
         return (
             query
-            .order_by(desc(Deal.created_at))
+            .order_by(desc(Deal.created_at), Deal.id.asc())
             .offset(skip)
             .limit(limit)
             .all()
