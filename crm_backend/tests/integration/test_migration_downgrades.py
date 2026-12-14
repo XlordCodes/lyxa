@@ -156,7 +156,12 @@ def test_every_migration_rolls_back_and_the_schema_comes_back():
             args += ["-h", str(host)]
         if parsed.username:
             args += ["-U", str(parsed.username)]
-        dump = subprocess.run(args + ["-d", scratch_name], capture_output=True, text=True)
+        env = dict(os.environ)
+        if parsed.password:
+            env["PGPASSWORD"] = parsed.password
+        dump = subprocess.run(
+            args + ["-d", scratch_name], capture_output=True, text=True, env=env
+        )
         assert dump.returncode == 0, f"pg_dump failed:\n{dump.stderr[-2000:]}"
         assert normalise_dump(dump.stdout) == normalise_dump(EXPECTED.read_text()), (
             "the schema after down and up again does not match alembic/expected_schema.sql"
