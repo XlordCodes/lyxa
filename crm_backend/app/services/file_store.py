@@ -31,9 +31,11 @@ import logging
 import os
 import uuid
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 from typing import Optional, Tuple
 
+from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -73,6 +75,12 @@ REFUSED_EXTENSIONS = frozenset(
 #: attempt to fill the disk.
 DEFAULT_MAX_BYTES = 10 * 1024 * 1024
 
+#: An image is decoded to be re-encoded, and a small file can decode to a very
+#: large picture: 40 million pixels is a 40 MB bitmap in memory, which is the
+#: most this store will spend on one upload. A file above it is refused rather
+#: than decoded.
+MAX_IMAGE_PIXELS = 40_000_000
+
 
 class FileRefused(ValueError):
     """The file cannot be stored, with a reason a person can act on."""
@@ -86,6 +94,50 @@ def sniff(content: bytes) -> Optional[str]:
         if content.startswith(signature):
             return mime
     return None
+
+
+def reencode_image(content: bytes, mime: str) -> bytes:
+    """
+    The same picture, drawn again from its pixels.
+
+    An image is not just its pixels: the file around them can carry EXIF, colour
+    profiles, comments, XMP and trailing bytes, and anything in there is served
+    back to whoever opens the document later. Re-encoding throws all of it away,
+    because the only thing kept is what was decoded - so a payload hidden in a
+    metadata field or appended after the image data does not survive the upload.
+    The picture itself is unchanged to the eye; the file is not the file the
+    customer sent.
+    """
+    fmt = "PNG" if mime == "image/png" else "JPEG"
+    signature = b"\x89PNG\r\n\x1a\n" if fmt == "PNG" else b"\xff\xd8\xff"
+    try:
+        with Image.open(BytesIO(content)) as image:
+            if image.width * image.height > MAX_IMAGE_PIXELS:
+                raise FileRefused(
+                    "That image is larger than this store decodes. Attach a smaller copy."
+                )
+            image.load()
+            if fmt == "JPEG":
+                if image.mode not in ("RGB", "L"):
+                    image = image.convert("RGB")
+            elif image.mode not in ("RGB", "RGBA", "L", "LA", "P"):
+                image = image.convert("RGBA")
+            out = BytesIO()
+            # No exif, icc_profile, comment or pnginfo argument is passed, so
+            # Pillow writes the pixels and nothing else.
+            image.save(out, format=fmt, optimize=True)
+    except FileRefused:
+        raise
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as exc:
+        raise FileRefused(
+            "That file starts like an image but could not be read as one, so it was "
+            "refused rather than stored and served back."
+        ) from exc
+
+    reencoded = out.getvalue()
+    if not reencoded.startswith(signature):
+        raise FileRefused("That image could not be re-encoded, so it was not stored.")
+    return reencoded
 
 
 def storage_root() -> Path:
@@ -208,6 +260,14 @@ def save(
             f"The name says {extension} but the bytes are {mime}. A document has to be "
             "what its name says it is, so this one was refused rather than relabelled."
         )
+
+    if mime in ("image/png", "image/jpeg"):
+        content = reencode_image(content, mime)
+        if len(content) > max_bytes():
+            raise FileRefused(
+                f"That image is larger than {max_bytes() // (1024 * 1024)} MB once decoded. "
+                "Attach a smaller copy."
+            )
 
     digest = hashlib.sha256(content).hexdigest()
     stored_name = f"{uuid.uuid4().hex}"
