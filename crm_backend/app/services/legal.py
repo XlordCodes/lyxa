@@ -43,6 +43,19 @@ def is_published() -> bool:
     return all(version != "unpublished" for version in current_versions().values())
 
 
+def required_documents() -> List[str]:
+    """
+    The documents a signup has to accept right now.
+
+    A deployment that has not published a document cannot ask anyone to accept
+    it: there is no text behind the tick. The requirement switches itself on
+    when the operator sets a real version, which is the launch step, and off
+    again if a version is withdrawn.
+    """
+    current = current_versions()
+    return [document for document in DOCUMENTS if current[document] != "unpublished"]
+
+
 def describe() -> List[dict]:
     """What the signup screen needs: each document, its version, whether it is real."""
     published = is_published()
@@ -63,12 +76,13 @@ def check_versions(accepted: Dict[str, str]) -> None:
     creates an account.
     """
     current = current_versions()
-    missing = [document for document in DOCUMENTS if not (accepted.get(document) or "").strip()]
+    required = required_documents()
+    missing = [document for document in required if not (accepted.get(document) or "").strip()]
     if missing:
         raise AcceptanceRefused(
-            "Both documents have to be accepted: " + ", ".join(missing)
+            "These documents have to be accepted: " + ", ".join(missing)
         )
-    wrong = [document for document in DOCUMENTS if accepted[document] != current[document]]
+    wrong = [document for document in required if accepted[document] != current[document]]
     if wrong:
         raise AcceptanceRefused(
             "The accepted version is not the version this deployment publishes: "
@@ -86,21 +100,26 @@ def record(
     user_agent: Optional[str] = None,
 ) -> List[LegalAcceptance]:
     """
-    Write one row per document. Refuses anything that is not the current version.
+    Write one row per document that was accepted. Refuses a version this
+    deployment does not publish.
 
     Accepting an older version is not consent to the current one, so a mismatch
     is a refusal rather than a warning: the person is shown the current text and
-    accepts it, or they do not sign up.
+    accepts it, or they do not sign up. A document this deployment has not
+    published is not required, and a tick against it is still recorded: a later
+    audit can then say what state the terms were in on the day, which is the
+    question a receipt exists to answer.
     """
     current = current_versions()
-    missing = [document for document in DOCUMENTS if not (accepted.get(document) or "").strip()]
+    required = required_documents()
+    missing = [document for document in required if not (accepted.get(document) or "").strip()]
     if missing:
         raise AcceptanceRefused(
-            "Both documents have to be accepted: " + ", ".join(missing)
+            "These documents have to be accepted: " + ", ".join(missing)
         )
     wrong = [
         document
-        for document in DOCUMENTS
+        for document in required
         if accepted[document] != current[document]
     ]
     if wrong:
@@ -121,6 +140,7 @@ def record(
             user_agent=(user_agent or "")[:255] or None,
         )
         for document in DOCUMENTS
+        if (accepted.get(document) or "").strip()
     ]
     for row in rows:
         db.add(row)

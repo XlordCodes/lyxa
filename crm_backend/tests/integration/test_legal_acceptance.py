@@ -156,3 +156,57 @@ async def test_an_unpublished_deployment_says_so(client, monkeypatch):
 
     assert response.status_code == 200, response.text
     assert all(row["published"] is False for row in response.json())
+
+
+async def test_a_deployment_with_no_published_documents_requires_no_acceptance(
+    client, db_session, monkeypatch
+):
+    """
+    There is no text behind the tick, so there is nothing to require. The
+    requirement turns itself on when a real version is set, and this test is
+    the other side of that: the old suites register without an acceptance and
+    must keep working on a deployment that has published nothing.
+    """
+    monkeypatch.setattr(settings, "LEGAL_TERMS_VERSION", "unpublished")
+    monkeypatch.setattr(settings, "LEGAL_PRIVACY_VERSION", "unpublished")
+    email = f"noaccept{uuid.uuid4().hex[:8]}@example.com"
+    response = await client.post(
+        "/v1/api/auth/register",
+        json={"email": email, "password": "SecurePass123!", "name": "No Accept"},
+    )
+    assert response.status_code in (200, 201), response.text
+    user_id = response.json()["id"]
+    rows = (
+        db_session.query(LegalAcceptance)
+        .filter(LegalAcceptance.user_id == user_id)
+        .all()
+    )
+    assert rows == []
+
+
+async def test_a_tick_against_an_unpublished_document_is_still_recorded(
+    client, db_session, monkeypatch
+):
+    """A receipt for a placeholder is still a true statement about the day."""
+    monkeypatch.setattr(settings, "LEGAL_TERMS_VERSION", "unpublished")
+    monkeypatch.setattr(settings, "LEGAL_PRIVACY_VERSION", "unpublished")
+    email = f"placeholder{uuid.uuid4().hex[:8]}@example.com"
+    response = await client.post(
+        "/v1/api/auth/register",
+        json={
+            "email": email,
+            "password": "SecurePass123!",
+            "name": "Placeholder",
+            "accepted_terms_version": "unpublished",
+            "accepted_privacy_version": "unpublished",
+        },
+    )
+    assert response.status_code in (200, 201), response.text
+    user_id = response.json()["id"]
+    rows = (
+        db_session.query(LegalAcceptance)
+        .filter(LegalAcceptance.user_id == user_id)
+        .all()
+    )
+    assert sorted(row.document for row in rows) == ["privacy", "terms"]
+    assert all(row.version == "unpublished" and row.published is False for row in rows)
