@@ -12,6 +12,7 @@ import time
 import logging
 from typing import List, Optional
 from datetime import datetime
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
@@ -41,6 +42,63 @@ def failure_reason(exc: Exception) -> str:
         "The provider rejected this message. Check the workspace's sending "
         "credentials, then resend."
     )
+
+
+def _claim(db, job_id: int, limit: int = 50):
+    """
+    Take up to `limit` pending messages for this worker, and nobody else.
+
+    One conditional UPDATE that returns the rows it changed. Two workers on the
+    same job cannot both take the same row: the second one's WHERE no longer
+    matches it, so a retried or doubled job sends each message once. Reading the
+    batch first and marking it after would leave that window open, which is how
+    a retry sends a campaign twice.
+    """
+    from app.models.bulk import BulkMessage
+
+    candidate_ids = [
+        row[0]
+        for row in db.query(BulkMessage.id)
+        .filter(BulkMessage.job_id == job_id, BulkMessage.status == "pending")
+        .order_by(BulkMessage.id)
+        .limit(limit)
+        .all()
+    ]
+    if not candidate_ids:
+        return []
+
+    claimed_ids = [
+        row[0]
+        for row in db.execute(
+            update(BulkMessage)
+            .where(BulkMessage.id.in_(candidate_ids), BulkMessage.status == "pending")
+            .values(status="sending")
+            .returning(BulkMessage.id)
+        ).all()
+    ]
+    db.commit()
+    if not claimed_ids:
+        return []
+    return db.query(BulkMessage).filter(BulkMessage.id.in_(claimed_ids)).all()
+
+
+def _release(db, job_id: int) -> int:
+    """
+    Put this job's claimed-but-unfinished messages back in the queue.
+
+    Called when a worker stops before it has sent them - a crash, a database
+    error, or the end of a run - so a message is delayed rather than lost. It
+    counts rows, which makes it testable and lets the caller log what came back.
+    """
+    from app.models.bulk import BulkMessage
+
+    released = (
+        db.query(BulkMessage)
+        .filter(BulkMessage.job_id == job_id, BulkMessage.status == "sending")
+        .update({"status": "pending"}, synchronize_session=False)
+    )
+    db.commit()
+    return released
 
 
 class BulkService:
@@ -233,12 +291,7 @@ class BulkService:
         while True:
             # 3. Fetch Batch (Limit 50 to balance speed vs risk)
             # We select only 'pending' messages. This acts as a cursor.
-            msgs = (
-                self.db.query(BulkMessage)
-                .filter(BulkMessage.job_id == job_id, BulkMessage.status == "pending")
-                .limit(50)
-                .all()
-            )
+            msgs = _claim(self.db, job_id)
             
             if not msgs:
                 # No more pending messages, job is done.
@@ -323,7 +376,10 @@ class BulkService:
             except SQLAlchemyError as db_err:
                 logger.error(f"Job {job_id}: DB Commit failed for batch: {db_err}")
                 self.db.rollback()
-                # If DB is down, we must abort the loop to prevent infinite loops on the same batch
+                # If DB is down, we must abort the loop to prevent infinite loops on the same batch.
+                # The rows this worker had claimed go back to the queue so a
+                # retry picks them up instead of leaving them stuck.
+                _release(self.db, job_id)
                 break
 
         # 6. Finalize Job
@@ -332,6 +388,14 @@ class BulkService:
         # screen shows this status as a green pill: reporting success for a
         # workspace with no provider configured told the user their campaign had
         # gone out when nothing had left the building.
+        # Anything still claimed when the loop ends never left. Put it back and
+        # count it as unsent rather than reporting the campaign as finished.
+        _release(self.db, job_id)
+        unsent = (
+            self.db.query(BulkMessage)
+            .filter(BulkMessage.job_id == job_id, BulkMessage.status == "pending")
+            .count()
+        )
         sent = (
             self.db.query(BulkMessage)
             .filter(BulkMessage.job_id == job_id, BulkMessage.status == "sent")
@@ -342,9 +406,9 @@ class BulkService:
             .filter(BulkMessage.job_id == job_id, BulkMessage.status == "failed")
             .count()
         )
-        if failed and not sent:
+        if (failed or unsent) and not sent:
             job.status = "failed"
-        elif failed and sent:
+        elif failed or unsent:
             job.status = "partial"
         else:
             job.status = "completed"
