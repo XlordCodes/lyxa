@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -77,19 +78,56 @@ def dump(dsn: str, target: Path) -> None:
         raise RuntimeError(f"pg_dump failed: {result.stderr.strip()}")
 
 
-def restore(dump_path: Path, dsn: str) -> None:
+def filter_stream(sql: str, known: set) -> Tuple[str, List[str]]:
+    """
+    Drop the SET lines for settings this server does not have, and nothing else.
+
+    pg_dump writes a SET for every setting it cares about, and a client newer
+    than the server emits parameters the server has never heard of: pg_dump 17
+    writes `SET transaction_timeout = 0;`, which a 16 server rejects with
+    "unrecognized configuration parameter". Restoring straight in fails on that
+    line, and dropping --exit-on-error to get past it would hide a real failure
+    further down the stream. So exactly those lines go, decided by asking the
+    target server what it knows, and everything else still has to apply.
+    """
+    kept: List[str] = []
+    dropped: List[str] = []
+    for line in sql.splitlines(keepends=True):
+        match = re.match(r"\s*SET\s+([A-Za-z0-9_.]+)\s*=", line)
+        if match and match.group(1) not in known:
+            dropped.append(match.group(1))
+            continue
+        kept.append(line)
+    return "".join(kept), dropped
+
+
+def restore(dump_path: Path, dsn: str) -> List[str]:
+    """Restore the dump, and return the settings that had to be dropped."""
     env = dict(os.environ)
     parsed = make_url(dsn)
     if parsed.password:
         env["PGPASSWORD"] = parsed.password
+    stream = subprocess.run(
+        ["pg_restore", "--no-owner", "--file", "-", str(dump_path)],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    if stream.returncode != 0:
+        raise RuntimeError(f"pg_restore could not read the dump: {stream.stderr.strip()}")
+
+    known = set(_psql(dsn, "select name from pg_settings").split())
+    sql, dropped = filter_stream(stream.stdout, known)
     result = subprocess.run(
-        ["pg_restore", "--dbname", dsn, "--no-owner", "--exit-on-error", str(dump_path)],
+        ["psql", dsn, "-v", "ON_ERROR_STOP=1", "--quiet", "-f", "-"],
+        input=sql,
         capture_output=True,
         text=True,
         env=env,
     )
     if result.returncode != 0:
-        raise RuntimeError(f"pg_restore failed: {result.stderr.strip()}")
+        raise RuntimeError(f"restore failed: {result.stderr.strip()}")
+    return dropped
 
 
 def row_counts(dsn: str) -> Dict[str, int]:
@@ -253,7 +291,14 @@ def run(database_url: str, app_database_url: str | None, keep: bool = False) -> 
     try:
         before = row_counts(database_url)
         dump(database_url, dump_path)
-        restore(dump_path, scratch_dsn)
+        dropped = restore(dump_path, scratch_dsn)
+        if dropped:
+            print(
+                "note: the dump sets "
+                + ", ".join(sorted(set(dropped)))
+                + ", which this server does not have; those lines were dropped and nothing else was",
+                file=sys.stderr,
+            )
 
         problems = [f"row count: {line}" for line in compare_counts(before, row_counts(scratch_dsn))]
         problems += [f"row level security: {line}" for line in rls_problems(scratch_dsn)]

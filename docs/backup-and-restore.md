@@ -74,6 +74,15 @@ runs it in CI on every push:
    the application role** and require that it cannot read another tenant's rows.
    A restore that forgets this is the failure that only shows up in production.
 
+One thing the drill tolerates on purpose: a `pg_dump` newer than the server
+writes `SET` lines for settings the server has never had (`pg_dump` 17 writes
+`SET transaction_timeout`, which a 16 server rejects). The drill restores
+through `pg_restore`'s SQL stream, drops only the `SET` lines for settings the
+target server does not list in `pg_settings`, says so on stderr, and runs
+everything else with `ON_ERROR_STOP=1`. Without that, a restore on a mismatched
+client fails on a line that has nothing to do with the data; with it, nothing
+else is excused.
+
 `scripts/verify_documents.py` checks that every `stored_files` row has its bytes
 on disk at the recorded size, and fails loudly listing what is missing.
 

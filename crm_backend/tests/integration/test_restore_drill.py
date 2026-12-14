@@ -171,3 +171,23 @@ def test_the_rls_check_catches_a_tenant_table_with_no_policy(source_database):
         with engine.begin() as connection:
             connection.execute(text("drop table if exists drill_probe"))
         engine.dispose()
+
+
+def test_the_stream_filter_drops_only_settings_the_server_lacks():
+    """
+    A newer pg_dump writes a SET the older server rejects. Dropping it is the
+    only tolerated edit to the stream: a setting the server does know stays, and
+    so does every other statement, so a real failure still stops the restore.
+    """
+    sql = (
+        "SET statement_timeout = 0;\n"
+        "SET transaction_timeout = 0;\n"
+        "SET search_path = public, pg_catalog;\n"
+        "INSERT INTO public.tenants (id) VALUES (1);\n"
+    )
+    filtered, dropped = drill.filter_stream(sql, {"statement_timeout", "search_path"})
+    assert dropped == ["transaction_timeout"]
+    assert "transaction_timeout" not in filtered
+    assert "SET statement_timeout = 0;" in filtered
+    assert "SET search_path = public, pg_catalog;" in filtered
+    assert "INSERT INTO public.tenants" in filtered
