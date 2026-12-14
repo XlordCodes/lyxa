@@ -3,7 +3,8 @@
 The follow-up queue, read and dismissed.
 
 Reads are open to any authenticated role: this is the inbox, and a viewer may
-read it. Dismissing is a write, so it needs a member - and it changes nothing
+read it - except for the owes-money list, which is invoice numbers and balances
+and so follows the invoice routes' rule that a viewer sees no amounts. Dismissing is a write, so it needs a member - and it changes nothing
 about the customer, only whether the row is shown for a while.
 """
 from datetime import datetime, timedelta, timezone
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.authentication.deps import get_current_user
 from app.core.permissions import require_member, require_viewer
+from app.core.roles import ROLE_VIEWER
 from app.database import get_db
 from app.models.auth import User
 from app.models.chat import Conversation
@@ -27,7 +29,7 @@ router = APIRouter()
 class QueueRowOut(BaseModel):
     kind: str
     conversation_id: int
-    customer_number: str
+    customer_number: Optional[str] = None
     contact_id: Optional[int] = None
     contact_name: Optional[str] = None
     last_message_at: Optional[datetime] = None
@@ -64,7 +66,12 @@ def read_queue(
     Nothing is stored per row: a queue that needed a writer would be wrong the
     moment a message arrived, and it would be one more thing to keep in step.
     """
-    lists = followup_queue.build(db, current_user.tenant_id)
+    # Read-only does not include money: a viewer gets no owes-money list, the
+    # same rule the invoice routes apply by returning a summary with no amounts.
+    role = current_user.role.name if current_user.role else None
+    lists = followup_queue.build(
+        db, current_user.tenant_id, include_money=role != ROLE_VIEWER
+    )
     now = datetime.now(timezone.utc)
     live = {
         (d.kind, d.conversation_id)
