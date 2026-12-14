@@ -173,10 +173,28 @@ def assign_conversation(
                 detail="A viewer cannot be assigned a conversation",
             )
 
+    previous_user_id = conversation.assigned_user_id
     conversation.assigned_user_id = payload.user_id
     db.add(conversation)
     db.commit()
     db.refresh(conversation)
+
+    # Only a change of owner is news, and never to the person who made the
+    # change: re-saving the same owner, or claiming a thread yourself, tells
+    # nobody anything they did not just do. Clearing the owner tells nobody
+    # either. Written after the commit, on its own session, so a bell that
+    # cannot be rung never fails the assignment.
+    if (
+        payload.user_id is not None
+        and payload.user_id != previous_user_id
+        and payload.user_id != current_user.id
+    ):
+        assignment.notify_assignee(
+            tenant_id=current_user.tenant_id,
+            user_id=payload.user_id,
+            conversation=conversation,
+            automatic=False,
+        )
 
     name = None
     if conversation.assigned_user_id is not None:
