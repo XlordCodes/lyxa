@@ -21,6 +21,10 @@ bcrypt==4.1.2
 
 # --- Security & Encryption ---
 cryptography==51.0.1
+# Uploaded images are decoded and drawn again so that EXIF, comments and bytes
+# appended after the image data are not stored and served back. Nothing else
+# here can read a JPEG.
+Pillow==13.0.0
 
 # --- Caching & Performance ---
 redis==6.4.0

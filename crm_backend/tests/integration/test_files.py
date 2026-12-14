@@ -295,3 +295,94 @@ async def test_a_document_from_another_workspace_cannot_be_attached(
 
     assert res.status_code == 404
     assert "not in this workspace" in res.json()["detail"]
+
+
+def _jpeg_with_a_payload() -> bytes:
+    """A real JPEG whose EXIF comment carries a script tag."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    image = Image.new("RGB", (24, 24), (10, 20, 30))
+    exif = image.getexif()
+    exif[0x9286] = "<script>alert(1)</script>"  # UserComment
+    out = BytesIO()
+    image.save(out, format="JPEG", exif=exif)
+    return out.getvalue()
+
+
+def _png_with_a_payload() -> bytes:
+    """A real PNG with a text chunk, and bytes appended after the image data."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    image = Image.new("RGB", (16, 16), (200, 30, 30))
+    out = BytesIO()
+    image.save(out, format="PNG", pnginfo=None)
+    return out.getvalue() + b"<html><script>alert(1)</script></html>"
+
+
+async def test_an_images_metadata_is_dropped_before_it_is_stored(client: AsyncClient, auth_headers):
+    """
+    The store keeps the picture, not the file: a payload in an EXIF comment is
+    not served back to whoever opens the document later.
+    """
+    original = _jpeg_with_a_payload()
+    assert b"<script>" in original
+
+    upload = await client.post(
+        "/v1/api/files",
+        files={"file": ("photo.jpg", original, "image/jpeg")},
+        headers=auth_headers,
+    )
+    assert upload.status_code == 201, upload.text
+
+    download = await client.get(f"/v1/api/files/{upload.json()['id']}", headers=auth_headers)
+    assert download.status_code == 200
+    assert download.content.startswith(b"\xff\xd8\xff")
+    assert b"<script>" not in download.content
+    assert download.content != original
+
+
+async def test_bytes_appended_after_an_image_are_dropped(client: AsyncClient, auth_headers):
+    """
+    A polyglot file - an image a browser also reads as a page - becomes an
+    image. The appended part is gone, so the file cannot be both.
+    """
+    original = _png_with_a_payload()
+    assert b"<script>" in original
+
+    upload = await client.post(
+        "/v1/api/files",
+        files={"file": ("logo.png", original, "image/png")},
+        headers=auth_headers,
+    )
+    assert upload.status_code == 201, upload.text
+
+    download = await client.get(f"/v1/api/files/{upload.json()['id']}", headers=auth_headers)
+    assert download.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert b"<script>" not in download.content
+
+
+async def test_a_file_that_only_looks_like_an_image_is_refused(client: AsyncClient, auth_headers):
+    """The signature is not the image: a PNG header on rubbish is refused."""
+    upload = await client.post(
+        "/v1/api/files",
+        files={"file": ("broken.png", b"\x89PNG\r\n\x1a\n" + b"not really a png" * 10, "image/png")},
+        headers=auth_headers,
+    )
+    assert upload.status_code == 400, upload.text
+    assert "could not be read" in upload.text
+
+
+async def test_a_pdf_is_not_re_encoded(client: AsyncClient, auth_headers):
+    """Only images are decoded; a PDF is stored byte for byte as it arrived."""
+    upload = await client.post(
+        "/v1/api/files",
+        files={"file": ("invoice.pdf", PDF, "application/pdf")},
+        headers=auth_headers,
+    )
+    assert upload.status_code == 201, upload.text
+    download = await client.get(f"/v1/api/files/{upload.json()['id']}", headers=auth_headers)
+    assert download.content == PDF
