@@ -150,7 +150,7 @@ export function Sidebar() {
             <div className="mt-auto pt-3">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <button className="flex w-full items-center gap-2.5 rounded-sm p-2 text-left outline-none transition-colors duration-1 ease-standard hover:bg-sunken/70 focus-visible:bg-sunken/70">
+                        <button className="flex w-full items-center gap-2.5 rounded-sm p-2 text-left transition-colors duration-1 ease-standard hover:bg-sunken/70 focus-visible:bg-sunken/70">
                             <span
                                 aria-hidden
                                 className="flex size-[26px] shrink-0 items-center justify-center rounded-full border border-line bg-sunken text-[10px] font-semibold tracking-[0.02em] text-ink-2"
