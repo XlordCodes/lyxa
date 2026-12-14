@@ -44,6 +44,30 @@ FIELDS = {
 
 MAX_TOKEN_LENGTH = 80
 
+#: Meta refuses a template parameter that carries a new line, a tab, or more
+#: than four spaces in a row, and refuses one longer than 1024 characters. A
+#: contact's name is typed by a person and can hold any of those, so the value is
+#: made acceptable before it is sent rather than letting the send fail with the
+#: provider's wording. Braces are left alone on purpose: a parameter value is
+#: never parsed as template syntax, so a name that looks like ``{{1}}`` is only
+#: ever a strange name.
+MAX_PARAMETER_LENGTH = 1024
+
+
+def whatsapp_parameter(value: str) -> str:
+    """
+    One parameter value, in the shape the provider accepts.
+
+    Whitespace of any kind becomes a single space, so a name pasted with a line
+    break in it does not make the send fail. A value longer than the provider's
+    limit is cut with an ellipsis rather than dropped, because the message still
+    has to read as a sentence.
+    """
+    text = " ".join((value or "").split())
+    if len(text) > MAX_PARAMETER_LENGTH:
+        text = text[: MAX_PARAMETER_LENGTH - 1].rstrip() + "\u2026"
+    return text
+
 
 class PersonalisationError(ValueError):
     """A token the product cannot resolve."""
@@ -114,15 +138,15 @@ def render(contact: Contact, tokens: Sequence[str]) -> Rendered:
     for token in tokens:
         match = TOKEN.match(token.strip())
         if not match:
-            values.append(token)
+            values.append(whatsapp_parameter(token))
             continue
 
         field_name, fallback = match.group(1), match.group(2)
         value = _value(contact, field_name)
         if value:
-            values.append(value)
+            values.append(whatsapp_parameter(value))
         elif fallback is not None:
-            values.append(fallback)
+            values.append(whatsapp_parameter(fallback))
         else:
             # No value and no fallback: the message would go out with a gap in
             # it. Skip this person and say which field was missing.
