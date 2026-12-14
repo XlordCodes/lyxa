@@ -38,6 +38,7 @@ from app.api.leads import router as leads_router
 from app.api.vector import router as vector_router
 from app.api.chat import router as chat_router
 from app.api.inbox_assign import router as inbox_assign_router
+from app.api.inbox_search import router as inbox_search_router
 from app.api.saved_replies import router as saved_replies_router
 from app.api.receivables import router as receivables_router
 from app.api.replies import router as replies_router
@@ -146,6 +147,7 @@ api_router.include_router(
 api_router.include_router(files_router, tags=["Files"])
 api_router.include_router(followup_router, prefix="/inbox", tags=["Inbox"])
 api_router.include_router(inbox_assign_router, prefix="/inbox", tags=["Inbox"])
+api_router.include_router(inbox_search_router, prefix="/inbox", tags=["Inbox"])
 api_router.include_router(
     saved_replies_router, prefix="/saved-replies", tags=["Inbox"], dependencies=[Depends(require_module("inbox"))]
 )
