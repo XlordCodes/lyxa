@@ -356,6 +356,43 @@ def ask(
     return result
 
 
+#: What may reach the model, in the words a person can check. Every outbound
+#: call writes a line built from this, so the answer to "what did we send" is a
+#: log line and a clause that match rather than a guess about a prompt.
+PROMPT_CONTRACT = {
+    "system": "the assistant's standing instructions, which carry no customer data",
+    "context": "one record's fields as ai_context.render_block writes them: labels and values, with any message body truncated to the block's limit",
+    "question": "what the person typed, verbatim",
+    "tool_results": "rows the tools returned for this workspace, capped per tool",
+}
+
+
+def describe_prompt(messages: List[Dict[str, Any]], view: Optional[ContextView] = None) -> Dict[str, Any]:
+    """
+    The outbound prompt as data, for the log and for a person reading it.
+
+    Character counts rather than the text: the point is to know what went, not to
+    write a customer's message into a log line, which is the thing the rest of
+    this file exists to avoid.
+    """
+    described = {
+        "model": settings.AI_MODEL,
+        "messages": [
+            {
+                "role": message.get("role"),
+                "chars": len(message.get("content") or "") if isinstance(message.get("content"), str) else 0,
+            }
+            for message in messages
+        ],
+        "context_block": bool(view is not None and view.block),
+        "context_chars": len(view.block) if view is not None and view.block else 0,
+        "carried": list(view.carried_labels) if view is not None else [],
+        "dropped": list(view.dropped_labels) if view is not None else [],
+        "contract": PROMPT_CONTRACT,
+    }
+    return described
+
+
 def _ask(
     db: Session,
     *,
@@ -386,6 +423,10 @@ def _ask(
         {"role": "system", "content": system_content},
         {"role": "user", "content": question},
     ]
+    # One line per question, before anything leaves: what is being sent, in
+    # counts, so "what reaches the model" is answerable from the log.
+    logger.info("model prompt: %s", json.dumps(describe_prompt(messages, view), default=str))
+
     executed: List[tuple] = []  # (function name, validated arguments, result)
     executions = 0
     last_text = ""
