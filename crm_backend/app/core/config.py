@@ -3,6 +3,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
 class Settings(BaseSettings):
+    # The versions of the terms and privacy notice this deployment publishes.
+    # "unpublished" is the honest default: a fresh deployment has not dropped in
+    # a legal pack, and a signup that records it says so rather than inventing a
+    # version number. Set both when the text is in place.
+    LEGAL_TERMS_VERSION: str = "unpublished"
+    LEGAL_PRIVACY_VERSION: str = "unpublished"
+
     """
     Centralized application configuration.
     Validates environment variables on startup using Pydantic.

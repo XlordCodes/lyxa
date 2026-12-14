@@ -21,6 +21,11 @@ class UserCreate(UserBase):
     """
     password: str = Field(..., min_length=8)
     company_name: Optional[str] = None
+    # The versions of the terms and privacy notice the person accepted. Required
+    # and compared against what this deployment publishes: a signup cannot be
+    # recorded as agreeing to something nobody showed it.
+    accepted_terms_version: Optional[str] = None
+    accepted_privacy_version: Optional[str] = None
 
     @field_validator('password')
     @classmethod
