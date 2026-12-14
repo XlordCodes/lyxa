@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     # version number. Set both when the text is in place.
     #: How many inbound WhatsApp messages one sender may put into one workspace
     #: in an hour before the rest are dropped. Zero disables the ceiling.
-    INBOUND_HOURLY_QUOTA: int = 60
+    INBOUND_HOURLY_QUOTA: int = 120
 
     LEGAL_TERMS_VERSION: str = "unpublished"
     LEGAL_PRIVACY_VERSION: str = "unpublished"

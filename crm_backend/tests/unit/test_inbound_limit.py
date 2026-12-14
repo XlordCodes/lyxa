@@ -60,6 +60,29 @@ async def test_redis_being_down_allows_the_message(monkeypatch):
 
 
 async def test_the_default_quota_is_a_conversation_not_a_script(counters, monkeypatch):
-    monkeypatch.setattr(inbound_limit.settings, "INBOUND_HOURLY_QUOTA", 60)
-    allowed = sum([await inbound_limit.allow(1, "+919000000009") for _ in range(61)])
-    assert allowed == 60
+    monkeypatch.setattr(inbound_limit.settings, "INBOUND_HOURLY_QUOTA", 120)
+    allowed = sum([await inbound_limit.allow(1, "+919000000009") for _ in range(121)])
+    assert allowed == 120
+
+
+async def test_a_refusal_is_logged_with_who_and_how_many(counters, caplog):
+    """A ceiling that silently eats a message looks like the customer never wrote."""
+    import logging
+
+    with caplog.at_level(logging.WARNING):
+        for _ in range(2):
+            await inbound_limit.allow(4, "+919000000004", quota=1)
+
+    assert "Inbound message refused" in caplog.text
+    assert "workspace 4" in caplog.text
+    assert "+919000000004" in caplog.text
+    assert "2 of 1" in caplog.text
+    assert "inbound:limit:4:+919000000004:" in caplog.text
+
+
+async def test_a_refusal_is_counted_for_whoever_runs_the_service(counters):
+    before = inbound_limit.INBOUND_DROPPED.labels(tenant="5")._value.get()
+    await inbound_limit.allow(5, "+919000000005", quota=1)
+    await inbound_limit.allow(5, "+919000000005", quota=1)
+    after = inbound_limit.INBOUND_DROPPED.labels(tenant="5")._value.get()
+    assert after - before == 1
