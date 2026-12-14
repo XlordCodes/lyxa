@@ -35,7 +35,7 @@ export function FollowupQueue({ onOpenConversation }: Props) {
                 {/* The count is the queue's whole answer to "is there work?", so it
                     is announced when it changes rather than only redrawn: dismissing
                     a follow-up silently changes this number from 1 to 0. */}
-                <span className="text-micro text-ink-3" aria-live="polite">
+                <span className="text-micro text-ink-3" role="status" aria-live="polite">
                     {isLoading
                         ? 'reading the inbox…'
                         : isError
@@ -57,8 +57,8 @@ export function FollowupQueue({ onOpenConversation }: Props) {
                             activeKind === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
                         }`}
                     >
-                        {FOLLOWUP_LABELS[kind]}
-                        <span className="ml-1.5 font-mono text-ink-3">{data?.counts?.[kind] ?? 0}</span>
+                        {FOLLOWUP_LABELS[kind]}{' '}
+                        <span className="font-mono text-ink-3">{data?.counts?.[kind] ?? 0}</span>
                         {/* The unit, read out and not shown. A name built from the
                             content has to contain the visible text, so the label
                             cannot say "Needs a reply, 0 rows" when the button says
