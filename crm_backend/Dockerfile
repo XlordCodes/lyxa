@@ -26,6 +26,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libharfbuzz-subset0 \
     libffi8 \
     fonts-dejavu-core \
+    gosu \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Install Python dependencies

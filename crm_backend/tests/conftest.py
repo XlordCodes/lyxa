@@ -21,6 +21,8 @@ os.environ["REDIS_HOST"] = "localhost"
 # refusal protects is tested against the application role in
 # tests/integration/test_rls_against_the_app_role.py.
 os.environ.setdefault("ENFORCE_DB_ROLE_SAFETY", "false")
+# A test run has no mounted volume, and the startup check refuses one on purpose.
+os.environ.setdefault("FILE_STORAGE_ALLOW_UNMOUNTED", "true")
 
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy import create_engine, inspect as sa_inspect, text

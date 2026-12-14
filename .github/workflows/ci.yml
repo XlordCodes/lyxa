@@ -265,6 +265,8 @@ jobs:
           WHATSAPP_APP_SECRET=test_secret
           WHATSAPP_VERIFY_TOKEN=test_verify_token
           BACKEND_CORS_ORIGINS=[]
+          # No mounted volume in CI, and the startup check refuses one on purpose.
+          FILE_STORAGE_ALLOW_UNMOUNTED=true
           ENV
           docker run -d --name api --network host --env-file /tmp/ci.env northstar-backend:ci
           for i in $(seq 1 60); do

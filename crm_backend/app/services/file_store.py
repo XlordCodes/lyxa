@@ -71,6 +71,48 @@ def storage_root() -> Path:
     return root
 
 
+def storage_problem() -> Optional[str]:
+    """
+    What is wrong with where documents are being written, or None when it is safe.
+
+    Called at startup. A storage path on the container's own filesystem is the
+    failure this exists to prevent: it works perfectly until the next deploy,
+    which throws the files away while the database rows that point at them stay.
+    Nothing about that is visible from the app, so it has to be refused before it
+    serves a single upload.
+    """
+    root = Path(settings.FILE_STORAGE_DIR or "/tmp/northstar-files")
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        return (
+            f"FILE_STORAGE_DIR is {str(root)!r} and cannot be created ({exc}). Point it at "
+            f"the mounted volume the deployment keeps documents on."
+        )
+
+    if settings.FILE_STORAGE_ALLOW_UNMOUNTED:
+        return None
+
+    if not os.path.ismount(root):
+        return (
+            f"Refusing to start: FILE_STORAGE_DIR is {str(root)!r}, which is not a mounted "
+            f"volume. Documents written there live on the container's own disk and are lost "
+            f"on the next deploy, while the rows that point at them stay in the database. "
+            f"Mount a volume at that path and set FILE_STORAGE_DIR to it, or set "
+            f"FILE_STORAGE_ALLOW_UNMOUNTED=true on a development machine."
+        )
+
+    if not os.access(root, os.W_OK):
+        return (
+            f"Refusing to start: FILE_STORAGE_DIR is {str(root)!r} and is not writable by the "
+            f"user this process runs as (uid {os.getuid()}). A mounted volume arrives owned by "
+            f"root; the entrypoint takes ownership of it and drops to appuser, which needs the "
+            f"container to start as root (RAILWAY_RUN_UID=0)."
+        )
+
+    return None
+
+
 def max_bytes() -> int:
     return int(settings.FILE_MAX_BYTES or DEFAULT_MAX_BYTES)
 

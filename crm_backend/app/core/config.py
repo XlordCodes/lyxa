@@ -153,7 +153,15 @@ class Settings(BaseSettings):
 
     # Where attached documents live. Outside the web root on purpose: a file is
     # only ever served through a route that checks the workspace first.
+    #
+    # This is a deploy setting, not a default to rely on: on a container host the
+    # image's own disk is thrown away on the next deploy, taking every uploaded
+    # invoice with it while the row that points at it stays in the database. The
+    # deployment mounts a volume here and points this at it; startup refuses to
+    # serve when the path is not a mount, unless FILE_STORAGE_ALLOW_UNMOUNTED is
+    # set for a development machine or a test run.
     FILE_STORAGE_DIR: str = "/tmp/northstar-files"
+    FILE_STORAGE_ALLOW_UNMOUNTED: bool = False
     FILE_MAX_BYTES: int = 10 * 1024 * 1024
 
     # What a token costs, in whole paise per thousand, so a call's cost is an
