@@ -169,21 +169,6 @@ export default function Register() {
                             )}
                         />
 
-                        <Button
-                            type="submit"
-                            disabled={isLoading || !isValid || !accepted}
-                            className="mt-2 w-full" size="lg"
-                        >
-                            {isLoading ? "Creating account..." : "Create account"}
-                        </Button>
-
-                        <p className="text-center text-sm text-ink-3">
-                            Already have an account?{' '}
-                            <Link to="/login" className="tap-24 font-medium text-ink hover:text-ink-2 transition-colors">
-                                Sign in
-                            </Link>
-                        </p>
-                    
                         <div className="flex items-start gap-2 pt-1">
                             <Checkbox
                                 id="legal-acceptance"
@@ -203,6 +188,22 @@ export default function Register() {
                                 <Link to="/privacy" target="_blank" className="underline tap-24">Read the privacy notice</Link>
                             </div>
                         </div>
+
+                        <Button
+                            type="submit"
+                            disabled={isLoading || !isValid || !accepted}
+                            className="mt-2 w-full" size="lg"
+                        >
+                            {isLoading ? "Creating account..." : "Create account"}
+                        </Button>
+
+                        <p className="text-center text-sm text-ink-3">
+                            Already have an account?{' '}
+                            <Link to="/login" className="tap-24 font-medium text-ink hover:text-ink-2 transition-colors">
+                                Sign in
+                            </Link>
+                        </p>
+                    
 </form>
                 </CardContent>
             </Card>
