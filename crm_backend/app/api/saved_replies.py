@@ -33,6 +33,12 @@ class SavedReplyOut(BaseModel):
     updated_at: Optional[datetime] = None
 
 
+class SavedReplyDeleted(BaseModel):
+    """Typed rather than a bare dict, so a new column cannot leak by default."""
+
+    status: str
+
+
 class SavedReplyIn(BaseModel):
     title: str = Field(..., min_length=1, max_length=80)
     body: str = Field(..., min_length=1)
@@ -92,7 +98,7 @@ def update_saved_reply(
     return reply
 
 
-@router.delete("/{saved_reply_id}", status_code=status.HTTP_200_OK)
+@router.delete("/{saved_reply_id}", response_model=SavedReplyDeleted, status_code=status.HTTP_200_OK)
 def delete_saved_reply(
     saved_reply_id: int,
     db: Session = Depends(get_db),
@@ -107,4 +113,4 @@ def delete_saved_reply(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Saved reply not found")
     db.delete(reply)
     db.commit()
-    return {"status": "deleted"}
+    return SavedReplyDeleted(status="deleted")
