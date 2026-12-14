@@ -16,9 +16,18 @@ Four rules are the whole of the risk, and each is a refusal rather than a guess:
 - **The supplier's identity is frozen once a document exists.** A GSTIN that
   changes after the first invoice makes every issued document disagree with the
   register, so the change is refused and the answer is a new workspace.
-- **A serial is never reused and never renumbered.** It is assigned inside the
-  issue transaction from a counter on the workspace row, and the unique index
-  on (workspace, financial year, number) is the backstop if two issues race.
+- **A serial is never reused and never renumbered.** It is taken in one
+  statement from a counter on the workspace row (UPDATE ... RETURNING), inside
+  the same transaction that writes the invoice, so two issues racing are
+  serialised by the row lock and neither can read a number the other took. A
+  transaction that fails rolls the counter back with it, so a failed issue
+  leaves no gap and the next issue takes that number; a committed invoice keeps
+  its number even when it is later cancelled. The counter runs across financial
+  years rather than resetting each April, which keeps a back-dated invoice
+  unique without a second counter. The unique index on (workspace, financial
+  year, number) is the backstop if anything ever allocates outside this path.
+  The full account, including what an accountant should expect from the series,
+  is in docs/invoice-numbering.md.
 
 Tax is rounded once, on the invoice total for each rate, not per line: per-line
 rounding on a ten-line invoice drifts from what the buyer computes.
@@ -122,8 +131,17 @@ def _next_serial(db: Session, tenant: Tenant) -> int:
     Take the next serial in one statement.
 
     UPDATE ... RETURNING holds the row for the rest of the transaction, so two
-    issues racing cannot read the same number. The unique index is the backstop
-    if anything ever bypasses this.
+    issues racing cannot read the same number: the second waits on the lock and
+    then reads the counter the first committed. Nothing is read and written in
+    two steps, which is the only way this can go wrong.
+
+    Because it is the same transaction, a failure after this point rolls the
+    counter back too: the number is not consumed, so the series has no gaps and
+    a number is only ever printed by an invoice that committed. See
+    docs/invoice-numbering.md for why that is the choice rather than taking a
+    number up front and leaving gaps.
+
+    The unique index is the backstop if anything ever bypasses this.
     """
     row = db.execute(
         text(
