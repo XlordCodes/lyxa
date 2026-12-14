@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { LeadOut, LeadStatus, LeadUpdate } from '@/types/crm';
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { askAbout } from '@/components/ai/AskPanel';
+import { askAbout } from '@/components/ai/ask';
 import { Sparkles } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
