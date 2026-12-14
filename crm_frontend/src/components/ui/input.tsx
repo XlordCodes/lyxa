@@ -17,7 +17,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
           "h-8 w-full min-w-0 rounded-sm border border-line-strong bg-panel px-2.5 py-1 text-body text-ink transition-colors duration-1 ease-standard outline-none",
           "file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-label file:font-medium file:text-ink",
           "placeholder:text-ink-3 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3",
-          "focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/15",
+          "focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent",
           "aria-invalid:border-risk aria-invalid:ring-[3px] aria-invalid:ring-risk/15",
           className
         )}

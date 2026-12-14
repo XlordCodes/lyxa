@@ -646,7 +646,7 @@ export function InboxPage() {
                                         disabled={!canSend || sendMessage.isPending}
                                         placeholder={canSend ? "Type a message" : "Replies are off for this workspace"}
                                         aria-label="Reply to this contact"
-                                        className="h-8 w-full rounded-sm border border-line-strong bg-panel px-2.5 pr-10 text-body text-ink placeholder:text-ink-3 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/15 disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3"
+                                        className="h-8 w-full rounded-sm border border-line-strong bg-panel px-2.5 pr-10 text-body text-ink placeholder:text-ink-3 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3"
                                     />
                                     <Button 
                                         size="icon" 
