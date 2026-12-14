@@ -70,3 +70,4 @@ __all__ = [
     "PasswordReset",
     "StoredFile",
 ]
+from app.models.lead_provenance import LeadProvenance  # noqa: F401

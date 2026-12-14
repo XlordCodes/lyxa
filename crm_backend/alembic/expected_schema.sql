@@ -121,6 +121,18 @@ CREATE FUNCTION public.invoice_history_is_append_only() RETURNS trigger
         $$;
 
 --
+-- Name: lead_provenance_is_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.lead_provenance_is_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+        BEGIN
+            RAISE EXCEPTION 'lead_provenance is append only: % refused', TG_OP;
+        END;
+        $$;
+
+--
 -- Name: legal_acceptances_is_append_only(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1034,6 +1046,43 @@ CREATE SEQUENCE public.invoices_id_seq
 ALTER SEQUENCE public.invoices_id_seq OWNED BY public.invoices.id;
 
 --
+-- Name: lead_provenance; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.lead_provenance (
+    id bigint NOT NULL,
+    tenant_id integer NOT NULL,
+    lead_id integer NOT NULL,
+    source character varying(32) NOT NULL,
+    source_file character varying(255),
+    source_line integer,
+    consent_basis character varying(32) NOT NULL,
+    imported_by integer,
+    imported_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_lead_provenance_basis CHECK (((consent_basis)::text = ANY ((ARRAY['customer_provided'::character varying, 'existing_relationship'::character varying, 'shared_list'::character varying])::text[]))),
+    CONSTRAINT ck_lead_provenance_source CHECK (((source)::text = ANY ((ARRAY['csv_import'::character varying, 'manual'::character varying, 'api'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.lead_provenance FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: lead_provenance_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.lead_provenance_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: lead_provenance_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.lead_provenance_id_seq OWNED BY public.lead_provenance.id;
+
+--
 -- Name: leads; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1867,6 +1916,12 @@ ALTER TABLE ONLY public.invoice_items ALTER COLUMN id SET DEFAULT nextval('publi
 ALTER TABLE ONLY public.invoices ALTER COLUMN id SET DEFAULT nextval('public.invoices_id_seq'::regclass);
 
 --
+-- Name: lead_provenance id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_provenance ALTER COLUMN id SET DEFAULT nextval('public.lead_provenance_id_seq'::regclass);
+
+--
 -- Name: leads id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2154,6 +2209,13 @@ ALTER TABLE ONLY public.invoice_items
 
 ALTER TABLE ONLY public.invoices
     ADD CONSTRAINT invoices_pkey PRIMARY KEY (id);
+
+--
+-- Name: lead_provenance lead_provenance_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_provenance
+    ADD CONSTRAINT lead_provenance_pkey PRIMARY KEY (id);
 
 --
 -- Name: leads leads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2910,6 +2972,18 @@ CREATE INDEX ix_invoices_status ON public.invoices USING btree (status);
 CREATE INDEX ix_invoices_tenant_id ON public.invoices USING btree (tenant_id);
 
 --
+-- Name: ix_lead_provenance_lead; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_lead_provenance_lead ON public.lead_provenance USING btree (tenant_id, lead_id);
+
+--
+-- Name: ix_lead_provenance_recent; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_lead_provenance_recent ON public.lead_provenance USING btree (tenant_id, imported_at DESC);
+
+--
 -- Name: ix_leads_contact_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3216,6 +3290,12 @@ CREATE TRIGGER trg_invoice_history_items AFTER INSERT OR DELETE OR UPDATE ON pub
 CREATE TRIGGER trg_invoice_history_payments AFTER INSERT OR DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.invoice_history_capture();
 
 --
+-- Name: lead_provenance trg_lead_provenance_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_lead_provenance_append_only BEFORE DELETE OR UPDATE ON public.lead_provenance FOR EACH ROW EXECUTE FUNCTION public.lead_provenance_is_append_only();
+
+--
 -- Name: legal_acceptances trg_legal_acceptances_append_only; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3423,6 +3503,20 @@ ALTER TABLE ONLY public.invoice_items
 
 ALTER TABLE ONLY public.invoices
     ADD CONSTRAINT invoices_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id);
+
+--
+-- Name: lead_provenance lead_provenance_imported_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_provenance
+    ADD CONSTRAINT lead_provenance_imported_by_fkey FOREIGN KEY (imported_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: lead_provenance lead_provenance_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_provenance
+    ADD CONSTRAINT lead_provenance_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE CASCADE;
 
 --
 -- Name: leads leads_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3675,6 +3769,12 @@ ALTER TABLE public.invoice_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: lead_provenance; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.lead_provenance ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: leads; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3909,6 +4009,12 @@ CREATE POLICY tenant_isolation ON public.invoice_items USING ((EXISTS ( SELECT 1
 --
 
 CREATE POLICY tenant_isolation ON public.invoices USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: lead_provenance tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.lead_provenance USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: leads tenant_isolation; Type: POLICY; Schema: public; Owner: -

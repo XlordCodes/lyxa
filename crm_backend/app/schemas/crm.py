@@ -162,6 +162,9 @@ class LeadCreate(BaseModel):
     contact_id: Optional[int] = Field(
         None, description="The contact this lead is, chosen from this workspace"
     )
+    #: Which line of the uploaded file this row came from, when the client knows.
+    #: Kept so a dispute about one row can point at the file rather than the batch.
+    source_line: Optional[int] = Field(None, ge=1)
 
     @field_validator('phone')
     @classmethod
@@ -219,6 +222,17 @@ class LeadOut(BaseModel):
 
 class BulkLeadCreate(BaseModel):
     leads: List[LeadCreate] = Field(..., min_length=1)
+
+    #: Where the list came from and on what basis these people may be messaged.
+    #: Required, with no "unknown": an import that cannot say is refused, because
+    #: a list whose origin nobody can name is the one that gets a number
+    #: restricted, and the receipt has to be written when the rows are.
+    consent_basis: Literal["customer_provided", "existing_relationship", "shared_list"] = Field(
+        ..., description="Why these people may be contacted"
+    )
+    source_file: Optional[str] = Field(
+        None, max_length=255, description="The file these rows were read from"
+    )
 
 class BulkLeadDelete(BaseModel):
     lead_ids: List[int] = Field(..., min_length=1)

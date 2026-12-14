@@ -123,7 +123,9 @@ def bulk_import_leads(
         counts = service.bulk_create_leads(
             tenant_id=current_user.tenant_id,
             owner_id=current_user.id,
-            leads_data=payload.leads
+            leads_data=payload.leads,
+            consent_basis=payload.consent_basis,
+            source_file=payload.source_file,
         )
     except SQLAlchemyError as exc:
         # One transaction, one commit: a failure here applied nothing, and the
