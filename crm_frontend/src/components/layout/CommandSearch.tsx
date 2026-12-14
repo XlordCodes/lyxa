@@ -184,7 +184,7 @@ export function CommandSearch() {
             >
                 <Search className="size-3.5 shrink-0" strokeWidth={1.5} />
                 <span className="flex-1 truncate text-left">{placeholder}</span>
-                <kbd className="rounded-xs border border-line bg-sunken px-1 py-[3px] font-mono text-[10px] leading-none text-ink-3">
+                <kbd aria-hidden="true" className="rounded-xs border border-line bg-sunken px-1 py-[3px] font-mono text-[10px] leading-none text-ink-3">
                     ⌘K
                 </kbd>
             </button>

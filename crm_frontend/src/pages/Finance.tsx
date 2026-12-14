@@ -570,8 +570,13 @@ export function Finance() {
                                     <td className="px-4 py-4 text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-ink-3 hover:text-ink">
-                                                    <MoreHorizontal className="w-4 h-4" />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-7 w-7 p-0 text-ink-3 hover:text-ink"
+                                                    aria-label={`Actions for invoice ${inv.invoice_number ?? inv.id}`}
+                                                >
+                                                    <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end" className="w-56">

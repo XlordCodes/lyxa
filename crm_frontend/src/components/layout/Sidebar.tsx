@@ -70,7 +70,7 @@ export function Sidebar() {
                 <span className="text-micro font-medium text-ink-4">CRM</span>
             </div>
 
-            <nav className="flex flex-col gap-px">
+            <nav aria-label="Workspace navigation" className="flex flex-col gap-px">
                 <NavLink to="/" className={({ isActive }) => navRowClass(isActive)}>
                     <LayoutDashboard className="size-[15px] shrink-0 text-ink-3 group-[.bg-sunken]:text-ink" strokeWidth={1.5} />
                     <span>Dashboard</span>
@@ -101,7 +101,7 @@ export function Sidebar() {
 
             <RoleGuard allowedRoles={['admin', 'manager']}>
                 <GroupLabel>Operations</GroupLabel>
-                <nav className="flex flex-col gap-px">
+                <nav aria-label="Operations" className="flex flex-col gap-px">
                     {finance ? (
                         <NavLink to="/finance" className={({ isActive }) => navRowClass(isActive)}>
                             <DollarSign className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
@@ -130,7 +130,7 @@ export function Sidebar() {
             </RoleGuard>
 
             <GroupLabel>Account</GroupLabel>
-            <nav className="flex flex-col gap-px">
+            <nav aria-label="Account" className="flex flex-col gap-px">
                 {/* Who changed what is the owner's evidence, so it sits with the
                     workspace's own records, not in operator tooling. */}
                 <RoleGuard allowedRoles={['admin', 'manager']}>
