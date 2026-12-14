@@ -25,6 +25,10 @@ PUBLIC_ROUTES = {
     ("GET", "/ops/health"),
     ("GET", "/ops/ready"),
     ("POST", "/v1/api/auth/register"),
+    # The signup screen has to show which version of the terms it is asking
+    # someone to accept before that person has an account, so this one is
+    # public by design. It returns two version strings and nothing else.
+    ("GET", "/v1/api/legal/documents"),
     ("POST", "/v1/api/auth/token"),
     # A person who cannot sign in cannot present a token. Both routes are rate
     # limited per network and per account, and the reset one answers the same

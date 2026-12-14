@@ -59,6 +59,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/leads/export` | any authenticated role |
 | GET | `/v1/api/leads/{lead_id}` | any authenticated role |
 | GET | `/v1/api/leads/{lead_id}/timeline` | any authenticated role |
+| GET | `/v1/api/legal/acceptances` | any authenticated role |
 | GET | `/v1/api/messages` | any authenticated role |
 | GET | `/v1/api/messages/{message_id}` | any authenticated role |
 | GET | `/v1/api/modules` | any authenticated role |

@@ -20,7 +20,12 @@ interface AuthContextType {
     isAuthenticated: boolean;
     isLoading: boolean;
     login: (email: string, password: string) => Promise<void>;
-    register: (name: string, email: string, password: string) => Promise<void>;
+    register: (
+        name: string,
+        email: string,
+        password: string,
+        accepted: { terms: string; privacy: string },
+    ) => Promise<void>;
     logout: () => void;
     updateUser: (updatedUser: User) => void;
     refreshUser: () => Promise<void>;

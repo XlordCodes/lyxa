@@ -33,6 +33,7 @@ from app.api.deals import router as deals_router
 # 4. Finance (Pod B)
 from app.api.finance import router as finance_router
 from app.api.leads import router as leads_router
+from app.api.legal import router as legal_router
 
 # 5. AI & Intelligence (Pod C)
 from app.api.vector import router as vector_router
@@ -97,6 +98,7 @@ api_router.include_router(messages_router, tags=["Messages"], dependencies=[Depe
 api_router.include_router(
     leads_router, prefix="/leads", tags=["Leads"], dependencies=[Depends(require_module("leads"))]
 )
+api_router.include_router(legal_router, prefix="/legal", tags=["Legal"])
 api_router.include_router(
     deals_router, prefix="/deals", tags=["Deals"], dependencies=[Depends(require_module("deals"))]
 )

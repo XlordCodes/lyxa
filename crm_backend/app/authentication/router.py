@@ -24,6 +24,8 @@ from . import crud, hashing, schemas
 # re-exported here because the other routers import them from this module.
 from app.authentication.deps import RoleChecker, get_current_user  # noqa: F401
 from app.core.permissions import require_admin, require_viewer
+from app.services import legal
+from app.services.audit_service import AuditService
 
 # --- CONFIGURATION ---
 
@@ -343,7 +345,7 @@ async def resend_invite(
 # --- API ENDPOINTS ---
 
 @router.post("/register", response_model=schemas.User, status_code=status.HTTP_201_CREATED)
-def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_db)):
+def register_user(request: Request, user: schemas.UserCreate, db: Session = Depends(database.get_db)):
     """
     Registers a new user and provisions a SaaS workspace.
     
@@ -354,6 +356,19 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_d
     
     If any step fails, the entire transaction is rolled back.
     """
+    # The acceptance is checked before anything is created: a signup that does
+    # not carry the current versions is refused, not recorded with a hole in it.
+    accepted = {
+        "terms": user.accepted_terms_version or "",
+        "privacy": user.accepted_privacy_version or "",
+    }
+    try:
+        legal.check_versions(accepted)
+    except legal.AcceptanceRefused as refused:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(refused)
+        )
+
     hashed_password = hashing.hash_password(user.password)
     new_user = crud.register_workspace(
         db=db,
@@ -361,6 +376,26 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_d
         name=user.name,
         hashed_password=hashed_password,
         company_name=getattr(user, 'company_name', None)
+    )
+
+    # The receipt, in the same transaction as the account: a workspace that
+    # exists without one is the state this work removes.
+    rows = legal.record(
+        db,
+        tenant_id=new_user.tenant_id,
+        user_id=new_user.id,
+        accepted=accepted,
+        ip_address=request.client.host if request and request.client else None,
+        user_agent=request.headers.get("user-agent") if request else None,
+    )
+    AuditService(db).log_event(
+        actor_id=new_user.id,
+        entity="user",
+        entity_id=new_user.id,
+        action="legal_acceptance",
+        changes={row.document: {"after": row.version} for row in rows},
+        meta={"published": rows[0].published if rows else False},
+        tenant_id=new_user.tenant_id,
     )
     db.commit()
     # Re-fetch with eager-loaded role so Pydantic's @computed_field role_name resolves

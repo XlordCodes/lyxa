@@ -8,9 +8,11 @@ import { Compass } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useAuth } from '@/hooks/useAuth';
+import { useLegalDocuments } from '@/hooks/useLegalDocuments';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 const registerSchema = z.object({
@@ -29,6 +31,14 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 export default function Register() {
     const [isLoading, setIsLoading] = useState(false);
+    // The acceptance is part of signing up, not a notice beside it: the button
+    // stays disabled until the box is ticked, and what gets sent is the version
+    // the page actually showed.
+    const [accepted, setAccepted] = useState(false);
+    const { data: legalDocuments = [] } = useLegalDocuments();
+    const termsVersion = legalDocuments.find((row) => row.document === 'terms')?.version ?? 'unpublished';
+    const privacyVersion = legalDocuments.find((row) => row.document === 'privacy')?.version ?? 'unpublished';
+    const documentsPublished = legalDocuments.some((row) => row.published);
     const { register: registerFn } = useAuth();
     const navigate = useNavigate();
 
@@ -50,7 +60,10 @@ export default function Register() {
         setIsLoading(true);
 
         try {
-            await registerFn(data.name, data.email, data.password);
+            await registerFn(data.name, data.email, data.password, {
+                terms: termsVersion,
+                privacy: privacyVersion,
+            });
             toast.success('Account created successfully. Please sign in.');
             navigate('/login', { replace: true });
         } catch (err: unknown) {
@@ -156,9 +169,29 @@ export default function Register() {
                             )}
                         />
 
+                        <div className="flex items-start gap-2 pt-1">
+                            <Checkbox
+                                id="legal-acceptance"
+                                aria-label="I accept the terms of service and the privacy notice"
+                                checked={accepted}
+                                onCheckedChange={(value) => setAccepted(value === true)}
+                                className="mt-0.5 min-h-6 min-w-6"
+                            />
+                            <div className="text-micro leading-5 text-ink-2">
+                                <Label htmlFor="legal-acceptance" className="text-micro font-normal">
+                                    I accept the terms of service and the privacy notice
+                                </Label>
+                                {documentsPublished ? null : ' (not yet published in this deployment)'}
+                                {' · '}
+                                <Link to="/terms" target="_blank" className="underline tap-24">Read the terms</Link>
+                                {' · '}
+                                <Link to="/privacy" target="_blank" className="underline tap-24">Read the privacy notice</Link>
+                            </div>
+                        </div>
+
                         <Button
                             type="submit"
-                            disabled={isLoading || !isValid}
+                            disabled={isLoading || !isValid || !accepted}
                             className="mt-2 w-full" size="lg"
                         >
                             {isLoading ? "Creating account..." : "Create account"}
@@ -170,7 +203,8 @@ export default function Register() {
                                 Sign in
                             </Link>
                         </p>
-                    </form>
+                    
+</form>
                 </CardContent>
             </Card>
         </div>
