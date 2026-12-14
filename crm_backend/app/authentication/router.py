@@ -24,7 +24,8 @@ from . import crud, hashing, schemas
 # re-exported here because the other routers import them from this module.
 from app.authentication.deps import RoleChecker, get_current_user  # noqa: F401
 from app.core.permissions import require_admin, require_viewer
-from app.services import audit_service, legal
+from app.services import legal
+from app.services.audit_service import AuditService
 
 # --- CONFIGURATION ---
 
@@ -387,7 +388,7 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
         ip_address=request.client.host if request and request.client else None,
         user_agent=request.headers.get("user-agent") if request else None,
     )
-    audit_service.log_event(
+    AuditService(db).log_event(
         actor_id=new_user.id,
         entity="user",
         entity_id=new_user.id,

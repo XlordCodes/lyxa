@@ -63,8 +63,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(parseUser(response.data));
     };
 
-    const register = async (name: string, email: string, password: string) => {
-        await api.post('/auth/register', { name, email, password });
+    const register = async (
+        name: string,
+        email: string,
+        password: string,
+        accepted: { terms: string; privacy: string },
+    ) => {
+        // The versions the person actually saw. The server refuses a signup
+        // whose versions are not the ones it publishes, so sending what the page
+        // showed is the only way through.
+        await api.post('/auth/register', {
+            name,
+            email,
+            password,
+            accepted_terms_version: accepted.terms,
+            accepted_privacy_version: accepted.privacy,
+        });
 
         const { access_token } = await loginUser(email, password);
         localStorage.setItem('token', access_token);

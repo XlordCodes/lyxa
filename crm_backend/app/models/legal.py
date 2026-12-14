@@ -6,7 +6,7 @@ One row per document per acceptance. Nothing updates or deletes these: a
 trigger on the table refuses both, so the record is the record.
 """
 
-from sqlalchemy import Boolean, Column, DateTime, Index, Integer, String, BigInteger, func
+from sqlalchemy import Boolean, BigInteger, Column, DateTime, ForeignKey, Index, Integer, String, func
 from sqlalchemy.sql import text
 
 from app.database import Base
@@ -17,7 +17,7 @@ class LegalAcceptance(Base):
 
     id = Column(BigInteger, primary_key=True)
     tenant_id = Column(Integer, nullable=False)
-    user_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     # terms or privacy
     document = Column(String(16), nullable=False)
     version = Column(String(64), nullable=False)

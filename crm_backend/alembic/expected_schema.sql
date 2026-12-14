@@ -120,6 +120,18 @@ CREATE FUNCTION public.invoice_history_is_append_only() RETURNS trigger
         END;
         $$;
 
+--
+-- Name: legal_acceptances_is_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.legal_acceptances_is_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+        BEGIN
+            RAISE EXCEPTION 'legal_acceptances is append only: % refused', TG_OP;
+        END;
+        $$;
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -1094,6 +1106,42 @@ CREATE SEQUENCE public.ledger_entries_id_seq
 ALTER SEQUENCE public.ledger_entries_id_seq OWNED BY public.ledger_entries.id;
 
 --
+-- Name: legal_acceptances; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.legal_acceptances (
+    id bigint NOT NULL,
+    tenant_id integer NOT NULL,
+    user_id integer NOT NULL,
+    document character varying(16) NOT NULL,
+    version character varying(64) NOT NULL,
+    published boolean DEFAULT false NOT NULL,
+    accepted_at timestamp with time zone DEFAULT now() NOT NULL,
+    ip_address character varying(45),
+    user_agent character varying(255),
+    CONSTRAINT ck_legal_document CHECK (((document)::text = ANY ((ARRAY['terms'::character varying, 'privacy'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.legal_acceptances FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: legal_acceptances_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.legal_acceptances_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: legal_acceptances_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.legal_acceptances_id_seq OWNED BY public.legal_acceptances.id;
+
+--
 -- Name: message_status; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1831,6 +1879,12 @@ ALTER TABLE ONLY public.leads ALTER COLUMN id SET DEFAULT nextval('public.leads_
 ALTER TABLE ONLY public.ledger_entries ALTER COLUMN id SET DEFAULT nextval('public.ledger_entries_id_seq'::regclass);
 
 --
+-- Name: legal_acceptances id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.legal_acceptances ALTER COLUMN id SET DEFAULT nextval('public.legal_acceptances_id_seq'::regclass);
+
+--
 -- Name: message_status id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2114,6 +2168,13 @@ ALTER TABLE ONLY public.leads
 
 ALTER TABLE ONLY public.ledger_entries
     ADD CONSTRAINT ledger_entries_pkey PRIMARY KEY (id);
+
+--
+-- Name: legal_acceptances legal_acceptances_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.legal_acceptances
+    ADD CONSTRAINT legal_acceptances_pkey PRIMARY KEY (id);
 
 --
 -- Name: message_status message_status_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2909,6 +2970,12 @@ CREATE INDEX ix_ledger_entries_tenant_id ON public.ledger_entries USING btree (t
 CREATE INDEX ix_ledger_tenant_account_created ON public.ledger_entries USING btree (tenant_id, account, created_at);
 
 --
+-- Name: ix_legal_acceptances_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_legal_acceptances_user ON public.legal_acceptances USING btree (tenant_id, user_id, accepted_at DESC);
+
+--
 -- Name: ix_message_status_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3149,6 +3216,12 @@ CREATE TRIGGER trg_invoice_history_items AFTER INSERT OR DELETE OR UPDATE ON pub
 CREATE TRIGGER trg_invoice_history_payments AFTER INSERT OR DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.invoice_history_capture();
 
 --
+-- Name: legal_acceptances trg_legal_acceptances_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_legal_acceptances_append_only BEFORE DELETE OR UPDATE ON public.legal_acceptances FOR EACH ROW EXECUTE FUNCTION public.legal_acceptances_is_append_only();
+
+--
 -- Name: activities activities_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3357,6 +3430,13 @@ ALTER TABLE ONLY public.invoices
 
 ALTER TABLE ONLY public.leads
     ADD CONSTRAINT leads_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id);
+
+--
+-- Name: legal_acceptances legal_acceptances_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.legal_acceptances
+    ADD CONSTRAINT legal_acceptances_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
 -- Name: message_status message_status_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3607,6 +3687,12 @@ ALTER TABLE public.leads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: legal_acceptances; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.legal_acceptances ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: message_status; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3835,6 +3921,12 @@ CREATE POLICY tenant_isolation ON public.leads USING (((NULLIF(current_setting('
 --
 
 CREATE POLICY tenant_isolation ON public.ledger_entries USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: legal_acceptances tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.legal_acceptances USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: message_status tenant_isolation; Type: POLICY; Schema: public; Owner: -

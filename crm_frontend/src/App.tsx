@@ -5,6 +5,7 @@ import { AuthProvider } from "./contexts/AuthContext"
 import { QueryProvider } from "./providers/QueryProvider"
 import Login from "./pages/Login"
 import ForgotPassword from "./pages/ForgotPassword"
+import Legal from "./pages/Legal"
 import ResetPassword from "./pages/ResetPassword"
 import AcceptInvite from "./pages/AcceptInvite"
 import Register from "./pages/Register"
@@ -41,6 +42,8 @@ function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/accept-invite" element={<AcceptInvite />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/terms" element={<Legal document="terms" />} />
+            <Route path="/privacy" element={<Legal document="privacy" />} />
 
             <Route element={<ProtectedRoute />}>
               {/* The print view is the document itself, so it sits outside the
