@@ -11,6 +11,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/ingest-keys/{key_id}` | admin |
 | DELETE | `/v1/api/messages/{message_id}` | admin, member |
 | DELETE | `/v1/api/privacy/customers/{contact_id}` | admin |
+| DELETE | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
 | DELETE | `/v1/api/segments/{segment_id}` | admin, member |
 | GET | `/v1/api/activities` | any authenticated role |
 | GET | `/v1/api/analytics/avg-response` | any authenticated role |
@@ -60,6 +61,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/modules` | any authenticated role |
 | GET | `/v1/api/notifications` | any authenticated role |
 | GET | `/v1/api/roles/` | admin |
+| GET | `/v1/api/saved-replies` | any authenticated role |
 | GET | `/v1/api/segments` | any authenticated role |
 | GET | `/v1/api/segments/fields` | any authenticated role |
 | GET | `/v1/api/status/message/{msg_id}` | any authenticated role |
@@ -72,6 +74,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PATCH | `/v1/api/leads/bulk-update` | admin, member |
 | PATCH | `/v1/api/leads/{lead_id}` | admin, member |
 | PATCH | `/v1/api/modules/{module}` | admin |
+| PATCH | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
 | PATCH | `/v1/api/tenants/{tenant_id}` | admin |
 | PATCH | `/v1/api/tenants/{tenant_id}/credentials` | admin |
 | POST | `/v1/api/activities` | admin, member |
@@ -111,6 +114,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/notifications/{notification_id}/read` | any authenticated role |
 | POST | `/v1/api/roles/` | admin |
 | POST | `/v1/api/roles/users/{user_id}/assign` | admin |
+| POST | `/v1/api/saved-replies` | admin, member |
 | POST | `/v1/api/segments` | admin, member |
 | POST | `/v1/api/segments/preview` | admin, member |
 | POST | `/v1/api/whatsapp/send-template` | admin, member |

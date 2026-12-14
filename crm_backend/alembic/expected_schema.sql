@@ -1238,6 +1238,40 @@ CREATE SEQUENCE public.roles_id_seq
 ALTER SEQUENCE public.roles_id_seq OWNED BY public.roles.id;
 
 --
+-- Name: saved_replies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.saved_replies (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    title character varying(80) NOT NULL,
+    body text NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.saved_replies FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: saved_replies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.saved_replies_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: saved_replies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.saved_replies_id_seq OWNED BY public.saved_replies.id;
+
+--
 -- Name: segments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1709,6 +1743,12 @@ ALTER TABLE ONLY public.reply_suggestions ALTER COLUMN id SET DEFAULT nextval('p
 ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_id_seq'::regclass);
 
 --
+-- Name: saved_replies id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_replies ALTER COLUMN id SET DEFAULT nextval('public.saved_replies_id_seq'::regclass);
+
+--
 -- Name: segments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1994,6 +2034,13 @@ ALTER TABLE ONLY public.reply_suggestions
 
 ALTER TABLE ONLY public.roles
     ADD CONSTRAINT roles_pkey PRIMARY KEY (id);
+
+--
+-- Name: saved_replies saved_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_replies
+    ADD CONSTRAINT saved_replies_pkey PRIMARY KEY (id);
 
 --
 -- Name: segments segments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2833,6 +2880,12 @@ CREATE INDEX ix_roles_id ON public.roles USING btree (id);
 CREATE INDEX ix_roles_tenant_id ON public.roles USING btree (tenant_id);
 
 --
+-- Name: ix_saved_replies_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_saved_replies_tenant_id ON public.saved_replies USING btree (tenant_id);
+
+--
 -- Name: ix_segments_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3169,6 +3222,20 @@ ALTER TABLE ONLY public.reply_suggestions
     ADD CONSTRAINT reply_suggestions_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
 
 --
+-- Name: saved_replies saved_replies_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_replies
+    ADD CONSTRAINT saved_replies_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: saved_replies saved_replies_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_replies
+    ADD CONSTRAINT saved_replies_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+--
 -- Name: segments segments_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3403,6 +3470,12 @@ ALTER TABLE public.reply_suggestions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: saved_replies; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.saved_replies ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: segments; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3627,6 +3700,12 @@ CREATE POLICY tenant_isolation ON public.reply_suggestions USING ((EXISTS ( SELE
 --
 
 CREATE POLICY tenant_isolation ON public.roles USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: saved_replies tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.saved_replies USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: segments tenant_isolation; Type: POLICY; Schema: public; Owner: -

@@ -24,6 +24,7 @@ from .ingest_key import IngestKey
 from .crm import Contact, Lead, Deal
 from .chat import Message, Conversation, ChatMessage, ConversationMerge
 from .followup import FollowupDismissal
+from .saved_reply import SavedReply
 from .consent import ConsentEvent
 
 # 4b. BYON: Email Templates (Pod C - Phase 17)

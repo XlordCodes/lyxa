@@ -157,6 +157,7 @@ RESOURCE_FOR_PARAM = {
     # A notification id from the other workspace: addressed to that workspace's
     # user, so a stranger's read attempt must not find it.
     "notification_id": "notification_id",
+    "saved_reply_id": "saved_reply_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -189,6 +190,10 @@ BODY_FOR = {
     # handler: the conversation in the path belongs to another workspace, which
     # is what the route has to answer 404 for.
     ("POST", "/v1/api/inbox/conversations/{cid}/assign"): {"user_id": None},
+    # A saved answer: the sweep only needs the handler reached, and whose row it
+    # is decides the answer.
+    ("POST", "/v1/api/saved-replies"): {"title": "Sweep", "body": "Sweep body"},
+    ("PATCH", "/v1/api/saved-replies/{saved_reply_id}"): {"title": "Sweep", "body": "Sweep body"},
     ("PUT", "/v1/api/contacts/{contact_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/deals/{deal_id}"): {"stage": "qualified"},
@@ -491,8 +496,20 @@ def sweep(db_session, make_workspace_user, headers_for):
         "invite_id": _sweep_invite(db_session, a.tenant.id, a.user.id),
         "notification_id": _sweep_notification(db_session, a.tenant.id, a.user.id),
         "export_job_id": _sweep_export_job(db_session, a.tenant.id, a.user.id),
+        "saved_reply_id": _sweep_saved_reply(db_session, a.tenant.id, a.user.id),
     }
     return a, b
+
+
+def _sweep_saved_reply(db, tenant_id: int, user_id: int) -> int:
+    """One canned answer in workspace A, so an edit from B must not find it."""
+    from app.models.saved_reply import SavedReply
+
+    row = SavedReply(tenant_id=tenant_id, title="Sweep", body="Sweep body", created_by=user_id)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _sweep_export_job(db, tenant_id: int, user_id: int) -> int:
