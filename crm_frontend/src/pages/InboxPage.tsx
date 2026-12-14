@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { useAssignedConversations, useAssignConversation, useAssignees, type AssignFilter } from "@/hooks/useAssignment"
 import { defaultCaption, useSendInvoice, useThreadInvoices, type SendableInvoice } from "@/hooks/useSendInvoice"
 import { useSavedReplies, useSaveReply } from "@/hooks/useSavedReplies"
@@ -39,6 +40,8 @@ export function InboxPage() {
     const { data: assignees = [] } = useAssignees()
     const assignConversation = useAssignConversation()
     const [selectedConvoId, setSelectedConvoId] = useState<number | null>(null)
+    const [searchParams] = useSearchParams()
+    const wantedThread = Number(searchParams.get('thread'))
     const { data: threadInvoices = [] } = useThreadInvoices(selectedConvoId, true)
     const sendInvoice = useSendInvoice(selectedConvoId)
     // The invoice being sent, and the line the customer will read. Choosing one
@@ -50,6 +53,21 @@ export function InboxPage() {
     if (!selectedConvoId && conversations.length > 0) {
         setSelectedConvoId(conversations[0].id)
     }
+
+    // A notification names the conversation it is about, so a click opens that
+    // thread instead of whatever the list happens to put first. The id is
+    // checked against the list this person can actually see: a thread that was
+    // deleted, or one in another workspace, leaves the inbox as it was rather
+    // than showing an empty pane or an error. It runs on every change of the
+    // parameter, which is the case a notification click hits when the inbox is
+    // already open.
+    useEffect(() => {
+        if (!Number.isInteger(wantedThread) || wantedThread <= 0) return
+        if (conversations.length === 0) return
+        if (conversations.some((convo) => convo.id === wantedThread)) {
+            setSelectedConvoId(wantedThread)
+        }
+    }, [wantedThread, conversations])
 
     const {
         messages,

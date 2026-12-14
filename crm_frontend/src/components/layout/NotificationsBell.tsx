@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck } from 'lucide-react';
 import { ListState } from '@/components/ui/list-state';
@@ -35,6 +36,10 @@ function relativeTime(iso: string): string {
 
 export function NotificationsBell({ children }: NotificationsBellProps) {
     const navigate = useNavigate();
+    // The sheet is controlled so a click can close it. Following a notification
+    // used to leave the panel over the conversation it had just opened, which
+    // reads as the click having done nothing.
+    const [open, setOpen] = useState(false);
     const { data, isLoading, isError, error, refetch, isFetching } = useNotifications();
     const markRead = useMarkNotificationRead();
     const markAllRead = useMarkAllNotificationsRead();
@@ -42,13 +47,14 @@ export function NotificationsBell({ children }: NotificationsBellProps) {
     const items = data?.items ?? [];
     const unread = data?.unread_count ?? 0;
 
-    const open = (notification: AppNotification) => {
+    const follow = (notification: AppNotification) => {
         if (!notification.read_at) markRead.mutate(notification.id);
         if (notification.link) navigate(notification.link);
+        setOpen(false);
     };
 
     return (
-        <Sheet>
+        <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
                 {children ?? (
                     <button
@@ -110,7 +116,7 @@ export function NotificationsBell({ children }: NotificationsBellProps) {
                             <button
                                 key={notification.id}
                                 type="button"
-                                onClick={() => open(notification)}
+                                onClick={() => follow(notification)}
                                 className="flex w-full items-start gap-2.5 rounded-sm border border-line bg-panel-alt p-3 text-left transition-colors duration-1 ease-standard hover:bg-sunken/60"
                             >
                                 <span
