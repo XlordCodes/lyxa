@@ -407,6 +407,12 @@ async def send_invoice_document(
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
             send_mime = "application/pdf"
             send_file_id = None
+            # Nothing typed: the customer still needs to know what arrived and
+            # when it is due, so the caption is composed from the invoice.
+            if not (payload.caption or "").strip():
+                payload = payload.model_copy(
+                    update={"caption": invoice_email.default_caption(invoice)}
+                )
 
         to_number = (payload.to_number or "").strip()
         if not to_number:
@@ -480,6 +486,7 @@ async def send_invoice_document(
             to_number=to_number,
             file_id=send_file_id,
             filename=send_filename,
+            caption=payload.caption,
         ).model_dump()
         complete(db, current_user.tenant_id, idempotency_key, 200, answer)
         return answer

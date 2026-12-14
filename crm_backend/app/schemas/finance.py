@@ -274,6 +274,7 @@ class InvoiceDocumentSent(BaseModel):
     # is no stored file behind it.
     file_id: Optional[int] = None
     filename: str
+    caption: Optional[str] = None
 
 
 class IssueLineIn(BaseModel):

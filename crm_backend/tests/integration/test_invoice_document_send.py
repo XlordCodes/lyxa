@@ -356,3 +356,90 @@ async def test_an_invoice_we_issued_is_rendered_and_sent(
     assert uploaded["content"][:5] == b"%PDF-", uploaded["content"][:20]
     assert uploaded["mime_type"] == "application/pdf"
     assert uploaded["filename"] == body["filename"]
+
+
+async def test_the_customer_is_told_what_arrived_without_opening_it(
+    client, auth_headers, db_session, tenant_with_credentials, customer, provider, monkeypatch
+):
+    """No caption typed: the invoice number, the total and the due date go with it."""
+    from datetime import datetime, timezone
+    from app.models.auth import User
+    from app.models.tenant import Tenant
+    from app.services import invoice_issue
+    from app.services.invoice_issue import IssueLine
+
+    upload, send = provider
+    monkeypatch.setattr("app.services.invoice_email.render_pdf", lambda document: PDF)
+    me = db_session.query(User).filter(User.tenant_id == tenant_with_credentials.id).first()
+    tenant = db_session.query(Tenant).filter(Tenant.id == tenant_with_credentials.id).one()
+    tenant.legal_name = "Northstar Trading"
+    tenant.gstin = "33AABCN1234M1Z5"
+    tenant.state_code = "33"
+    tenant.address_line1 = "12 Mount Road"
+    tenant.city = "Chennai"
+    tenant.currency = "INR"
+    customer.billing_state_code = "29"
+    db_session.add_all([tenant, customer])
+    db_session.commit()
+
+    invoice = invoice_issue.issue(
+        db_session,
+        tenant_with_credentials.id,
+        customer.id,
+        [IssueLine("Consulting", Decimal("1"), Decimal("1000.00"), "998311", "HRS", 1800)],
+        now=datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc),
+    )
+
+    invoice.due_date = datetime(2026, 12, 5, tzinfo=timezone.utc)
+    db_session.add(invoice)
+    db_session.commit()
+
+    res = await client.post(
+        f"/v1/api/finance/invoices/{invoice.id}/send-document",
+        json={},
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 200, res.text
+    caption = res.json()["caption"]
+    assert caption == f"Invoice {invoice.invoice_number} - 1,180.00, due 5 Dec 2026", caption
+    assert send.await_args.kwargs["caption"] == caption
+
+
+async def test_a_typed_caption_is_sent_as_typed(
+    client, auth_headers, db_session, tenant_with_credentials, customer, provider, monkeypatch
+):
+    from app.models.auth import User
+    from app.models.tenant import Tenant
+    from app.services import invoice_issue
+    from app.services.invoice_issue import IssueLine
+
+    upload, send = provider
+    monkeypatch.setattr("app.services.invoice_email.render_pdf", lambda document: PDF)
+    me = db_session.query(User).filter(User.tenant_id == tenant_with_credentials.id).first()
+    tenant = db_session.query(Tenant).filter(Tenant.id == tenant_with_credentials.id).one()
+    tenant.legal_name = "Northstar Trading"
+    tenant.gstin = "33AABCN1234M1Z5"
+    tenant.state_code = "33"
+    tenant.address_line1 = "12 Mount Road"
+    tenant.city = "Chennai"
+    tenant.currency = "INR"
+    customer.billing_state_code = "29"
+    db_session.add_all([tenant, customer])
+    db_session.commit()
+
+    invoice = invoice_issue.issue(
+        db_session,
+        tenant_with_credentials.id,
+        customer.id,
+        [IssueLine("Consulting", Decimal("1"), Decimal("1000.00"), "998311", "HRS", 1800)],
+    )
+
+    res = await client.post(
+        f"/v1/api/finance/invoices/{invoice.id}/send-document",
+        json={"caption": "As promised, here it is."},
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 200, res.text
+    assert send.await_args.kwargs["caption"] == "As promised, here it is."

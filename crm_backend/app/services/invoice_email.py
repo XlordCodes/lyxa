@@ -22,7 +22,13 @@ from app.models.crm import Contact
 from app.models.finance import Invoice
 from app.models.tenant import Tenant
 from app.services.email_service import Emailer, EmailSuppressed
-from app.services.invoice_pdf import PdfInvoice, PdfLine, place_of_supply_name, render_pdf
+from app.services.invoice_pdf import (
+    PdfInvoice,
+    PdfLine,
+    _money,
+    place_of_supply_name,
+    render_pdf,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +101,22 @@ def _document(db: Session, tenant: Tenant, invoice: Invoice) -> PdfInvoice:
             f"Cancelled: {invoice.void_reason}." if invoice.cancelled_at and invoice.void_reason else None
         ),
     )
+
+
+def default_caption(invoice: Invoice) -> str:
+    """
+    The one line a buyer needs before opening the file.
+
+    "Invoice INV/2026-27/0008 - 61,388.00, due 5 Dec 2026". An empty caption
+    leaves the customer to open a PDF to find out what it is for and when it is
+    due, and a chat is where they will read it first.
+    """
+    parts = [f"Invoice {invoice.invoice_number}"]
+    if invoice.total_amount is not None:
+        parts[0] = f"{parts[0]} - {_money(invoice.total_amount)}"
+    if invoice.due_date is not None:
+        parts.append(f"due {invoice.due_date.strftime('%-d %b %Y')}")
+    return ", ".join(parts)
 
 
 def render_for_customer(db: Session, tenant_id: int, invoice: Invoice) -> tuple[bytes, str]:

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useAssignedConversations, useAssignConversation, useAssignees, type AssignFilter } from "@/hooks/useAssignment"
-import { useSendInvoice, useThreadInvoices } from "@/hooks/useSendInvoice"
+import { defaultCaption, useSendInvoice, useThreadInvoices, type SendableInvoice } from "@/hooks/useSendInvoice"
 import { FollowupQueue } from "@/components/FollowupQueue"
 import { useMessages } from "@/hooks/useMessages"
 import { useAISuggestions } from "@/hooks/useAISuggestions"
@@ -40,6 +40,10 @@ export function InboxPage() {
     const [selectedConvoId, setSelectedConvoId] = useState<number | null>(null)
     const { data: threadInvoices = [] } = useThreadInvoices(selectedConvoId, true)
     const sendInvoice = useSendInvoice(selectedConvoId)
+    // The invoice being sent, and the line the customer will read. Choosing one
+    // opens the caption so it can be changed before anything leaves the app.
+    const [pendingInvoice, setPendingInvoice] = useState<SendableInvoice | null>(null)
+    const [invoiceCaption, setInvoiceCaption] = useState("")
     
     // Auto-select latest if None selected and loaded
     if (!selectedConvoId && conversations.length > 0) {
@@ -251,12 +255,10 @@ export function InboxPage() {
                                     value=""
                                     disabled={sendInvoice.isPending}
                                     onChange={(event) => {
-                                        const id = Number(event.target.value)
-                                        if (!id) return
-                                        sendInvoice.mutate(id, {
-                                            onSuccess: () => toast.success('Invoice sent into the chat.'),
-                                            onError: (error) => toast.error(`Not sent. ${errorMessage(error) || 'The server refused it.'}`),
-                                        })
+                                        const chosen = threadInvoices.find(inv => inv.id === Number(event.target.value))
+                                        if (!chosen) return
+                                        setPendingInvoice(chosen)
+                                        setInvoiceCaption(defaultCaption(chosen))
                                     }}
                                     className="rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
                                 >
@@ -316,6 +318,52 @@ export function InboxPage() {
                             </Button>
                             </div>
                         </div>
+
+                        {pendingInvoice && (
+                            <div className="border-b border-line bg-sunken/40 px-3.5 py-2">
+                                <label htmlFor="invoice-caption" className="text-micro text-ink-3">
+                                    What the customer reads with {pendingInvoice.invoice_number}
+                                </label>
+                                <div className="mt-1 flex items-center gap-2">
+                                    <input
+                                        id="invoice-caption"
+                                        value={invoiceCaption}
+                                        onChange={(event) => setInvoiceCaption(event.target.value)}
+                                        className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1 text-body text-ink"
+                                    />
+                                    <Button
+                                        size="sm"
+                                        disabled={sendInvoice.isPending}
+                                        onClick={() => {
+                                            sendInvoice.mutate(
+                                                { invoiceId: pendingInvoice.id, caption: invoiceCaption },
+                                                {
+                                                    onSuccess: () => {
+                                                        toast.success('Invoice sent into the chat.')
+                                                        setPendingInvoice(null)
+                                                        setInvoiceCaption("")
+                                                    },
+                                                    onError: (error) =>
+                                                        toast.error(`Not sent. ${errorMessage(error) || 'The server refused it.'}`),
+                                                },
+                                            )
+                                        }}
+                                    >
+                                        {sendInvoice.isPending ? 'Sending…' : 'Send'}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        onClick={() => {
+                                            setPendingInvoice(null)
+                                            setInvoiceCaption("")
+                                        }}
+                                    >
+                                        Cancel
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Messages Area */}
                         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
