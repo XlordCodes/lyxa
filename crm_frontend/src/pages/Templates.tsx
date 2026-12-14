@@ -276,11 +276,11 @@ export function Templates() {
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-panel-alt">
-                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">TEMPLATE</th>
-                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">STATUS</th>
-                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">SUBMITTED</th>
-                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">SYNCED</th>
-                <th className="px-6 py-3" />
+                <th scope="col" className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">TEMPLATE</th>
+                <th scope="col" className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">STATUS</th>
+                <th scope="col" className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">SUBMITTED</th>
+                <th scope="col" className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">SYNCED</th>
+                <th scope="col" className="px-6 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">

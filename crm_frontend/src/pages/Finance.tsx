@@ -513,15 +513,15 @@ export function Finance() {
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
-                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">INVOICE ID</th>
-                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT</th>
-                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">AMOUNT</th>
-                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">PAID</th>
-                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">OUTSTANDING</th>
-                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</th>
-                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">ISSUED DOCUMENT</th>
-                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">DUE DATE</th>
-                            <th className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right w-16">ACTIONS</th>
+                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">INVOICE ID</th>
+                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">CONTACT</th>
+                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">AMOUNT</th>
+                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">PAID</th>
+                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">OUTSTANDING</th>
+                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</th>
+                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">ISSUED DOCUMENT</th>
+                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">DUE DATE</th>
+                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right w-16">ACTIONS</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">

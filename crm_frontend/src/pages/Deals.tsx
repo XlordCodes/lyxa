@@ -265,7 +265,7 @@ export default function Deals() {
                         <thead className="bg-canvas">
                             <tr className="border-b border-line">
                                 {['Deal', 'Lead', 'Contact', 'Stage', 'Value', ''].map((heading) => (
-                                    <th key={heading} className="px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3">
+                                    <th scope="col" key={heading} className="px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3">
                                         {heading}
                                     </th>
                                 ))}

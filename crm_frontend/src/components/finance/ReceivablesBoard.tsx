@@ -53,10 +53,10 @@ export function ReceivablesBoard() {
                 <table className="w-full text-left">
                     <thead>
                         <tr className="border-b border-line text-micro uppercase tracking-wide text-ink-3">
-                            <th className="px-4 py-1.5 font-medium">Customer</th>
-                            <th className="px-4 py-1.5 font-medium">Owed</th>
-                            <th className="px-4 py-1.5 font-medium">Oldest</th>
-                            <th className="px-4 py-1.5 font-medium">Invoices</th>
+                            <th scope="col" className="px-4 py-1.5 font-medium">Customer</th>
+                            <th scope="col" className="px-4 py-1.5 font-medium">Owed</th>
+                            <th scope="col" className="px-4 py-1.5 font-medium">Oldest</th>
+                            <th scope="col" className="px-4 py-1.5 font-medium">Invoices</th>
                         </tr>
                     </thead>
                     <tbody>

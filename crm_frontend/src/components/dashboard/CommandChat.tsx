@@ -86,7 +86,7 @@ function AnswerRows({ answer }: { answer: AskAnswer }) {
                     <thead>
                         <tr className="border-b border-line text-left text-ink-3">
                             {answer.columns.map((column) => (
-                                <th key={column} className="whitespace-nowrap px-2 py-1.5 font-medium">
+                                <th scope="col" key={column} className="whitespace-nowrap px-2 py-1.5 font-medium">
                                     {column}
                                 </th>
                             ))}

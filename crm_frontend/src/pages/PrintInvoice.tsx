@@ -150,18 +150,18 @@ export default function PrintInvoice() {
                 </colgroup>
                 <thead>
                     <tr className="border-b border-line text-left text-ink-3">
-                        <th className="py-2 font-medium">Description</th>
-                        <th className="py-2 font-medium">HSN/SAC</th>
-                        <th className="py-2 text-right font-medium">Qty</th>
-                        <th className="py-2 text-right font-medium">Rate</th>
-                        <th className="py-2 text-right font-medium">Taxable</th>
+                        <th scope="col" className="py-2 font-medium">Description</th>
+                        <th scope="col" className="py-2 font-medium">HSN/SAC</th>
+                        <th scope="col" className="py-2 text-right font-medium">Qty</th>
+                        <th scope="col" className="py-2 text-right font-medium">Rate</th>
+                        <th scope="col" className="py-2 text-right font-medium">Taxable</th>
                         {intra ? (
                             <>
-                                <th className="py-2 text-right font-medium">CGST</th>
-                                <th className="py-2 text-right font-medium">SGST</th>
+                                <th scope="col" className="py-2 text-right font-medium">CGST</th>
+                                <th scope="col" className="py-2 text-right font-medium">SGST</th>
                             </>
                         ) : (
-                            <th className="py-2 text-right font-medium">IGST</th>
+                            <th scope="col" className="py-2 text-right font-medium">IGST</th>
                         )}
                     </tr>
                 </thead>

@@ -534,11 +534,11 @@ export function Campaigns() {
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-panel-alt">
-                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">CAMPAIGN</th>
-                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">STATUS</th>
-                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">SENT</th>
-                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">NOT SENT</th>
-                <th className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">QUEUED</th>
+                <th scope="col" className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">CAMPAIGN</th>
+                <th scope="col" className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">STATUS</th>
+                <th scope="col" className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">SENT</th>
+                <th scope="col" className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">NOT SENT</th>
+                <th scope="col" className="px-6 py-3 text-[12px] font-semibold tracking-tight text-ink">QUEUED</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">

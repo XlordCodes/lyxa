@@ -32,7 +32,10 @@ export function FollowupQueue({ onOpenConversation }: Props) {
         <section className="border-b border-line bg-panel" aria-label="Follow-up queue">
             <div className="flex h-[38px] items-center justify-between border-b border-line px-3.5">
                 <h2 className="text-body font-semibold text-ink">Follow-up queue</h2>
-                <span className="text-micro text-ink-3">
+                {/* The count is the queue's whole answer to "is there work?", so it
+                    is announced when it changes rather than only redrawn: dismissing
+                    a follow-up silently changes this number from 1 to 0. */}
+                <span className="text-micro text-ink-3" aria-live="polite">
                     {isLoading
                         ? 'reading the inbox…'
                         : isError

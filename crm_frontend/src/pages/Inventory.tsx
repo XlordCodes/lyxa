@@ -138,10 +138,10 @@ export function Inventory() {
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">PRODUCT</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">SKU</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">PRICE</th>
-                            <th className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">STOCK</th>
+                            <th scope="col" className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">PRODUCT</th>
+                            <th scope="col" className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">SKU</th>
+                            <th scope="col" className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">PRICE</th>
+                            <th scope="col" className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">STOCK</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
