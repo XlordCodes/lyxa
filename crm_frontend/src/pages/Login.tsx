@@ -14,6 +14,10 @@ export default function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    // A failed sign-in used to be a toast and nothing else: gone in a few
+    // seconds, not attached to the fields, and unreadable to a screen reader
+    // once it had passed. This holds it on the form instead.
+    const [error, setError] = useState<string | null>(null);
 
     const { login } = useAuth();
     const navigate = useNavigate();
@@ -21,12 +25,15 @@ export default function Login() {
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
+        setError(null);
 
         try {
             await login(email, password);
             navigate('/', { replace: true });
         } catch (err: unknown) {
-            toast.error(errorMessage(err) || 'Invalid email or password');
+            const message = errorMessage(err) || 'Invalid email or password';
+            setError(message);
+            toast.error(message);
         } finally {
             setIsLoading(false);
         }
@@ -59,6 +66,8 @@ export default function Login() {
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 required
+                                aria-invalid={error ? true : undefined}
+                                aria-describedby={error ? 'login-error' : undefined}
                                 className="h-9"
                             />
                         </div>
@@ -72,9 +81,21 @@ export default function Login() {
                                 onChange={(e) => setPassword(e.target.value)}
                                 required
                                 placeholder="••••••••"
+                                aria-invalid={error ? true : undefined}
+                                aria-describedby={error ? 'login-error' : undefined}
                                 className="h-9"
                             />
                         </div>
+
+                        {error ? (
+                            <p
+                                id="login-error"
+                                role="alert"
+                                className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink"
+                            >
+                                {error}
+                            </p>
+                        ) : null}
 
                         <Button
                             type="submit"
