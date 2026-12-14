@@ -141,12 +141,22 @@ def _unpaid_invoices(db: Session, tenant_id: int, contact_ids: List[int], now: d
     return by_contact
 
 
-def build(db: Session, tenant_id: int, now: Optional[datetime] = None) -> Dict[str, List[QueueRow]]:
+def build(
+    db: Session,
+    tenant_id: int,
+    now: Optional[datetime] = None,
+    include_money: bool = True,
+) -> Dict[str, List[QueueRow]]:
     """
     The three lists, newest data, computed on every call.
 
     ``now`` is a parameter so a test can stand at a fixed moment instead of
     waiting for a clock.
+
+    ``include_money`` is false for a caller who may not read the ledger: the
+    owes-money list is an invoice and a balance, so it is left out entirely
+    rather than shown with the figures blanked, and the caller never receives a
+    list it cannot answer.
     """
     now = now or datetime.now(timezone.utc)
 
@@ -161,11 +171,16 @@ def build(db: Session, tenant_id: int, now: Optional[datetime] = None) -> Dict[s
 
     lists: Dict[str, List[QueueRow]] = {
         KIND_NEEDS_REPLY: [],
-        KIND_OWES_MONEY: [],
         KIND_WAITING: [],
     }
+    if include_money:
+        lists[KIND_OWES_MONEY] = []
 
     for conversation in conversations:
+        # A thread with no customer number is not a conversation anybody can be
+        # chased in, and it cannot be matched to a contact or an invoice.
+        if not _phone_key(conversation.customer_number):
+            continue
         last = _last_message(db, tenant_id, conversation.id)
         if last is None:
             continue
@@ -197,6 +212,11 @@ def build(db: Session, tenant_id: int, now: Optional[datetime] = None) -> Dict[s
                     reason=f"We last wrote {_days(age)} ago and nothing has come back.",
                 )
             )
+
+    if not include_money:
+        for rows in lists.values():
+            rows.sort(key=lambda row: (KIND_ORDER[row.kind], row.last_message_at))
+        return lists
 
     contact_ids = [c.id for c in contacts.values()]
     overdue = _unpaid_invoices(db, tenant_id, contact_ids, now)

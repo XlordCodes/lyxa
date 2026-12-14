@@ -21,7 +21,11 @@ export function FollowupQueue({ onOpenConversation }: Props) {
     const dismiss = useDismissFollowup();
     const [active, setActive] = useState<FollowupKind>('needs_reply');
 
-    const rows: FollowupRow[] = data?.lists?.[active] ?? [];
+    // A viewer gets no owes-money list at all, so the tabs follow whatever the
+    // response carries rather than a fixed three.
+    const kinds = data ? ORDER.filter(kind => kind in data.counts) : ORDER;
+    const activeKind: FollowupKind = kinds.includes(active) ? active : kinds[0];
+    const rows: FollowupRow[] = data?.lists?.[activeKind] ?? [];
     const total = data ? ORDER.reduce((sum, kind) => sum + (data.counts[kind] ?? 0), 0) : 0;
 
     return (
@@ -40,15 +44,15 @@ export function FollowupQueue({ onOpenConversation }: Props) {
             </div>
 
             <div className="flex items-center gap-1 overflow-x-auto px-2.5 py-1.5" role="tablist">
-                {ORDER.map(kind => (
+                {kinds.map(kind => (
                     <button
                         key={kind}
                         role="tab"
-                        aria-selected={active === kind}
+                        aria-selected={activeKind === kind}
                         aria-label={`${FOLLOWUP_LONG_LABELS[kind]}, ${data?.counts?.[kind] ?? 0} rows`}
                         onClick={() => setActive(kind)}
                         className={`shrink-0 whitespace-nowrap rounded-sm px-2 py-1 text-micro transition-colors duration-1 ease-standard ${
-                            active === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
+                            activeKind === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
                         }`}
                     >
                         {FOLLOWUP_LABELS[kind]}
@@ -68,9 +72,9 @@ export function FollowupQueue({ onOpenConversation }: Props) {
 
             {!isLoading && !isError && rows.length === 0 && (
                 <p className="px-3.5 pb-2 text-micro text-ink-3">
-                    {active === 'needs_reply'
+                    {activeKind === 'needs_reply'
                         ? 'Every customer message has been answered.'
-                        : active === 'owes_money'
+                        : activeKind === 'owes_money'
                             ? 'No invoice is past its due date.'
                             : 'Nobody is sitting on a reply from us.'}
                 </p>

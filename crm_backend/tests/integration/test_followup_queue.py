@@ -186,6 +186,56 @@ def test_the_lists_are_ranked_by_kind_then_oldest_first(db_session, workspace):
         assert rows == sorted(rows, key=lambda row: row.last_message_at)
 
 
+async def test_a_viewer_is_not_shown_who_owes_money(
+    client, headers_for, make_workspace_user, workspace, owner, db_session
+):
+    """Read-only does not include money, so the owes-money list is not there."""
+    viewer = make_workspace_user(role=ROLE_VIEWER, tenant_id=workspace.id, name="Viewer")
+    member = make_workspace_user(role=ROLE_MEMBER, tenant_id=workspace.id, name="Member")
+    contact = Contact(
+        tenant_id=workspace.id, name="Priya", phone="+919000000107", owner_id=owner.id
+    )
+    db_session.add(contact)
+    db_session.commit()
+    convo = _conversation(
+        db_session,
+        workspace.id,
+        "+919000000107",
+        [("+919000000107", "Thanks", datetime.now(timezone.utc) - timedelta(days=1))],
+    )
+    db_session.add(
+        Invoice(
+            tenant_id=workspace.id,
+            contact_id=contact.id,
+            total_amount="11800.00",
+            currency="INR",
+            status="issued",
+            invoice_number="INV/2026-27/0009",
+            due_date=datetime.now(timezone.utc) - timedelta(days=9),
+        )
+    )
+    db_session.commit()
+
+    as_viewer = await client.get("/v1/api/inbox/followups", headers=headers_for(viewer))
+    assert as_viewer.status_code == 200, as_viewer.text
+    body = as_viewer.json()
+    assert followup_queue.KIND_OWES_MONEY not in body["lists"], body["lists"].keys()
+    assert followup_queue.KIND_OWES_MONEY not in body["counts"]
+    assert "INV/2026-27/0009" not in as_viewer.text
+    assert "11800" not in as_viewer.text
+
+    as_member = await client.get("/v1/api/inbox/followups", headers=headers_for(member))
+    assert as_member.status_code == 200, as_member.text
+    member_body = as_member.json()
+    rows = [
+        row
+        for row in member_body["lists"][followup_queue.KIND_OWES_MONEY]
+        if row["conversation_id"] == convo.id
+    ]
+    assert rows, "a member should still see the overdue invoice"
+    assert rows[0]["amount_due"] == "11800.00"
+
+
 async def test_a_viewer_reads_the_queue_but_cannot_dismiss(
     client, headers_for, make_workspace_user, workspace, db_session
 ):
