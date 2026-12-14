@@ -49,7 +49,6 @@ export function FollowupQueue({ onOpenConversation }: Props) {
                         key={kind}
                         role="tab"
                         aria-selected={activeKind === kind}
-                        aria-label={`${FOLLOWUP_LONG_LABELS[kind]}, ${data?.counts?.[kind] ?? 0} rows`}
                         onClick={() => setActive(kind)}
                         className={`shrink-0 whitespace-nowrap rounded-sm px-2 py-1 text-micro transition-colors duration-1 ease-standard ${
                             activeKind === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
@@ -57,6 +56,11 @@ export function FollowupQueue({ onOpenConversation }: Props) {
                     >
                         {FOLLOWUP_LABELS[kind]}
                         <span className="ml-1.5 font-mono text-ink-3">{data?.counts?.[kind] ?? 0}</span>
+                        {/* The unit, read out and not shown. A name built from the
+                            content has to contain the visible text, so the label
+                            cannot say "Needs a reply, 0 rows" when the button says
+                            "Needs a reply 0". */}
+                        <span className="sr-only"> rows</span>
                     </button>
                 ))}
                 {isError && (

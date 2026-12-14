@@ -179,12 +179,14 @@ export function CommandSearch() {
         <>
             <button
                 onClick={() => setOpen(true)}
-                aria-label={`${placeholder}, or go to a page`}
+                // No aria-label: the visible text already names this button, and
+                // an aria-label that does not contain what is seen breaks voice
+                // control ("click Search") even when it reads well to a person.
                 className="group flex h-[30px] w-full items-center gap-2 rounded-sm border border-line bg-panel px-2 text-body text-ink-3 transition-colors duration-1 ease-standard hover:border-line-strong hover:text-ink-2 focus-visible:border-accent"
             >
                 <Search className="size-3.5 shrink-0" strokeWidth={1.5} />
                 <span className="flex-1 truncate text-left">{placeholder}</span>
-                <kbd aria-hidden="true" className="rounded-xs border border-line bg-sunken px-1 py-[3px] font-mono text-[10px] leading-none text-ink-3">
+                <kbd className="rounded-xs border border-line bg-sunken px-1 py-[3px] font-mono text-[10px] leading-none text-ink-3">
                     ⌘K
                 </kbd>
             </button>
