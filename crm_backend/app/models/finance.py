@@ -1,4 +1,5 @@
-from sqlalchemy import Boolean, Column, Date, Integer, String, Text, DateTime, ForeignKey, Enum, Numeric, Index, text
+from sqlalchemy import Boolean, BigInteger, Column, Date, Integer, JSON, String, Text, DateTime, ForeignKey, Enum, Numeric, Index, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from datetime import datetime, timezone
@@ -87,6 +88,40 @@ class Invoice(Base):
     contact = relationship("app.models.crm.Contact", back_populates="invoices")
     items = relationship("InvoiceItem", back_populates="invoice", cascade="all, delete-orphan")
     payments = relationship("Payment", back_populates="invoice")
+
+class InvoiceHistory(Base):
+    """
+    One money change, as the database saw it.
+
+    Rows are written by triggers on invoices, invoice_items and payments, not by
+    the application, so a change cannot be made without one. Nothing updates or
+    deletes them: a trigger on this table refuses both.
+    """
+
+    __tablename__ = "invoice_history"
+
+    id = Column(BigInteger, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    invoice_id = Column(Integer, nullable=False)
+    # invoice, invoice_item or payment
+    entity = Column(String(16), nullable=False)
+    entity_id = Column(Integer, nullable=True)
+    # created, updated or deleted
+    action = Column(String(16), nullable=False)
+    changed_by = Column(Integer, nullable=True)
+    changed_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    before = Column(JSONB, nullable=True)
+    after = Column(JSONB, nullable=True)
+
+    __table_args__ = (
+        Index(
+            "ix_invoice_history_invoice",
+            "tenant_id",
+            "invoice_id",
+            text("changed_at DESC"),
+        ),
+    )
+
 
 class InvoiceItem(Base):
     __tablename__ = "invoice_items"

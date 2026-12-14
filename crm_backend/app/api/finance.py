@@ -18,10 +18,12 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.core.errors import internal_error
 from app.models.auth import User
+from app.models.finance import Invoice, InvoiceHistory
 from app.core.permissions import require_member, require_viewer
 
 # --- Domain Imports ---
 # FIX: Use InvoiceResponse to match your actual schema file
+from pydantic import BaseModel
 from app.schemas.finance import (
     GstRateRow,
     InvoiceEmailIn,
@@ -503,3 +505,70 @@ async def send_invoice_document(
         logger.error("WhatsApp invoice document error: %s", str(e))
         release(db, current_user.tenant_id, idempotency_key)
         raise internal_error("send invoice document", e, message=WHATSAPP_UNCERTAIN)
+
+class InvoiceHistoryRow(BaseModel):
+    """One money change on an invoice, oldest last."""
+
+    id: int
+    entity: str
+    entity_id: Optional[int] = None
+    action: str
+    changed_by: Optional[int] = None
+    changed_by_name: Optional[str] = None
+    changed_at: datetime
+    before: Optional[dict] = None
+    after: Optional[dict] = None
+
+
+@router.get("/invoices/{invoice_id}/history", response_model=List[InvoiceHistoryRow])
+def invoice_history(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    What changed on this invoice, in the order it happened.
+
+    Read where a person looks for it, which is the invoice itself. The rows are
+    written by the database, so this is the whole story rather than the part
+    somebody remembered to log: every amount, line item and payment, with the
+    old value next to the new one and who made the change.
+    """
+    invoice = (
+        db.query(Invoice)
+        .filter(Invoice.id == invoice_id, Invoice.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if invoice is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+
+    rows = (
+        db.query(InvoiceHistory)
+        .filter(
+            InvoiceHistory.tenant_id == current_user.tenant_id,
+            InvoiceHistory.invoice_id == invoice_id,
+        )
+        .order_by(InvoiceHistory.id.desc())
+        .limit(200)
+        .all()
+    )
+    names = dict(
+        db.query(User.id, User.name)
+        .filter(User.tenant_id == current_user.tenant_id, User.id.in_([r.changed_by for r in rows if r.changed_by]))
+        .all()
+    ) if any(r.changed_by for r in rows) else {}
+
+    return [
+        InvoiceHistoryRow(
+            id=row.id,
+            entity=row.entity,
+            entity_id=row.entity_id,
+            action=row.action,
+            changed_by=row.changed_by,
+            changed_by_name=names.get(row.changed_by),
+            changed_at=row.changed_at,
+            before=row.before,
+            after=row.after,
+        )
+        for row in rows
+    ]

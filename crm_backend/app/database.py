@@ -2,7 +2,7 @@
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
 from app.core.config import settings
-from app.core.context import get_tenant_id
+from app.core.context import get_tenant_id, get_user_id
 from app.core.rls import TENANT_BYPASS
 
 # Load database URL from centralized settings
@@ -68,10 +68,21 @@ def tenant_setting_for(session: Session) -> str:
 
 
 def _write_tenant_setting(connection, value: str) -> None:
-    """Set app.current_tenant for the current transaction (LOCAL, so it ends with it)."""
+    """
+    Set app.current_tenant and app.current_user_id for the current transaction.
+
+    LOCAL, so both end with the transaction. The user id is what the money
+    history trigger records as "who": a trigger cannot see the request, so the
+    actor has to travel with the transaction like the tenant does.
+    """
     connection.execute(
         text("SELECT set_config('app.current_tenant', :value, true)"),
         {"value": value},
+    )
+    actor = get_user_id()
+    connection.execute(
+        text("SELECT set_config('app.current_user_id', :value, true)"),
+        {"value": "" if actor is None else str(actor)},
     )
 
 
