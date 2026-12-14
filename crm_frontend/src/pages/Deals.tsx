@@ -225,7 +225,7 @@ export default function Deals() {
                                     >
                                         <div className={`h-0.5 w-full rounded-full ${col.rule}`} />
                                         <div className="flex items-center justify-between px-0.5 pt-1.5">
-                                            <h3 className="text-body font-medium text-ink">{col.label}</h3>
+                                            <h2 className="text-body font-medium text-ink">{col.label}</h2>
                                             <span className="text-micro font-normal text-ink-3">
                                                 {byStage[col.id].length}
                                             </span>

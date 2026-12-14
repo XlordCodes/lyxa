@@ -41,7 +41,7 @@ export default function Login() {
                             <Compass className="w-6 h-6 text-ink" strokeWidth={1.5} />
                         </div>
                     </div>
-                    <CardTitle className="text-xl font-medium text-ink tracking-tight">
+                    <CardTitle as="h1" className="text-xl font-medium text-ink tracking-tight">
                         Northstar CRM
                     </CardTitle>
                     <CardDescription className="text-ink-3 text-sm">

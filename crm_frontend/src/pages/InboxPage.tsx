@@ -183,6 +183,7 @@ export function InboxPage() {
             {/* Left pane: conversation list */}
             <div className="flex w-[300px] flex-col border-r border-line bg-panel-alt">
                 <div className="flex h-[42px] items-center justify-between border-b border-line px-3.5">
+                    <h1 className="sr-only">Inbox</h1>
                     <h2 className="text-body font-semibold text-ink">Active threads</h2>
                 </div>
 
@@ -233,7 +234,7 @@ export function InboxPage() {
                                 }`}
                             >
                                 <div className="mb-0.5 flex items-baseline justify-between gap-2">
-                                    <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number}</h3>
+                                    <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number || "Unknown number"}</h3>
                                     <span className="shrink-0 text-micro font-normal text-ink-3">
                                         {convo.last_message_at
                                             ? formatDistanceToNow(new Date(convo.last_message_at), { addSuffix: true })
