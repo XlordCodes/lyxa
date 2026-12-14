@@ -26,6 +26,100 @@ CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
 
 COMMENT ON EXTENSION vector IS 'vector data type and ivfflat and hnsw access methods';
 
+--
+-- Name: invoice_history_capture(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.invoice_history_capture() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+        DECLARE
+            v_tenant INTEGER;
+            v_invoice INTEGER;
+            v_entity VARCHAR(16);
+            v_entity_id INTEGER;
+            v_action VARCHAR(16);
+            v_before JSONB;
+            v_after JSONB;
+            v_actor INTEGER;
+        BEGIN
+            v_actor := NULLIF(current_setting('app.current_user_id', true), '')::int;
+
+            IF TG_TABLE_NAME = 'invoices' THEN
+                v_entity := 'invoice';
+                v_invoice := COALESCE(NEW.id, OLD.id);
+                v_entity_id := v_invoice;
+                v_tenant := COALESCE(NEW.tenant_id, OLD.tenant_id);
+                v_action := CASE TG_OP WHEN 'INSERT' THEN 'created' WHEN 'UPDATE' THEN 'updated' ELSE 'deleted' END;
+                v_before := CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE jsonb_build_object(
+                    'total_amount', OLD.total_amount::text, 'currency', OLD.currency, 'status', OLD.status,
+                    'subtotal', OLD.subtotal::text, 'tax_total', OLD.tax_total::text, 'tax_treatment', OLD.tax_treatment,
+                    'place_of_supply_state_code', OLD.place_of_supply_state_code,
+                    'invoice_number', OLD.invoice_number, 'recipient_gstin', OLD.recipient_gstin,
+                    'due_date', OLD.due_date, 'cancelled_at', OLD.cancelled_at, 'void_reason', OLD.void_reason
+                ) END;
+                v_after := CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE jsonb_build_object(
+                    'total_amount', NEW.total_amount::text, 'currency', NEW.currency, 'status', NEW.status,
+                    'subtotal', NEW.subtotal::text, 'tax_total', NEW.tax_total::text, 'tax_treatment', NEW.tax_treatment,
+                    'place_of_supply_state_code', NEW.place_of_supply_state_code,
+                    'invoice_number', NEW.invoice_number, 'recipient_gstin', NEW.recipient_gstin,
+                    'due_date', NEW.due_date, 'cancelled_at', NEW.cancelled_at, 'void_reason', NEW.void_reason
+                ) END;
+                -- An update that changed none of the money fields is not a money change.
+                IF TG_OP = 'UPDATE' AND v_before = v_after THEN
+                    RETURN NULL;
+                END IF;
+
+            ELSIF TG_TABLE_NAME = 'invoice_items' THEN
+                v_entity := 'invoice_item';
+                v_invoice := COALESCE(NEW.invoice_id, OLD.invoice_id);
+                v_entity_id := COALESCE(NEW.id, OLD.id);
+                -- A line item has no tenant of its own: its policy asks the invoice.
+                SELECT tenant_id INTO v_tenant FROM invoices WHERE id = v_invoice;
+                v_action := CASE TG_OP WHEN 'INSERT' THEN 'created' WHEN 'UPDATE' THEN 'updated' ELSE 'deleted' END;
+                v_before := CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE jsonb_build_object(
+                    'description', OLD.description, 'quantity', OLD.quantity::text, 'unit_price', OLD.unit_price::text,
+                    'taxable_value', OLD.taxable_value::text, 'tax_rate_bp', OLD.tax_rate_bp,
+                    'cgst_amount', OLD.cgst_amount::text, 'sgst_amount', OLD.sgst_amount::text, 'igst_amount', OLD.igst_amount::text
+                ) END;
+                v_after := CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE jsonb_build_object(
+                    'description', NEW.description, 'quantity', NEW.quantity::text, 'unit_price', NEW.unit_price::text,
+                    'taxable_value', NEW.taxable_value::text, 'tax_rate_bp', NEW.tax_rate_bp,
+                    'cgst_amount', NEW.cgst_amount::text, 'sgst_amount', NEW.sgst_amount::text, 'igst_amount', NEW.igst_amount::text
+                ) END;
+
+            ELSE  -- payments
+                v_entity := 'payment';
+                v_invoice := COALESCE(NEW.invoice_id, OLD.invoice_id);
+                v_entity_id := COALESCE(NEW.id, OLD.id);
+                v_tenant := COALESCE(NEW.tenant_id, OLD.tenant_id);
+                IF v_tenant IS NULL THEN
+                    SELECT tenant_id INTO v_tenant FROM invoices WHERE id = v_invoice;
+                END IF;
+                v_action := CASE TG_OP WHEN 'INSERT' THEN 'created' WHEN 'UPDATE' THEN 'updated' ELSE 'deleted' END;
+                v_before := CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE (to_jsonb(OLD) - 'created_at') || jsonb_build_object('amount', OLD.amount::text) END;
+                v_after := CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE (to_jsonb(NEW) - 'created_at') || jsonb_build_object('amount', NEW.amount::text) END;
+            END IF;
+
+            INSERT INTO invoice_history
+                (tenant_id, invoice_id, entity, entity_id, action, changed_by, before, after)
+            VALUES (v_tenant, v_invoice, v_entity, v_entity_id, v_action, v_actor, v_before, v_after);
+            RETURN NULL;
+        END;
+        $$;
+
+--
+-- Name: invoice_history_is_append_only(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.invoice_history_is_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+        BEGIN
+            RAISE EXCEPTION 'invoice_history is append only: % refused', TG_OP;
+        END;
+        $$;
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -791,6 +885,42 @@ CREATE SEQUENCE public.invites_id_seq
 --
 
 ALTER SEQUENCE public.invites_id_seq OWNED BY public.invites.id;
+
+--
+-- Name: invoice_history; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.invoice_history (
+    id bigint NOT NULL,
+    tenant_id integer NOT NULL,
+    invoice_id integer NOT NULL,
+    entity character varying(16) NOT NULL,
+    entity_id integer,
+    action character varying(16) NOT NULL,
+    changed_by integer,
+    changed_at timestamp with time zone DEFAULT now() NOT NULL,
+    before jsonb,
+    after jsonb
+);
+
+ALTER TABLE ONLY public.invoice_history FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: invoice_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.invoice_history_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: invoice_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.invoice_history_id_seq OWNED BY public.invoice_history.id;
 
 --
 -- Name: invoice_items; Type: TABLE; Schema: public; Owner: -
@@ -1671,6 +1801,12 @@ ALTER TABLE ONLY public.ingest_keys ALTER COLUMN id SET DEFAULT nextval('public.
 ALTER TABLE ONLY public.invites ALTER COLUMN id SET DEFAULT nextval('public.invites_id_seq'::regclass);
 
 --
+-- Name: invoice_history id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_history ALTER COLUMN id SET DEFAULT nextval('public.invoice_history_id_seq'::regclass);
+
+--
 -- Name: invoice_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1943,6 +2079,13 @@ ALTER TABLE ONLY public.invites
 
 ALTER TABLE ONLY public.invites
     ADD CONSTRAINT invites_token_hash_key UNIQUE (token_hash);
+
+--
+-- Name: invoice_history invoice_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_history
+    ADD CONSTRAINT invoice_history_pkey PRIMARY KEY (id);
 
 --
 -- Name: invoice_items invoice_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2664,6 +2807,12 @@ CREATE INDEX ix_invites_email ON public.invites USING btree (email);
 CREATE INDEX ix_invites_tenant_id ON public.invites USING btree (tenant_id);
 
 --
+-- Name: ix_invoice_history_invoice; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_history_invoice ON public.invoice_history USING btree (tenant_id, invoice_id, changed_at DESC);
+
+--
 -- Name: ix_invoice_items_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2974,6 +3123,30 @@ CREATE UNIQUE INDEX uq_invoice_tenant_fy_number ON public.invoices USING btree (
 --
 
 CREATE UNIQUE INDEX uq_payment_tenant_reference ON public.payments USING btree (tenant_id, reference_id) WHERE (reference_id IS NOT NULL);
+
+--
+-- Name: invoice_history trg_invoice_history_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_invoice_history_append_only BEFORE DELETE OR UPDATE ON public.invoice_history FOR EACH ROW EXECUTE FUNCTION public.invoice_history_is_append_only();
+
+--
+-- Name: invoices trg_invoice_history_invoices; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_invoice_history_invoices AFTER INSERT OR UPDATE ON public.invoices FOR EACH ROW EXECUTE FUNCTION public.invoice_history_capture();
+
+--
+-- Name: invoice_items trg_invoice_history_items; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_invoice_history_items AFTER INSERT OR DELETE OR UPDATE ON public.invoice_items FOR EACH ROW EXECUTE FUNCTION public.invoice_history_capture();
+
+--
+-- Name: payments trg_invoice_history_payments; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_invoice_history_payments AFTER INSERT OR DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.invoice_history_capture();
 
 --
 -- Name: activities activities_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3404,6 +3577,12 @@ ALTER TABLE public.ingest_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invites ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: invoice_history; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.invoice_history ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: invoice_items; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3622,6 +3801,12 @@ CREATE POLICY tenant_isolation ON public.ingest_keys USING (((NULLIF(current_set
 --
 
 CREATE POLICY tenant_isolation ON public.invites USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: invoice_history tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.invoice_history USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: invoice_items tenant_isolation; Type: POLICY; Schema: public; Owner: -

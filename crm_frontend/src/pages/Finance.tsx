@@ -1,5 +1,6 @@
 import { formatDate } from "@/lib/dates";
 import { useState } from "react"
+import { InvoiceHistorySheet } from '@/components/InvoiceHistory'
 import { useInvoices } from "@/hooks/useInvoices"
 import { useContacts } from "@/hooks/useContacts"
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
@@ -17,7 +18,7 @@ import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { ExportButton } from "@/components/export/ExportButton"
@@ -106,6 +107,9 @@ export function Finance() {
     const workspaceCurrency = useWorkspaceCurrency()
 
     const [isSheetOpen, setIsSheetOpen] = useState(false)
+    // Which invoice's money history is open, if any. Read on the invoice, where
+    // somebody asking "who changed this amount" is already looking.
+    const [historyInvoice, setHistoryInvoice] = useState<InvoiceResponse | null>(null)
     // The invoice form used to ask for a raw "Contact ID": a number nobody can
     // know, and on a workspace with no contacts a box that cannot be filled.
     // It searches the workspace instead, the same way the palette does.
@@ -408,7 +412,8 @@ export function Finance() {
                                             ) : contactQuery.trim() !== "" && !contactSearch.isLoading ? (
                                                 <p className="text-[12px] text-ink-3">No contact matches "{contactQuery}".</p>
                                             ) : null}
-                                        </>
+                                        
+</>
                                     )}
                                     <p className="text-[12px] text-ink-3">Required. An invoice is issued to one contact.</p>
                                 </div>
@@ -580,6 +585,13 @@ export function Finance() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end" className="w-56">
+                                                <DropdownMenuItem
+                                                    onClick={() => setHistoryInvoice(inv)}
+                                                    className="text-[13px] cursor-pointer"
+                                                >
+                                                    <History className="w-3.5 h-3.5" />
+                                                    Money history
+                                                </DropdownMenuItem>
                                                 <RoleGuard allowedRoles={['admin', 'manager']}>
                                                     <DropdownMenuItem
                                                         onClick={() => {
@@ -922,6 +934,13 @@ export function Finance() {
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <InvoiceHistorySheet
+                invoiceId={historyInvoice?.id ?? null}
+                invoiceLabel={historyInvoice?.invoice_number ? `invoice ${historyInvoice.invoice_number}` : 'this invoice'}
+                open={historyInvoice !== null}
+                onOpenChange={(open) => { if (!open) setHistoryInvoice(null) }}
+            />
         </div>
     )
 }
