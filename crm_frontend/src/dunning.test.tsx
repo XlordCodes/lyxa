@@ -10,6 +10,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 
 import api from '@/lib/api';
 import { DunningCard } from '@/components/finance/DunningCard';
+import { ReceivablesBoard } from '@/components/finance/ReceivablesBoard';
 import { renderScreen } from '@/test/render-screen';
 
 const planned = {
@@ -68,5 +69,33 @@ describe('payment reminders', () => {
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(post.mock.calls[0][0]).toBe('/finance/invoices/5/chase');
     expect(post.mock.calls[0][1]).toEqual({ stopped: true });
+  });
+});
+
+describe('a table that scrolls at a narrow width', () => {
+  it('can be reached by keyboard', async () => {
+    // At 640 the receivables board is wider than its card. Without a tab stop
+    // the columns past the edge are unreachable without a mouse, which is the
+    // same defect the invoice table had.
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        rows: [
+          {
+            contact_id: 1,
+            contact_name: 'Ananya Rao',
+            phone: '+919000000011',
+            currency: 'INR',
+            outstanding: '368328.00',
+            invoice_count: 6,
+            oldest_days: 9,
+          },
+        ],
+        total_outstanding: '368328.00',
+      },
+    } as never);
+
+    renderScreen(<ReceivablesBoard />, '/finance');
+    const board = await screen.findByRole('region', { name: /Receivables board, scrollable/i });
+    expect(board).toHaveAttribute('tabindex', '0');
   });
 });

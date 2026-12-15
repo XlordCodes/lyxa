@@ -56,8 +56,18 @@ export function ReceivablesBoard() {
               to reach it. The wrapper scrolls instead of the page, so the page
               itself never moves sideways.
             */}
+            {/* The same rule as the invoice table below it: at 640 the four
+                columns do not fit, so the board scrolls inside its card. A
+                scroller that cannot be reached by keyboard is a column nobody
+                without a mouse can read, so the region is a tab stop and says
+                what it is. */}
             {rows.length > 0 && (
-                <div className="overflow-x-auto">
+                <div
+                    className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Receivables board, scrollable"
+                >
                 <table className="w-full text-left">
                     <thead>
                         <tr className="border-b border-line text-micro uppercase tracking-wide text-ink-3">
