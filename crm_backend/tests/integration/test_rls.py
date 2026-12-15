@@ -13,6 +13,7 @@ import pathlib
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from app.authentication.deps import get_current_user
 from app.authentication.router import create_access_token
@@ -163,7 +164,11 @@ def test_cross_tenant_reads_are_blocked(db_session, test_user, rls_role):
 def test_writes_into_another_tenant_are_rejected(db_session, test_user, rls_role):
     _set_tenant(db_session, 1)
 
-    with pytest.raises(Exception):
+    # The refusal has to be the policy's, not any error at all. Bare Exception
+    # accepted a TypeError from a broken model, a connection failure, or a
+    # constraint that happened to fire first, so the test proved nothing about
+    # row level security on the day it mattered.
+    with pytest.raises(DBAPIError, match="row-level security policy"):
         db_session.add(
             Contact(tenant_id=2, name="Smuggled", phone="+910000000003", owner_id=test_user.id)
         )
