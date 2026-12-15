@@ -430,6 +430,41 @@ CREATE SEQUENCE public.chat_messages_id_seq
 ALTER SEQUENCE public.chat_messages_id_seq OWNED BY public.chat_messages.id;
 
 --
+-- Name: companies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.companies (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(200) NOT NULL,
+    domain character varying(200),
+    website character varying(300),
+    notes text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.companies FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: companies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.companies_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: companies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.companies_id_seq OWNED BY public.companies.id;
+
+--
 -- Name: consent_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -471,6 +506,40 @@ CREATE SEQUENCE public.consent_events_id_seq
 --
 
 ALTER SEQUENCE public.consent_events_id_seq OWNED BY public.consent_events.id;
+
+--
+-- Name: contact_companies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.contact_companies (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    contact_id integer NOT NULL,
+    company_id integer NOT NULL,
+    title character varying(120),
+    is_primary boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.contact_companies FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: contact_companies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.contact_companies_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: contact_companies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.contact_companies_id_seq OWNED BY public.contact_companies.id;
 
 --
 -- Name: contacts; Type: TABLE; Schema: public; Owner: -
@@ -1907,10 +1976,22 @@ ALTER TABLE ONLY public.bulk_messages ALTER COLUMN id SET DEFAULT nextval('publi
 ALTER TABLE ONLY public.chat_messages ALTER COLUMN id SET DEFAULT nextval('public.chat_messages_id_seq'::regclass);
 
 --
+-- Name: companies id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.companies ALTER COLUMN id SET DEFAULT nextval('public.companies_id_seq'::regclass);
+
+--
 -- Name: consent_events id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.consent_events ALTER COLUMN id SET DEFAULT nextval('public.consent_events_id_seq'::regclass);
+
+--
+-- Name: contact_companies id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact_companies ALTER COLUMN id SET DEFAULT nextval('public.contact_companies_id_seq'::regclass);
 
 --
 -- Name: contacts id; Type: DEFAULT; Schema: public; Owner: -
@@ -2191,11 +2272,25 @@ ALTER TABLE ONLY public.chat_messages
     ADD CONSTRAINT chat_messages_pkey PRIMARY KEY (id);
 
 --
+-- Name: companies companies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.companies
+    ADD CONSTRAINT companies_pkey PRIMARY KEY (id);
+
+--
 -- Name: consent_events consent_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.consent_events
     ADD CONSTRAINT consent_events_pkey PRIMARY KEY (id);
+
+--
+-- Name: contact_companies contact_companies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact_companies
+    ADD CONSTRAINT contact_companies_pkey PRIMARY KEY (id);
 
 --
 -- Name: contacts contacts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2462,6 +2557,13 @@ ALTER TABLE ONLY public.tenants
 
 ALTER TABLE ONLY public.activities
     ADD CONSTRAINT uq_activities_tenant_external UNIQUE (tenant_id, external_id);
+
+--
+-- Name: contact_companies uq_contact_companies_pair; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact_companies
+    ADD CONSTRAINT uq_contact_companies_pair UNIQUE (contact_id, company_id);
 
 --
 -- Name: contacts uq_contact_tenant_email; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2804,6 +2906,18 @@ CREATE INDEX ix_chat_messages_tenant_id ON public.chat_messages USING btree (ten
 CREATE INDEX ix_chat_messages_text_fts ON public.chat_messages USING gin (to_tsvector('simple'::regconfig, text));
 
 --
+-- Name: ix_companies_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_companies_tenant_id ON public.companies USING btree (tenant_id);
+
+--
+-- Name: ix_companies_tenant_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_companies_tenant_name ON public.companies USING btree (tenant_id, name);
+
+--
 -- Name: ix_consent_events_lookup; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2814,6 +2928,18 @@ CREATE INDEX ix_consent_events_lookup ON public.consent_events USING btree (tena
 --
 
 CREATE INDEX ix_consent_events_tenant_id ON public.consent_events USING btree (tenant_id);
+
+--
+-- Name: ix_contact_companies_company; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contact_companies_company ON public.contact_companies USING btree (tenant_id, company_id);
+
+--
+-- Name: ix_contact_companies_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contact_companies_tenant_id ON public.contact_companies USING btree (tenant_id);
 
 --
 -- Name: ix_contacts_company_trgm; Type: INDEX; Schema: public; Owner: -
@@ -3416,6 +3542,12 @@ CREATE INDEX ix_whatsapp_templates_tenant_id ON public.whatsapp_templates USING 
 CREATE INDEX ix_workspace_modules_tenant_id ON public.workspace_modules USING btree (tenant_id);
 
 --
+-- Name: uq_companies_tenant_domain; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_companies_tenant_domain ON public.companies USING btree (tenant_id, domain) WHERE (domain IS NOT NULL);
+
+--
 -- Name: uq_invoice_tenant_fy_number; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3525,6 +3657,20 @@ ALTER TABLE ONLY public.consent_events
 
 ALTER TABLE ONLY public.consent_events
     ADD CONSTRAINT consent_events_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+
+--
+-- Name: contact_companies contact_companies_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact_companies
+    ADD CONSTRAINT contact_companies_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+--
+-- Name: contact_companies contact_companies_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contact_companies
+    ADD CONSTRAINT contact_companies_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
 
 --
 -- Name: contacts contacts_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3891,10 +4037,22 @@ ALTER TABLE public.bulk_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: companies; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: consent_events; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.consent_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: contact_companies; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.contact_companies ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: contacts; Type: ROW SECURITY; Schema: public; Owner: -
@@ -4141,10 +4299,22 @@ CREATE POLICY tenant_isolation ON public.bulk_messages USING ((EXISTS ( SELECT 1
 CREATE POLICY tenant_isolation ON public.chat_messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
+-- Name: companies tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.companies USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
 -- Name: consent_events tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.consent_events USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: contact_companies tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.contact_companies USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: contacts tenant_isolation; Type: POLICY; Schema: public; Owner: -

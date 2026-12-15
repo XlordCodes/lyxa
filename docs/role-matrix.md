@@ -6,6 +6,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | Method | Route | Declared roles |
 | --- | --- | --- |
 | DELETE | `/v1/api/auth/users/{user_id}` | admin |
+| DELETE | `/v1/api/companies/{company_id}/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}` | admin, member |
 | DELETE | `/v1/api/ingest-keys/{key_id}` | admin |
@@ -30,6 +31,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/campaigns/{campaign_id}` | any authenticated role |
 | GET | `/v1/api/chat/conversations` | any authenticated role |
 | GET | `/v1/api/chat/conversations/{cid}` | any authenticated role |
+| GET | `/v1/api/companies` | any authenticated role |
+| GET | `/v1/api/companies/{company_id}` | any authenticated role |
 | GET | `/v1/api/contacts` | any authenticated role |
 | GET | `/v1/api/contacts/export` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}` | any authenticated role |
@@ -77,6 +80,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/vector/summarize/{cid}` | any authenticated role |
 | GET | `/v1/api/whatsapp/status` | admin, member |
 | GET | `/v1/api/whatsapp/templates` | admin, member |
+| PATCH | `/v1/api/companies/{company_id}` | admin, member |
 | PATCH | `/v1/api/deals/{deal_id}` | admin, member |
 | PATCH | `/v1/api/finance/dunning` | admin, member |
 | PATCH | `/v1/api/leads/bulk-update` | admin, member |
@@ -96,6 +100,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/auth/users/invite/{invite_id}/resend` | admin |
 | POST | `/v1/api/bulk/jobs` | admin, member |
 | POST | `/v1/api/campaigns` | admin, member |
+| POST | `/v1/api/companies` | admin, member |
+| POST | `/v1/api/companies/{company_id}/contacts` | admin, member |
 | POST | `/v1/api/contacts` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |
 | POST | `/v1/api/deals/` | admin, member |
