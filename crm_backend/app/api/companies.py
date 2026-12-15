@@ -79,6 +79,34 @@ def _out(service: CompanyService, tenant_id: int, company) -> CompanyOut:
     )
 
 
+@router.get("/contacts/{contact_id}/companies", response_model=List[CompanyOut])
+def companies_for_contact(
+    contact_id: int,
+    service: CompanyService = Depends(get_service),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    The firms this person is at, the first one first.
+
+    On the contact rather than on the company because this is the question the
+    drawer asks: opening a customer should say who they work for without a search
+    on another page.
+    """
+    from app.models.crm import Contact
+
+    contact = (
+        service.db.query(Contact)
+        .filter(Contact.id == contact_id, Contact.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if contact is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+    return [
+        _out(service, current_user.tenant_id, company)
+        for company in service.for_contact(current_user.tenant_id, contact.id)
+    ]
+
+
 @router.get("/companies", response_model=List[CompanyOut])
 def list_companies(
     query: Optional[str] = Query(None, description="Name or domain"),

@@ -36,6 +36,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/contacts` | any authenticated role |
 | GET | `/v1/api/contacts/export` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}` | any authenticated role |
+| GET | `/v1/api/contacts/{contact_id}/companies` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/consent` | admin, member |
 | GET | `/v1/api/deals/` | any authenticated role |
 | GET | `/v1/api/deals/export` | any authenticated role |

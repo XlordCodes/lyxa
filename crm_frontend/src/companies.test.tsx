@@ -73,3 +73,26 @@ describe('companies', () => {
     expect(post.mock.calls[0][1]).toEqual({ contact_id: 11 });
   });
 });
+
+describe('the company on the contact', () => {
+  it('says which firm a person is at, linked to it', async () => {
+    const { ContactCompanies } = await import('@/components/contacts/ContactCompanies');
+    vi.spyOn(api, 'get').mockResolvedValue({ data: [list[0]] } as never);
+
+    renderScreen(<ContactCompanies contactId={9} />, '/contacts');
+
+    const line = await screen.findByTestId('contact-company');
+    const link = within(line).getByRole('link', { name: 'Chennai Print Works' });
+    expect(link).toHaveAttribute('href', '/companies?company=4');
+  });
+
+  it('says so when there is no company, rather than showing nothing', async () => {
+    const { ContactCompanies } = await import('@/components/contacts/ContactCompanies');
+    vi.spyOn(api, 'get').mockResolvedValue({ data: [] } as never);
+
+    renderScreen(<ContactCompanies contactId={9} />, '/contacts');
+
+    const line = await screen.findByTestId('contact-company');
+    expect(line.textContent).toContain('No company recorded');
+  });
+});
