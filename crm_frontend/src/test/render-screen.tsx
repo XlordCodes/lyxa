@@ -36,7 +36,7 @@ import leads from './fixtures/leads.json';
 import modules from './fixtures/modules.json';
 import notifications from './fixtures/notifications.json';
 import products from './fixtures/products.json';
-import tasks from './fixtures/tasks.json';
+import tasks from './fixtures/tasks';
 import receivables from './fixtures/receivables.json';
 import roles from './fixtures/roles.json';
 import savedReplies from './fixtures/saved_replies.json';
