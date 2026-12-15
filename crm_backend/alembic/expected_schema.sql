@@ -3074,6 +3074,12 @@ CREATE INDEX ix_invoice_items_invoice_id ON public.invoice_items USING btree (in
 CREATE INDEX ix_invoice_reminders_tenant_created ON public.invoice_reminders USING btree (tenant_id, created_at);
 
 --
+-- Name: ix_invoice_reminders_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_reminders_tenant_id ON public.invoice_reminders USING btree (tenant_id);
+
+--
 -- Name: ix_invoices_contact_id; Type: INDEX; Schema: public; Owner: -
 --
 

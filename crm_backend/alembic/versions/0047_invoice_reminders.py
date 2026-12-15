@@ -55,6 +55,8 @@ def upgrade() -> None:
                 UNIQUE (invoice_id, step, due_on)
         );
 
+        CREATE INDEX ix_invoice_reminders_tenant_id ON invoice_reminders (tenant_id);
+
         CREATE INDEX ix_invoice_reminders_tenant_created
             ON invoice_reminders (tenant_id, created_at);
 
