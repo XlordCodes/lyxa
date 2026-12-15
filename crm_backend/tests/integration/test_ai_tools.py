@@ -152,15 +152,54 @@ def test_the_list_is_the_ten_agreed_functions():
     ])
 
 
-def test_the_module_contains_no_write_path():
+def test_no_tool_writes_anything_it_is_asked(db_session, two_workspaces):
     """
-    A read-only layer is a property of the code, not a promise. Nothing in the
-    module may add, delete or commit a row.
+    Read-only, shown by the statements the database actually receives.
+
+    The old version of this test grepped the module's source for "db.add(" and
+    friends. That passes if the file is renamed, if the write moves into a helper
+    it imports, or if the check itself is deleted - it asserts what the code says
+    rather than what it does. This runs every function and reads the SQL.
+
+    A write would appear here as an INSERT, UPDATE or DELETE. The tenant setting
+    is a SET and the reads are SELECTs, so anything else is a finding.
+
+    What it does not catch: a write on a branch these empty-argument calls never
+    reach. It is the default path of every function, which is where a careless
+    change would land, and the whitelist test in test_ai_injection still says no
+    new function may be anything but a read.
     """
-    source = (__import__("pathlib").Path(__file__).resolve().parents[2]
-              / "app" / "services" / "ai_tools.py").read_text()
-    for forbidden in ("db.add(", "db.commit(", "db.delete(", "INSERT INTO", "UPDATE ", "DELETE FROM"):
-        assert forbidden not in source, forbidden
+    from sqlalchemy import event
+
+    from app.services.ai_tools import tool_specs
+
+    a, _b = two_workspaces
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement.strip())
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        for spec in tool_specs():
+            name = spec["function"]["name"]
+            try:
+                run_tool(name, db_session, a["tenant_id"], {})
+            except Exception:
+                # A function that refuses its empty arguments is still a function
+                # that did not write. The statement log is the assertion.
+                pass
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert statements, "no SQL ran at all, so this proved nothing"
+    writes = [
+        statement
+        for statement in statements
+        if statement.split()[0].upper() in {"INSERT", "UPDATE", "DELETE", "TRUNCATE", "DROP", "ALTER"}
+    ]
+    assert writes == [], f"a tool wrote: {writes[:3]}"
 
 
 # --- tenant scoping --------------------------------------------------------
