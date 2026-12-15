@@ -55,3 +55,28 @@ def test_a_single_process_is_always_within_the_limit():
     """The floor: whatever the deployment counts, one process must fit."""
     per_process = settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW
     assert per_process <= settings.DB_MAX_CONNECTIONS, per_process
+
+
+def test_the_engine_the_application_builds_uses_the_configured_pool():
+    """
+    The settings are only worth checking if the engine uses them.
+
+    Every other test in this file does arithmetic on the numbers in settings,
+    which would stay green if the engine were built with its own hardcoded pool -
+    the app would then open a different number of connections than the sum says.
+    This reads the pool the application actually holds.
+    """
+    from app.database import engine
+
+    pool = engine.pool
+    assert pool.size() == settings.DB_POOL_SIZE, (
+        f"the engine opens {pool.size()} connections and the budget is written "
+        f"against {settings.DB_POOL_SIZE}"
+    )
+    # The overflow allowance has no public reader; it is a constructor argument
+    # the pool keeps. Reading it here is the point of the test: the number the
+    # arithmetic uses has to be the number the pool was built with.
+    assert pool._max_overflow == settings.DB_MAX_OVERFLOW, (
+        f"the engine allows {pool._max_overflow} overflow connections and the "
+        f"budget is written against {settings.DB_MAX_OVERFLOW}"
+    )
