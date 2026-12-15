@@ -30,7 +30,7 @@ const TALL_ENOUGH = /\b(?:tap-24|h-(?:6|7|8|9|10|11|12|14|16|20|24|full)|min-h-(
 const SCREENS = [
   { name: 'login', route: '/login', element: <Login />, heading: 'Northstar CRM', content: /Password/i },
   { name: 'register', route: '/register', element: <Register />, heading: 'Create Account', content: /Password/i },
-  { name: 'inbox', route: '/inbox', element: <InboxPage />, heading: 'Inbox', content: /Active threads/ },
+  { name: 'inbox', route: '/inbox', element: <InboxPage />, heading: 'Inbox', content: /Threads/ },
   { name: 'contacts', route: '/contacts', element: <Contacts />, heading: 'Contacts Directory', content: /Chennai Buyer/ },
   { name: 'deals', route: '/deals', element: <Deals />, heading: 'Deals', content: /Delete Me Lead/ },
   // The pipeline is here because it was the screen the gate never rendered,

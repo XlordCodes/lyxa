@@ -225,12 +225,26 @@ export function InboxPage() {
                 no way to reach the right-hand side of a message. Stacked, the
                 page itself scrolls and the thread gets the full width. */}
             <div className="flex w-full flex-col border-b border-line bg-panel-alt lg:h-full lg:w-[300px] lg:shrink-0 lg:border-b-0 lg:border-r">
-                <div className="flex h-[42px] items-center justify-between border-b border-line px-3.5">
-                    <h1 className="sr-only">Inbox</h1>
-                    <h2 className="text-body font-semibold text-ink">Active threads</h2>
-                </div>
+                <h1 className="sr-only">Inbox</h1>
 
+                {/*
+                  The queue first, with its own heading and surface, then the
+                  threads. It used to sit between the "Active threads" heading and
+                  the list that heading named, so the heading appeared to label the
+                  queue and the queue appeared to be the top of the list - one
+                  confusing block. Two blocks, each heading directly above what it
+                  labels.
+                */}
                 <FollowupQueue onOpenConversation={(id) => handleSelectThread(id)} />
+
+                <div className="flex h-[42px] items-center justify-between border-b border-line px-3.5">
+                    <h2 className="text-body font-semibold text-ink">Threads</h2>
+                    <span className="text-micro text-ink-3">
+                        {isLoadingConvos
+                            ? 'reading…'
+                            : `${conversations.length} ${conversations.length === 1 ? 'thread' : 'threads'}`}
+                    </span>
+                </div>
 
                 {/*
                   Whose threads these are: everything, the ones nobody has
