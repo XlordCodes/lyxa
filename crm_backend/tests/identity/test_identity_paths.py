@@ -11,9 +11,12 @@ import uuid
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.database import engine as owner_engine
+from app.models.auth import User
+from app.services import password_reset
 
 from .conftest import owner_commit, remove_workspace
 
@@ -204,6 +207,58 @@ async def test_a_reset_request_finds_the_account_as_the_application_role(app_rol
             {"email": email},
         ).scalar()
     assert issued >= 1, "a known address produced no reset row"
+
+    owner_commit([
+        ("DELETE FROM password_resets WHERE user_id IN (SELECT id FROM users WHERE email = :email)", {"email": email}),
+    ])
+    remove_workspace(email, tenant_id)
+
+
+
+async def test_a_reset_sets_the_password_as_the_application_role(app_role):
+    """
+    The confirm half of the reset, run where the product runs.
+
+    The reset path finds its row with a cross-tenant lookup, and that permission
+    is transaction-local. Reading the user back after the commit opens a new
+    transaction with no tenant, so the row is invisible: the password change is
+    committed and the route answers 500 anyway. The assertion is both halves -
+    the route answers, and the workspace trail records it - because a status-only
+    check passes on a route that has already written the change it then denies.
+
+    The token is minted through the service rather than the request route: the
+    request half is covered above, and the route hands its email to a background
+    task the test client never runs.
+    """
+    email = f"reset-{uuid.uuid4().hex[:12]}@example.com"
+    created = await _register(app_role, email)
+    assert created.status_code in (200, 201), created.text
+    tenant_id = created.json()["tenant_id"]
+
+    # Committed on the owner connection rather than the suite's session: the
+    # application-role request opens its own connection, and a row that only
+    # exists inside the suite's transaction is a row it cannot see.
+    with Session(owner_engine) as minted_on:
+        user = minted_on.query(User).filter(User.email == email).first()
+        assert user is not None, "the account the reset is for was not created"
+        token, _row = password_reset.mint(minted_on, user)
+        minted_on.commit()
+
+    done = await app_role.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": token, "new_password": "BrandNewPass123!"},
+    )
+    assert done.status_code == 204, done.text
+
+    with owner_engine.begin() as connection:
+        audited = connection.execute(
+            text(
+                "SELECT count(*) FROM audit_logs WHERE tenant_id = :tenant "
+                "AND entity = 'User' AND changes::text LIKE '%emailed link%'"
+            ),
+            {"tenant": tenant_id},
+        ).scalar()
+    assert audited >= 1, "the reset was not written to the workspace trail"
 
     owner_commit([
         ("DELETE FROM password_resets WHERE user_id IN (SELECT id FROM users WHERE email = :email)", {"email": email}),
