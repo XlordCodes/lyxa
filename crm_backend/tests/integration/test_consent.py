@@ -3,10 +3,11 @@
 Consent: who agreed to what, on which channel, for which purpose.
 
 What has to hold, because it decides whether a workspace may message someone at
-all: a marketing send is refused without a recorded yes; the yes records the
-words the person saw; a STOP on WhatsApp closes marketing on every channel; an
-inbound message records its own basis and creates no contact; and a revocation
-is a new event, never an overwrite, so the history survives.
+all: a marketing send is refused without a recorded yes; the yes records where it
+came from and when; a STOP on WhatsApp closes marketing on every channel; an
+inbound message records its own basis and creates no contact; a reply inside the
+24-hour window needs no opt-in at all; and a revocation is a new event, never an
+overwrite, so the history survives.
 """
 
 import hashlib
@@ -84,7 +85,7 @@ def test_a_marketing_send_needs_a_recorded_yes(db_session, make_workspace_user):
 
     service.record(
         me.tenant_id, contact.id, "whatsapp", "marketing", "granted",
-        basis="explicit", wording=WORDING, actor_id=me.id,
+        basis="explicit", source="in_person", wording=WORDING, actor_id=me.id,
     )
 
     assert service.allows(me.tenant_id, contact.id, "whatsapp", "marketing") is True
@@ -92,11 +93,13 @@ def test_a_marketing_send_needs_a_recorded_yes(db_session, make_workspace_user):
     assert service.allows(me.tenant_id, contact.id, "email", "marketing") is False
 
 
-def test_a_marketing_grant_without_the_wording_is_refused(db_session, make_workspace_user):
+def test_a_marketing_grant_without_a_source_is_refused(db_session, make_workspace_user):
     me = make_workspace_user()
     contact = _contact(db_session, me)
 
-    with pytest.raises(ValueError):
+    # A yes with nothing saying where it came from is not evidence: the source
+    # and the date are the whole record now.
+    with pytest.raises(ValueError, match="where the yes came from"):
         ConsentService(db_session).record(
             me.tenant_id, contact.id, "whatsapp", "marketing", "granted", basis="explicit"
         )
@@ -110,7 +113,7 @@ def test_a_stop_on_one_channel_closes_marketing_on_every_channel(db_session, mak
     for channel in ("whatsapp", "email", "sms"):
         service.record(
             me.tenant_id, contact.id, channel, "marketing", "granted",
-            basis="explicit", wording=WORDING, actor_id=me.id,
+            basis="explicit", source="in_person", wording=WORDING, actor_id=me.id,
         )
 
     written = service.revoke_everywhere(me.tenant_id, contact.id, note="sent STOP on WhatsApp")
@@ -128,7 +131,7 @@ def test_the_history_is_kept_rather_than_overwritten(db_session, make_workspace_
     service = ConsentService(db_session)
 
     service.record(me.tenant_id, contact.id, "whatsapp", "marketing", "granted",
-                   basis="explicit", wording=WORDING, actor_id=me.id)
+                   basis="explicit", source="in_person", wording=WORDING, actor_id=me.id)
     service.record(me.tenant_id, contact.id, "whatsapp", "marketing", "revoked",
                    note="asked us to stop", actor_id=me.id)
 
@@ -205,7 +208,7 @@ async def test_a_stop_from_a_known_customer_revokes_marketing(
     contact = _contact(db_session, me, name="Stops Here", phone=number)
     service = ConsentService(db_session)
     service.record(me.tenant_id, contact.id, "whatsapp", "marketing", "granted",
-                   basis="explicit", wording=WORDING, actor_id=me.id)
+                   basis="explicit", source="in_person", wording=WORDING, actor_id=me.id)
 
     body, headers = _signed(_inbound(phone_number_id, number, "STOP", f"wamid.{uuid.uuid4().hex}"))
     res = await client.post("/v1/api/webhooks/whatsapp", content=body, headers=headers)
@@ -228,6 +231,11 @@ async def test_a_whatsapp_send_is_refused_without_consent(
     db_session.commit()
 
     contact = _contact(db_session, me, phone="+919400009999")
+    # They wrote in, so the 24-hour window is open: the refusal that follows can
+    # only be about consent, not about the window.
+    from app.services.chat_service import ChatService
+
+    ChatService(db_session).save_incoming(me.tenant_id, contact.phone, "Do you deliver to Salem?")
 
     res = await client.post(
         "/v1/api/whatsapp/send-text",
@@ -240,7 +248,7 @@ async def test_a_whatsapp_send_is_refused_without_consent(
 
 
 @pytest.mark.asyncio
-async def test_a_number_with_no_contact_cannot_be_messaged_at_all(
+async def test_a_number_with_no_contact_cannot_be_sent_a_business_message(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
@@ -255,8 +263,19 @@ async def test_a_number_with_no_contact_cannot_be_messaged_at_all(
         headers=headers_for(me),
     )
 
-    assert res.status_code == 403, res.text
-    assert "no customer record" in res.json()["detail"].lower(), res.text
+    # Nobody wrote in, so there is no window and no basis: the refusal is the
+    # window's, and it says which. A marketing send to an unknown number is the
+    # 403 below.
+    assert res.status_code == 409, res.text
+    assert "24 hours" in res.json()["detail"], res.text
+
+    marketing = await client.post(
+        "/v1/api/whatsapp/send-text",
+        json={"to_number": "+919400007777", "message": "hello", "purpose": "marketing"},
+        headers=headers_for(me),
+    )
+    assert marketing.status_code == 403, marketing.text
+    assert "no customer record" in marketing.json()["detail"].lower(), marketing.text
 
 
 @pytest.mark.asyncio
@@ -272,21 +291,28 @@ async def test_consent_is_recorded_and_read_through_the_contact_routes(
 
     granted = await client.post(
         f"/v1/api/contacts/{contact.id}/consent",
-        json={"channel": "whatsapp", "purpose": "marketing", "action": "granted", "wording": WORDING},
+        json={
+            "channel": "whatsapp",
+            "purpose": "marketing",
+            "action": "granted",
+            "source": "in_person",
+        },
         headers=headers_for(me),
     )
     assert granted.status_code == 201, granted.text
-    assert granted.json()["wording"] == WORDING
+    # One click and a date: the source is the evidence, and no sentence was typed.
+    assert granted.json()["source"] == "in_person"
+    assert granted.json()["wording"] is None
 
     after = await client.get(f"/v1/api/contacts/{contact.id}/consent", headers=headers_for(me))
     body = after.json()
     assert body["whatsapp"]["marketing"]["status"] == "granted"
-    assert body["whatsapp"]["marketing"]["wording"] == WORDING
+    assert body["whatsapp"]["marketing"]["source"] == "in_person"
     assert body["email"]["marketing"]["status"] == "none"
 
 
 @pytest.mark.asyncio
-async def test_a_marketing_grant_through_the_api_needs_the_wording(
+async def test_a_marketing_grant_through_the_api_needs_a_source(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
@@ -299,7 +325,7 @@ async def test_a_marketing_grant_through_the_api_needs_the_wording(
     )
 
     assert res.status_code == 400, res.text
-    assert "wording" in res.json()["detail"].lower()
+    assert "where the yes came from" in res.json()["detail"].lower()
 
 
 @pytest.mark.asyncio
@@ -334,7 +360,7 @@ def test_a_bulk_job_skips_recipients_without_marketing_consent(
     no = _contact(db_session, me, name="Never Asked", phone="+919400010002")
     ConsentService(db_session).record(
         me.tenant_id, yes.id, "whatsapp", "marketing", "granted",
-        basis="explicit", wording=WORDING, actor_id=me.id,
+        basis="explicit", source="in_person", wording=WORDING, actor_id=me.id,
     )
 
     job = BulkJob(tenant_id=me.tenant_id, template_name="offer", language_code="en_US")
@@ -382,7 +408,7 @@ def test_a_bulk_job_skips_recipients_without_marketing_consent(
 # the same answers or a campaign sends to somebody it should not.
 
 
-def _event(db, tenant, contact, channel, purpose, action, when, wording=WORDING):
+def _event(db, tenant, contact, channel, purpose, action, when, wording=WORDING, source="in_person"):
     from datetime import timedelta
 
     row = ConsentEvent(
@@ -392,6 +418,7 @@ def _event(db, tenant, contact, channel, purpose, action, when, wording=WORDING)
         purpose=purpose,
         action=action,
         basis="explicit",
+        source=source,
         wording=wording,
         created_at=when,
     )
@@ -529,7 +556,7 @@ def test_a_marketing_stop_does_not_close_enquiry_or_service(db_session, make_wor
     )
     service.record(
         me.tenant_id, contact.id, "whatsapp", "marketing", "granted",
-        basis="explicit", wording=WORDING, actor_id=me.id,
+        basis="explicit", source="in_person", wording=WORDING, actor_id=me.id,
     )
     service.record(
         me.tenant_id, contact.id, "whatsapp", "marketing", "revoked",
@@ -540,3 +567,143 @@ def test_a_marketing_stop_does_not_close_enquiry_or_service(db_session, make_wor
     assert service.allows(me.tenant_id, contact.id, "whatsapp", "enquiry") is True, (
         "a stop on marketing closed the enquiry they asked for"
     )
+
+
+@pytest.mark.asyncio
+async def test_a_reply_inside_the_window_needs_no_consent_record(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, monkeypatch
+):
+    """
+    The customer service window is the basis for a reply.
+
+    WhatsApp allows a free-form answer to somebody who wrote in, for 24 hours,
+    with no opt-in - their message is the permission. This workspace used to ask
+    for a consent row anyway, which put a wall in the one flow that has to be
+    fast: a customer asks a question and the reply box refuses until somebody
+    records a yes they never gave.
+    """
+    from unittest.mock import AsyncMock
+
+    from app.integrations.whatsapp_client import whatsapp_client
+    from app.services.chat_service import ChatService
+
+    me = make_workspace_user()
+    tenant = db_session.get(Tenant, me.tenant_id)
+    tenant.wa_phone_number_id = "PNIDCONSENT03"
+    tenant.wa_access_token = "test-token"
+    db_session.commit()
+
+    contact = _contact(db_session, me, name="Asks a question", phone="+919400008811")
+    ChatService(db_session).save_incoming(me.tenant_id, contact.phone, "Is this still in stock?")
+
+    # Nothing recorded for this contact, on any channel, for any purpose.
+    assert ConsentService(db_session).status(me.tenant_id, contact.id, "whatsapp", "enquiry") == "none"
+
+    send = AsyncMock(return_value={"messages": [{"id": "wamid.REPLY1"}]})
+    monkeypatch.setattr(whatsapp_client, "send_text_message", send)
+
+    res = await client.post(
+        "/v1/api/whatsapp/send-text",
+        json={"to_number": contact.phone, "message": "Yes, two left.", "purpose": "enquiry"},
+        headers=headers_for(me),
+    )
+
+    assert res.status_code == 200, res.text
+    assert send.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_number_can_be_answered_when_they_write_in(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, monkeypatch
+):
+    """
+    A number that is not a customer yet still gets an answer.
+
+    The inbox holds conversations with people the workspace has not saved as
+    contacts. Their message is the basis for the reply, exactly as it is for a
+    saved customer, and a refusal here would mean an unanswered enquiry.
+    """
+    from unittest.mock import AsyncMock
+
+    from app.integrations.whatsapp_client import whatsapp_client
+    from app.services.chat_service import ChatService
+
+    me = make_workspace_user()
+    tenant = db_session.get(Tenant, me.tenant_id)
+    tenant.wa_phone_number_id = "PNIDCONSENT04"
+    tenant.wa_access_token = "test-token"
+    db_session.commit()
+
+    number = "+919400008822"
+    ChatService(db_session).save_incoming(me.tenant_id, number, "Do you have this in blue?")
+
+    send = AsyncMock(return_value={"messages": [{"id": "wamid.REPLY2"}]})
+    monkeypatch.setattr(whatsapp_client, "send_text_message", send)
+
+    res = await client.post(
+        "/v1/api/whatsapp/send-text",
+        json={"to_number": number, "message": "We do, in medium.", "purpose": "enquiry"},
+        headers=headers_for(me),
+    )
+
+    assert res.status_code == 200, res.text
+    assert send.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_a_marketing_grant_is_one_click_and_a_date(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    Recording a yes is a source and a date, with a note if somebody wants one.
+
+    It used to require typing the sentence the customer was shown. What the
+    screen offers now is the five places a yes comes from, and the row's own
+    timestamp is the date, which is what a request to show consent evidence asks
+    for.
+    """
+    me = make_workspace_user()
+    contact = _contact(db_session, me, name="Said yes in the shop", phone="+919400008833")
+
+    res = await client.post(
+        f"/v1/api/contacts/{contact.id}/consent",
+        json={
+            "channel": "whatsapp",
+            "purpose": "marketing",
+            "action": "granted",
+            "source": "in_person",
+            "note": "asked at the counter on the 14th",
+        },
+        headers=headers_for(me),
+    )
+    assert res.status_code == 201, res.text
+    body = res.json()
+    assert body["source"] == "in_person"
+    assert body["created_at"], "a grant with no date is not evidence"
+
+    summary = await client.get(f"/v1/api/contacts/{contact.id}/consent", headers=headers_for(me))
+    marketing = summary.json()["whatsapp"]["marketing"]
+    assert marketing["status"] == "granted"
+    assert marketing["source"] == "in_person"
+    assert marketing["at"]
+
+
+@pytest.mark.asyncio
+async def test_a_source_outside_the_five_is_refused(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """The five sources are the list the screen offers; a sixth is a 422."""
+    me = make_workspace_user()
+    contact = _contact(db_session, me, name="Typo", phone="+919400008844")
+
+    res = await client.post(
+        f"/v1/api/contacts/{contact.id}/consent",
+        json={
+            "channel": "whatsapp",
+            "purpose": "marketing",
+            "action": "granted",
+            "source": "someone told me",
+        },
+        headers=headers_for(me),
+    )
+    assert res.status_code == 422, res.text

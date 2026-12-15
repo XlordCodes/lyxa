@@ -29,6 +29,7 @@ from app.models.consent import (
     BASIS_TRANSACTION,
     CHANNELS,
     GRANTED,
+    SOURCES,
     PURPOSES,
     REVOKED,
     ConsentEvent,
@@ -255,6 +256,7 @@ class ConsentService:
                 out[channel][purpose] = {
                     "status": event.action if event else "none",
                     "basis": event.basis if event else None,
+                    "source": event.source if event else None,
                     "wording": event.wording if event else None,
                     "at": event.created_at.isoformat() if event and event.created_at else None,
                     "actor_id": event.actor_id if event else None,
@@ -303,6 +305,7 @@ class ConsentService:
         action: str,
         *,
         basis: Optional[str] = None,
+        source: Optional[str] = None,
         wording: Optional[str] = None,
         actor_id: Optional[int] = None,
         note: Optional[str] = None,
@@ -315,9 +318,12 @@ class ConsentService:
             raise ValueError(f"unknown purpose {purpose!r}")
         if action not in (GRANTED, REVOKED):
             raise ValueError(f"unknown action {action!r}")
-        if action == GRANTED and purpose == MARKETING and not wording:
-            # An explicit yes is only explicit if we can show what was asked.
-            raise ValueError("a marketing grant must record the wording the person agreed to")
+        if source is not None and source not in SOURCES:
+            raise ValueError(f"unknown consent source {source!r}")
+        if action == GRANTED and purpose == MARKETING and not source:
+            # A yes is evidence only if it says where it came from. The date is
+            # the row's own timestamp, so source plus date is the whole record.
+            raise ValueError("a marketing grant must record where the yes came from")
 
         event = ConsentEvent(
             tenant_id=tenant_id,
@@ -326,6 +332,7 @@ class ConsentService:
             purpose=purpose,
             action=action,
             basis=basis,
+            source=source,
             wording=wording,
             actor_id=actor_id,
             note=note,

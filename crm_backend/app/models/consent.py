@@ -37,6 +37,10 @@ PURPOSES = ("enquiry", "service", "marketing")
 GRANTED = "granted"
 REVOKED = "revoked"
 
+#: Where a yes came from, picked in one click when it is recorded. The date is
+#: the event's own timestamp, so a grant always reads as "from here, on this day".
+SOURCES = ("inbound", "website", "in_person", "import", "other")
+
 BASIS_INBOUND = "implied_inbound"
 BASIS_TRANSACTION = "implied_transaction"
 BASIS_EXPLICIT = "explicit"
@@ -58,7 +62,12 @@ class ConsentEvent(Base):
     # Why we were allowed: implied by the inbound message, implied by a
     # transaction, or an explicit yes.
     basis = Column(String(32), nullable=True)
-    # The exact words the person was shown, for an explicit yes.
+    # Where the yes came from: they wrote in, the site, the shop, an import,
+    # something else. Null on rows written before this existed.
+    source = Column(String(32), nullable=True)
+    # The exact words the person was shown, on rows that recorded them. Optional
+    # now: the source and the date are the evidence, and retyping a sentence was
+    # friction nobody kept up with.
     wording = Column(Text, nullable=True)
 
     # Who recorded it. Null when the system did (an inbound message, a STOP).
@@ -71,6 +80,10 @@ class ConsentEvent(Base):
         CheckConstraint(f"channel IN {CHANNELS}", name="ck_consent_events_channel"),
         CheckConstraint(f"purpose IN {PURPOSES}", name="ck_consent_events_purpose"),
         CheckConstraint(f"action IN ('{GRANTED}', '{REVOKED}')", name="ck_consent_events_action"),
+        CheckConstraint(
+            "source IS NULL OR source IN ('inbound', 'website', 'in_person', 'import', 'other')",
+            name="ck_consent_events_source",
+        ),
         Index(
             "ix_consent_events_lookup",
             "tenant_id",

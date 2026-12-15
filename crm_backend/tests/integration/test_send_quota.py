@@ -130,7 +130,7 @@ def test_the_day_is_counted_by_what_the_provider_took(
         db_session.refresh(contact)
         consent.record(
             me.tenant_id, contact.id, "whatsapp", "marketing", "granted",
-            basis="explicit", wording="Yes, send me offers.", actor_id=me.id,
+            basis="explicit", source="in_person", wording="Yes, send me offers.", actor_id=me.id,
         )
 
     job = BulkJob(tenant_id=me.tenant_id, template_name="offer", language_code="en_US")

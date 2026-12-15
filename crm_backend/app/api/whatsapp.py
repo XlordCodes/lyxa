@@ -72,6 +72,7 @@ from app.services.whatsapp_gate import (  # noqa: E402
     CUSTOMER_SERVICE_WINDOW,
     WINDOW_CLOSED,
     require_consent as _require_consent,
+    require_consent_for_free_text as _require_consent_for_free_text,
     require_open_window as _require_open_window,
 )
 
@@ -370,7 +371,9 @@ async def send_whatsapp_text(
         except CredentialsNotConfigured as e:
             raise HTTPException(status_code=400, detail=str(e))
 
-        _require_consent(db, current_user.tenant_id, payload.to_number, payload.purpose)
+        # A reply inside the customer service window needs no opt-in; a
+        # marketing message still does. Both are asked here, not in the route.
+        _require_consent_for_free_text(db, current_user.tenant_id, payload.to_number, payload.purpose)
         _require_open_window(db, current_user.tenant_id, payload.to_number)
         # One conversation has one budget per minute: a loop, a stuck worker or
         # an impatient hand must not send this person forty messages.
