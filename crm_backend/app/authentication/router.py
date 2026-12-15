@@ -129,6 +129,33 @@ async def update_user_password(
     )
 
 
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    current_user: models.User = Depends(require_viewer()),
+    db: Session = Depends(database.get_db),
+):
+    """
+    End the session the caller is holding, and every other session on the
+    account.
+
+    A bearer token cannot be deleted - the server keeps no session for it - so
+    the way to end one is to make it stale. The token carries the version it was
+    minted at, and every request compares it with the user's current version, so
+    bumping that version ends this token and every other one minted before now.
+
+    That is the same mechanism password change, password reset, a role change
+    and a removal already use, which is why this route is short: the interesting
+    part was deciding that logging out should mean "end the sessions", not "ask
+    the browser to forget".
+
+    Bumping the whole account rather than one device is deliberate. Somebody who
+    logs out is usually ending a session they are unsure about, and leaving a
+    copy alive on another device is the case they are trying to close.
+    """
+    current_user.token_version = (current_user.token_version or 0) + 1
+    db.commit()
+
+
 @router.get("/roles", response_model=list[schemas.RoleSchema])
 async def get_roles(
     current_user: models.User = Depends(require_admin()),

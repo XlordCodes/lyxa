@@ -155,3 +155,48 @@ async def test_a_token_without_a_version_still_works_for_an_unchanged_account(
 
     stale = await client.get("/v1/api/auth/users/me", headers=_headers(legacy))
     assert stale.status_code == 401
+
+
+async def test_logging_out_ends_the_token_that_asked_to_log_out(
+    client: AsyncClient, make_workspace_user
+):
+    """
+    Logging out has to end the session on the server, not just on the screen.
+
+    The button existed and cleared local storage, which left the token valid for
+    the rest of its thirty minutes: anybody holding a copy - a shared machine, a
+    browser sync, a screenshot of a network tab - could keep using it after the
+    person had logged out. This is the test that would have caught it, and it
+    fails if the route stops bumping the version.
+    """
+    user = make_workspace_user(name="Owner")
+    token = _token_for(client, user)
+
+    before = await client.get("/v1/api/auth/users/me", headers=_headers(token))
+    assert before.status_code == 200, before.text
+
+    out = await client.post("/v1/api/auth/logout", headers=_headers(token))
+    assert out.status_code == 204, out.text
+
+    after = await client.get("/v1/api/auth/users/me", headers=_headers(token))
+    assert after.status_code == 401, (
+        "the token that asked to log out has to be refused afterwards"
+    )
+
+    # And signing in again works, so the refusal is about the old session rather
+    # than about the account being locked.
+    fresh = await client.post(
+        "/v1/api/auth/token",
+        data={"username": user.email, "password": "SecurePass123!"},
+    )
+    assert fresh.status_code == 200, fresh.text
+    ok = await client.get(
+        "/v1/api/auth/users/me", headers=_headers(fresh.json()["access_token"])
+    )
+    assert ok.status_code == 200, ok.text
+
+
+async def test_logging_out_needs_a_session(client: AsyncClient):
+    """An anonymous logout is refused like any other anonymous request."""
+    response = await client.post("/v1/api/auth/logout")
+    assert response.status_code == 401, response.text

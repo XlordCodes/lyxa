@@ -80,9 +80,11 @@ export function SessionExpiredGate() {
         }
     }
 
-    const handleSignOut = () => {
+    const handleSignOut = async () => {
         close()
-        logout()
+        // The session is already dead here, so the route answers 401; awaiting
+        // it anyway keeps one path out of the app rather than two.
+        await logout()
     }
 
     return (
