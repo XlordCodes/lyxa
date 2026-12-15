@@ -10,9 +10,10 @@ import { DealOut, DealStage } from '@/types/crm';
 import { useDeals } from '@/hooks/useDeals';
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency';
 import { formatMoneyFromCents } from '@/lib/money';
+import { RecordTasks } from '@/components/tasks/RecordTasks';
 import { ListState } from '@/components/ui/list-state';
 import { Card, CardContent } from '@/components/ui/card';
-import { LayoutGrid, List, Trash2 } from 'lucide-react';
+import { LayoutGrid, List, Trash2, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -63,6 +64,9 @@ export default function Deals() {
     // Deleting a deal is irreversible, so it asks first. A trash icon that
     // removes a record on one click is a mistake waiting for a mis-click.
     const [pendingDelete, setPendingDelete] = useState<DealOut | null>(null);
+    // Which deal's tasks are open. A deal has no detail screen yet, so the row
+    // carries the way in rather than the row being the way in.
+    const [tasksDeal, setTasksDeal] = useState<DealOut | null>(null);
     // Six stages do not fit at this width, so the board scrolls. A stage nobody
     // can see is a stage that does not exist for the person using it, so the
     // right edge carries a fade and a way to get there.
@@ -293,6 +297,14 @@ export default function Deals() {
                                     <td className="px-6 py-3 text-right">
                                         <button
                                             type="button"
+                                            aria-label={`Tasks for deal ${deal.id}`}
+                                            onClick={() => setTasksDeal(deal)}
+                                            className="mr-1 rounded-sm p-1 text-ink-3 hover:bg-sunken hover:text-ink"
+                                        >
+                                            <ListChecks className="size-3.5" strokeWidth={1.5} />
+                                        </button>
+                                        <button
+                                            type="button"
                                             aria-label={`Delete deal ${deal.id}`}
                                             onClick={() => setPendingDelete(deal)}
                                             disabled={removeDeal.isPending}
@@ -307,6 +319,23 @@ export default function Deals() {
                     </table>
                 </div>
             )}
+
+            <Dialog open={tasksDeal !== null} onOpenChange={(open) => !open && setTasksDeal(null)}>
+                <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="text-ink">Tasks for this deal</DialogTitle>
+                        <DialogDescription className="text-ink-3">
+                            {tasksDeal ? `Deal #${tasksDeal.id}, ${formatMoneyFromCents(tasksDeal.value_cents, currency)}.` : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {tasksDeal ? <RecordTasks record="deal" recordId={tasksDeal.id} /> : null}
+                    <DialogFooter className="gap-2">
+                        <Button variant="ghost" onClick={() => setTasksDeal(null)} className="h-9">
+                            Close
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
                 <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-md">

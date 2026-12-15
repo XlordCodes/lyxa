@@ -11,6 +11,7 @@ import { useDeals } from '@/hooks/useDeals'
 import { formatMoneyFromCents } from '@/lib/money'
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency'
 import { ConsentPanel } from '@/components/contacts/ConsentPanel'
+import { RecordTasks } from '@/components/tasks/RecordTasks'
 
 /*
   One contact, opened from a URL (?contact=<id>) or from a row.
@@ -126,6 +127,11 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                             </dl>
                         )}
                         {contact && <ConsentPanel contactId={contact.id} />}
+                        {contact && (
+                            <div className="mt-6 border-t border-line pt-4">
+                                <RecordTasks record="contact" recordId={contact.id} />
+                            </div>
+                        )}
                         <div className="mt-6 border-t border-line pt-4">
                             <h4 className="text-micro font-medium text-ink-3">Deals</h4>
                             {contactDeals.length === 0 ? (

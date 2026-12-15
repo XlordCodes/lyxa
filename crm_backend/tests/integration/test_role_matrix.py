@@ -53,6 +53,18 @@ PERSONAL_WRITES = {
     ("POST", "/v1/api/auth/logout"),
 }
 
+#: Routes where the RoleChecker is not the whole rule.
+#
+# A task belongs to the person who will do it, so a member who is not its owner
+# is refused by the service rather than by the dependency. A 403 on these routes
+# is the row rule doing its job; the over-permission check still applies to them,
+# which is the direction that matters for a security test.
+ROW_LEVEL_RULES = {
+    ("PATCH", "/v1/api/tasks/{task_id}"),
+    ("POST", "/v1/api/tasks/{task_id}/complete"),
+    ("POST", "/v1/api/tasks/{task_id}/cancel"),
+}
+
 
 def _declared_roles(method: str, path: str):
     """The roles a route's own RoleChecker allows, or None for any role."""
@@ -118,7 +130,7 @@ async def test_every_route_answers_only_the_roles_it_declares(client: AsyncClien
                     f"{method} {path} answered {res.status_code} to a {role}, "
                     f"which its RoleChecker excludes ({declared})"
                 )
-            elif res.status_code == 403 and allowed:
+            elif res.status_code == 403 and allowed and (method, path) not in ROW_LEVEL_RULES:
                 offenders.append(
                     f"{method} {path} refused a {role} with 403 but allows it ({declared})"
                 )

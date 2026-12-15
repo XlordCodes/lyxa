@@ -17,6 +17,7 @@ import PrintInvoice from "@/pages/PrintInvoice";
 import { Finance } from "./pages/Finance"
 import { Inventory } from "./pages/Inventory"
 import { InboxPage } from "./pages/InboxPage"
+import { Tasks } from "./pages/Tasks"
 import { Campaigns } from "./pages/Campaigns"
 import { Templates } from "./pages/Templates"
 import Settings from "./pages/Settings"
@@ -58,6 +59,10 @@ function App() {
                 <Route path="finance" element={<ModuleRoute module="finance"><Finance /></ModuleRoute>} />
                 <Route path="inventory" element={<ModuleRoute module="inventory"><Inventory /></ModuleRoute>} />
                 <Route path="inbox" element={<ModuleRoute module="inbox"><InboxPage /></ModuleRoute>} />
+                {/* Tasks hang off records in every module, so the page is not
+                    module-gated: a workspace with only contacts still needs to be
+                    reminded to call somebody. */}
+                <Route path="tasks" element={<Tasks />} />
                 <Route path="campaigns" element={<ModuleRoute module="campaigns"><Campaigns /></ModuleRoute>} />
                 <Route path="templates" element={<ModuleRoute module="campaigns"><Templates /></ModuleRoute>} />
                 <Route path="settings" element={<Settings />} />

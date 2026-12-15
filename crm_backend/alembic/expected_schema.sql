@@ -1603,6 +1603,50 @@ CREATE SEQUENCE public.stored_files_id_seq
 ALTER SEQUENCE public.stored_files_id_seq OWNED BY public.stored_files.id;
 
 --
+-- Name: tasks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tasks (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    owner_id integer NOT NULL,
+    created_by integer,
+    title character varying(200) NOT NULL,
+    notes text,
+    due_at timestamp with time zone,
+    status character varying(16) DEFAULT 'open'::character varying NOT NULL,
+    completed_at timestamp with time zone,
+    contact_id integer,
+    deal_id integer,
+    lead_id integer,
+    conversation_id integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_tasks_done_has_completion CHECK (((((status)::text = 'done'::text) AND (completed_at IS NOT NULL)) OR ((status)::text <> 'done'::text))),
+    CONSTRAINT ck_tasks_status CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'done'::character varying, 'cancelled'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.tasks FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: tasks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tasks_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: tasks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tasks_id_seq OWNED BY public.tasks.id;
+
+--
 -- Name: tenants; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2012,6 +2056,12 @@ ALTER TABLE ONLY public.stock_transactions ALTER COLUMN id SET DEFAULT nextval('
 ALTER TABLE ONLY public.stored_files ALTER COLUMN id SET DEFAULT nextval('public.stored_files_id_seq'::regclass);
 
 --
+-- Name: tasks id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tasks ALTER COLUMN id SET DEFAULT nextval('public.tasks_id_seq'::regclass);
+
+--
 -- Name: tenants id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2335,6 +2385,13 @@ ALTER TABLE ONLY public.stored_files
 
 ALTER TABLE ONLY public.stored_files
     ADD CONSTRAINT stored_files_stored_name_key UNIQUE (stored_name);
+
+--
+-- Name: tasks tasks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tasks
+    ADD CONSTRAINT tasks_pkey PRIMARY KEY (id);
 
 --
 -- Name: tenants tenants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3212,6 +3269,36 @@ CREATE INDEX ix_stock_transactions_tenant_id ON public.stock_transactions USING 
 CREATE INDEX ix_stored_files_tenant_id ON public.stored_files USING btree (tenant_id);
 
 --
+-- Name: ix_tasks_contact; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tasks_contact ON public.tasks USING btree (tenant_id, contact_id);
+
+--
+-- Name: ix_tasks_conversation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tasks_conversation ON public.tasks USING btree (tenant_id, conversation_id);
+
+--
+-- Name: ix_tasks_deal; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tasks_deal ON public.tasks USING btree (tenant_id, deal_id);
+
+--
+-- Name: ix_tasks_lead; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tasks_lead ON public.tasks USING btree (tenant_id, lead_id);
+
+--
+-- Name: ix_tasks_owner_due; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tasks_owner_due ON public.tasks USING btree (tenant_id, owner_id, status, due_at);
+
+--
 -- Name: ix_tenants_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3610,6 +3697,48 @@ ALTER TABLE ONLY public.stored_files
     ADD CONSTRAINT stored_files_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
+-- Name: tasks tasks_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tasks
+    ADD CONSTRAINT tasks_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+
+--
+-- Name: tasks tasks_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tasks
+    ADD CONSTRAINT tasks_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE CASCADE;
+
+--
+-- Name: tasks tasks_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tasks
+    ADD CONSTRAINT tasks_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: tasks tasks_deal_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tasks
+    ADD CONSTRAINT tasks_deal_id_fkey FOREIGN KEY (deal_id) REFERENCES public.deals(id) ON DELETE CASCADE;
+
+--
+-- Name: tasks tasks_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tasks
+    ADD CONSTRAINT tasks_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE CASCADE;
+
+--
+-- Name: tasks tasks_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tasks
+    ADD CONSTRAINT tasks_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
 -- Name: users users_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3865,6 +3994,12 @@ ALTER TABLE public.stock_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stored_files ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: tasks; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: activities tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -4113,6 +4248,12 @@ CREATE POLICY tenant_isolation ON public.stock_transactions USING (((NULLIF(curr
 --
 
 CREATE POLICY tenant_isolation ON public.stored_files USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: tasks tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.tasks USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: tenants tenant_isolation; Type: POLICY; Schema: public; Owner: -

@@ -70,6 +70,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/segments/fields` | any authenticated role |
 | GET | `/v1/api/status/message/{msg_id}` | any authenticated role |
 | GET | `/v1/api/status/summary` | any authenticated role |
+| GET | `/v1/api/tasks` | any authenticated role |
+| GET | `/v1/api/tasks/{task_id}` | any authenticated role |
 | GET | `/v1/api/tenants/{tenant_id}` | admin |
 | GET | `/v1/api/vector/summarize/{cid}` | any authenticated role |
 | GET | `/v1/api/whatsapp/status` | admin, member |
@@ -79,6 +81,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PATCH | `/v1/api/leads/{lead_id}` | admin, member |
 | PATCH | `/v1/api/modules/{module}` | admin |
 | PATCH | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
+| PATCH | `/v1/api/tasks/{task_id}` | admin, member |
 | PATCH | `/v1/api/tenants/{tenant_id}` | admin |
 | PATCH | `/v1/api/tenants/{tenant_id}/credentials` | admin |
 | POST | `/v1/api/activities` | admin, member |
@@ -122,6 +125,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/saved-replies` | admin, member |
 | POST | `/v1/api/segments` | admin, member |
 | POST | `/v1/api/segments/preview` | admin, member |
+| POST | `/v1/api/tasks` | admin, member |
+| POST | `/v1/api/tasks/{task_id}/cancel` | admin, member |
+| POST | `/v1/api/tasks/{task_id}/complete` | admin, member |
 | POST | `/v1/api/whatsapp/send-template` | admin, member |
 | POST | `/v1/api/whatsapp/send-text` | admin, member |
 | POST | `/v1/api/whatsapp/templates` | admin, member |

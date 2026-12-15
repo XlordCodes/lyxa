@@ -86,6 +86,12 @@ celery_app.conf.beat_schedule = {
         "task": "poll_calendar_feeds",
         "schedule": 900.0,
     },
+    # Tasks: one notification per task whose date has arrived, once a day. The
+    # dedupe key on the notification makes a second run in the same day a no-op.
+    "notify-due-tasks-daily": {
+        "task": "notify_due_tasks",
+        "schedule": 86400.0,
+    },
     # Retention: delete messages older than each workspace's window, once a day.
     # A workspace with no window keeps everything; the task skips those.
     "prune-messages-daily": {

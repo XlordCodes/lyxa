@@ -10,9 +10,18 @@ import { useAiSummary } from "@/hooks/useAiSummary"
 import { useSentiment } from "@/hooks/useSentiment"
 import { useSendWhatsApp } from "@/hooks/useCommunications"
 import { useWhatsAppStatus } from "@/hooks/useWhatsAppStatus"
+import { RecordTasks } from "@/components/tasks/RecordTasks"
 import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
-import { Filter, Info, Loader2, SendHorizontal } from "lucide-react"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
+import { CheckSquare, Filter, Info, Loader2, SendHorizontal } from "lucide-react"
 import { AiTag } from "@/components/ui/ai-tag"
 import { StatusPill } from "@/components/ui/status-pill"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -43,6 +52,9 @@ export function InboxPage() {
      * is a refinement of whatever is already on screen, so it lives one level in.
      */
     const [filtersOpen, setFiltersOpen] = useState(false)
+    // The thread's tasks, in a dialog rather than in the message column: what is
+    // due on this customer is a fact about the customer, not a message.
+    const [tasksOpen, setTasksOpen] = useState(false)
     const filtersRef = useRef<HTMLDivElement | null>(null)
     const { data: followups } = useFollowupQueue()
     const dismissFollowup = useDismissFollowup()
@@ -585,6 +597,15 @@ export function InboxPage() {
                                 </select>
                             </div>
                             <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setTasksOpen(true)}
+                                aria-label="Tasks for this thread"
+                            >
+                                <CheckSquare className="mr-1 size-3" aria-hidden="true" />
+                                Tasks
+                            </Button>
+                            <Button
                                 onClick={() => {
                                     setSummaryError(null)
                                     summarize.mutate(selectedConvoId, {
@@ -600,6 +621,27 @@ export function InboxPage() {
                             </Button>
                             </div>
                         </div>
+
+                        <Dialog open={tasksOpen} onOpenChange={setTasksOpen}>
+                            <DialogContent className="sm:max-w-[440px]">
+                                <DialogHeader>
+                                    <DialogTitle>Tasks for this thread</DialogTitle>
+                                    <DialogDescription>
+                                        {activeConvo
+                                            ? `What is due on ${activeConvo.customer_number || "this thread"}.`
+                                            : null}
+                                    </DialogDescription>
+                                </DialogHeader>
+                                {selectedConvoId ? (
+                                    <RecordTasks record="conversation" recordId={selectedConvoId} />
+                                ) : null}
+                                <DialogFooter>
+                                    <Button variant="ghost" onClick={() => setTasksOpen(false)}>
+                                        Close
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
 
                         {pendingInvoice && (
                             <div className="border-b border-line bg-sunken/40 px-3.5 py-2">

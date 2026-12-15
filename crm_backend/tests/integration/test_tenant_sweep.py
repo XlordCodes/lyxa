@@ -158,6 +158,9 @@ RESOURCE_FOR_PARAM = {
     # user, so a stranger's read attempt must not find it.
     "notification_id": "notification_id",
     "saved_reply_id": "saved_reply_id",
+    # A task from the other workspace: personal to that workspace's user, so a
+    # stranger's id must read as not found.
+    "task_id": "task_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -194,6 +197,11 @@ BODY_FOR = {
     # is decides the answer.
     ("POST", "/v1/api/saved-replies"): {"title": "Sweep", "body": "Sweep body"},
     ("PATCH", "/v1/api/saved-replies/{saved_reply_id}"): {"title": "Sweep", "body": "Sweep body"},
+    # A task: the sweep only needs the handler reached. Whose row it is decides
+    # whether the write happens, so the body carries nothing that could fail
+    # validation before the workspace is consulted.
+    ("POST", "/v1/api/tasks"): {"title": "Sweep task"},
+    ("PATCH", "/v1/api/tasks/{task_id}"): {"title": "Sweep task renamed"},
     ("PUT", "/v1/api/contacts/{contact_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/deals/{deal_id}"): {"stage": "qualified"},
@@ -497,8 +505,27 @@ def sweep(db_session, make_workspace_user, headers_for):
         "notification_id": _sweep_notification(db_session, a.tenant.id, a.user.id),
         "export_job_id": _sweep_export_job(db_session, a.tenant.id, a.user.id),
         "saved_reply_id": _sweep_saved_reply(db_session, a.tenant.id, a.user.id),
+        "task_id": _sweep_task(db_session, a.tenant.id, a.user.id),
     }
     return a, b
+
+
+def _sweep_task(db_session, tenant_id: int, user_id: int) -> int:
+    """One task in the other workspace, owned by that workspace's user."""
+    from app.models.task import Task
+
+    task = Task(
+        tenant_id=tenant_id,
+        owner_id=user_id,
+        created_by=user_id,
+        title="Sweep task",
+        status="open",
+        due_at=datetime.now(timezone.utc) + timedelta(days=1),
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+    return task.id
 
 
 def _sweep_saved_reply(db, tenant_id: int, user_id: int) -> int:

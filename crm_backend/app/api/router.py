@@ -41,6 +41,7 @@ from app.api.chat import router as chat_router
 from app.api.inbox_assign import router as inbox_assign_router
 from app.api.inbox_search import router as inbox_search_router
 from app.api.saved_replies import router as saved_replies_router
+from app.api.tasks import router as tasks_router
 from app.api.receivables import router as receivables_router
 from app.api.replies import router as replies_router
 from app.api.ai_query import router as ai_query_router
@@ -156,6 +157,11 @@ api_router.include_router(
 api_router.include_router(
     receivables_router, prefix="/finance", tags=["Finance"], dependencies=[Depends(require_module("finance"))]
 )
+
+# Tasks hang off contacts, deals, leads and threads, which live in different
+# modules, so they are not gated on one: a workspace with only contacts still
+# needs to be reminded to call somebody.
+api_router.include_router(tasks_router, prefix="/tasks", tags=["Tasks"])
 
 # The unsubscribe link is public on purpose: the person clicking it is a
 # customer, not a user, and the signed token is what protects it.
