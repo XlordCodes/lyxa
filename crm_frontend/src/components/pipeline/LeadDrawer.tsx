@@ -1,3 +1,5 @@
+
+import { RecordTasks } from '@/components/tasks/RecordTasks'
 import { errorMessage } from '@/lib/pagination'
 import { useState } from 'react';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
@@ -164,6 +166,10 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                                 >
                                     <Sparkles className="size-3" /> Ask about this lead
                                 </Button>
+                            </div>
+
+                            <div className="mt-6 border-t border-line pt-4">
+                                <RecordTasks record="lead" recordId={lead.id} />
                             </div>
 
                             {lead.status === 'converted' ? (

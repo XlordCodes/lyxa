@@ -149,7 +149,7 @@ export function RecordTasks({ record, recordId, ownerId }: Props) {
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={createTask.isPending}>
-              {createTask.isPending ? 'Saving…' : 'Add task'}
+              {createTask.isPending ? 'Saving…' : 'Save task'}
             </Button>
           </div>
         </form>

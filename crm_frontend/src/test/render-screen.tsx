@@ -55,6 +55,7 @@ const FIXTURES: Array<[string, unknown]> = [
   ['/finance/receivables', receivables],
   ['/inbox/conversations', conversations],
   ['/inventory/products', products],
+  ['/tasks', []],
   ['/inbox/followups', followups],
   ['/leads', leads],
   ['/modules', modules],
