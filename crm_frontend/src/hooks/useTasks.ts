@@ -73,7 +73,14 @@ export function useCloseTask() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, cancel }: { id: number; cancel?: boolean }): Promise<Task> => {
-      const response = await api.post<Task>(`/tasks/${id}/${cancel ? 'cancel' : 'complete'}`)
+      // Two calls, not one template with a word chosen inside it: the route
+      // guard reads the path the frontend calls, and a path it cannot read is a
+      // 404 it cannot catch.
+      if (cancel) {
+        const cancelled = await api.post<Task>(`/tasks/${id}/cancel`)
+        return cancelled.data
+      }
+      const response = await api.post<Task>(`/tasks/${id}/complete`)
       return response.data
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
