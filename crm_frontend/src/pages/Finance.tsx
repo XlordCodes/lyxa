@@ -8,6 +8,7 @@ import { ListState } from "@/components/ui/list-state"
 import { Pagination } from "@/components/ui/pagination"
 import { useCreateInvoice } from "@/hooks/useCreateInvoice"
 import { useRecordPayment } from "@/hooks/useRecordPayment"
+import { useVoidInvoice } from "@/hooks/useVoidInvoice"
 import { errorMessage } from "@/lib/pagination"
 import api from "@/lib/api"
 import { toast } from "sonner"
@@ -18,7 +19,7 @@ import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { ExportButton } from "@/components/export/ExportButton"
@@ -58,6 +59,13 @@ export function Finance() {
     const [payingInvoice, setPayingInvoice] = useState<InvoiceResponse | null>(null)
     const [paymentAmount, setPaymentAmount] = useState("")
     const [paymentError, setPaymentError] = useState<string | null>(null)
+    const voidInvoice = useVoidInvoice()
+    // The invoice being voided and the sentence that goes on the row. A void
+    // without a reason is a number that vanishes with no explanation, so the
+    // reason is required here exactly as the server requires it.
+    const [voidingInvoice, setVoidingInvoice] = useState<InvoiceResponse | null>(null)
+    const [voidReason, setVoidReason] = useState("")
+    const [voidError, setVoidError] = useState<string | null>(null)
 
     // The invoice whose document is being attached, and what the document says.
     // Issuer and number are read off the document itself: this product carries
@@ -76,6 +84,26 @@ export function Finance() {
     const [sendToNumber, setSendToNumber] = useState("")
     const [sendCaption, setSendCaption] = useState("")
     const [sendError, setSendError] = useState<string | null>(null)
+
+    const closeVoidDialog = () => {
+        setVoidingInvoice(null)
+        setVoidReason("")
+        setVoidError(null)
+    }
+
+    const submitVoid = () => {
+        if (!voidingInvoice || voidInvoice.isPending) return
+        voidInvoice.mutate(
+            { invoice_id: voidingInvoice.id, reason: voidReason.trim() },
+            {
+                onSuccess: () => {
+                    toast.success(`Invoice ${voidingInvoice.invoice_number ?? voidingInvoice.id} is voided.`)
+                    closeVoidDialog()
+                },
+                onError: (error: unknown) => setVoidError(errorMessage(error) || "Not voided. The server refused it."),
+            },
+        )
+    }
 
     const closePaymentDialog = () => {
         setPayingInvoice(null)
@@ -623,6 +651,19 @@ export function Finance() {
                                                         <Mail className="w-3.5 h-3.5" />
                                                         Send via Email
                                                     </DropdownMenuItem>
+                                                    {inv.invoice_number && inv.status !== 'void' ? (
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setVoidingInvoice(inv)
+                                                                setVoidReason("")
+                                                                setVoidError(null)
+                                                            }}
+                                                            className="text-[13px] cursor-pointer"
+                                                        >
+                                                            <Ban className="w-3.5 h-3.5" />
+                                                            Void invoice
+                                                        </DropdownMenuItem>
+                                                    ) : null}
                                                     {inv.invoice_number ? (
                                                         <DropdownMenuItem
                                                             onClick={() => {
@@ -733,6 +774,56 @@ export function Finance() {
                             </Button>
                             <Button type="submit" disabled={recordPayment.isPending || !paymentAmount.trim()}>
                                 {recordPayment.isPending ? "Recording..." : "Record payment"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Void an invoice: the server could always do this and the only way
+                in was the API, so correcting a wrong invoice was a hand job. The
+                reason is required because the row keeps its serial and says why. */}
+            <Dialog open={!!voidingInvoice} onOpenChange={(open) => (open ? null : closeVoidDialog())}>
+                <DialogContent className="sm:max-w-[420px]">
+                    <DialogHeader>
+                        <DialogTitle>Void invoice</DialogTitle>
+                        <DialogDescription>
+                            {voidingInvoice
+                                ? `${voidingInvoice.invoice_number ?? `#${voidingInvoice.id}`} keeps its number and is marked cancelled. Nothing is deleted.`
+                                : null}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            submitVoid()
+                        }}
+                    >
+                        <div className="space-y-2 py-4">
+                            <Label htmlFor="void-reason">Why</Label>
+                            <Input
+                                id="void-reason"
+                                value={voidReason}
+                                onChange={(e) => setVoidReason(e.target.value)}
+                                placeholder="Wrong buyer, duplicate issue, cancelled order"
+                                className="h-9"
+                                maxLength={200}
+                            />
+                            <p className="text-micro text-ink-3">
+                                Written on the invoice and kept in its money history.
+                            </p>
+                            {voidError ? (
+                                <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                    {voidError}
+                                </p>
+                            ) : null}
+                        </div>
+                        <DialogFooter className="gap-2">
+                            <Button type="button" variant="ghost" onClick={closeVoidDialog}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={voidInvoice.isPending || voidReason.trim().length < 3}>
+                                {voidInvoice.isPending ? "Voiding..." : "Void invoice"}
                             </Button>
                         </DialogFooter>
                     </form>
