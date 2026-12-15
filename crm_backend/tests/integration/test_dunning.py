@@ -229,3 +229,78 @@ async def test_a_workspace_that_has_not_switched_it_on_sends_nothing(
     _invoice(db_session, me, contact, due_days_ago=9)
 
     assert dunning.workspaces_with_dunning(db_session) == []
+
+
+async def test_a_workspace_that_never_touched_the_setting_is_off(db_session, make_workspace_user):
+    """
+    The column's default is the safety.
+
+    Every workspace that existed before this feature shipped gets `false` from the
+    migration, and a workspace created after it gets `false` from the same server
+    default. This asserts the second half against a row nobody has touched, so a
+    later change to the model cannot quietly make new workspaces opt in.
+    """
+    me = make_workspace_user(role="admin")
+    tenant = db_session.get(Tenant, me.tenant_id)
+    db_session.refresh(tenant)
+
+    assert tenant.dunning_enabled is False
+    contact = _contact(db_session, me)
+    _invoice(db_session, me, contact, due_days_ago=40)
+    assert dunning.workspaces_with_dunning(db_session) == []
+    calls, send = _sent()
+    assert dunning.run(db_session, me.tenant_id, send=send) == []
+    assert calls == []
+
+
+async def test_stopping_the_chase_on_one_invoice_is_honoured(
+    client, db_session, make_workspace_user, headers_for
+):
+    """A person can take one invoice out of the cadence without turning it all off."""
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    invoice = _invoice(db_session, me, contact, due_days_ago=9)
+
+    before = await client.get("/v1/api/finance/dunning", headers=headers_for(me))
+    assert before.status_code == 200, before.text
+    assert [row["invoice_id"] for row in before.json()["planned"]] == [invoice.id]
+
+    stopped = await client.post(
+        f"/v1/api/finance/invoices/{invoice.id}/chase",
+        json={"stopped": True},
+        headers=headers_for(me),
+    )
+    assert stopped.status_code == 200, stopped.text
+    assert stopped.json()["planned"] == []
+
+    calls, send = _sent()
+    dunning.run(db_session, me.tenant_id, send=send)
+    assert calls == [], "an invoice marked stop-chasing was chased"
+
+
+async def test_the_switch_is_recorded_and_the_preview_follows_it(
+    client, db_session, make_workspace_user, headers_for
+):
+    """Turning it on is an audited act, and the preview is the sender's own list."""
+    from app.models.audit import AuditLog
+
+    me = make_workspace_user(role="admin")
+    contact = _contact(db_session, me)
+    _invoice(db_session, me, contact, due_days_ago=9)
+
+    off = await client.get("/v1/api/finance/dunning", headers=headers_for(me))
+    assert off.json()["enabled"] is False
+    assert len(off.json()["planned"]) == 1, "the preview shows what would go out, even when off"
+
+    on = await client.patch(
+        "/v1/api/finance/dunning", json={"enabled": True}, headers=headers_for(me)
+    )
+    assert on.status_code == 200, on.text
+    assert on.json()["enabled"] is True
+
+    row = (
+        db_session.query(AuditLog)
+        .filter(AuditLog.tenant_id == me.tenant_id, AuditLog.action == "dunning_enabled")
+        .first()
+    )
+    assert row is not None, "turning reminders on left no audit entry"

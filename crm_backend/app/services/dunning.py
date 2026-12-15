@@ -135,6 +135,7 @@ def plan(
             Invoice.tenant_id == tenant_id,
             Invoice.status.in_(("issued", "sent", "overdue")),
             Invoice.cancelled_at.is_(None),
+            Invoice.chase_stopped_at.is_(None),
             Invoice.due_date.isnot(None),
         )
         .all()

@@ -80,6 +80,9 @@ class Invoice(Base):
     cancelled_at = Column(DateTime(timezone=True), nullable=True)
     void_reason = Column(String(200), nullable=True)
 
+    #: Set when somebody decided to stop chasing this one by hand.
+    chase_stopped_at = Column(DateTime(timezone=True), nullable=True)
+
     due_date = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

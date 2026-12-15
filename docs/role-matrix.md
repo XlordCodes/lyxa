@@ -40,6 +40,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/exports/jobs/{job_id}` | any authenticated role |
 | GET | `/v1/api/exports/jobs/{job_id}/download` | any authenticated role |
 | GET | `/v1/api/files/{file_id}` | any authenticated role |
+| GET | `/v1/api/finance/dunning` | admin, member |
 | GET | `/v1/api/finance/gst/summary` | admin, member |
 | GET | `/v1/api/finance/gst/supplier` | admin, member |
 | GET | `/v1/api/finance/invoices` | any authenticated role |
@@ -77,6 +78,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/whatsapp/status` | admin, member |
 | GET | `/v1/api/whatsapp/templates` | admin, member |
 | PATCH | `/v1/api/deals/{deal_id}` | admin, member |
+| PATCH | `/v1/api/finance/dunning` | admin, member |
 | PATCH | `/v1/api/leads/bulk-update` | admin, member |
 | PATCH | `/v1/api/leads/{lead_id}` | admin, member |
 | PATCH | `/v1/api/modules/{module}` | admin |
@@ -102,6 +104,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/files` | admin, member |
 | POST | `/v1/api/finance/invoices` | admin, member |
 | POST | `/v1/api/finance/invoices/issue` | admin, member |
+| POST | `/v1/api/finance/invoices/{invoice_id}/chase` | admin, member |
 | POST | `/v1/api/finance/invoices/{invoice_id}/send-document` | admin, member |
 | POST | `/v1/api/finance/invoices/{invoice_id}/send-email` | admin, member |
 | POST | `/v1/api/finance/invoices/{invoice_id}/void` | admin, member |

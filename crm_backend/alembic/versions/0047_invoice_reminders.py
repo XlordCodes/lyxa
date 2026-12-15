@@ -31,6 +31,12 @@ def upgrade() -> None:
         ALTER TABLE tenants
             ADD COLUMN IF NOT EXISTS dunning_enabled BOOLEAN NOT NULL DEFAULT false;
 
+        -- One invoice the workspace has decided to stop chasing by hand: a
+        -- customer in a payment plan, a disputed bill, somebody whose case is
+        -- being handled on the phone. Software must not argue with that.
+        ALTER TABLE invoices
+            ADD COLUMN IF NOT EXISTS chase_stopped_at TIMESTAMPTZ;
+
         CREATE TABLE invoice_reminders (
             id SERIAL PRIMARY KEY,
             tenant_id INTEGER NOT NULL,
@@ -64,6 +70,7 @@ def downgrade() -> None:
     op.execute(
         """
         DROP TABLE IF EXISTS invoice_reminders;
+        ALTER TABLE invoices DROP COLUMN IF EXISTS chase_stopped_at;
         ALTER TABLE tenants DROP COLUMN IF EXISTS dunning_enabled;
         """
     )

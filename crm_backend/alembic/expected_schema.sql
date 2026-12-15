@@ -1063,7 +1063,8 @@ CREATE TABLE public.invoices (
     delivery_state_code character varying(2),
     delivery_address text,
     cancelled_at timestamp with time zone,
-    void_reason character varying(200)
+    void_reason character varying(200),
+    chase_stopped_at timestamp with time zone
 );
 
 ALTER TABLE ONLY public.invoices FORCE ROW LEVEL SECURITY;
