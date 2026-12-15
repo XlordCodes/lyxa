@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Header
 from fastapi.security import OAuth2PasswordRequestForm
 import jwt
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app import database
@@ -286,6 +287,36 @@ async def invite_user(
     from app.services.email_service import EmailSuppressed
 
     _role_in_workspace(db, invite_data.role_id, current_user.tenant_id)
+
+    # One address belongs to one account, and the account table is keyed by it
+    # globally. Without this check the fallback path lets the unique index
+    # answer 500, and the email path mints a link that the accept route then
+    # refuses: the admin is told the invitation went out and the person can
+    # never use it. The lookup is cross-tenant by nature, so it declares that
+    # and hands the session back to this workspace's tenant before anything is
+    # written.
+    from app.database import apply_tenant_context, set_identity_lookup_mode
+
+    set_identity_lookup_mode(db)
+    existing = (
+        db.query(models.User)
+        .filter(func.lower(models.User.email) == str(invite_data.email).lower())
+        .first()
+    )
+    apply_tenant_context(db)
+    if existing is not None:
+        if existing.tenant_id == current_user.tenant_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="That person is already a member of this workspace.",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "That address already has an account in another workspace. One address "
+                "belongs to one workspace, so invite them with a different address."
+            ),
+        )
 
     can_email = bool(resend_api_key(db, current_user.tenant_id))
     if can_email:
