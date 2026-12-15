@@ -41,6 +41,7 @@ describe('consent on the contact', () => {
     await waitFor(async () => {
       const line = await screen.findByTestId('consent-state');
       expect(line.textContent).toContain('Given');
+      expect(screen.getByTestId('consent-effect').textContent).toContain('A campaign will message them');
       expect(line.textContent).toContain('told us in the shop');
       expect(line.textContent).toContain('14 Dec 2026');
     });
@@ -54,6 +55,9 @@ describe('consent on the contact', () => {
     await waitFor(() =>
       expect(screen.getByTestId('consent-state').textContent).toBe('Not recorded'),
     );
+    // The line has to say what happens next, not only what was recorded.
+    expect(screen.getByTestId('consent-effect').textContent).toContain('A campaign will skip them');
+    expect(screen.getByTestId('consent-effect').textContent).toContain('A reply');
   });
 
   it('records a yes with the source and no typed sentence', async () => {

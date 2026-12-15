@@ -46,6 +46,15 @@ export function ConsentPanel({ contactId }: { contactId: number }) {
   const status = marketing?.status ?? 'none'
   const when = marketing?.at ? format(new Date(marketing.at), 'd MMM yyyy') : null
 
+  // What the state means for the next send, in the same breath as the state
+  // itself: nobody should have to work out which kind of message the yes unlocks.
+  const effect =
+    status === 'granted'
+      ? 'A campaign will message them. A reply never needed this.'
+      : status === 'revoked'
+        ? 'A campaign will not message them until they say yes again. A reply still goes through.'
+        : 'A campaign will skip them. A reply to their own message still goes through.'
+
   const state =
     status === 'granted'
       ? ['Given', marketing?.source ? SOURCE_LABEL[marketing.source] ?? marketing.source : null, when]
@@ -90,9 +99,8 @@ export function ConsentPanel({ contactId }: { contactId: number }) {
       <p className="mt-1 text-body text-ink" data-testid="consent-state">
         {state.filter(Boolean).join(' · ')}
       </p>
-      <p className="mt-1 text-micro text-ink-3">
-        A campaign will not message this customer without a yes here. A reply to their own message
-        does not need one.
+      <p className="mt-1 text-micro text-ink-3" data-testid="consent-effect">
+        {effect}
       </p>
 
       {recording ? (
