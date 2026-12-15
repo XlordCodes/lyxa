@@ -67,7 +67,7 @@ def get_system_user(db: Session) -> User:
         Exception: Re-raises any database errors.
     """
     # 1. Try to find the admin created by seed_database.py
-    user = db.query(User).filter(User.email == "admin@ryze.com").first()
+    user = db.query(User).filter(User.email == "admin@example.com").first()
     if user:
         return user
 

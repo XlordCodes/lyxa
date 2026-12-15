@@ -13,7 +13,7 @@ async def test_auth_flow(client: AsyncClient):
     """
     # Unique email to avoid collision
     random_id = uuid.uuid4().hex[:8]
-    email = f"tester_{random_id}@ryze.com"
+    email = f"tester_{random_id}@example.com"
     password = "SecurePass123!"
 
     # 1. Register
