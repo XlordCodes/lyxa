@@ -31,6 +31,7 @@ from typing import Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.database import set_identity_lookup_mode
 from app.models.auth import User
 from app.models.password_reset import PasswordReset
 
@@ -137,6 +138,14 @@ def consume(db: Session, token: str, new_password: str) -> User:
     user.hashed_password = hashing.hash_password(new_password)
     user.token_version = (user.token_version or 0) + 1
     db.commit()
+
+    # The permission that found this row was transaction-local, and the commit
+    # ended that transaction. Reading the user back now opens a new one with no
+    # tenant, so the row is invisible and the refresh raises - the password has
+    # already been written, and the route answers 500 for a reset that happened.
+    # Declaring the same lookup again, for this one read, is what the route did
+    # before it called us.
+    set_identity_lookup_mode(db)
     db.refresh(user)
 
     logger.info(
