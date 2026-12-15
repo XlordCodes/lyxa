@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare } from "lucide-react"
+import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare, Building2 } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import {
   DropdownMenu,
@@ -76,6 +76,10 @@ export function Sidebar() {
                 <NavLink to="/" className={({ isActive }) => navRowClass(isActive)}>
                     <LayoutDashboard className="size-[15px] shrink-0 text-ink-3 group-[.bg-sunken]:text-ink" strokeWidth={1.5} />
                     <span>Dashboard</span>
+                </NavLink>
+                <NavLink to="/companies" className={({ isActive }) => navRowClass(isActive)}>
+                    <Building2 className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                    <span>Companies</span>
                 </NavLink>
                 <NavLink to="/contacts" className={({ isActive }) => navRowClass(isActive)}>
                     <Users className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />

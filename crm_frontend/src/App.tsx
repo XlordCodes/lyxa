@@ -18,6 +18,7 @@ import { Finance } from "./pages/Finance"
 import { Inventory } from "./pages/Inventory"
 import { InboxPage } from "./pages/InboxPage"
 import { Tasks } from "./pages/Tasks"
+import { Companies } from "./pages/Companies"
 import { Campaigns } from "./pages/Campaigns"
 import { Templates } from "./pages/Templates"
 import Settings from "./pages/Settings"
@@ -63,6 +64,9 @@ function App() {
                     module-gated: a workspace with only contacts still needs to be
                     reminded to call somebody. */}
                 <Route path="tasks" element={<Tasks />} />
+                {/* Companies hang off contacts in every module, so the list is
+                    not module-gated either. */}
+                <Route path="companies" element={<Companies />} />
                 <Route path="campaigns" element={<ModuleRoute module="campaigns"><Campaigns /></ModuleRoute>} />
                 <Route path="templates" element={<ModuleRoute module="campaigns"><Templates /></ModuleRoute>} />
                 <Route path="settings" element={<Settings />} />

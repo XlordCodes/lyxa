@@ -37,6 +37,7 @@ import modules from './fixtures/modules.json';
 import notifications from './fixtures/notifications.json';
 import products from './fixtures/products.json';
 import tasks from './fixtures/tasks';
+import companies from './fixtures/companies.json';
 import receivables from './fixtures/receivables.json';
 import roles from './fixtures/roles.json';
 import savedReplies from './fixtures/saved_replies.json';
@@ -50,6 +51,7 @@ const FIXTURES: Array<[string, unknown]> = [
   ['/audit/activity', { items: [] }],
   ['/auth/roles', roles],
   ['/bulk/quota', bulkQuota],
+  ['/companies', companies],
   ['/contacts', contacts],
   ['/deals', deals],
   ['/finance/invoices', invoices],
