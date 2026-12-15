@@ -18,12 +18,43 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { ArrowUpDown } from 'lucide-react';
+import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { formatMoneyFromCents } from '@/lib/money';
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency';
 
 interface DealsTableProps {
     deals: DealOut[];
+}
+
+/** See ContactsTable's SortIcon: same shape, same reason. */
+/**
+ * What a column header should announce about sorting.
+ *
+ * aria-sort is only valid on a column header, so it belongs on the th and not on
+ * the button inside it. "none" says sortable and unsorted, which is the state a
+ * screen reader needs to hear before anyone has clicked.
+ */
+function sortStateOf(column: {
+    getCanSort: () => boolean;
+    getIsSorted: () => 'asc' | 'desc' | false;
+    columnDef: { meta?: { sortable?: boolean } };
+}) {
+    // Only the columns whose header is a sort button. TanStack can sort any
+    // column with an accessor, so asking getCanSort() alone would put
+    // aria-sort="none" on Email, which has no control to click.
+    if (!column.columnDef.meta?.sortable) return undefined;
+    if (!column.getCanSort()) return undefined;
+    const state = column.getIsSorted();
+    if (state === 'asc') return 'ascending' as const;
+    if (state === 'desc') return 'descending' as const;
+    return 'none' as const;
+}
+
+function SortIcon({ state }: { state: 'asc' | 'desc' | false }) {
+    const className = "size-3.5 shrink-0";
+    if (state === 'asc') return <ArrowUp className={className} strokeWidth={1.5} aria-hidden="true" />;
+    if (state === 'desc') return <ArrowDown className={className} strokeWidth={1.5} aria-hidden="true" />;
+    return <ArrowUpDown className={className} strokeWidth={1.5} aria-hidden="true" />;
 }
 
 export function DealsTable({ deals }: DealsTableProps) {
@@ -42,13 +73,14 @@ export function DealsTable({ deals }: DealsTableProps) {
         },
         {
             accessorKey: 'value_cents',
+            meta: { sortable: true },
             header: ({ column }) => (
                 <button
                     className="tap-24 flex items-center gap-1 cursor-pointer hover:text-ink-2 transition-colors"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Value
-                    <ArrowUpDown className="h-3.5 w-3.5" />
+                    <SortIcon state={column.getIsSorted()} />
                 </button>
             ),
             cell: ({ row }) => (
@@ -57,13 +89,14 @@ export function DealsTable({ deals }: DealsTableProps) {
         },
         {
             accessorKey: 'created_at',
+            meta: { sortable: true },
             header: ({ column }) => (
                 <button
                     className="tap-24 flex items-center gap-1 cursor-pointer hover:text-ink-2 transition-colors"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Date Closed
-                    <ArrowUpDown className="h-3.5 w-3.5" />
+                    <SortIcon state={column.getIsSorted()} />
                 </button>
             ),
             cell: ({ row }) => (
@@ -104,7 +137,7 @@ export function DealsTable({ deals }: DealsTableProps) {
                     {table.getHeaderGroups().map((headerGroup) => (
                         <TableRow key={headerGroup.id} className="bg-canvas border-b border-line hover:bg-canvas">
                             {headerGroup.headers.map((header) => (
-                                <TableHead key={header.id} className="px-6 py-4 text-xs text-ink-3 uppercase font-medium">
+                                <TableHead key={header.id} className="px-6 py-4 text-xs text-ink-3 uppercase font-medium" aria-sort={sortStateOf(header.column)}>
                                     {header.isPlaceholder
                                         ? null
                                         : flexRender(header.column.columnDef.header, header.getContext())}
