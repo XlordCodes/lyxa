@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.authentication import crud, schemas
 from app.core.config import settings
-from app.core.context import get_request_id
+from app.core.context import get_request_id, set_tenant_id
 from app.database import apply_tenant_context, get_db, set_identity_lookup_mode
 from app.services import password_reset, public_rate_limit
 from app.services.audit_service import AuditService
@@ -81,6 +81,12 @@ async def request_password_reset(
     user = crud.get_user_by_email(db, email=str(payload.email))
 
     if user is not None and user.tenant_id is not None:
+        # The workspace the lookup found, applied before anything is written.
+        # apply_tenant_context writes whatever the request context holds, and
+        # this route has no token to have put a tenant there, so the value has
+        # to be set first: without it the reset row is inserted under no tenant
+        # and the policy rejects it.
+        set_tenant_id(user.tenant_id)
         apply_tenant_context(db)
         try:
             token, _row = password_reset.mint(db, user, requested_ip=client_ip)
