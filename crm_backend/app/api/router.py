@@ -33,6 +33,7 @@ from app.api.deals import router as deals_router
 # 4. Finance (Pod B)
 from app.api.finance import router as finance_router
 from app.api.dunning import router as dunning_router
+from app.api.companies import router as companies_router
 from app.api.leads import router as leads_router
 from app.api.legal import router as legal_router
 
@@ -161,6 +162,7 @@ api_router.include_router(
 api_router.include_router(
     dunning_router, prefix="/finance", tags=["Finance"], dependencies=[Depends(require_module("finance"))]
 )
+api_router.include_router(companies_router, tags=["Companies"])
 
 # Tasks hang off contacts, deals, leads and threads, which live in different
 # modules, so they are not gated on one: a workspace with only contacts still

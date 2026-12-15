@@ -161,6 +161,9 @@ RESOURCE_FOR_PARAM = {
     # A task from the other workspace: personal to that workspace's user, so a
     # stranger's id must read as not found.
     "task_id": "task_id",
+    # A company in the other workspace: a stranger's id must read as not found,
+    # and their attempt to attach a contact must not reach this one.
+    "company_id": "company_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -204,6 +207,8 @@ BODY_FOR = {
     # validation before the workspace is consulted.
     ("POST", "/v1/api/tasks"): {"title": "Sweep task"},
     ("PATCH", "/v1/api/tasks/{task_id}"): {"title": "Sweep task renamed"},
+    ("PATCH", "/v1/api/companies/{company_id}"): {"notes": "swept"},
+    ("POST", "/v1/api/companies/{company_id}/contacts"): {"contact_id": 0},
     ("PUT", "/v1/api/contacts/{contact_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/deals/{deal_id}"): {"stage": "qualified"},
@@ -509,8 +514,20 @@ def sweep(db_session, make_workspace_user, headers_for):
         "export_job_id": _sweep_export_job(db_session, a.tenant.id, a.user.id),
         "saved_reply_id": _sweep_saved_reply(db_session, a.tenant.id, a.user.id),
         "task_id": _sweep_task(db_session, a.tenant.id, a.user.id),
+        "company_id": _sweep_company(db_session, a.tenant.id),
     }
     return a, b
+
+
+def _sweep_company(db_session, tenant_id: int) -> int:
+    """One company in the other workspace."""
+    from app.models.company import Company
+
+    company = Company(tenant_id=tenant_id, name="Sweep Co", domain="sweep-co.example")
+    db_session.add(company)
+    db_session.commit()
+    db_session.refresh(company)
+    return company.id
 
 
 def _sweep_task(db_session, tenant_id: int, user_id: int) -> int:
