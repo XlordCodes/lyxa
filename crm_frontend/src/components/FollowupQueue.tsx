@@ -29,7 +29,7 @@ export function FollowupQueue({ onOpenConversation }: Props) {
     const total = data ? ORDER.reduce((sum, kind) => sum + (data.counts[kind] ?? 0), 0) : 0;
 
     return (
-        <section className="border-b border-line bg-panel" aria-label="Follow-up queue">
+        <section className="border-b border-line bg-panel-alt pb-1" aria-label="Follow-up queue">
             <div className="flex h-[38px] items-center justify-between border-b border-line px-3.5">
                 <h2 className="text-body font-semibold text-ink">Follow-up queue</h2>
                 {/* The count is the queue's whole answer to "is there work?", so it
@@ -46,19 +46,29 @@ export function FollowupQueue({ onOpenConversation }: Props) {
                 </span>
             </div>
 
-            <div className="flex items-center gap-1 overflow-x-auto px-2.5 py-1.5" role="tablist">
+            <div className="flex flex-wrap items-center gap-0.5 px-2 py-1.5" role="tablist">
                 {kinds.map(kind => (
                     <button
                         key={kind}
                         role="tab"
                         aria-selected={activeKind === kind}
                         onClick={() => setActive(kind)}
-                        className={`tap-24 shrink-0 whitespace-nowrap rounded-sm px-2 py-1 text-micro transition-colors duration-1 ease-standard ${
+                        className={`tap-24 flex items-center whitespace-nowrap rounded-sm px-1.5 py-1 text-micro transition-colors duration-1 ease-standard ${
                             activeKind === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
                         }`}
                     >
-                        {FOLLOWUP_LABELS[kind]}{' '}
-                        <span className="font-mono text-ink-3">{data?.counts?.[kind] ?? 0}</span>
+                        {FOLLOWUP_LABELS[kind]}
+                        {/* The count is a badge, not a word glued to the label.
+                            With only a space between them "Needs reply 0" read as
+                            "Needs reply0" - a number inside the label rather than
+                            a separate fact about it. */}
+                        <span
+                            className={`ml-1 min-w-[16px] rounded-sm px-1 text-center font-mono text-[11px] leading-[16px] ${
+                                (data?.counts?.[kind] ?? 0) > 0 ? 'bg-line text-ink' : 'bg-sunken text-ink-3'
+                            }`}
+                        >
+                            {data?.counts?.[kind] ?? 0}
+                        </span>
                         {/* The unit, read out and not shown. A name built from the
                             content has to contain the visible text, so the label
                             cannot say "Needs a reply, 0 rows" when the button says
