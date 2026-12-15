@@ -1,16 +1,5 @@
 /**
- * The action inventory: every user-facing action in the frontend, found in the
- * code rather than typed into a list.
- *
- * Why it exists: a button can exist, clear the screen, and call nothing. Logout
- * did exactly that for months - the menu item was there, the session ended on
- * screen, and the token stayed valid. Every check we had verified the code that
- * exists; none verified that the product's promises have code behind them.
- *
- * Run: node scripts/action_inventory.mjs (from crm_frontend, where typescript
- * is installed). It writes scripts/actions.json.
- *
- * Every user-facing action, found in the code rather than typed
+ * Every user-facing action in the frontend, found in the code rather than typed
  * into a list, so a button added next month appears without anyone remembering.
  *
  * An action is a JSX element a person can act on: the shared Button, a plain
@@ -190,10 +179,31 @@ function endpointMapFor(sf, file) {
   return map;
 }
 
+/**
+ * A button inside a trigger opens a sheet, a dialog or a menu. That is a local
+ * action however much its label promises: "Create Invoice" is the way in to the
+ * form, and the form is what creates the invoice.
+ */
+function triggerRanges(sf) {
+  const ranges = [];
+  const visit = (n) => {
+    if (ts.isJsxElement(n)) {
+      const tag = n.openingElement.tagName.getText();
+      if (/(Sheet|Dialog|AlertDialog|DropdownMenu|Popover)Trigger$/.test(tag)) {
+        ranges.push([n.getStart(), n.getEnd()]);
+      }
+    }
+    n.forEachChild(visit);
+  };
+  visit(sf);
+  return ranges;
+}
+
 const rows = [];
 for (const [file, sf] of sources) {
   if (!file.endsWith('.tsx')) continue;
   const endpointMap = endpointMapFor(sf, file);
+  const triggers = triggerRanges(sf);
   // A button inside a form is the form's submit; the endpoint lives on the
   // form's onSubmit, not on the button. Keep the enclosing forms in a stack so
   // "Save Changes" and "Invite Employee" resolve to what they actually call.
@@ -254,6 +264,7 @@ for (const [file, sf] of sources) {
           return apiCallsIn(sources.get(hf)).map((c) => `${c} (via ${h})`);
         });
         rows.push({
+          opens_a_dialog: triggers.some(([a, b]) => node.getStart() >= a && node.getEnd() <= b),
           file: path.relative(SRC, file),
           tag,
           label: label.slice(0, 80),
@@ -272,9 +283,19 @@ for (const [file, sf] of sources) {
 // endpoint behind it, that is the class this inventory exists for: a button
 // whose label says the world changed and whose handler says it did not.
 const PROMISES_SERVER = /\b(save|delete|remove|send|invite|revoke|disconnect|issue|void|export|import|log ?out|sign ?out|archive|dismiss|assign|create|add|update|change|reset|pay|record|upload|generate|confirm|cancel subscription|opt|subscribe|mark)\b/i;
+// A handler that only sets component state opens a form or clears a selection.
+// It is not pretending to reach the server, so it belongs with the local rows.
+const ONLY_SETSTATE = /^\{?\s*(?:async\s*)?\(?[^)]*\)?\s*=>?\s*\{?[\s\S]*?\bset[A-Z][A-Za-z0-9]*\(/;
 for (const r of rows) {
+  r.opens_a_form = ONLY_SETSTATE.test(r.handler) && !r.endpoints.length;
   r.promises_server = PROMISES_SERVER.test(r.label);
-  r.verdict = r.endpoints.length ? 'has endpoint' : (r.promises_server ? 'NO ENDPOINT' : 'local');
+  r.verdict = r.endpoints.length
+    ? 'has endpoint'
+    : r.opens_a_dialog || r.opens_a_form
+      ? 'opens a dialog'
+      : r.promises_server
+        ? 'NO ENDPOINT'
+        : 'local';
 }
 fs.writeFileSync(fileURLToPath(new URL('./actions.json', import.meta.url)), JSON.stringify(rows, null, 1));
 const counts = {};

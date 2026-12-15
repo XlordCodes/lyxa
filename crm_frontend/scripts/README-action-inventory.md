@@ -25,7 +25,15 @@ Verdicts:
 - `local` - no endpoint and no promise of one: opens a sheet, selects a row,
   cancels.
 
-Current output: 190 actions, 48 with a resolved endpoint, 21 flagged, 121 local.
-It is a first pass, not a finished inventory: nested dialog submits and buttons
-whose label is built from state still resolve to nothing, and the status column
-that matters most - does a CI test exercise this route - is not wired yet.
+A button inside a sheet, dialog or menu trigger opens it: that is a local action
+however much its label promises, because the form inside is what does the work.
+A handler that only calls setState is the same.
+
+Current output: 190 actions - 48 with a resolved endpoint, 57 that open a
+dialog, 77 local, and 8 flagged. Of those 8, two are the confirmed defect the
+inventory was built for: "Log out" in the sidebar and "Sign out" in the
+session-expired dialog reached nothing. The other six need a person.
+
+Not finished: the status column that matters most - does a CI test exercise this
+route - is not wired yet, and a label built from state still reads as its
+surrounding text.
