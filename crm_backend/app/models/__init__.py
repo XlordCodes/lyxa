@@ -72,3 +72,4 @@ __all__ = [
     "StoredFile",
 ]
 from app.models.lead_provenance import LeadProvenance  # noqa: F401
+from app.models.dunning import InvoiceReminder  # noqa: E402,F401

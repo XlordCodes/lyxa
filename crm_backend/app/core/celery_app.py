@@ -62,6 +62,7 @@ celery_app.conf.imports = [
     "app.tasks.activity_tasks",
     "app.tasks.retention_tasks",
     "app.tasks.export_tasks",
+    "app.tasks.dunning_tasks",
 ]
 
 # 4. Beat Schedule (Periodic Tasks)
@@ -90,6 +91,13 @@ celery_app.conf.beat_schedule = {
     # dedupe key on the notification makes a second run in the same day a no-op.
     "notify-due-tasks-daily": {
         "task": "notify_due_tasks",
+        "schedule": 86400.0,
+    },
+    # Money: one reminder per unpaid invoice, once a day. A workspace that has
+    # not switched dunning on is skipped entirely, so this task is inert until
+    # somebody turns it on.
+    "send-invoice-reminders-daily": {
+        "task": "send_invoice_reminders",
         "schedule": 86400.0,
     },
     # Retention: delete messages older than each workspace's window, once a day.

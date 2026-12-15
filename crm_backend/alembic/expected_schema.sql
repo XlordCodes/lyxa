@@ -988,6 +988,45 @@ CREATE SEQUENCE public.invoice_items_id_seq
 ALTER SEQUENCE public.invoice_items_id_seq OWNED BY public.invoice_items.id;
 
 --
+-- Name: invoice_reminders; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.invoice_reminders (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    invoice_id integer NOT NULL,
+    contact_id integer NOT NULL,
+    step integer NOT NULL,
+    due_on date NOT NULL,
+    channel character varying(16) DEFAULT 'email'::character varying NOT NULL,
+    status character varying(16) NOT NULL,
+    reason text,
+    to_email character varying(320),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_invoice_reminders_status CHECK (((status)::text = ANY ((ARRAY['sent'::character varying, 'failed'::character varying, 'skipped'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.invoice_reminders FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: invoice_reminders_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.invoice_reminders_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: invoice_reminders_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.invoice_reminders_id_seq OWNED BY public.invoice_reminders.id;
+
+--
 -- Name: invoices; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1024,7 +1063,8 @@ CREATE TABLE public.invoices (
     delivery_state_code character varying(2),
     delivery_address text,
     cancelled_at timestamp with time zone,
-    void_reason character varying(200)
+    void_reason character varying(200),
+    chase_stopped_at timestamp with time zone
 );
 
 ALTER TABLE ONLY public.invoices FORCE ROW LEVEL SECURITY;
@@ -1676,6 +1716,7 @@ CREATE TABLE public.tenants (
     first_invoice_issued_at timestamp with time zone,
     email_from_address character varying(254),
     email_from_name character varying(120),
+    dunning_enabled boolean DEFAULT false NOT NULL,
     CONSTRAINT ck_tenants_activity_retention_positive CHECK (((activity_retention_days IS NULL) OR (activity_retention_days >= 1))),
     CONSTRAINT ck_tenants_ai_context_ttl_positive CHECK (((ai_context_ttl_hours >= 1) AND (ai_context_ttl_hours <= 8760))),
     CONSTRAINT ck_tenants_message_retention_positive CHECK (((message_retention_days IS NULL) OR (message_retention_days >= 1)))
@@ -1954,6 +1995,12 @@ ALTER TABLE ONLY public.invoice_history ALTER COLUMN id SET DEFAULT nextval('pub
 --
 
 ALTER TABLE ONLY public.invoice_items ALTER COLUMN id SET DEFAULT nextval('public.invoice_items_id_seq'::regclass);
+
+--
+-- Name: invoice_reminders id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_reminders ALTER COLUMN id SET DEFAULT nextval('public.invoice_reminders_id_seq'::regclass);
 
 --
 -- Name: invoices id; Type: DEFAULT; Schema: public; Owner: -
@@ -2256,6 +2303,13 @@ ALTER TABLE ONLY public.invoice_items
     ADD CONSTRAINT invoice_items_pkey PRIMARY KEY (id);
 
 --
+-- Name: invoice_reminders invoice_reminders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_reminders
+    ADD CONSTRAINT invoice_reminders_pkey PRIMARY KEY (id);
+
+--
 -- Name: invoices invoices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2450,6 +2504,13 @@ ALTER TABLE ONLY public.followup_dismissals
 
 ALTER TABLE ONLY public.idempotency_keys
     ADD CONSTRAINT uq_idempotency_keys_tenant_key UNIQUE (tenant_id, key);
+
+--
+-- Name: invoice_reminders uq_invoice_reminders_invoice_step_due; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_reminders
+    ADD CONSTRAINT uq_invoice_reminders_invoice_step_due UNIQUE (invoice_id, step, due_on);
 
 --
 -- Name: notifications uq_notifications_tenant_dedupe; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3005,6 +3066,18 @@ CREATE INDEX ix_invoice_items_id ON public.invoice_items USING btree (id);
 --
 
 CREATE INDEX ix_invoice_items_invoice_id ON public.invoice_items USING btree (invoice_id);
+
+--
+-- Name: ix_invoice_reminders_tenant_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_reminders_tenant_created ON public.invoice_reminders USING btree (tenant_id, created_at);
+
+--
+-- Name: ix_invoice_reminders_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_reminders_tenant_id ON public.invoice_reminders USING btree (tenant_id);
 
 --
 -- Name: ix_invoices_contact_id; Type: INDEX; Schema: public; Owner: -
@@ -3587,6 +3660,20 @@ ALTER TABLE ONLY public.invoice_items
     ADD CONSTRAINT invoice_items_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
 
 --
+-- Name: invoice_reminders invoice_reminders_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_reminders
+    ADD CONSTRAINT invoice_reminders_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+
+--
+-- Name: invoice_reminders invoice_reminders_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_reminders
+    ADD CONSTRAINT invoice_reminders_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id) ON DELETE CASCADE;
+
+--
 -- Name: invoices invoices_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3894,6 +3981,12 @@ ALTER TABLE public.invoice_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoice_items ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: invoice_reminders; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.invoice_reminders ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: invoices; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4140,6 +4233,12 @@ CREATE POLICY tenant_isolation ON public.invoice_items USING ((EXISTS ( SELECT 1
   WHERE (parent_row.id = invoice_items.invoice_id)))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.invoices parent_row
   WHERE (parent_row.id = invoice_items.invoice_id))));
+
+--
+-- Name: invoice_reminders tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.invoice_reminders USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: invoices tenant_isolation; Type: POLICY; Schema: public; Owner: -

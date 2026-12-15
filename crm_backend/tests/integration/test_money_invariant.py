@@ -64,6 +64,13 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # Emails an issued invoice with its PDF. It writes no amount, no payment and
     # no ledger entry: it renders a document and hands it to the mailer.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/send-email"),
+    # Stops or resumes reminders on one invoice. It moves no money: it sets or
+    # clears one timestamp and writes an audit row, and the balance it protects
+    # is asserted in test_dunning.py.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/chase"),
+    # Turns the reminder sweep on or off for the workspace. Same: a boolean and
+    # an audit row, no amount and no ledger entry.
+    ("PATCH", "/v1/api/finance/dunning"),
     # Sends the attached document to the customer. It reads the invoice, uploads
     # a file and writes a chat message; it changes no amount, no payment, no
     # ledger entry and no invoice status.
