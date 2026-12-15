@@ -35,6 +35,7 @@ import kpis from './fixtures/kpis.json';
 import leads from './fixtures/leads.json';
 import modules from './fixtures/modules.json';
 import notifications from './fixtures/notifications.json';
+import products from './fixtures/products.json';
 import receivables from './fixtures/receivables.json';
 import roles from './fixtures/roles.json';
 import savedReplies from './fixtures/saved_replies.json';
@@ -53,6 +54,7 @@ const FIXTURES: Array<[string, unknown]> = [
   ['/finance/invoices', invoices],
   ['/finance/receivables', receivables],
   ['/inbox/conversations', conversations],
+  ['/inventory/products', products],
   ['/inbox/followups', followups],
   ['/leads', leads],
   ['/modules', modules],
