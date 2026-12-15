@@ -26,7 +26,8 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field, validator, ValidationError
 
 # --- Core Imports ---
-from app.database import get_db
+from app.core.context import set_tenant_id
+from app.database import apply_tenant_context, get_db, set_identity_lookup_mode
 from app.services import inbound_limit
 from app.core.config import settings
 
@@ -327,6 +328,13 @@ async def whatsapp_webhook(
                 logger.warning("No phone_number_id found in webhook metadata. Skipping.")
                 continue
                 
+            # The phone number id is what names the workspace, so this lookup
+            # cannot be tenant-scoped: on a plain session the policy matches no
+            # rows, the route answers 404 and Meta retries then gives up, losing
+            # every inbound message. Declared for the lookup, then the workspace
+            # it found confines the rest of the entry, the way
+            # _resolved_workspace does it for forwarded email.
+            set_identity_lookup_mode(db)
             tenant = db.query(Tenant).filter(Tenant.wa_phone_number_id == phone_number_id).first()
             if not tenant:
                 # A 200 here told the sender everything was fine while the
@@ -342,6 +350,8 @@ async def whatsapp_webhook(
                 )
                 
             webhook_tenant_id = tenant.id
+            set_tenant_id(webhook_tenant_id)
+            apply_tenant_context(db)
             
             # --- A. Handle Incoming Messages (User -> Bot) ---
             if val.messages:
