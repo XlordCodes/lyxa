@@ -1,0 +1,15 @@
+// Installed by ops/box/install.sh.
+// Security updates only, automatically, and a reboot window for the times a
+// kernel update needs one. A box that patches everything unattended is a box
+// that breaks at 3am on its own; a box that patches nothing is the one that
+// gets taken over.
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+    "${distro_id}ESMApps:${distro_codename}-apps-security";
+    "${distro_id}ESM:${distro_codename}-infra-security";
+};
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+// The stack has restart: always on every service, so a reboot brings it back
+// without anybody logging in.
