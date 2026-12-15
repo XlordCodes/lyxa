@@ -49,7 +49,15 @@ export function ReceivablesBoard() {
                 </p>
             )}
 
+            {/*
+              The four columns need about 400px and the card is 342 at 640, so
+              the last one - the invoice count, the reason the row is there at
+              all - used to be drawn past the card edge and clipped with no way
+              to reach it. The wrapper scrolls instead of the page, so the page
+              itself never moves sideways.
+            */}
             {rows.length > 0 && (
+                <div className="overflow-x-auto">
                 <table className="w-full text-left">
                     <thead>
                         <tr className="border-b border-line text-micro uppercase tracking-wide text-ink-3">
@@ -81,6 +89,7 @@ export function ReceivablesBoard() {
                         ))}
                     </tbody>
                 </table>
+                </div>
             )}
         </section>
     );
