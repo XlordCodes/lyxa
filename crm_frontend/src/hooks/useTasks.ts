@@ -69,6 +69,18 @@ export function useCreateTask() {
   })
 }
 
+/** Move a task to another day, or take the date off it. */
+export function useUpdateTask() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, due_at }: { id: number; due_at: string | null }): Promise<Task> => {
+      const response = await api.patch<Task>(`/tasks/${id}`, { due_at })
+      return response.data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+  })
+}
+
 export function useCloseTask() {
   const queryClient = useQueryClient()
   return useMutation({

@@ -245,3 +245,47 @@ async def test_reassigning_a_task_is_recorded_with_both_names(
     )
     assert audited.changes["owner_id"] == {"old": owner.id, "new": colleague.id}
     assert audited.changes["title"]["new"] == "Call the buyer back tomorrow"
+
+
+async def test_a_task_can_lose_its_date(
+    client: AsyncClient, make_workspace_user, headers_for, db_session
+):
+    """
+    Moving a reminder to "someday" is a real answer, and it is null.
+
+    A reschedule that can only move a date forward is a reminder people stop
+    writing: the thing they meant to do has slipped and they want it off today's
+    list without closing it. Before this, an explicit null was indistinguishable
+    from an omitted field, so the date could never be taken off.
+    """
+    owner = make_workspace_user(role="member")
+    created = await _create(client, headers_for(owner))
+    assert created.status_code == 201, created.text
+    task_id = created.json()["id"]
+    assert created.json()["due_at"] is not None
+
+    res = await client.patch(
+        f"/v1/api/tasks/{task_id}", json={"due_at": None}, headers=headers_for(owner)
+    )
+
+    assert res.status_code == 200, res.text
+    assert res.json()["due_at"] is None
+    db_session.expire_all()
+    assert db_session.get(Task, task_id).due_at is None
+
+
+async def test_omitting_the_date_leaves_it_alone(
+    client: AsyncClient, make_workspace_user, headers_for
+):
+    """A patch that says nothing about the date must not clear it."""
+    owner = make_workspace_user(role="member")
+    created = await _create(client, headers_for(owner))
+    task_id = created.json()["id"]
+    before = created.json()["due_at"]
+
+    res = await client.patch(
+        f"/v1/api/tasks/{task_id}", json={"title": "Call the buyer again"}, headers=headers_for(owner)
+    )
+
+    assert res.status_code == 200, res.text
+    assert res.json()["due_at"] == before

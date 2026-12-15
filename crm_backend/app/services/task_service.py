@@ -166,7 +166,10 @@ class TaskService:
         if payload.notes is not None and payload.notes != task.notes:
             changes["notes"] = {"old": task.notes, "new": payload.notes}
             task.notes = payload.notes
-        if payload.due_at is not None and payload.due_at != task.due_at:
+        # An explicit null clears the date. "Omitted means unchanged" and "null
+        # means no date" are different answers, and a reminder you cannot take
+        # the date off is a reminder people stop writing.
+        if "due_at" in payload.model_fields_set and payload.due_at != task.due_at:
             changes["due_at"] = {"old": str(task.due_at), "new": str(payload.due_at)}
             task.due_at = payload.due_at
         if payload.owner_id is not None and payload.owner_id != task.owner_id:

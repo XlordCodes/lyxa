@@ -50,4 +50,36 @@ describe('the tasks page', () => {
     expect(screen.getByRole('tab', { name: 'Done' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'All' })).toBeInTheDocument();
   });
+
+  it('moves a task to another day from the page', async () => {
+    const patch = vi.spyOn(api, 'patch')
+    renderScreen(<Tasks />, '/tasks');
+
+    const overdue = await screen.findByRole('region', { name: 'Overdue' });
+    fireEvent.click(within(overdue).getByRole('button', { name: /^Reschedule: / }));
+    fireEvent.change(screen.getByLabelText(/Move .* to/i), {
+      target: { value: '2026-12-20T09:30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save date' }));
+
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    const call = patch.mock.calls.find(([url]) => url === '/tasks/1');
+    if (!call) throw new Error(`no reschedule was sent: ${patch.mock.calls.map(([u]) => u).join(', ')}`);
+    const body = call[1] as { due_at: string };
+    // The input is local wall-clock; the API takes an instant.
+    expect(new Date(body.due_at).getTime()).toBe(new Date('2026-12-20T09:30').getTime());
+  });
+
+  it('takes the date off a task instead of forcing a new one', async () => {
+    const patch = vi.spyOn(api, 'patch')
+    renderScreen(<Tasks />, '/tasks');
+
+    const overdue = await screen.findByRole('region', { name: 'Overdue' });
+    fireEvent.click(within(overdue).getByRole('button', { name: /^Reschedule: / }));
+    fireEvent.click(screen.getByRole('button', { name: 'No date' }));
+
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    const call = patch.mock.calls.find(([url]) => url === '/tasks/1');
+    expect((call?.[1] as { due_at: unknown }).due_at).toBeNull();
+  });
 });

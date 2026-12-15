@@ -23,6 +23,7 @@ import {
   type Task,
   type TaskRecord,
 } from '@/hooks/useTasks'
+import { TaskReschedule } from '@/components/tasks/TaskReschedule'
 
 interface Props {
   record: TaskRecord
@@ -169,7 +170,7 @@ export function RecordTasks({ record, recordId, ownerId }: Props) {
       ) : (
         <ul className="space-y-1">
           {open.map(task => (
-            <li key={task.id} className="flex items-start gap-2">
+            <li key={task.id} className="flex flex-wrap items-start gap-2">
               <button
                 type="button"
                 className="mt-0.5 shrink-0 rounded-sm border border-line p-0.5 text-ink-3 hover:text-ink"
@@ -195,6 +196,7 @@ export function RecordTasks({ record, recordId, ownerId }: Props) {
                   {isOverdue(task) ? ' · overdue' : ''}
                 </p>
               </div>
+              <TaskReschedule task={task} />
               <button
                 type="button"
                 className="shrink-0 text-micro text-ink-3 underline hover:text-ink"
