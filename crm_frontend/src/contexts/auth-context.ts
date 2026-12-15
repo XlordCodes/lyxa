@@ -26,7 +26,8 @@ interface AuthContextType {
         password: string,
         accepted: { terms: string; privacy: string },
     ) => Promise<void>;
-    logout: () => void;
+    /** Ends the session on the server as well as on screen. */
+    logout: () => Promise<void>;
     updateUser: (updatedUser: User) => void;
     refreshUser: () => Promise<void>;
 }

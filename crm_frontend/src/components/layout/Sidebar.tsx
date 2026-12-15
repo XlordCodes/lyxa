@@ -55,8 +55,10 @@ export function Sidebar() {
     const campaigns = useModuleEnabled('campaigns');
     const navigate = useNavigate();
 
-    const handleLogout = () => {
-        logout();
+    const handleLogout = async () => {
+        // Awaited: the token has to be dead on the server before the screen
+        // says the session ended.
+        await logout();
         navigate('/login', { replace: true });
     };
 

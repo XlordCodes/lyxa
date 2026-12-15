@@ -43,9 +43,14 @@ WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 # viewer marking their own notification read is not a workspace write, and
 # refusing it would leave them unable to clear their own bell. Listed by hand so
 # a new route has to be thought about rather than inherit the exemption.
+# Writes that change nothing in the workspace, only the caller's own session or
+# their own unread markers. A viewer is allowed these by design: ending your own
+# session is not an edit to the workspace, and a role that cannot log out is a
+# role that cannot leave.
 PERSONAL_WRITES = {
     ("POST", "/v1/api/notifications/{notification_id}/read"),
     ("POST", "/v1/api/notifications/read-all"),
+    ("POST", "/v1/api/auth/logout"),
 }
 
 

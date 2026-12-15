@@ -104,7 +104,7 @@ export function renderScreen(ui: ReactElement, route = '/') {
     isLoading: false,
     login: async () => {},
     register: async () => {},
-    logout: () => {},
+    logout: async () => {},
     updateUser: () => {},
     refreshUser: async () => {},
   };

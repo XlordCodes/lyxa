@@ -18,6 +18,7 @@ from tests.route_table import app_routes
 
 # (method, path) -> why this route has no response model.
 ALLOWED_WITHOUT_SCHEMA = {
+    ("POST", "/v1/api/auth/logout"): "204 with no body; there is nothing to type",
     ("GET", "/"): "root banner, one string",
     ("GET", "/metrics"): "prometheus text, not JSON",
     ("GET", "/ops/health"): "infrastructure probe",

@@ -88,10 +88,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(parseUser(response.data));
     };
 
-    const logout = () => {
-        localStorage.removeItem('token');
-        setUser(null);
-        setToken(null);
+    /**
+     * End the session on the server, then forget it here.
+     *
+     * Clearing storage alone left the token valid for its full thirty minutes:
+     * anybody holding a copy - a shared machine, a support screenshot, a browser
+     * sync - could keep using it after the person had "logged out". The route
+     * bumps the account's token version, which is what makes every token minted
+     * before it stale.
+     *
+     * The screen is cleared whatever the server says. A failed logout must not
+     * leave somebody staring at a session they asked to end, and the token is
+     * useless to this browser either way; the next request will 401 if the
+     * server never heard us.
+     */
+    const logout = async () => {
+        try {
+            await api.post('/auth/logout');
+        } catch {
+            // Deliberately swallowed: see above.
+        } finally {
+            localStorage.removeItem('token');
+            setUser(null);
+            setToken(null);
+        }
     };
 
     const updateUser = (updatedUser: User) => {
