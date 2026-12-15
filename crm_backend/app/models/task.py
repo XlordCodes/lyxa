@@ -22,6 +22,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    text,
 )
 
 from app.database import Base
@@ -51,7 +52,7 @@ class Task(Base):
     #: knows when it has to happen, and a made-up date is worse than none.
     due_at = Column(DateTime(timezone=True), nullable=True)
 
-    status = Column(String(16), nullable=False, default="open")
+    status = Column(String(16), nullable=False, default="open", server_default=text("'open'"))
     completed_at = Column(DateTime(timezone=True), nullable=True)
 
     # What it is about. At most one of these is set by the screens, but the
