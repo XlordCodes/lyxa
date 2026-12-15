@@ -152,7 +152,7 @@ export default function Pipeline() {
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
                         <Select value={statusFilter} onValueChange={changeFilter(setStatusFilter)}>
-                            <SelectTrigger className="h-8 w-[130px] bg-panel border-line text-ink-2 text-xs shadow-e1">
+                            <SelectTrigger aria-label="Lead status" className="h-8 w-[130px] bg-panel border-line text-ink-2 text-xs shadow-e1">
                                 <SelectValue placeholder="All Statuses" />
                             </SelectTrigger>
                             <SelectContent>
@@ -164,7 +164,7 @@ export default function Pipeline() {
                             </SelectContent>
                         </Select>
                         <Select value={dateFilter} onValueChange={changeFilter(setDateFilter)}>
-                            <SelectTrigger className="h-8 w-[120px] bg-panel border-line text-ink-2 text-xs shadow-e1">
+                            <SelectTrigger aria-label="Date added" className="h-8 w-[120px] bg-panel border-line text-ink-2 text-xs shadow-e1">
                                 <SelectValue placeholder="Any Time" />
                             </SelectTrigger>
                             <SelectContent>
@@ -308,7 +308,7 @@ export default function Pipeline() {
                 >
                     <div className="flex-1 overflow-y-auto">
                         {view === 'kanban' ? (
-                            <KanbanView leads={leads} onLeadClick={handleLeadClick} />
+                            <KanbanView leads={leads} />
                         ) : (
                             <ListView leads={leads} onLeadClick={handleLeadClick} />
                         )}

@@ -4,6 +4,7 @@ import { useQueryClient, useMutation } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { toast } from 'sonner';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
+import { Link } from 'react-router-dom';
 
 import { LeadOut, LeadStatus } from '@/types/crm';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,7 +12,6 @@ import { ConvertLeadDialog } from "./ConvertLeadDialog";
 
 interface KanbanViewProps {
     leads: LeadOut[];
-    onLeadClick: (lead: LeadOut) => void;
 }
 
 const COLUMNS: { id: LeadStatus; label: string; rule: string }[] = [
@@ -26,20 +26,28 @@ const MAX_LEADS_PER_COLUMN = 50;
 // ── Memoized KanbanCard ──────────────────────────────────────────────────────
 interface KanbanCardProps {
     lead: LeadOut;
-    onLeadClick: (lead: LeadOut) => void;
     onConvert: (lead: LeadOut) => void;
     isDragging: boolean;
 }
 
-const KanbanCard = React.memo(function KanbanCard({ lead, onLeadClick, onConvert, isDragging }: KanbanCardProps) {
+const KanbanCard = React.memo(function KanbanCard({ lead, onConvert, isDragging }: KanbanCardProps) {
     return (
         <Card
-            onClick={() => onLeadClick(lead)}
-            className={`cursor-pointer gap-0 border-line bg-panel py-0 transition-shadow duration-2 ease-standard ${isDragging ? 'shadow-e2' : 'shadow-e1 hover:shadow-e2'
+            className={`gap-0 border-line bg-panel py-0 transition-shadow duration-2 ease-standard ${isDragging ? 'shadow-e2' : 'shadow-e1 hover:shadow-e2'
                 }`}
         >
             <CardContent className="flex flex-col gap-0.5 p-3">
-                <div className="text-body font-medium text-ink line-clamp-1">{lead.name}</div>
+                {/* The card used to be the click target, with a drag handle on
+                    it that gave it role=button and a tabindex. That made a
+                    button containing the Convert button, which is a shape
+                    assistive technology has to guess at. The name is the door
+                    now, as a real link, and the card is a plain surface. */}
+                <Link
+                    to={{ pathname: '/pipeline', search: `?lead=${lead.id}` }}
+                    className="tap-24 inline-flex text-body font-medium text-ink line-clamp-1 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+                >
+                    {lead.name}
+                </Link>
                 <div className="truncate text-micro font-normal text-ink-3">
                     {lead.email || 'No email provided'}
                 </div>
@@ -58,7 +66,7 @@ const KanbanCard = React.memo(function KanbanCard({ lead, onLeadClick, onConvert
                                 e.stopPropagation();
                                 onConvert(lead);
                             }}
-                            className="rounded-sm px-1.5 py-0.5 text-micro font-medium text-ink-3 hover:bg-sunken hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+                            className="inline-flex min-h-6 items-center rounded-sm px-1.5 text-micro font-medium text-ink-3 hover:bg-sunken hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
                         >
                             Convert
                         </button>
@@ -70,7 +78,7 @@ const KanbanCard = React.memo(function KanbanCard({ lead, onLeadClick, onConvert
 });
 
 // ── Main KanbanView Component ────────────────────────────────────────────────
-export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
+export function KanbanView({ leads }: KanbanViewProps) {
     const queryClient = useQueryClient();
 
     // Dialog state
@@ -199,21 +207,29 @@ export function KanbanView({ leads, onLeadClick }: KanbanViewProps) {
                                                         draggableId={lead.id.toString()}
                                                         index={index}
                                                     >
-                                                        {(provided, snapshot) => (
+                                                        {(provided, snapshot) => {
+                                                            // Keep the drag-handle data attributes and onDragStart,
+                                                            // which is what the pointer sensor uses, and drop the
+                                                            // role and tabIndex: a plain surface is not a button.
+                                                            // Keyboard users reach the same action through the
+                                                            // name link and the Convert button.
+                                                            const { role, tabIndex, ...dragHandleProps } = provided.dragHandleProps ?? {};
+                                                            void role; void tabIndex;
+                                                            return (
                                                             <div
                                                                 ref={provided.innerRef}
                                                                 {...provided.draggableProps}
-                                                                {...provided.dragHandleProps}
+                                                                {...dragHandleProps}
                                                                 style={provided.draggableProps.style}
                                                             >
                                                                 <KanbanCard
                                                                     lead={lead}
-                                                                    onLeadClick={onLeadClick}
                                                                     onConvert={setPendingConvertLead}
                                                                     isDragging={snapshot.isDragging}
                                                                 />
                                                             </div>
-                                                        )}
+                                                            );
+                                                        }}
                                                     </Draggable>
                                                 ))
                                             )}

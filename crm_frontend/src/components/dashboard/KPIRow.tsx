@@ -41,11 +41,14 @@ function KpiCard({ label, value, icon: Icon, note, to }: KpiCardProps) {
 
   // A number with a screen behind it is a door. A number with nowhere to go
   // stays a plain card rather than looking clickable and doing nothing.
+  //
+  // No aria-label on the door: its name is the text on it. It used to say
+  // "Open the screen behind Deals", which is not what a person reads there,
+  // and the two drift apart the moment the tile's text changes.
   if (to) {
     return (
       <Link
         to={to}
-        aria-label={`Open the screen behind ${label}`}
         className="rounded-md border border-line bg-panel px-3.5 pb-3 pt-3 shadow-e1 transition-shadow hover:shadow-e2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {body}
