@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History } from "lucide-react"
+import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import {
   DropdownMenu,
@@ -99,6 +99,11 @@ export function Sidebar() {
                         <span>Inbox</span>
                     </NavLink>
                 ) : null}
+                {/* Tasks are not a module: every workspace has them. */}
+                <NavLink to="/tasks" className={({ isActive }) => navRowClass(isActive)}>
+                    <CheckSquare className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                    <span>Tasks</span>
+                </NavLink>
             </nav>
 
             <RoleGuard allowedRoles={['admin', 'manager']}>
