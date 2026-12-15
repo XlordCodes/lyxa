@@ -29,6 +29,7 @@ from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
+from app.database import engine as owner_engine
 from app.database import get_db, set_tenant_context
 from app.main import app as fastapi_app
 from app.models.tenant import Tenant
@@ -84,6 +85,30 @@ def app_role(client):
         engine.dispose()
 
 
+def _owner_commit(statements):
+    """
+    Run writes on the owner connection and commit them.
+
+    The suite's db_session fixture holds its work in a transaction that is rolled
+    back, so a row it creates is invisible to the application-role connection
+    these tests use. Seeding and cleaning up therefore go through a connection
+    that really commits.
+    """
+    with owner_engine.begin() as connection:
+        for statement, params in statements:
+            connection.execute(text(statement), params)
+
+
+def _remove_workspace(email: str, tenant_id: int) -> None:
+    """Delete in foreign-key order: audit rows first, then the account, then the workspace."""
+    _owner_commit([
+        ("DELETE FROM audit_logs WHERE actor_id IN (SELECT id FROM users WHERE email = :email)", {"email": email}),
+        ("DELETE FROM legal_acceptances WHERE user_id IN (SELECT id FROM users WHERE email = :email)", {"email": email}),
+        ("DELETE FROM users WHERE email = :email", {"email": email}),
+        ("DELETE FROM tenants WHERE id = :id", {"id": tenant_id}),
+    ])
+
+
 async def _register(client, email: str):
     return await client.post(
         "/v1/api/auth/register",
@@ -104,12 +129,7 @@ async def test_sign_up_provisions_a_workspace_as_the_application_role(app_role, 
     assert body["email"] == email
     assert body["tenant_id"]
 
-    # Clean up as the owner: the suite's own session can delete what the
-    # application role created, and leaving the workspace behind would make the
-    # next run's email check see a duplicate.
-    db_session.execute(text("DELETE FROM users WHERE email = :email"), {"email": email})
-    db_session.execute(text("DELETE FROM tenants WHERE id = :id"), {"id": body["tenant_id"]})
-    db_session.commit()
+    _remove_workspace(email, body["tenant_id"])
 
 
 async def test_sign_in_accepts_the_right_password_as_the_application_role(app_role, db_session):
@@ -137,9 +157,7 @@ async def test_sign_in_accepts_the_right_password_as_the_application_role(app_ro
     )
     assert refused.status_code == 401, refused.text
 
-    db_session.execute(text("DELETE FROM users WHERE email = :email"), {"email": email})
-    db_session.execute(text("DELETE FROM tenants WHERE id = :id"), {"id": tenant_id})
-    db_session.commit()
+    _remove_workspace(email, tenant_id)
 
 
 async def test_the_webhook_finds_its_workspace_as_the_application_role(
@@ -155,9 +173,14 @@ async def test_the_webhook_finds_its_workspace_as_the_application_role(
     monkeypatch.setattr(settings, "WHATSAPP_APP_SECRET", secret)
 
     number_id = f"pn-{uuid.uuid4().hex[:10]}"
-    tenant = Tenant(name="Webhook Application Role", wa_phone_number_id=number_id)
-    db_session.add(tenant)
-    db_session.commit()
+    with owner_engine.begin() as connection:
+        tenant_id = connection.execute(
+            text(
+                "INSERT INTO tenants (name, wa_phone_number_id) "
+                "VALUES (:name, :number_id) RETURNING id"
+            ),
+            {"name": "Webhook Application Role", "number_id": number_id},
+        ).scalar()
 
     payload = {
         "object": "whatsapp_business_account",
@@ -206,32 +229,27 @@ async def test_the_webhook_finds_its_workspace_as_the_application_role(
             "JOIN conversations c ON c.id = m.conversation_id "
             "WHERE c.tenant_id = :tenant_id AND m.text = :body"
         ),
-        {"tenant_id": tenant.id, "body": "Is the order ready?"},
+        {"tenant_id": tenant_id, "body": "Is the order ready?"},
     ).scalar()
     assert stored == 1
 
-    db_session.execute(
-        text(
-            "DELETE FROM message_status WHERE message_id IN ("
-            "SELECT m.id FROM chat_messages m JOIN conversations c ON c.id = m.conversation_id "
-            "WHERE c.tenant_id = :id)"
+    _owner_commit([
+        (
+            "DELETE FROM message_status WHERE message_id IN (SELECT m.id FROM chat_messages m "
+            "JOIN conversations c ON c.id = m.conversation_id WHERE c.tenant_id = :id)",
+            {"id": tenant_id},
         ),
-        {"id": tenant.id},
-    )
-    db_session.execute(
-        text(
-            "DELETE FROM reply_suggestions WHERE message_id IN ("
-            "SELECT m.id FROM chat_messages m JOIN conversations c ON c.id = m.conversation_id "
-            "WHERE c.tenant_id = :id)"
+        (
+            "DELETE FROM reply_suggestions WHERE message_id IN (SELECT m.id FROM chat_messages m "
+            "JOIN conversations c ON c.id = m.conversation_id WHERE c.tenant_id = :id)",
+            {"id": tenant_id},
         ),
-        {"id": tenant.id},
-    )
-    db_session.execute(
-        text("DELETE FROM chat_messages WHERE conversation_id IN "
-             "(SELECT id FROM conversations WHERE tenant_id = :id)"),
-        {"id": tenant.id},
-    )
-    db_session.execute(text("DELETE FROM conversations WHERE tenant_id = :id"), {"id": tenant.id})
-    db_session.execute(text("DELETE FROM contacts WHERE tenant_id = :id"), {"id": tenant.id})
-    db_session.execute(text("DELETE FROM tenants WHERE id = :id"), {"id": tenant.id})
-    db_session.commit()
+        (
+            "DELETE FROM chat_messages WHERE conversation_id IN "
+            "(SELECT id FROM conversations WHERE tenant_id = :id)",
+            {"id": tenant_id},
+        ),
+        ("DELETE FROM conversations WHERE tenant_id = :id", {"id": tenant_id}),
+        ("DELETE FROM contacts WHERE tenant_id = :id", {"id": tenant_id}),
+        ("DELETE FROM tenants WHERE id = :id", {"id": tenant_id}),
+    ])
