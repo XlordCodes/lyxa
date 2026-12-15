@@ -3,8 +3,11 @@
 Module: WhatsApp Send Gate
 Context: Pod C - Integrations
 
-The two questions every free-form WhatsApp send has to answer before the network
-call: is this person's consent on record, and is the 24-hour window open.
+The questions every WhatsApp send has to answer before the network call: is this
+person's consent on record, and is the 24-hour window open. A reply to somebody
+who wrote in answers the first one with the window itself - WhatsApp's customer
+service window does not need an opt-in - so only a message the workspace starts
+(marketing, a template) asks for a recorded yes.
 
 Both live here rather than in one route because two routes now send free-form
 messages - the inbox and an invoice's own document - and a rule that exists in
@@ -53,6 +56,20 @@ def require_consent(db: Session, tenant_id: int, to_number: str, purpose: str) -
             status_code=status.HTTP_403_FORBIDDEN,
             detail=str(ConsentRefused("whatsapp", purpose, contact.id)),
         )
+
+
+def require_consent_for_free_text(db: Session, tenant_id: int, to_number: str, purpose: str) -> None:
+    """
+    A reply needs no opt-in. A marketing message does.
+
+    The 24-hour customer service window is WhatsApp's own basis for answering
+    somebody who wrote in, and asking for a recorded yes first put a wall in the
+    one flow that has to be fast. What still needs consent is a message the
+    workspace starts: marketing, however it is typed. Outside the window nothing
+    free-form leaves at all, so the window check below covers the rest.
+    """
+    if purpose == "marketing":
+        require_consent(db, tenant_id, to_number, purpose)
 
 
 def require_open_window(db: Session, tenant_id: int, to_number: str) -> None:

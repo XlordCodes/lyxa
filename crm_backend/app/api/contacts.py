@@ -173,7 +173,10 @@ class ConsentIn(BaseModel):
     channel: Literal["whatsapp", "email", "sms"]
     purpose: Literal["enquiry", "service", "marketing"]
     action: Literal["granted", "revoked"]
-    # Required for a marketing grant: the exact words the person was shown.
+    # Required for a marketing grant: where the yes came from. One of the five
+    # the screen offers, so recording a yes is one click and a date.
+    source: Optional[Literal["inbound", "website", "in_person", "import", "other"]] = None
+    # Kept for rows that recorded the words shown. Not required, not asked for.
     wording: Optional[str] = Field(None, max_length=2000)
     note: Optional[str] = Field(None, max_length=500)
 
@@ -211,8 +214,8 @@ def record_consent(
     """
     Record a grant or a revocation for one customer, channel and purpose.
 
-    A marketing grant without the wording the person was shown is refused: an
-    explicit yes with no record of what was asked is not evidence of anything.
+    A marketing grant without a source is refused: a yes with nothing saying
+    where it came from is not evidence of anything.
     """
     exists = (
         db.query(Contact.id)
@@ -231,6 +234,7 @@ def record_consent(
             payload.purpose,
             payload.action,
             basis=BASIS_EXPLICIT if payload.action == "granted" else None,
+            source=payload.source,
             wording=payload.wording,
             actor_id=current_user.id,
             note=payload.note,
@@ -247,6 +251,7 @@ def record_consent(
         meta={
             "channel": payload.channel,
             "purpose": payload.purpose,
+            "source": payload.source,
             "wording": payload.wording,
         },
         tenant_id=current_user.tenant_id,
@@ -258,6 +263,7 @@ def record_consent(
         "purpose": event.purpose,
         "action": event.action,
         "basis": event.basis,
+        "source": event.source,
         "wording": event.wording,
         "created_at": event.created_at.isoformat() if event.created_at else None,
     }

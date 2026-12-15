@@ -15,15 +15,19 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-ink text-ink-inverse hover:bg-ink/90",
+        // The label colour is written as a custom property, not a text-* token.
+        // tailwind-merge reads `text-label` (the size) and `text-ink-inverse` (the
+        // colour) as the same group and drops one, so a primary button at size sm
+        // rendered ink-on-ink: a black rectangle with no words in it.
+        default: "bg-ink [color:var(--color-ink-inverse)] hover:bg-ink/90",
         secondary:
           "border border-line-strong bg-panel text-ink shadow-e1 hover:bg-panel-alt",
         outline:
           "border border-line bg-transparent text-ink-2 hover:bg-sunken hover:text-ink",
         ghost: "bg-transparent text-ink-2 hover:bg-sunken hover:text-ink",
         destructive:
-          "border border-risk/35 bg-panel text-risk hover:bg-risk-quiet",
-        link: "text-accent underline-offset-4 hover:underline",
+          "border border-risk/35 bg-panel [color:var(--color-risk)] hover:bg-risk-quiet",
+        link: "[color:var(--color-accent)] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-7 px-2.5 has-[>svg]:px-2",

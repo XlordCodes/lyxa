@@ -216,6 +216,7 @@ BODY_FOR = {
         "channel": "whatsapp",
         "purpose": "marketing",
         "action": "granted",
+        "source": "in_person",
         "wording": "Yes, message me.",
     },
     ("PATCH", "/v1/api/tenants/{tenant_id}"): {"currency": "EUR"},

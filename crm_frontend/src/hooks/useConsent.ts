@@ -4,6 +4,8 @@ import api from '@/lib/api'
 export type ConsentStatus = {
   status: 'granted' | 'revoked' | 'none'
   basis: string | null
+  /** Where the yes came from: inbound, website, in_person, import, other. */
+  source: string | null
   wording: string | null
   at: string | null
   actor_id: number | null
@@ -32,6 +34,7 @@ export function useRecordConsent(contactId: number | null) {
       channel: 'whatsapp' | 'email' | 'sms'
       purpose: 'enquiry' | 'service' | 'marketing'
       action: 'granted' | 'revoked'
+      source?: string
       wording?: string
       note?: string
     }) => {

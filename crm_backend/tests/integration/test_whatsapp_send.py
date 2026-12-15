@@ -31,11 +31,10 @@ async def test_send_text_stores_the_message_and_returns_the_provider_id(
     db_session.add(tenant)
     db_session.commit()
 
-    # A customer who agreed to service messages: the send is what this test is
-    # about, and consent is enforced before it.
+    # A customer who wrote in: their message opens the 24-hour window, which is
+    # the basis for the reply. No consent row is recorded here, because a reply
+    # does not need one - that is what the window is for.
     from app.models.crm import Contact
-    from app.services.consent_service import ConsentService
-
     from app.models.auth import User
 
     owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
@@ -48,12 +47,8 @@ async def test_send_text_stores_the_message_and_returns_the_provider_id(
     db_session.add(contact)
     db_session.commit()
     db_session.refresh(contact)
-    ConsentService(db_session).record(
-        tenant.id, contact.id, "whatsapp", "service", "granted", basis="implied_transaction"
-    )
 
-    # They wrote in first, which is what opens WhatsApp's 24-hour window. A
-    # free-form reply outside it is refused before this point.
+    # A free-form reply outside the window is refused before this point.
     from app.services.chat_service import ChatService
 
     ChatService(db_session).save_incoming(

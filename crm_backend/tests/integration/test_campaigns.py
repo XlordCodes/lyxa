@@ -83,12 +83,12 @@ def _contact(db_session, tenant_id: int, owner_id: int, name: str, phone=None, e
     if consent:
         ConsentService(db_session).record(
             tenant_id, contact.id, "whatsapp", "marketing", "granted",
-            basis="explicit", wording="Text me offers",
+            basis="explicit", source="in_person", wording="Text me offers",
         )
         if email:
             ConsentService(db_session).record(
                 tenant_id, contact.id, "email", "marketing", "granted",
-                basis="explicit", wording="Email me offers",
+                basis="explicit", source="in_person", wording="Email me offers",
             )
     return contact
 
@@ -591,7 +591,7 @@ async def test_a_fallback_fills_a_variable_so_the_campaign_can_be_sent(
     )
     ConsentService(db_session).record(
         workspace.id, contact.id, "whatsapp", "marketing", "granted",
-        basis="explicit", wording="Message me offers",
+        basis="explicit", source="in_person", wording="Message me offers",
     )
 
     res = await client.post(
