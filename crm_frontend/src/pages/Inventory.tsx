@@ -4,13 +4,24 @@ import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
 import { ListState } from "@/components/ui/list-state"
 import { Pagination } from "@/components/ui/pagination"
 import { useCreateProduct } from "@/hooks/useCreateProduct"
+import { useAdjustStock } from "@/hooks/useAdjustStock"
+import { errorMessage } from "@/lib/pagination"
+import { toast } from "sonner"
 import { useWorkspaceCurrency } from "@/hooks/useWorkspaceCurrency"
 import { formatMoney } from "@/lib/money"
 import { ProductCreate } from "@/types/inventory"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { PackagePlus } from "lucide-react"
+import { PackagePlus, SlidersHorizontal } from "lucide-react"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
 import {
     Sheet,
     SheetContent,
@@ -28,6 +39,15 @@ export function Inventory() {
     const total = data?.total ?? 0
     const status = isLoading ? 'loading' : isError ? 'error' : products.length === 0 ? 'empty' : 'ready'
     const createProduct = useCreateProduct()
+    const adjustStock = useAdjustStock()
+    // The product whose stock is being moved, and the three fields the server
+    // needs: a non-zero quantity, a reason, and an optional reference such as a
+    // purchase order. A negative quantity takes stock out.
+    const [adjusting, setAdjusting] = useState<{ id: number; name: string; stock: number } | null>(null)
+    const [adjustQty, setAdjustQty] = useState("")
+    const [adjustReason, setAdjustReason] = useState("")
+    const [adjustReference, setAdjustReference] = useState("")
+    const [adjustError, setAdjustError] = useState<string | null>(null)
     // Inventory prices carry no currency of their own: they are in the
     // workspace's currency.
     const currency = useWorkspaceCurrency()
@@ -64,6 +84,38 @@ export function Inventory() {
     }
 
     const formatCurrency = (amount: number) => formatMoney(amount, currency)
+
+    const closeAdjust = () => {
+        setAdjusting(null)
+        setAdjustQty("")
+        setAdjustReason("")
+        setAdjustReference("")
+        setAdjustError(null)
+    }
+
+    const submitAdjust = () => {
+        if (!adjusting || adjustStock.isPending) return
+        const qty = Number(adjustQty)
+        if (!Number.isInteger(qty) || qty === 0) {
+            setAdjustError("Enter a whole number. Positive adds stock, negative takes it out.")
+            return
+        }
+        adjustStock.mutate(
+            {
+                product_id: adjusting.id,
+                qty,
+                reason: adjustReason.trim(),
+                ...(adjustReference.trim() ? { reference_id: adjustReference.trim() } : {}),
+            },
+            {
+                onSuccess: () => {
+                    toast.success(`${adjusting.name}: ${qty > 0 ? "+" : ""}${qty} on the stock ledger.`)
+                    closeAdjust()
+                },
+                onError: (error: unknown) => setAdjustError(errorMessage(error) || "Not adjusted. The server refused it."),
+            },
+        )
+    }
 
     return (
         <div className="p-8 max-w-7xl mx-auto w-full">
@@ -142,6 +194,7 @@ export function Inventory() {
                             <th scope="col" className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">SKU</th>
                             <th scope="col" className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">PRICE</th>
                             <th scope="col" className="px-6 py-4 text-[12px] font-semibold text-ink tracking-tight">STOCK</th>
+                            <th scope="col" className="px-6 py-4 text-right text-[12px] font-semibold text-ink tracking-tight">ADJUST</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
@@ -166,6 +219,24 @@ export function Inventory() {
                                                 {isLowStock && <span className="text-[11px] text-red-500 font-semibold">Low</span>}
                                             </div>
                                         </td>
+                                        <td className="px-6 py-4 text-right">
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-7 px-2 text-[12px] text-ink-3 hover:text-ink"
+                                                aria-label={`Adjust stock for ${product.name}`}
+                                                onClick={() => {
+                                                    setAdjusting({ id: product.id, name: product.name, stock: product.stock })
+                                                    setAdjustQty("")
+                                                    setAdjustReason("")
+                                                    setAdjustReference("")
+                                                    setAdjustError(null)
+                                                }}
+                                            >
+                                                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                                                Adjust
+                                            </Button>
+                                        </td>
                                     </tr>
                                 )
                             })}
@@ -184,6 +255,83 @@ export function Inventory() {
                     />
                 ) : null}
             </div>
+
+            {/* Stock moves in and out by hand: restocks, damage, a correction
+                after a count. The server already wrote the audit entry and raised
+                the low-stock event; the only thing missing was a way to ask. */}
+            <Dialog open={!!adjusting} onOpenChange={(open) => (open ? null : closeAdjust())}>
+                <DialogContent className="sm:max-w-[420px]">
+                    <DialogHeader>
+                        <DialogTitle>Adjust stock</DialogTitle>
+                        <DialogDescription>
+                            {adjusting
+                                ? `${adjusting.name}, ${adjusting.stock} in stock now. Positive adds, negative takes out.`
+                                : null}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(event) => {
+                            event.preventDefault()
+                            submitAdjust()
+                        }}
+                    >
+                        <div className="space-y-3 py-4">
+                            <div className="space-y-1">
+                                <Label htmlFor="adjust-qty">Quantity</Label>
+                                <Input
+                                    id="adjust-qty"
+                                    type="number"
+                                    step="1"
+                                    value={adjustQty}
+                                    onChange={(event) => setAdjustQty(event.target.value)}
+                                    placeholder="12 or -3"
+                                    className="h-9"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <Label htmlFor="adjust-reason">Reason</Label>
+                                <Input
+                                    id="adjust-reason"
+                                    value={adjustReason}
+                                    onChange={(event) => setAdjustReason(event.target.value)}
+                                    placeholder="Restock, damage, stock count correction"
+                                    className="h-9"
+                                    maxLength={120}
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <Label htmlFor="adjust-reference">Reference (optional)</Label>
+                                <Input
+                                    id="adjust-reference"
+                                    value={adjustReference}
+                                    onChange={(event) => setAdjustReference(event.target.value)}
+                                    placeholder="PO-500"
+                                    className="h-9"
+                                />
+                            </div>
+                            <p className="text-micro text-ink-3">
+                                Written to the audit trail with your name on it.
+                            </p>
+                            {adjustError ? (
+                                <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                    {adjustError}
+                                </p>
+                            ) : null}
+                        </div>
+                        <DialogFooter className="gap-2">
+                            <Button type="button" variant="ghost" onClick={closeAdjust}>
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={adjustStock.isPending || !adjustQty.trim() || adjustReason.trim().length < 3}
+                            >
+                                {adjustStock.isPending ? "Adjusting..." : "Adjust stock"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }
