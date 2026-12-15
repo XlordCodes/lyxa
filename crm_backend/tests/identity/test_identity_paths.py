@@ -1,112 +1,25 @@
 """
-The three routes that have to find a workspace before they can be confined to
-one, exercised as the role the product connects as.
+Sign in, sign up and the WhatsApp webhook, run as the application role.
 
-Sign in, sign up and the WhatsApp webhook all resolve a workspace as their first
-act. On the owner connection the suite normally uses, that resolution worked
-whatever the code did, because a superuser bypasses every policy. As crm_app
-with RLS enforced - the posture the product deploys in - a plain session matches
-no rows, so:
-
-* a correct password came back as "Incorrect email or password",
-* the tenants insert was rejected and signup answered 500,
-* a correctly signed message from a linked number answered 404, and Meta
-  retried then gave up.
-
-So this file overrides the request session with an application-role session and
-asserts the three paths work there. Set RLS_APP_DATABASE_URL to a DSN for
-crm_app (CI sets it). Without it these tests FAIL rather than skip: a skip
-reports success for a check that never ran.
+See conftest.py in this directory for why this posture exists and what it
+catches that the owner-posture suite cannot.
 """
 import hashlib
 import hmac
 import json
-import os
 import uuid
 
 import pytest
-from sqlalchemy import create_engine, event, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import text
 
 from app.core.config import settings
 from app.database import engine as owner_engine
-from app.database import get_db, set_tenant_context
-from app.main import app as fastapi_app
-from app.models.tenant import Tenant
 
-APP_ROLE_URL = os.environ.get("RLS_APP_DATABASE_URL")
+from .conftest import owner_commit, remove_workspace
 
 pytestmark = pytest.mark.asyncio
 
 PASSWORD = "Correct-Horse-9!"
-
-
-@pytest.fixture(autouse=True)
-def _the_application_role_connection_is_required():
-    if not APP_ROLE_URL:
-        pytest.fail(
-            "RLS_APP_DATABASE_URL is not set, so the sign-in, sign-up and webhook tests did not "
-            "run as the application role. This fails rather than skips because a skip reports "
-            "success for a check that never ran. CI sets it on the pytest step."
-        )
-
-
-@pytest.fixture
-def app_role(client):
-    """
-    The same client, with its request session opened as crm_app.
-
-    Every request the product serves runs through a session like this one, so a
-    route that only works on the owner connection is a route that does not work.
-    """
-    engine = create_engine(APP_ROLE_URL, pool_size=1, max_overflow=0)
-    Session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    # The same listener the application's sessionmaker has: the tenant travels
-    # with the transaction, and a request that resolves none reads nothing.
-    event.listen(Session, "after_begin", set_tenant_context)
-
-    previous = fastapi_app.dependency_overrides.get(get_db)
-
-    def override_get_db():
-        session = Session()
-        try:
-            yield session
-        finally:
-            session.close()
-
-    fastapi_app.dependency_overrides[get_db] = override_get_db
-    try:
-        yield client
-    finally:
-        if previous is None:
-            fastapi_app.dependency_overrides.pop(get_db, None)
-        else:
-            fastapi_app.dependency_overrides[get_db] = previous
-        engine.dispose()
-
-
-def _owner_commit(statements):
-    """
-    Run writes on the owner connection and commit them.
-
-    The suite's db_session fixture holds its work in a transaction that is rolled
-    back, so a row it creates is invisible to the application-role connection
-    these tests use. Seeding and cleaning up therefore go through a connection
-    that really commits.
-    """
-    with owner_engine.begin() as connection:
-        for statement, params in statements:
-            connection.execute(text(statement), params)
-
-
-def _remove_workspace(email: str, tenant_id: int) -> None:
-    """Delete in foreign-key order: audit rows first, then the account, then the workspace."""
-    _owner_commit([
-        ("DELETE FROM audit_logs WHERE actor_id IN (SELECT id FROM users WHERE email = :email)", {"email": email}),
-        ("DELETE FROM legal_acceptances WHERE user_id IN (SELECT id FROM users WHERE email = :email)", {"email": email}),
-        ("DELETE FROM users WHERE email = :email", {"email": email}),
-        ("DELETE FROM tenants WHERE id = :id", {"id": tenant_id}),
-    ])
 
 
 async def _register(client, email: str):
@@ -129,7 +42,7 @@ async def test_sign_up_provisions_a_workspace_as_the_application_role(app_role, 
     assert body["email"] == email
     assert body["tenant_id"]
 
-    _remove_workspace(email, body["tenant_id"])
+    remove_workspace(email, body["tenant_id"])
 
 
 async def test_sign_in_accepts_the_right_password_as_the_application_role(app_role, db_session):
@@ -157,7 +70,7 @@ async def test_sign_in_accepts_the_right_password_as_the_application_role(app_ro
     )
     assert refused.status_code == 401, refused.text
 
-    _remove_workspace(email, tenant_id)
+    remove_workspace(email, tenant_id)
 
 
 async def test_the_webhook_finds_its_workspace_as_the_application_role(
@@ -233,7 +146,7 @@ async def test_the_webhook_finds_its_workspace_as_the_application_role(
     ).scalar()
     assert stored == 1
 
-    _owner_commit([
+    owner_commit([
         (
             "DELETE FROM message_status WHERE message_id IN (SELECT m.id FROM chat_messages m "
             "JOIN conversations c ON c.id = m.conversation_id WHERE c.tenant_id = :id)",
@@ -253,3 +166,46 @@ async def test_the_webhook_finds_its_workspace_as_the_application_role(
         ("DELETE FROM contacts WHERE tenant_id = :id", {"id": tenant_id}),
         ("DELETE FROM tenants WHERE id = :id", {"id": tenant_id}),
     ])
+
+
+async def test_a_reset_request_finds_the_account_as_the_application_role(app_role):
+    """
+    Password reset already declared its cross-tenant lookup, so this is coverage
+    of the posture rather than a fix: it holds the working example that the three
+    broken routes were fixed against, and it fails here if a change to the reset
+    path stops finding the account when the policies are on.
+
+    The answer is the same for an address that exists and one that does not -
+    the difference is exactly what an attacker would use - so the assertion is
+    that both answer 202, and that the known address really did produce a reset
+    row.
+    """
+    email = f"reset-{uuid.uuid4().hex[:12]}@example.com"
+    created = await _register(app_role, email)
+    assert created.status_code in (200, 201), created.text
+    tenant_id = created.json()["tenant_id"]
+
+    known = await app_role.post("/v1/api/password-reset/request", json={"email": email})
+    assert known.status_code == 202, known.text
+
+    unknown = await app_role.post(
+        "/v1/api/password-reset/request",
+        json={"email": f"nobody-{uuid.uuid4().hex[:12]}@example.com"},
+    )
+    assert unknown.status_code == 202, unknown.text
+    assert unknown.json() == known.json(), "the answer must not say whether the address exists"
+
+    with owner_engine.begin() as connection:
+        issued = connection.execute(
+            text(
+                "SELECT count(*) FROM password_resets r JOIN users u ON u.id = r.user_id "
+                "WHERE u.email = :email"
+            ),
+            {"email": email},
+        ).scalar()
+    assert issued >= 1, "a known address produced no reset row"
+
+    owner_commit([
+        ("DELETE FROM password_resets WHERE user_id IN (SELECT id FROM users WHERE email = :email)", {"email": email}),
+    ])
+    remove_workspace(email, tenant_id)
