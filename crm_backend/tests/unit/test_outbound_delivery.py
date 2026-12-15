@@ -135,7 +135,7 @@ def _consented_customer(db_session, tenant, phone: str):
     service.record(tenant.id, contact.id, "whatsapp", "service", "granted", basis="implied_transaction")
     service.record(
         tenant.id, contact.id, "whatsapp", "marketing", "granted",
-        basis="explicit", wording="Yes, send me offers.",
+        basis="explicit", source="in_person", wording="Yes, send me offers.",
     )
     return contact
 
@@ -207,7 +207,7 @@ def _consented_email_customer(db_session, tenant, address: str):
     db_session.refresh(contact)
     ConsentService(db_session).record(
         tenant.id, contact.id, "email", "marketing", "granted",
-        basis="explicit", wording="Email me offers",
+        basis="explicit", source="in_person", wording="Email me offers",
     )
     return contact
 
