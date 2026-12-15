@@ -16,10 +16,13 @@
   "tag": "button",
   "label": "Try again",
   "handler": "{() => refetch()}",
-  "endpoints": [],
+  "endpoints": [
+   "POST /inbox/followups/dismiss (via useFollowupQueue)",
+   "POST /inbox/followups/dismiss (via useDismissFollowup)"
+  ],
   "opens_a_form": false,
   "promises_server": false,
-  "verdict": "local"
+  "verdict": "has endpoint"
  },
  {
   "opens_a_dialog": false,
@@ -515,7 +518,10 @@
   "endpoints": [
    "GET /messages?from_number=${encodeURIComponent(phoneNumber)} (via useSendWhatsApp)",
    "POST /whatsapp/send-text (via useSendWhatsApp)",
-   "POST /send-email (via useSendWhatsApp)"
+   "POST /send-email (via useSendWhatsApp)",
+   "GET /messages?from_number=${encodeURIComponent(phoneNumber)} (via useLeadMessages)",
+   "POST /whatsapp/send-text (via useLeadMessages)",
+   "POST /send-email (via useLeadMessages)"
   ],
   "opens_a_form": false,
   "promises_server": false,
@@ -530,7 +536,10 @@
   "endpoints": [
    "GET /messages?from_number=${encodeURIComponent(phoneNumber)} (via useSendWhatsApp)",
    "POST /whatsapp/send-text (via useSendWhatsApp)",
-   "POST /send-email (via useSendWhatsApp)"
+   "POST /send-email (via useSendWhatsApp)",
+   "GET /messages?from_number=${encodeURIComponent(phoneNumber)} (via useLeadMessages)",
+   "POST /whatsapp/send-text (via useLeadMessages)",
+   "POST /send-email (via useLeadMessages)"
   ],
   "opens_a_form": false,
   "promises_server": false,
@@ -1617,12 +1626,72 @@
   "opens_a_dialog": false,
   "file": "pages/InboxPage.tsx",
   "tag": "button",
+  "label": "Filter",
+  "handler": "{() => setFiltersOpen(open => !open)}",
+  "endpoints": [],
+  "opens_a_form": true,
+  "promises_server": false,
+  "verdict": "opens a dialog"
+ },
+ {
+  "opens_a_dialog": false,
+  "file": "pages/InboxPage.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => { setKindFilter(choice) setSelectedConvoId(null) setFiltersOpen(false) }}",
+  "endpoints": [],
+  "opens_a_form": true,
+  "promises_server": false,
+  "verdict": "opens a dialog"
+ },
+ {
+  "opens_a_dialog": false,
+  "file": "pages/InboxPage.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => { setSortOrder(value) setFiltersOpen(false) }}",
+  "endpoints": [],
+  "opens_a_form": true,
+  "promises_server": false,
+  "verdict": "opens a dialog"
+ },
+ {
+  "opens_a_dialog": false,
+  "file": "pages/InboxPage.tsx",
+  "tag": "button",
   "label": "(unlabelled)",
   "handler": "{() => handleSelectThread(convo.id)}",
-  "endpoints": [],
+  "endpoints": [
+   "GET /inbox/conversations${query} (via useAssignedConversations)",
+   "GET /inbox/assignees (via useAssignedConversations)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignedConversations)",
+   "GET /inbox/conversations${query} (via useAssignees)",
+   "GET /inbox/assignees (via useAssignees)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignees)"
+  ],
   "opens_a_form": false,
   "promises_server": false,
-  "verdict": "local"
+  "verdict": "has endpoint"
+ },
+ {
+  "opens_a_dialog": false,
+  "file": "pages/InboxPage.tsx",
+  "tag": "button",
+  "label": "Dismiss",
+  "handler": "{() => dismissFollowup.mutate( { kind: followup.kind, conversation_id: convo.id }, { onSuc",
+  "endpoints": [
+   "POST /inbox/followups/dismiss (via useDismissFollowup)",
+   "POST /inbox/followups/dismiss (via useFollowupQueue)",
+   "GET /inbox/conversations${query} (via useAssignedConversations)",
+   "GET /inbox/assignees (via useAssignedConversations)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignedConversations)",
+   "GET /inbox/conversations${query} (via useAssignees)",
+   "GET /inbox/assignees (via useAssignees)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignees)"
+  ],
+  "opens_a_form": false,
+  "promises_server": true,
+  "verdict": "has endpoint"
  },
  {
   "opens_a_dialog": false,
@@ -1643,7 +1712,13 @@
   "handler": "{() => { sendInvoice.mutate( { invoiceId: pendingInvoice.id, caption: invoiceCaption }, { ",
   "endpoints": [
    "GET /inbox/conversations/${conversationId}/invoices (via useSendInvoice)",
-   "POST /finance/invoices/${invoiceId}/send-document (via useSendInvoice)"
+   "POST /finance/invoices/${invoiceId}/send-document (via useSendInvoice)",
+   "GET /inbox/conversations${query} (via useAssignedConversations)",
+   "GET /inbox/assignees (via useAssignedConversations)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignedConversations)",
+   "GET /inbox/conversations${query} (via useAssignees)",
+   "GET /inbox/assignees (via useAssignees)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignees)"
   ],
   "opens_a_form": false,
   "promises_server": false,
@@ -1666,10 +1741,18 @@
   "tag": "Button",
   "label": "(unlabelled)",
   "handler": "{() => loadOlder()}",
-  "endpoints": [],
+  "endpoints": [
+   "GET /chat/conversations/${conversationId}?${params.toString()} (via useMessages)",
+   "GET /inbox/conversations${query} (via useAssignedConversations)",
+   "GET /inbox/assignees (via useAssignedConversations)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignedConversations)",
+   "GET /inbox/conversations${query} (via useAssignees)",
+   "GET /inbox/assignees (via useAssignees)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignees)"
+  ],
   "opens_a_form": false,
   "promises_server": false,
-  "verdict": "local"
+  "verdict": "has endpoint"
  },
  {
   "opens_a_dialog": false,
@@ -1747,10 +1830,17 @@
   "label": "(unlabelled)",
   "handler": "{handleSendMessage}",
   "endpoints": [
+   "GET /inbox/conversations${query} (via useAssignedConversations)",
+   "GET /inbox/assignees (via useAssignedConversations)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignedConversations)",
+   "GET /inbox/conversations${query} (via useAssignees)",
+   "GET /inbox/assignees (via useAssignees)",
+   "POST /inbox/conversations/${conversationId}/assign (via useAssignees)",
    "GET /whatsapp/status (via useWhatsAppStatus)",
    "GET /messages?from_number=${encodeURIComponent(phoneNumber)} (via useSendWhatsApp)",
    "POST /whatsapp/send-text (via useSendWhatsApp)",
-   "POST /send-email (via useSendWhatsApp)"
+   "POST /send-email (via useSendWhatsApp)",
+   "GET /chat/conversations/${conversationId}?${params.toString()} (via useMessages)"
   ],
   "opens_a_form": false,
   "promises_server": false,
@@ -2087,6 +2177,8 @@
   "label": "Remove User",
   "handler": "{async () => { if (deleteConfirmOpen) { const target = tenantUsers?.find(u => u.id === del",
   "endpoints": [
+   "GET /auth/tenant/users (via useTenantUsers)",
+   "GET /tenants/${tenantId} (via useTenant)",
    "DELETE /auth/users/${userId} (via useDeleteUser)"
   ],
   "opens_a_form": false,
