@@ -1,3 +1,4 @@
+import json
 # tests/integration/test_slow_request_log.py
 """
 A slow request has to be findable.
@@ -79,10 +80,20 @@ async def test_a_slow_request_is_logged_as_a_warning(monkeypatch, caplog):
     assert len(warnings) == 1, f"a slow request has to stand out: {caplog.records}"
     record = warnings[0]
     assert record.getMessage() == "Slow request"
-    assert record.duration_ms >= settings.SLOW_REQUEST_MS
-    assert record.path == "/v1/api/contacts"
-    assert record.slow is True
-    assert record.slow_threshold_ms == settings.SLOW_REQUEST_MS
+
+    # Asserted on the formatted line, not on the record. The record carries these
+    # whatever the formatter does with them, which is how a slow-request warning
+    # that printed only "Slow request" stayed green: the fields were on the
+    # LogRecord and nowhere in the output.
+    from app.core.logging import JsonFormatter
+
+    printed = json.loads(JsonFormatter().format(record))
+    assert printed["message"] == "Slow request"
+    assert printed["duration_ms"] >= settings.SLOW_REQUEST_MS
+    assert printed["path"] == "/v1/api/contacts"
+    assert printed["method"] == "GET"
+    assert printed["slow"] is True
+    assert printed["slow_threshold_ms"] == settings.SLOW_REQUEST_MS
 
 
 async def test_an_ordinary_request_stays_at_info(monkeypatch, caplog):
