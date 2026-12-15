@@ -38,6 +38,7 @@ from .notification import Notification
 from .password_reset import PasswordReset
 from .stored_file import StoredFile
 from .segment import Segment
+from .task import Task
 from .bulk import BulkJob, BulkMessage, EmailQueue
 
 # 5. Extensions
