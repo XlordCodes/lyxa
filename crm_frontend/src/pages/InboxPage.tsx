@@ -12,7 +12,7 @@ import { useSendWhatsApp } from "@/hooks/useCommunications"
 import { useWhatsAppStatus } from "@/hooks/useWhatsAppStatus"
 import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
-import { Info, Loader2, SendHorizontal } from "lucide-react"
+import { Filter, Info, Loader2, SendHorizontal } from "lucide-react"
 import { AiTag } from "@/components/ui/ai-tag"
 import { StatusPill } from "@/components/ui/status-pill"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -36,6 +36,14 @@ export function InboxPage() {
      */
     const [kindFilter, setKindFilter] = useState<'all' | FollowupKind>('all')
     const [sortOrder, setSortOrder] = useState<'action' | 'newest' | 'oldest'>('action')
+    /**
+     * The follow-up questions and the order are one dropdown behind a filter
+     * button. Everyone, Unassigned and Mine are the tabs, because those are the
+     * three ways a person splits their own work; "which of these needs a reply"
+     * is a refinement of whatever is already on screen, so it lives one level in.
+     */
+    const [filtersOpen, setFiltersOpen] = useState(false)
+    const filtersRef = useRef<HTMLDivElement | null>(null)
     const { data: followups } = useFollowupQueue()
     const dismissFollowup = useDismissFollowup()
     const {
@@ -266,6 +274,27 @@ export function InboxPage() {
                 ? 'No invoice is past its due date.'
                 : 'Nobody is sitting on a reply from us.'
 
+    // A dropdown that stays open behind a click somewhere else covers the list
+    // it was filtering. Escape closes it too, which is what a keyboard user
+    // reaches for first.
+    useEffect(() => {
+        if (!filtersOpen) return
+        const onPointerDown = (event: MouseEvent | TouchEvent) => {
+            if (filtersRef.current && !filtersRef.current.contains(event.target as Node)) setFiltersOpen(false)
+        }
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setFiltersOpen(false)
+        }
+        document.addEventListener('mousedown', onPointerDown)
+        document.addEventListener('touchstart', onPointerDown)
+        document.addEventListener('keydown', onKeyDown)
+        return () => {
+            document.removeEventListener('mousedown', onPointerDown)
+            document.removeEventListener('touchstart', onPointerDown)
+            document.removeEventListener('keydown', onKeyDown)
+        }
+    }, [filtersOpen])
+
     const activeConvo = conversations.find(c => c.id === selectedConvoId)
 
     return (
@@ -308,40 +337,16 @@ export function InboxPage() {
                   exactly how it was described back to us.
                 */}
                 <div className="border-b border-line px-2.5 py-1.5">
-                    <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Which threads">
-                        {(['all', 'needs_reply', 'owes_money', 'waiting'] as const).map(choice => {
-                            const label = choice === 'all' ? 'All' : FOLLOWUP_LABELS[choice]
-                            const count = choice === 'all' ? conversations.length : (followups?.counts?.[choice] ?? 0)
-                            return (
-                                <button
-                                    key={choice}
-                                    role="tab"
-                                    aria-selected={kindFilter === choice}
-                                    onClick={() => {
-                                        setKindFilter(choice)
-                                        setSelectedConvoId(null)
-                                    }}
-                                    className={`tap-24 flex items-center whitespace-nowrap rounded-sm px-1.5 py-1 text-micro font-medium transition-colors duration-1 ease-standard ${
-                                        kindFilter === choice ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
-                                    }`}
-                                >
-                                    {label}
-                                    <span
-                                        className={`ml-1 min-w-[16px] rounded-sm px-1 text-center font-mono text-[11px] leading-[16px] ${
-                                            count > 0 ? 'bg-line text-ink' : 'bg-sunken text-ink-3'
-                                        }`}
-                                    >
-                                        {count}
-                                    </span>
-                                </button>
-                            )
-                        })}
-                    </div>
-
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                        {/* Whose threads these are, and in what order. Both act on
-                            the same list, so both live in its control row. */}
-                        <div className="flex items-center gap-1" role="tablist" aria-label="Whose threads">
+                    {/*
+                      One row. Everyone, Unassigned and Mine are the tabs because
+                      they are the three ways someone splits the inbox up. The
+                      follow-up questions and the sort order sit behind the filter
+                      button to their right: they refine the list that is already
+                      on screen rather than replacing it, and four tabs plus a
+                      sort control in one 300px pane wrapped onto two lines.
+                    */}
+                    <div className="flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-0.5" role="tablist" aria-label="Whose threads">
                             {(['all', 'unassigned', 'me'] as AssignFilter[]).map(kind => (
                                 <button
                                     key={kind}
@@ -351,7 +356,7 @@ export function InboxPage() {
                                         setAssignFilter(kind)
                                         setSelectedConvoId(null)
                                     }}
-                                    className={`tap-24 rounded px-1.5 py-0.5 text-micro font-medium transition-colors duration-1 ease-standard ${
+                                    className={`tap-24 whitespace-nowrap rounded-sm px-1.5 py-1 text-micro font-medium transition-colors duration-1 ease-standard ${
                                         assignFilter === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
                                     }`}
                                 >
@@ -359,18 +364,81 @@ export function InboxPage() {
                                 </button>
                             ))}
                         </div>
-                        <label className="flex items-center gap-1 text-micro text-ink-3">
-                            <span className="sr-only">Sort threads</span>
-                            <select
-                                value={sortOrder}
-                                onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)}
-                                className="tap-24 max-w-[104px] rounded-sm bg-transparent text-micro text-ink-3"
+
+                        <div className="relative shrink-0" ref={filtersRef}>
+                            {/* The button says what it is doing: the active
+                                question and its count, so the state is readable
+                                without opening it. The name a screen reader reads
+                                is the visible text, which is why there is no
+                                separate aria-label saying something else. */}
+                            <button
+                                aria-expanded={filtersOpen}
+                                aria-controls="inbox-filters"
+                                onClick={() => setFiltersOpen(open => !open)}
+                                className={`tap-24 flex items-center gap-1 rounded-sm px-1.5 py-1 text-micro font-medium transition-colors duration-1 ease-standard ${
+                                    kindFilter === 'all' ? 'text-ink-3 hover:bg-sunken/60' : 'bg-sunken text-ink'
+                                }`}
                             >
-                                <option value="action">Action first</option>
-                                <option value="newest">Newest</option>
-                                <option value="oldest">Oldest</option>
-                            </select>
-                        </label>
+                                <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>Filter</span>
+                                {kindFilter !== 'all' && (
+                                    <>
+                                        <span className="font-mono text-[11px]">{FOLLOWUP_LABELS[kindFilter]}</span>
+                                        <span className="min-w-[16px] rounded-sm bg-line px-1 text-center font-mono text-[11px] leading-[16px]">
+                                            {followups?.counts?.[kindFilter] ?? 0}
+                                        </span>
+                                    </>
+                                )}
+                            </button>
+
+                            {filtersOpen && (
+                                <div
+                                    id="inbox-filters"
+                                    className="absolute right-0 z-20 mt-1 w-[196px] rounded-sm border border-line bg-panel p-1 shadow-lg"
+                                >
+                                    <p className="px-1.5 py-0.5 text-micro font-semibold text-ink-3">Show</p>
+                                    {(['all', 'needs_reply', 'owes_money', 'waiting'] as const).map(choice => {
+                                        const count = choice === 'all' ? conversations.length : (followups?.counts?.[choice] ?? 0)
+                                        return (
+                                            <button
+                                                key={choice}
+                                                aria-pressed={kindFilter === choice}
+                                                onClick={() => {
+                                                    setKindFilter(choice)
+                                                    setSelectedConvoId(null)
+                                                    setFiltersOpen(false)
+                                                }}
+                                                className={`tap-24 flex w-full items-center justify-between gap-2 rounded-sm px-1.5 py-1 text-left text-micro transition-colors duration-1 ease-standard ${
+                                                    kindFilter === choice ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
+                                                }`}
+                                            >
+                                                <span>{choice === 'all' ? 'All threads' : FOLLOWUP_LABELS[choice]}</span>
+                                                <span className="min-w-[16px] rounded-sm bg-sunken px-1 text-center font-mono text-[11px] leading-[16px] text-ink-3">
+                                                    {count}
+                                                </span>
+                                            </button>
+                                        )
+                                    })}
+
+                                    <p className="mt-1 border-t border-line px-1.5 pb-0.5 pt-1.5 text-micro font-semibold text-ink-3">Sort</p>
+                                    {([['action', 'Action first'], ['newest', 'Newest'], ['oldest', 'Oldest']] as const).map(([value, label]) => (
+                                        <button
+                                            key={value}
+                                            aria-pressed={sortOrder === value}
+                                            onClick={() => {
+                                                setSortOrder(value)
+                                                setFiltersOpen(false)
+                                            }}
+                                            className={`tap-24 flex w-full items-center rounded-sm px-1.5 py-1 text-left text-micro transition-colors duration-1 ease-standard ${
+                                                sortOrder === value ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -453,12 +521,16 @@ export function InboxPage() {
             <div className="flex w-full flex-1 flex-col bg-panel lg:min-h-0 lg:min-w-0">
                 {selectedConvoId && activeConvo ? (
                     <>
-                        <div className="z-10 flex h-[42px] items-center justify-between border-b border-line bg-panel px-3.5">
+                        {/* At 640 the three controls in this row are wider than the
+                            pane, so the row wraps instead of pushing the page sideways:
+                            measured document scrollWidth 892 against a 640 viewport
+                            before this. From lg it is one 42px row again. */}
+                        <div className="z-10 flex min-h-[42px] flex-wrap items-center justify-between gap-y-1 border-b border-line bg-panel px-3.5 py-1 lg:h-[42px] lg:flex-nowrap lg:py-0">
                             <div className="flex items-baseline gap-2">
                                 <h2 className="font-mono text-[12px] text-ink">{activeConvo.customer_number}</h2>
                                 <p className="text-micro font-normal text-ink-3">WhatsApp</p>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
                             {threadInvoices.length > 0 && (
                                 <select
                                     aria-label="Send an invoice into this chat"
@@ -470,7 +542,7 @@ export function InboxPage() {
                                         setPendingInvoice(chosen)
                                         setInvoiceCaption(defaultCaption(chosen))
                                     }}
-                                    className="tap-24 rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
+                                    className="tap-24 max-w-[150px] rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
                                 >
                                     <option value="">
                                         {sendInvoice.isPending ? 'Sending…' : 'Send invoice'}

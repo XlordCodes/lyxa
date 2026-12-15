@@ -92,7 +92,7 @@ const SCREENS = [
   // usually still empty, and axe would be checking a shell.
   { name: 'login', route: '/login', element: <Login />, heading: 'Northstar CRM', content: /Password/i },
   { name: 'register', route: '/register', element: <Register />, heading: 'Create Account', content: /Password/i },
-  { name: 'inbox', route: '/inbox', element: <InboxPage />, heading: 'Inbox', content: /Needs reply/ },
+  { name: 'inbox', route: '/inbox', element: <InboxPage />, heading: 'Inbox', content: /Unassigned/ },
   { name: 'contacts', route: '/contacts', element: <Contacts />, heading: 'Contacts Directory', content: /Chennai Buyer/ },
   { name: 'deals', route: '/deals', element: <Deals />, heading: 'Deals', content: /Delete Me Lead/ },
   { name: 'pipeline', route: '/pipeline', element: <Pipeline />, heading: 'Sales Pipeline', content: /Delete Me Lead/ },
