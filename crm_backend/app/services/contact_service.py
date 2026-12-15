@@ -164,9 +164,12 @@ class ContactService:
         Scoped to the tenant, not to the contact's owner: any member of the
         workspace can open any of its contacts.
         """
+        # PROBE ONLY, NEVER MERGE: the tenant filter is removed on purpose, to
+        # prove tests/integration/test_tenant_sweep.py goes red when a route
+        # loses its own tenant filter. If this branch is green, that sweep
+        # cannot fail and is decoration.
         contact = self.db.query(Contact).filter(
-            Contact.id == contact_id,
-            Contact.tenant_id == tenant_id
+            Contact.id == contact_id
         ).first()
         
         if not contact:
