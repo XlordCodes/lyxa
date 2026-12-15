@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { useAssignedConversations, useAssignConversation, useAssignees, type AssignFilter } from "@/hooks/useAssignment"
 import { defaultCaption, useSendInvoice, useThreadInvoices, type SendableInvoice } from "@/hooks/useSendInvoice"
 import { useSavedReplies, useSaveReply } from "@/hooks/useSavedReplies"
-import { FollowupQueue } from "@/components/FollowupQueue"
+import { FOLLOWUP_LABELS, useDismissFollowup, useFollowupQueue, type FollowupKind } from "@/hooks/useFollowupQueue"
 import { useMessages } from "@/hooks/useMessages"
 import { useAISuggestions } from "@/hooks/useAISuggestions"
 import { useAiSummary } from "@/hooks/useAiSummary"
@@ -12,7 +12,7 @@ import { useSendWhatsApp } from "@/hooks/useCommunications"
 import { useWhatsAppStatus } from "@/hooks/useWhatsAppStatus"
 import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
-import { Info, Loader2, SendHorizontal } from "lucide-react"
+import { Filter, Info, Loader2, SendHorizontal } from "lucide-react"
 import { AiTag } from "@/components/ui/ai-tag"
 import { StatusPill } from "@/components/ui/status-pill"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -29,6 +29,23 @@ function describeSendFailure(error: unknown): string {
 
 export function InboxPage() {
     const [assignFilter, setAssignFilter] = useState<AssignFilter>('all')
+    /**
+     * The follow-up queue is not a second surface any more: its three questions
+     * are filters on this list, so there is one heading and one list rather than
+     * a block stacked above another block.
+     */
+    const [kindFilter, setKindFilter] = useState<'all' | FollowupKind>('all')
+    const [sortOrder, setSortOrder] = useState<'action' | 'newest' | 'oldest'>('action')
+    /**
+     * The follow-up questions and the order are one dropdown behind a filter
+     * button. Everyone, Unassigned and Mine are the tabs, because those are the
+     * three ways a person splits their own work; "which of these needs a reply"
+     * is a refinement of whatever is already on screen, so it lives one level in.
+     */
+    const [filtersOpen, setFiltersOpen] = useState(false)
+    const filtersRef = useRef<HTMLDivElement | null>(null)
+    const { data: followups } = useFollowupQueue()
+    const dismissFollowup = useDismissFollowup()
     const {
         data: conversations = [],
         isLoading: isLoadingConvos,
@@ -207,6 +224,77 @@ export function InboxPage() {
         })
     }
 
+    /**
+     * The rows the list draws, in the order it draws them.
+     *
+     * With a follow-up filter on, the list is that queue's own rows in the order
+     * the server ranked them, and the reason travels with each row: "owes money"
+     * without the amount is a puzzle rather than a fact. Without a filter the
+     * order is whatever the sort control says, and "needs action first" puts the
+     * three queues ahead of everything else.
+     */
+    const followupReasons = new Map<number, { kind: FollowupKind; reason: string }>()
+    if (followups) {
+        for (const kind of Object.keys(followups.lists) as FollowupKind[]) {
+            for (const row of followups.lists[kind] ?? []) {
+                if (!followupReasons.has(row.conversation_id)) {
+                    followupReasons.set(row.conversation_id, { kind, reason: row.reason })
+                }
+            }
+        }
+    }
+
+    const visibleConversations = (() => {
+        if (kindFilter !== 'all') {
+            const ranked = (followups?.lists?.[kindFilter] ?? []).map(row => row.conversation_id)
+            const byId = new Map(conversations.map(c => [c.id, c]))
+            return ranked.map(id => byId.get(id)).filter(Boolean) as typeof conversations
+        }
+        const time = (c: typeof conversations[number]) => (c.last_message_at ? new Date(c.last_message_at).getTime() : 0)
+        if (sortOrder === 'newest') return [...conversations].sort((a, b) => time(b) - time(a))
+        if (sortOrder === 'oldest') return [...conversations].sort((a, b) => time(a) - time(b))
+        // Needs action first: the three queues in their own order, then the rest
+        // newest first. A thread in two queues appears once, under the first.
+        const ranked: number[] = []
+        for (const kind of ['needs_reply', 'owes_money', 'waiting'] as FollowupKind[]) {
+            for (const row of followups?.lists?.[kind] ?? []) {
+                if (!ranked.includes(row.conversation_id)) ranked.push(row.conversation_id)
+            }
+        }
+        const byId = new Map(conversations.map(c => [c.id, c]))
+        const first = ranked.map(id => byId.get(id)).filter(Boolean) as typeof conversations
+        const seen = new Set(first.map(c => c.id))
+        return [...first, ...conversations.filter(c => !seen.has(c.id)).sort((a, b) => time(b) - time(a))]
+    })()
+
+    const followupEmptyLine = (kind: FollowupKind) =>
+        kind === 'needs_reply'
+            ? 'Every customer message has been answered.'
+            : kind === 'owes_money'
+                ? 'No invoice is past its due date.'
+                : 'Nobody is sitting on a reply from us.'
+
+    // A dropdown that stays open behind a click somewhere else covers the list
+    // it was filtering. Escape closes it too, which is what a keyboard user
+    // reaches for first.
+    useEffect(() => {
+        if (!filtersOpen) return
+        const onPointerDown = (event: MouseEvent | TouchEvent) => {
+            if (filtersRef.current && !filtersRef.current.contains(event.target as Node)) setFiltersOpen(false)
+        }
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setFiltersOpen(false)
+        }
+        document.addEventListener('mousedown', onPointerDown)
+        document.addEventListener('touchstart', onPointerDown)
+        document.addEventListener('keydown', onKeyDown)
+        return () => {
+            document.removeEventListener('mousedown', onPointerDown)
+            document.removeEventListener('touchstart', onPointerDown)
+            document.removeEventListener('keydown', onKeyDown)
+        }
+    }, [filtersOpen])
+
     const activeConvo = conversations.find(c => c.id === selectedConvoId)
 
     return (
@@ -235,38 +323,123 @@ export function InboxPage() {
                   confusing block. Two blocks, each heading directly above what it
                   labels.
                 */}
-                <FollowupQueue onOpenConversation={(id) => handleSelectThread(id)} />
-
                 <div className="flex h-[42px] items-center justify-between border-b border-line px-3.5">
-                    <h2 className="text-body font-semibold text-ink">Threads</h2>
+                    <h2 className="text-body font-semibold text-ink">Inbox</h2>
                     <span className="text-micro text-ink-3">
-                        {isLoadingConvos
-                            ? 'reading…'
-                            : `${conversations.length} ${conversations.length === 1 ? 'thread' : 'threads'}`}
+                        {isLoadingConvos ? 'reading…' : `${conversations.length} ${conversations.length === 1 ? 'thread' : 'threads'}`}
                     </span>
                 </div>
 
                 {/*
-                  Whose threads these are: everything, the ones nobody has
-                  picked up, and the ones this person owns.
+                  One control row, one list. The three follow-up questions are
+                  filters here rather than a block above the list: stacked above,
+                  the queue and the threads read as two competing lists, which is
+                  exactly how it was described back to us.
                 */}
-                <div className="flex items-center gap-1 border-b border-line px-2.5 py-1.5" role="tablist" aria-label="Whose threads">
-                    {(['all', 'unassigned', 'me'] as AssignFilter[]).map(kind => (
-                        <button
-                            key={kind}
-                            role="tab"
-                            aria-selected={assignFilter === kind}
-                            onClick={() => {
-                                setAssignFilter(kind)
-                                setSelectedConvoId(null)
-                            }}
-                            className={`tap-24 rounded px-2 py-0.5 text-micro font-medium transition-colors duration-1 ease-standard ${
-                                assignFilter === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
-                            }`}
-                        >
-                            {kind === 'all' ? 'All' : kind === 'unassigned' ? 'Unassigned' : 'Mine'}
-                        </button>
-                    ))}
+                <div className="border-b border-line px-2.5 py-1.5">
+                    {/*
+                      One row. Everyone, Unassigned and Mine are the tabs because
+                      they are the three ways someone splits the inbox up. The
+                      follow-up questions and the sort order sit behind the filter
+                      button to their right: they refine the list that is already
+                      on screen rather than replacing it, and four tabs plus a
+                      sort control in one 300px pane wrapped onto two lines.
+                    */}
+                    <div className="flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-0.5" role="tablist" aria-label="Whose threads">
+                            {(['all', 'unassigned', 'me'] as AssignFilter[]).map(kind => (
+                                <button
+                                    key={kind}
+                                    role="tab"
+                                    aria-selected={assignFilter === kind}
+                                    onClick={() => {
+                                        setAssignFilter(kind)
+                                        setSelectedConvoId(null)
+                                    }}
+                                    className={`tap-24 whitespace-nowrap rounded-sm px-1.5 py-1 text-micro font-medium transition-colors duration-1 ease-standard ${
+                                        assignFilter === kind ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
+                                    }`}
+                                >
+                                    {kind === 'all' ? 'Everyone' : kind === 'unassigned' ? 'Unassigned' : 'Mine'}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="relative shrink-0" ref={filtersRef}>
+                            {/* The button says what it is doing: the active
+                                question and its count, so the state is readable
+                                without opening it. The name a screen reader reads
+                                is the visible text, which is why there is no
+                                separate aria-label saying something else. */}
+                            <button
+                                aria-expanded={filtersOpen}
+                                aria-controls="inbox-filters"
+                                onClick={() => setFiltersOpen(open => !open)}
+                                className={`tap-24 flex items-center gap-1 rounded-sm px-1.5 py-1 text-micro font-medium transition-colors duration-1 ease-standard ${
+                                    kindFilter === 'all' ? 'text-ink-3 hover:bg-sunken/60' : 'bg-sunken text-ink'
+                                }`}
+                            >
+                                <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>Filter</span>
+                                {kindFilter !== 'all' && (
+                                    <>
+                                        <span className="font-mono text-[11px]">{FOLLOWUP_LABELS[kindFilter]}</span>
+                                        <span className="min-w-[16px] rounded-sm bg-line px-1 text-center font-mono text-[11px] leading-[16px]">
+                                            {followups?.counts?.[kindFilter] ?? 0}
+                                        </span>
+                                    </>
+                                )}
+                            </button>
+
+                            {filtersOpen && (
+                                <div
+                                    id="inbox-filters"
+                                    className="absolute right-0 z-20 mt-1 w-[196px] rounded-sm border border-line bg-panel p-1 shadow-lg"
+                                >
+                                    <p className="px-1.5 py-0.5 text-micro font-semibold text-ink-3">Show</p>
+                                    {(['all', 'needs_reply', 'owes_money', 'waiting'] as const).map(choice => {
+                                        const count = choice === 'all' ? conversations.length : (followups?.counts?.[choice] ?? 0)
+                                        return (
+                                            <button
+                                                key={choice}
+                                                aria-pressed={kindFilter === choice}
+                                                onClick={() => {
+                                                    setKindFilter(choice)
+                                                    setSelectedConvoId(null)
+                                                    setFiltersOpen(false)
+                                                }}
+                                                className={`tap-24 flex w-full items-center justify-between gap-2 rounded-sm px-1.5 py-1 text-left text-micro transition-colors duration-1 ease-standard ${
+                                                    kindFilter === choice ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
+                                                }`}
+                                            >
+                                                <span>{choice === 'all' ? 'All threads' : FOLLOWUP_LABELS[choice]}</span>
+                                                <span className="min-w-[16px] rounded-sm bg-sunken px-1 text-center font-mono text-[11px] leading-[16px] text-ink-3">
+                                                    {count}
+                                                </span>
+                                            </button>
+                                        )
+                                    })}
+
+                                    <p className="mt-1 border-t border-line px-1.5 pb-0.5 pt-1.5 text-micro font-semibold text-ink-3">Sort</p>
+                                    {([['action', 'Action first'], ['newest', 'Newest'], ['oldest', 'Oldest']] as const).map(([value, label]) => (
+                                        <button
+                                            key={value}
+                                            aria-pressed={sortOrder === value}
+                                            onClick={() => {
+                                                setSortOrder(value)
+                                                setFiltersOpen(false)
+                                            }}
+                                            className={`tap-24 flex w-full items-center rounded-sm px-1.5 py-1 text-left text-micro transition-colors duration-1 ease-standard ${
+                                                sortOrder === value ? 'bg-sunken text-ink' : 'text-ink-3 hover:bg-sunken/60'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto">
@@ -281,25 +454,65 @@ export function InboxPage() {
                             emptyTitle="No conversations yet"
                             emptyBody="Messages from WhatsApp appear here once a contact writes in."
                         />
+                    ) : visibleConversations.length === 0 ? (
+                        // A filter that matches nothing says what it looked for
+                        // rather than showing an empty box.
+                        <p className="px-3.5 py-3 text-micro text-ink-3">
+                            {kindFilter === 'all' ? 'No threads here.' : followupEmptyLine(kindFilter)}
+                        </p>
                     ) : (
-                        conversations.map((convo) => (
-                            <button
-                                key={convo.id}
-                                onClick={() => handleSelectThread(convo.id)}
-                                className={`w-full border-b border-line px-3.5 py-2.5 text-left transition-colors duration-1 ease-standard hover:bg-sunken/70 ${
-                                    selectedConvoId === convo.id ? 'bg-sunken' : ''
-                                }`}
-                            >
-                                <div className="mb-0.5 flex items-baseline justify-between gap-2">
-                                    <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number || "Unknown number"}</h3>
-                                    <span className="shrink-0 text-micro font-normal text-ink-3">
-                                        {convo.last_message_at
-                                            ? formatDistanceToNow(new Date(convo.last_message_at), { addSuffix: true })
-                                            : 'no messages'}
-                                    </span>
+                        visibleConversations.map((convo) => {
+                            const followup = followupReasons.get(convo.id)
+                            return (
+                                <div
+                                    key={convo.id}
+                                    className={`flex items-start gap-2 border-b border-line transition-colors duration-1 ease-standard hover:bg-sunken/70 ${
+                                        selectedConvoId === convo.id ? 'bg-sunken' : ''
+                                    }`}
+                                >
+                                    <button
+                                        onClick={() => handleSelectThread(convo.id)}
+                                        className="min-w-0 flex-1 px-3.5 py-2.5 text-left"
+                                    >
+                                        <div className="mb-0.5 flex items-baseline justify-between gap-2">
+                                            <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number || "Unknown number"}</h3>
+                                            <span className="shrink-0 text-micro font-normal text-ink-3">
+                                                {convo.last_message_at
+                                                    ? formatDistanceToNow(new Date(convo.last_message_at), { addSuffix: true })
+                                                    : 'no messages'}
+                                            </span>
+                                        </div>
+                                        {/* Why this thread is in the queue it is in.
+                                            The reason is the queue's whole value, so it
+                                            travels with the row rather than living in a
+                                            separate panel. */}
+                                        {/* Two lines, not one: the amount is the whole
+                                            reason this line exists, and a single line cut
+                                            it off at the invoice number. Clamped so a long
+                                            reason cannot push the list out of rhythm. */}
+                                        {followup && (
+                                            <p className="line-clamp-2 text-micro text-ink-3">{followup.reason}</p>
+                                        )}
+                                    </button>
+                                    {followup && (
+                                        <button
+                                            className="shrink-0 py-2.5 pr-3.5 text-micro text-ink-3 underline disabled:opacity-50"
+                                            aria-label={`Dismiss ${convo.customer_number || 'this thread'} for a week`}
+                                            disabled={dismissFollowup.isPending}
+                                            onClick={() => dismissFollowup.mutate(
+                                                { kind: followup.kind, conversation_id: convo.id },
+                                                {
+                                                    onSuccess: () => toast.success('Hidden for a week. The conversation is untouched.'),
+                                                    onError: () => toast.error('Could not dismiss that row.'),
+                                                },
+                                            )}
+                                        >
+                                            Dismiss
+                                        </button>
+                                    )}
                                 </div>
-                            </button>
-                        ))
+                            )
+                        })
                     )}
                 </div>
             </div>
@@ -308,12 +521,16 @@ export function InboxPage() {
             <div className="flex w-full flex-1 flex-col bg-panel lg:min-h-0 lg:min-w-0">
                 {selectedConvoId && activeConvo ? (
                     <>
-                        <div className="z-10 flex h-[42px] items-center justify-between border-b border-line bg-panel px-3.5">
+                        {/* At 640 the three controls in this row are wider than the
+                            pane, so the row wraps instead of pushing the page sideways:
+                            measured document scrollWidth 892 against a 640 viewport
+                            before this. From lg it is one 42px row again. */}
+                        <div className="z-10 flex min-h-[42px] flex-wrap items-center justify-between gap-y-1 border-b border-line bg-panel px-3.5 py-1 lg:h-[42px] lg:flex-nowrap lg:py-0">
                             <div className="flex items-baseline gap-2">
                                 <h2 className="font-mono text-[12px] text-ink">{activeConvo.customer_number}</h2>
                                 <p className="text-micro font-normal text-ink-3">WhatsApp</p>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
                             {threadInvoices.length > 0 && (
                                 <select
                                     aria-label="Send an invoice into this chat"
@@ -325,7 +542,7 @@ export function InboxPage() {
                                         setPendingInvoice(chosen)
                                         setInvoiceCaption(defaultCaption(chosen))
                                     }}
-                                    className="tap-24 rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
+                                    className="tap-24 max-w-[150px] rounded border border-line bg-panel px-1.5 py-0.5 text-micro text-ink"
                                 >
                                     <option value="">
                                         {sendInvoice.isPending ? 'Sending…' : 'Send invoice'}
