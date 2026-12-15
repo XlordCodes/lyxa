@@ -53,6 +53,18 @@ services:
       - POSTGRES_HOST=db
       - POSTGRES_PORT=5432
       - DATABASE_URL=postgresql://${APP_DB_USER:-crm_app}:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/${POSTGRES_DB}
+      # Documents live on a volume, never on the container's own disk: the app
+      # refuses to start when this path is not a mount, because the alternative
+      # is files that vanish on the next deploy while the rows pointing at them
+      # stay. The backup script copies this volume out nightly.
+      - FILE_STORAGE_DIR=/data
+    # The image runs as appuser, but a fresh named volume arrives owned by root.
+    # Starting as root only lets entrypoint.sh take ownership of the mount and
+    # hand the process back to appuser with gosu; running the API itself as root
+    # would undo the non-root user the image sets up.
+    user: "0:0"
+    volumes:
+      - documents:/data
     depends_on:
       db:
         condition: service_healthy
@@ -110,3 +122,6 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  # The uploaded documents. Two separate things from the database: restoring one
+  # does not restore the other, which is why the backup takes both.
+  documents:
