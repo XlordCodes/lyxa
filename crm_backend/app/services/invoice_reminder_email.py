@@ -64,29 +64,37 @@ def format_money(amount, currency: Optional[str]) -> str:
     return f"{sign}{grouped}.{cents}" + (f" {code}" if code else "")
 
 
-def _words(step: int, days_from_due: int, amount: str, number: str) -> dict:
-    """The heading, the sentence and the ask, by step."""
+def _words(step: int, days_from_due: int, amount: str, number: str, due: str | None = None) -> dict:
+    """
+    The heading, the sentence and the ask, by step.
+
+    The invoice number appears once in the body, in the sentence, and never again
+    in a summary line under it: a reader who sees "INV/26/0001" twice starts
+    wondering whether there are two invoices, which is the opposite of the point
+    of sending one at a time.
+    """
+    when = f" on {due}" if due else ""
     if days_from_due < 0:
         return {
             "heading": f"Invoice {number} is due in {abs(days_from_due)} days",
-            "lead": f"A reminder that invoice {number} is due soon.",
+            "lead": f"Invoice {number} for {amount} is due{when}.",
             "ask": "If it is already scheduled, thank you - you can ignore this.",
         }
     if step <= 1:
         return {
             "heading": f"Invoice {number} was due {days_from_due} days ago",
-            "lead": f"Invoice {number} has passed its due date and is still open.",
+            "lead": f"Invoice {number} for {amount} was due{when} and is still open.",
             "ask": "Could you tell us when it is likely to be paid, or reply if something is wrong with it?",
         }
     if step <= 3:
         return {
             "heading": f"Invoice {number} is still unpaid",
-            "lead": f"Invoice {number} is now {days_from_due} days past its due date.",
+            "lead": f"Invoice {number} for {amount} was due{when} and is now {days_from_due} days past that date.",
             "ask": "If it has already been paid, reply and we will check our side. Otherwise, please let us know the date.",
         }
     return {
         "heading": f"Invoice {number} needs attention",
-        "lead": f"Invoice {number} is {days_from_due} days past its due date and is still unpaid.",
+        "lead": f"Invoice {number} for {amount} was due{when} and is now {days_from_due} days overdue.",
         "ask": "Please reply with a payment date, or tell us if there is a problem with the invoice. We would rather sort it out than keep writing.",
     }
 
@@ -104,15 +112,13 @@ def render_preview(db: Session, tenant_id: int, item) -> dict:
     tenant: Optional[Tenant] = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     number = invoice.invoice_number or str(invoice.id)
     amount = format_money(item.outstanding, invoice.currency)
-    words = _words(item.step, item.days_from_due, amount, number)
-    name = invoice.recipient_name or item.contact.name or "there"
     due = invoice.due_date.strftime("%d %b %Y") if invoice.due_date else None
+    words = _words(item.step, item.days_from_due, amount, number, due)
+    name = invoice.recipient_name or item.contact.name or "there"
 
     body = [
         f"Hello {name},",
         words["lead"],
-        f"Amount due: {amount}",
-        f"Invoice {number}" + (f", due {due}" if due else "") + ".",
         words["ask"],
         tenant.legal_name or tenant.name if tenant else "",
     ]
@@ -137,7 +143,8 @@ def send_reminder(db: Session, tenant_id: int, item) -> None:
 
     number = invoice.invoice_number or str(invoice.id)
     amount = format_money(item.outstanding, invoice.currency)
-    words = _words(item.step, item.days_from_due, amount, number)
+    due = invoice.due_date.strftime("%d %b %Y") if invoice.due_date else None
+    words = _words(item.step, item.days_from_due, amount, number, due)
 
     pdf = render_pdf(_document(db, tenant, invoice))
     filename = f"{number.replace('/', '-')}.pdf"
