@@ -250,3 +250,27 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/*
+  The printed invoice keeps a margin.
+
+  The print view used to switch its padding off when printing (print:p-0), so
+  the line-item table ran to the paper's right edge: the last column sat against
+  the boundary and the horizontal rules stopped at the cut. A page box with no
+  margin also clips the moment a value is a character wider.
+
+  Set here rather than per element so every printed page gets it, including the
+  ones added later. 12mm is the margin the invoice already had on screen.
+*/
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  /* The paper is white, not the app's panel grey. Without this the printed
+     invoice ends in a grey band wherever the card stops. */
+  html,
+  body {
+    background: #fff;
+  }
+}

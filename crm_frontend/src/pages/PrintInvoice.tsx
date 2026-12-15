@@ -76,7 +76,7 @@ export default function PrintInvoice() {
     const lines = data.items ?? [];
 
     return (
-        <main className="mx-auto max-w-3xl bg-white p-10 text-ink print:p-0">
+        <main className="mx-auto max-w-3xl bg-white p-10 text-ink">
             <header className="flex items-start justify-between gap-6 border-b border-line pb-6">
                 <div>
                     <p className="text-[15px] font-semibold tracking-tight">
