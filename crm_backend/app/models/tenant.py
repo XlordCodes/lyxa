@@ -11,7 +11,7 @@ their own Resend and WhatsApp Cloud API keys so all outbound traffic originates
 from that tenant's own registered phone number / sender domain.
 """
 
-from sqlalchemy import Column, Integer, String, DateTime, func
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, func, text
 from sqlalchemy.orm import relationship
 from app.core.security import decrypt_value, encrypt_value
 from app.database import Base
@@ -43,6 +43,11 @@ class Tenant(Base):
     # being displayed in.
     # -------------------------------------------------------------------------
     currency = Column(String(3), nullable=False, server_default="USD")
+
+    #: Whether the daily sweep may chase this workspace's unpaid invoices.
+    #: Off until somebody turns it on: a deployment must not start emailing a
+    #: workspace's customers because a feature shipped.
+    dunning_enabled = Column(Boolean, nullable=False, server_default=text("false"))
 
     # -------------------------------------------------------------------------
     # Tax identity (GST). Null until a workspace starts issuing invoices.

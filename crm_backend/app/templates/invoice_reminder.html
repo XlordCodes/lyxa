@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Invoice reminder</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f9f9f9; color: #222; padding: 2em; }
+        .container { background: #fff; padding: 2em; border-radius: 8px; box-shadow: 0 1px 3px #ccc; max-width: 500px; margin: auto; }
+        h2 { color: #0072c6; font-size: 18px; }
+        .amount { font-size: 20px; font-weight: bold; }
+        .footer { margin-top: 2em; font-size: 0.9em; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>{{ heading }}</h2>
+        <p>Hello {{ name }},</p>
+        <p>{{ lead }}</p>
+        <p class="amount">{{ amount_due }}</p>
+        <p>Invoice <strong>{{ invoice_number }}</strong>{% if due_date %}, due {{ due_date }}{% endif %}.</p>
+        <p>{{ ask }}</p>
+        <div class="footer">
+            {{ workspace }}<br>
+            {% if unsubscribe_url %}Do not want these emails? <a href="{{ unsubscribe_url }}">Unsubscribe</a>.{% endif %}
+        </div>
+    </div>
+</body>
+</html>
