@@ -53,6 +53,20 @@ APT::Periodic::AutocleanInterval "7";
 EOF
 systemctl enable --now unattended-upgrades >/dev/null 2>&1 || true
 
+say "log retention"
+# The application writes one JSON line per event to stdout and nothing to disk,
+# so the only log store on this box is journald. Capping it here is what makes
+# the retention promise in the privacy notice true rather than aspirational.
+install -d -m 0755 /etc/systemd/journald.conf.d
+cat > /etc/systemd/journald.conf.d/60-northstar.conf <<'JOURNALD'
+[Journal]
+# Fourteen days and half a gigabyte: enough to investigate something that
+# happened last week, small enough that a noisy day cannot fill the disk.
+SystemMaxUse=500M
+MaxRetentionSec=14day
+JOURNALD
+systemctl restart systemd-journald >/dev/null 2>&1 || true
+
 say "configuration"
 install -d -m 0750 /etc/northstar /var/backups/northstar /var/log/northstar
 if [ ! -f "$ENV_FILE" ]; then

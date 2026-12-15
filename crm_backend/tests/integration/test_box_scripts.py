@@ -112,6 +112,20 @@ def test_security_updates_are_unattended() -> None:
     assert "Automatic-Reboot" in conf
 
 
+def test_log_retention_is_capped_on_the_box() -> None:
+    """
+    On a managed platform the log window is the platform's; here it is ours.
+
+    The app writes only to stdout, so journald is the whole log store, and a
+    retention promise in the privacy notice that nothing enforces is a promise
+    the first noisy day breaks.
+    """
+    text = (BOX / "install.sh").read_text()
+    assert "journald.conf.d" in text
+    assert "MaxRetentionSec" in text
+    assert "SystemMaxUse" in text
+
+
 def test_the_compose_file_gives_documents_a_volume() -> None:
     """
     The app refuses to start when its storage path is not a mount.
