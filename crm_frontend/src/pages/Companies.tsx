@@ -104,7 +104,11 @@ export function Companies() {
       </ListState>
 
       <Sheet open={focusId !== null} onOpenChange={(isOpen) => (isOpen ? undefined : close())}>
-        <SheetContent className="w-full sm:max-w-md">
+        {/* The sheet's content is flush to the viewport edge by default, which
+            put the Remove buttons and the Attach control right against the
+            screen edge where they read as cut off. Padding, and a scroller for
+            a long list of people. */}
+        <SheetContent className="w-full overflow-y-auto px-4 py-4 sm:max-w-md">
           {focusId !== null ? <CompanyDetailSheet companyId={focusId} /> : null}
         </SheetContent>
       </Sheet>
