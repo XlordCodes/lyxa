@@ -92,11 +92,11 @@ def seed():
         # 2. Seed Users with Roles and Tenants
         # We create a user for each role to facilitate testing
         users_data = [
-            {"email": "admin@ryze.com", "name": "Admin User", "role": "admin", "tenant": 1},
-            {"email": "member@ryze.com", "name": "Member User", "role": "member", "tenant": 1},
-            {"email": "viewer@ryze.com", "name": "Viewer User", "role": "viewer", "tenant": 1},
+            {"email": "admin@example.com", "name": "Admin User", "role": "admin", "tenant": 1},
+            {"email": "member@example.com", "name": "Member User", "role": "member", "tenant": 1},
+            {"email": "viewer@example.com", "name": "Viewer User", "role": "viewer", "tenant": 1},
             # A user in a different tenant to test isolation later
-            {"email": "tenant2@ryze.com", "name": "Tenant 2 Admin", "role": "admin", "tenant": 2},
+            {"email": "tenant2@example.com", "name": "Tenant 2 Admin", "role": "admin", "tenant": 2},
         ]
 
         hashed_pass = hash_password(seed_password())  # From SEED_ADMIN_PASSWORD

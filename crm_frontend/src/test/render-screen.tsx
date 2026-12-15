@@ -67,7 +67,7 @@ FIXTURES.sort((a, b) => b[0].length - a[0].length);
 
 export const adminUser: User = {
   id: 1,
-  email: 'admin@ryze.com',
+  email: 'admin@example.com',
   name: 'Workspace Admin',
   tenant_id: 1,
   role_id: 1,
