@@ -54,6 +54,27 @@ else:
 engine = create_engine(settings.DATABASE_URL, pool_size=1, max_overflow=0, pool_pre_ping=True)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# The connection the requests run on. The product connects as the application
+# role, which row level security applies to; the owner connection above is a
+# superuser, so a suite that ran everything on it exercised a posture the
+# product never deploys in. That is how three broken critical paths - sign in,
+# sign up and the WhatsApp webhook - stayed green here and failed in the app.
+#
+# The owner engine stays, for the fixtures that have to seed another workspace:
+# seeding one workspace while confined to another is not something the product
+# can do, and a test fixture that could would not be testing the product.
+RLS_APP_DATABASE_URL = os.environ.get("RLS_APP_DATABASE_URL")
+if not RLS_APP_DATABASE_URL:
+    raise RuntimeError(
+        "RLS_APP_DATABASE_URL is not set. The API suite runs as the application role, which "
+        "row level security applies to, because a suite that runs as the database owner passes "
+        "on a posture the product never deploys in. Create the role with "
+        "`PGHOST=... PGUSER=... POSTGRES_DB=crm_test APP_DB_USER=crm_app APP_DB_PASSWORD=... "
+        "bash ops/init-app-role.sh`, then export "
+        "RLS_APP_DATABASE_URL=postgresql://crm_app:<password>@127.0.0.1:5432/crm_test"
+    )
+app_engine = create_engine(RLS_APP_DATABASE_URL, pool_size=1, max_overflow=0, pool_pre_ping=True)
+
 @pytest.fixture(scope="session", autouse=True)
 def override_redis_config():
     """
@@ -194,7 +215,7 @@ def db_session(setup_test_database):
     4. The TestSession automatically manages savepoints for service-level transactions
     5. After the test, rolls back the outer transaction (cleanup)
     """
-    connection = engine.connect()
+    connection = app_engine.connect()
     transaction = connection.begin()
     
     # Use our custom TestSession class
