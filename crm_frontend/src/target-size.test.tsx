@@ -17,6 +17,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { InboxPage } from '@/pages/InboxPage';
 import { Contacts } from '@/pages/Contacts';
 import Deals from '@/pages/Deals';
+import Pipeline from '@/pages/Pipeline';
 import { Finance } from '@/pages/Finance';
 import Settings from '@/pages/Settings';
 import Login from '@/pages/Login';
@@ -32,6 +33,10 @@ const SCREENS = [
   { name: 'inbox', route: '/inbox', element: <InboxPage />, heading: 'Inbox', content: /Active threads/ },
   { name: 'contacts', route: '/contacts', element: <Contacts />, heading: 'Contacts Directory', content: /Chennai Buyer/ },
   { name: 'deals', route: '/deals', element: <Deals />, heading: 'Deals', content: /Delete Me Lead/ },
+  // The pipeline is here because it was the screen the gate never rendered,
+  // and its Convert button was 19px tall in the built app while this file
+  // passed. A gate that skips a screen is not a gate.
+  { name: 'pipeline', route: '/pipeline', element: <Pipeline />, heading: 'Sales Pipeline', content: /Delete Me Lead/ },
   { name: 'finance', route: '/finance', element: <Finance />, heading: 'Finance', content: /INVOICE ID/i },
   { name: 'settings', route: '/settings', element: <Settings />, heading: 'Settings', content: /Profile Information/ },
 ];

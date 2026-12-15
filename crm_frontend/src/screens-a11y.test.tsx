@@ -24,6 +24,7 @@ import axe, { type AxeResults } from 'axe-core';
 import { InboxPage } from '@/pages/InboxPage';
 import { Contacts } from '@/pages/Contacts';
 import Deals from '@/pages/Deals';
+import Pipeline from '@/pages/Pipeline';
 import { Finance } from '@/pages/Finance';
 import Settings from '@/pages/Settings';
 import Login from '@/pages/Login';
@@ -70,6 +71,21 @@ function namelessControls(container: HTMLElement): string[] {
     .map((el) => el.outerHTML.replace(/\s+/g, ' ').slice(0, 110));
 }
 
+/**
+ * No control inside another control.
+ *
+ * The lead cards on the pipeline were div[role=button] drag handles wrapping a
+ * real Convert button, so a screen reader had to choose which one it was on.
+ * axe calls this nested-interactive and fires it in Chrome; this check is here
+ * because the shape is the thing that was wrong, not the finding.
+ */
+function nestedInteractive(container: HTMLElement): string[] {
+  const interactive = 'button, a[href], [role="button"], input:not([type="hidden"]), select, textarea';
+  return Array.from(container.querySelectorAll('[role="button"]'))
+    .filter((el) => el.querySelector(interactive))
+    .map((el) => el.outerHTML.replace(/\s+/g, ' ').slice(0, 110));
+}
+
 const SCREENS = [
   // `content` is a row or label the fixture puts on the screen. Waiting for it
   // is what makes the run meaningful: at the moment the h1 appears the table is
@@ -79,6 +95,7 @@ const SCREENS = [
   { name: 'inbox', route: '/inbox', element: <InboxPage />, heading: 'Inbox', content: /Active threads/ },
   { name: 'contacts', route: '/contacts', element: <Contacts />, heading: 'Contacts Directory', content: /Chennai Buyer/ },
   { name: 'deals', route: '/deals', element: <Deals />, heading: 'Deals', content: /Delete Me Lead/ },
+  { name: 'pipeline', route: '/pipeline', element: <Pipeline />, heading: 'Sales Pipeline', content: /Delete Me Lead/ },
   { name: 'finance', route: '/finance', element: <Finance />, heading: 'Finance', content: /INVOICE ID/i },
   { name: 'settings', route: '/settings', element: <Settings />, heading: 'Settings', content: /Profile Information/ },
 ];
@@ -93,6 +110,7 @@ describe('the screens people use', () => {
     }, { timeout: 8000 });
 
     expect(namelessControls(container)).toEqual([]);
+    expect(nestedInteractive(container)).toEqual([]);
     expect(serious(await check(container))).toEqual([]);
   });
 });
