@@ -185,11 +185,11 @@ async def test_a_reset_request_finds_the_account_as_the_application_role(app_rol
     assert created.status_code in (200, 201), created.text
     tenant_id = created.json()["tenant_id"]
 
-    known = await app_role.post("/v1/api/password-reset/request", json={"email": email})
+    known = await app_role.post("/v1/api/auth/password-reset/request", json={"email": email})
     assert known.status_code == 202, known.text
 
     unknown = await app_role.post(
-        "/v1/api/password-reset/request",
+        "/v1/api/auth/password-reset/request",
         json={"email": f"nobody-{uuid.uuid4().hex[:12]}@example.com"},
     )
     assert unknown.status_code == 202, unknown.text
