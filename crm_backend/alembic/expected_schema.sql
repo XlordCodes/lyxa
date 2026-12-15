@@ -445,9 +445,11 @@ CREATE TABLE public.consent_events (
     actor_id integer,
     note text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    source character varying(32),
     CONSTRAINT ck_consent_events_action CHECK (((action)::text = ANY ((ARRAY['granted'::character varying, 'revoked'::character varying])::text[]))),
     CONSTRAINT ck_consent_events_channel CHECK (((channel)::text = ANY ((ARRAY['whatsapp'::character varying, 'email'::character varying, 'sms'::character varying])::text[]))),
-    CONSTRAINT ck_consent_events_purpose CHECK (((purpose)::text = ANY ((ARRAY['enquiry'::character varying, 'service'::character varying, 'marketing'::character varying])::text[])))
+    CONSTRAINT ck_consent_events_purpose CHECK (((purpose)::text = ANY ((ARRAY['enquiry'::character varying, 'service'::character varying, 'marketing'::character varying])::text[]))),
+    CONSTRAINT ck_consent_events_source CHECK (((source IS NULL) OR ((source)::text = ANY ((ARRAY['inbound'::character varying, 'website'::character varying, 'in_person'::character varying, 'import'::character varying, 'other'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY public.consent_events FORCE ROW LEVEL SECURITY;
