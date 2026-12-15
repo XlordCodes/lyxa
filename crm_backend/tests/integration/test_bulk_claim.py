@@ -136,7 +136,11 @@ def test_two_workers_on_one_job_never_claim_the_same_message(test_user):
         assert len(claimed) == 2, f"a worker never finished: {claimed}"
 
         first, second = set(claimed["a"]), set(claimed["b"])
-        assert first, "one worker claimed nothing at all"
+        # Both workers hold the same candidates, so one of them may legitimately
+        # come away with nothing: the conditional UPDATE matches no rows once the
+        # other has committed. That is the guard working, not a failure. What has
+        # to hold is that the work went to exactly one of them.
+        assert first or second, "neither worker claimed anything"
         assert first.isdisjoint(second), (
             f"two workers claimed the same messages: {sorted(first & second)[:5]}"
         )
