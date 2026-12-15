@@ -187,6 +187,12 @@ export function Inventory() {
                         </Button>
                     }
                 >
+                {/* The five columns need about 560px and the card is 344 at 640, so the
+
+                    stock and the adjust action were drawn past the card edge and clipped
+
+                    with no way to reach them. The wrapper scrolls instead of the page. */}
+                <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
@@ -242,6 +248,7 @@ export function Inventory() {
                             })}
                     </tbody>
                 </table>
+                </div>
                 </ListState>
                 {!isError && total > 0 ? (
                     <Pagination
