@@ -46,7 +46,10 @@ export function useSendWhatsApp() {
 export function useSendEmail() {
   return useMutation({
     mutationFn: async ({ to_email, subject, body_html }: { to_email: string; subject: string; body_html: string }) => {
-      const { data } = await api.post('/send-email', {
+      // /email/send-email, not /send-email. The emailer router is mounted under
+      // /email, so the short path answered 404 and sending a message from a lead
+      // failed with a generic error while the server was fine all along.
+      const { data } = await api.post('/email/send-email', {
         to_email,
         subject,
         template_name: 'custom',
