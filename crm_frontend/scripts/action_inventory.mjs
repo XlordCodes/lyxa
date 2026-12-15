@@ -140,6 +140,25 @@ function endpointMapFor(sf, file) {
       const eps = apiCallsIn(n);
       if (eps.length) map.set(n.name.text, [...new Set(eps)]);
     }
+    // const { logout } = useLogout(): the destructured name is what a handler
+    // calls, so it needs its own entry. This is the shape a logout takes, and
+    // without it the tool reported a button that reaches nothing and a person
+    // had to read the hook by hand to prove it does.
+    if (ts.isVariableDeclaration(n) && n.name && ts.isObjectBindingPattern(n.name) && n.initializer) {
+      const init = n.initializer;
+      if (ts.isCallExpression(init) && ts.isIdentifier(init.expression) && /^use[A-Z]/.test(init.expression.text)) {
+        const hf = hookFileFor(init.expression.text);
+        if (hf) {
+          const eps = apiCallsIn(sources.get(hf)).map((c) => `${c} (via ${init.expression.text})`);
+          if (eps.length) {
+            for (const el of n.name.elements) {
+              const bound = el.name && ts.isIdentifier(el.name) ? el.name.text : null;
+              if (bound) map.set(bound, [...new Set([...(map.get(bound) || []), ...eps])]);
+            }
+          }
+        }
+      }
+    }
     n.forEachChild(visit);
   };
   visit(sf);
