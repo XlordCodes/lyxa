@@ -12,7 +12,9 @@ export type PlannedReminder = {
   due_on: string
   outstanding: string
   currency: string | null
-  heading: string
+  /** The subject and body as the customer reads them, rendered by the server. */
+  subject: string
+  body: string
 }
 
 export type Dunning = { enabled: boolean; planned: PlannedReminder[] }

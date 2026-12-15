@@ -15,6 +15,7 @@ self-contained - the same reasoning as "one invoice per message".
 
 import base64
 import logging
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -25,6 +26,42 @@ from app.services.email_service import Emailer
 from app.services.invoice_email import render_pdf, _document
 
 logger = logging.getLogger(__name__)
+
+
+#: The symbol a customer expects in front of an amount, by ISO code. Anything
+#: not here is written with its code, which is honest rather than wrong.
+SYMBOLS = {"INR": "₹", "USD": "$", "EUR": "€", "GBP": "£", "AED": "AED ", "SGD": "S$"}
+
+
+def format_money(amount, currency: Optional[str]) -> str:
+    """
+    An amount the way a person reads one: grouped, two decimals, with its symbol.
+
+    Indian grouping (12,34,567.00) is not western grouping (1,234,567.00) and a
+    shop owner notices immediately which one they are being shown. The currency
+    comes from the invoice, which is the document the customer keeps.
+    """
+    value = Decimal(str(amount or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    sign = "-" if value < 0 else ""
+    whole, _, cents = f"{abs(value):.2f}".partition(".")
+    code = (currency or "").upper()
+
+    if code == "INR" and len(whole) > 3:
+        head, tail = whole[:-3], whole[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            groups.insert(0, head)
+        grouped = ",".join(groups + [tail])
+    else:
+        grouped = f"{int(whole):,}" if whole.isdigit() else whole
+
+    symbol = SYMBOLS.get(code)
+    if symbol:
+        return f"{sign}{symbol}{grouped}.{cents}"
+    return f"{sign}{grouped}.{cents}" + (f" {code}" if code else "")
 
 
 def _words(step: int, days_from_due: int, amount: str, number: str) -> dict:
@@ -54,6 +91,37 @@ def _words(step: int, days_from_due: int, amount: str, number: str) -> dict:
     }
 
 
+def render_preview(db: Session, tenant_id: int, item) -> dict:
+    """
+    The subject and the body as the customer will read them.
+
+    The preview on the screen exists so somebody can judge the email before it
+    goes out, which only works if it is the email. So this is built from the same
+    `_words` the sender uses, with the same formatted amount - not a summary of
+    it, and not the raw numbers.
+    """
+    invoice: Invoice = item.invoice
+    tenant: Optional[Tenant] = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    number = invoice.invoice_number or str(invoice.id)
+    amount = format_money(item.outstanding, invoice.currency)
+    words = _words(item.step, item.days_from_due, amount, number)
+    name = invoice.recipient_name or item.contact.name or "there"
+    due = invoice.due_date.strftime("%d %b %Y") if invoice.due_date else None
+
+    body = [
+        f"Hello {name},",
+        words["lead"],
+        f"Amount due: {amount}",
+        f"Invoice {number}" + (f", due {due}" if due else "") + ".",
+        words["ask"],
+        tenant.legal_name or tenant.name if tenant else "",
+    ]
+    return {
+        "subject": words["heading"],
+        "body": "\n".join(line for line in body if line),
+    }
+
+
 def send_reminder(db: Session, tenant_id: int, item) -> None:
     """
     Send one reminder about one invoice.
@@ -68,7 +136,7 @@ def send_reminder(db: Session, tenant_id: int, item) -> None:
         raise ValueError("That workspace no longer exists.")
 
     number = invoice.invoice_number or str(invoice.id)
-    amount = f"{item.outstanding} {invoice.currency or ''}".strip()
+    amount = format_money(item.outstanding, invoice.currency)
     words = _words(item.step, item.days_from_due, amount, number)
 
     pdf = render_pdf(_document(db, tenant, invoice))

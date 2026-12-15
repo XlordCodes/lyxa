@@ -263,7 +263,13 @@ async def test_stopping_the_chase_on_one_invoice_is_honoured(
 
     before = await client.get("/v1/api/finance/dunning", headers=headers_for(me))
     assert before.status_code == 200, before.text
-    assert [row["invoice_id"] for row in before.json()["planned"]] == [invoice.id]
+    planned = before.json()["planned"]
+    assert [row["invoice_id"] for row in planned] == [invoice.id]
+    # The preview has to be the email, not a summary of it: a formatted amount,
+    # the invoice number once, and the words the sender will use.
+    assert planned[0]["subject"] == "Invoice INV/26/0001 is still unpaid"
+    assert "₹1,000.00" in planned[0]["body"]
+    assert planned[0]["body"].count("INV/26/0001") == 1
 
     stopped = await client.post(
         f"/v1/api/finance/invoices/{invoice.id}/chase",

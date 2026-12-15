@@ -24,7 +24,8 @@ const planned = {
   due_on: '2026-12-02',
   outstanding: '1000.00',
   currency: 'INR',
-  heading: 'Invoice INV/26/0001 is still unpaid',
+  subject: 'Invoice INV/26/0001 is still unpaid',
+  body: 'Hello Ananya Rao,\nInvoice INV/26/0001 is now 14 days past its due date.\nAmount due: ₹1,000.00',
 };
 
 describe('payment reminders', () => {
@@ -36,6 +37,10 @@ describe('payment reminders', () => {
     // The switch reads Off before the answer arrives, so wait for the row that
     // only exists once the preview has been read.
     expect(await screen.findByText('Ananya Rao')).toBeInTheDocument();
+    // The row shows the email, not a paraphrase of it: the subject as the
+    // customer reads it, and the amount formatted for the invoice's currency.
+    expect(screen.getByText('Invoice INV/26/0001 is still unpaid')).toBeInTheDocument();
+    expect(screen.getByText(/Amount due: ₹1,000\.00/)).toBeInTheDocument();
     expect(screen.getByTestId('dunning-state').textContent).toBe('Off');
     expect(screen.getByText(/Would go out today if this were on/i)).toBeInTheDocument();
   });

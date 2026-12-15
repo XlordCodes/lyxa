@@ -45,7 +45,11 @@ class PlannedReminderOut(BaseModel):
     due_on: str
     outstanding: str
     currency: Optional[str] = None
-    heading: str
+    #: The subject and body as the customer reads them, from the same function
+    #: the sender uses. A preview that summarises instead of rendering is a
+    #: preview nobody can judge.
+    subject: str
+    body: str
 
 
 class DunningOut(BaseModel):
@@ -68,7 +72,7 @@ def read_dunning(
     The preview is computed by the same function the sender uses, so what this
     answers is what will happen, not what the screen thinks will happen.
     """
-    from app.services.invoice_reminder_email import _words
+    from app.services.invoice_reminder_email import render_preview
 
     tenant = db.query(Tenant).filter(Tenant.id == current_user.tenant_id).first()
     if tenant is None:
@@ -76,9 +80,7 @@ def read_dunning(
 
     planned = []
     for item in dunning.plan(db, current_user.tenant_id, datetime.now(timezone.utc)):
-        number = item.invoice.invoice_number or str(item.invoice.id)
-        amount = f"{item.outstanding} {item.invoice.currency or ''}".strip()
-        words = _words(item.step, item.days_from_due, amount, number)
+        preview = render_preview(db, current_user.tenant_id, item)
         planned.append(
             PlannedReminderOut(
                 invoice_id=item.invoice.id,
@@ -91,7 +93,8 @@ def read_dunning(
                 due_on=item.due_on.isoformat(),
                 outstanding=str(item.outstanding),
                 currency=item.invoice.currency,
-                heading=words["heading"],
+                subject=preview["subject"],
+                body=preview["body"],
             )
         )
     return DunningOut(enabled=bool(tenant.dunning_enabled), planned=planned)

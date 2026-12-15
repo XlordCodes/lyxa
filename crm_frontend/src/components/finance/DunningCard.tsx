@@ -48,7 +48,7 @@ export function DunningCard() {
             days late. Nothing is sent until you turn this on.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-micro text-ink-2" data-testid="dunning-state">
             {enabled ? 'On' : 'Off'}
           </span>
@@ -84,23 +84,24 @@ export function DunningCard() {
           </p>
           <ul className="mt-1 divide-y divide-line">
             {planned.map((row) => (
-              <li key={row.invoice_id} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-2">
-                <span className="text-body text-ink">
-                  {row.contact_name || row.to_email}
-                </span>
-                <span className="text-micro text-ink-3">
-                  {row.invoice_number ? `Invoice ${row.invoice_number} · ` : ''}
-                  {row.outstanding} {row.currency ?? ''} · {row.heading.toLowerCase()}
-                </span>
-                <button
-                  type="button"
-                  className="ml-auto text-micro text-ink-3 underline hover:text-ink"
-                  aria-label={`Stop chasing invoice ${row.invoice_number ?? row.invoice_id}`}
-                  disabled={stopChasing.isPending}
-                  onClick={() => stop(row.invoice_id)}
-                >
-                  Stop chasing
-                </button>
+              <li key={row.invoice_id} className="py-2">
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-body text-ink">{row.contact_name || row.to_email}</span>
+                  <span className="text-micro text-ink-3">{row.to_email}</span>
+                  <button
+                    type="button"
+                    className="ml-auto text-micro text-ink-3 underline hover:text-ink"
+                    aria-label={`Stop chasing invoice ${row.invoice_number ?? row.invoice_id}`}
+                    disabled={stopChasing.isPending}
+                    onClick={() => stop(row.invoice_id)}
+                  >
+                    Stop chasing
+                  </button>
+                </div>
+                {/* The email itself, from the server, so what is judged here is
+                    what the customer receives - not a summary of it. */}
+                <p className="mt-1 text-label text-ink">{row.subject}</p>
+                <p className="mt-1 whitespace-pre-line text-micro text-ink-2">{row.body}</p>
               </li>
             ))}
           </ul>
