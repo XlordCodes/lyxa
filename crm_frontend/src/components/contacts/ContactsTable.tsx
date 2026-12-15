@@ -11,7 +11,7 @@ import {
 } from '@tanstack/react-table';
 import { ContactOut } from '@/types/crm';
 import { Input } from '@/components/ui/input';
-import { Search, ArrowUpDown } from 'lucide-react';
+import { Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
@@ -43,6 +43,44 @@ interface ContactsTableProps {
   44px rows, hairline dividers, no vertical rules, no zebra, header at label
   size in ink-3 with no fill, numbers and dates tabular.
 */
+/**
+ * The arrow on a sortable column.
+ *
+ * Two arrows mean "sortable but not sorted", one arrow means which way it is
+ * sorted. Drawn at 14px, the size the deals table already uses: at 12px the pair
+ * is indistinguishable from two characters in a screenshot, which is how this
+ * was first reported.
+ */
+/**
+ * What a column header should announce about sorting.
+ *
+ * aria-sort is only valid on a column header, so it belongs on the th and not on
+ * the button inside it. "none" says sortable and unsorted, which is the state a
+ * screen reader needs to hear before anyone has clicked.
+ */
+function sortStateOf(column: {
+    getCanSort: () => boolean;
+    getIsSorted: () => 'asc' | 'desc' | false;
+    columnDef: { meta?: { sortable?: boolean } };
+}) {
+    // Only the columns whose header is a sort button. TanStack can sort any
+    // column with an accessor, so asking getCanSort() alone would put
+    // aria-sort="none" on Email, which has no control to click.
+    if (!column.columnDef.meta?.sortable) return undefined;
+    if (!column.getCanSort()) return undefined;
+    const state = column.getIsSorted();
+    if (state === 'asc') return 'ascending' as const;
+    if (state === 'desc') return 'descending' as const;
+    return 'none' as const;
+}
+
+function SortIcon({ state }: { state: 'asc' | 'desc' | false }) {
+    const className = "size-3.5 shrink-0";
+    if (state === 'asc') return <ArrowUp className={className} strokeWidth={1.5} aria-hidden="true" />;
+    if (state === 'desc') return <ArrowDown className={className} strokeWidth={1.5} aria-hidden="true" />;
+    return <ArrowUpDown className={className} strokeWidth={1.5} aria-hidden="true" />;
+}
+
 export function ContactsTable({
     contacts,
     onRowClick,
@@ -65,13 +103,14 @@ export function ContactsTable({
     const columns = useMemo<ColumnDef<ContactOut>[]>(() => [
         {
             accessorKey: 'name',
+            meta: { sortable: true },
             header: ({ column }) => (
                 <button
                     className="tap-24 flex cursor-pointer items-center gap-1 transition-colors duration-1 ease-standard hover:text-ink"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Name
-                    <ArrowUpDown className="size-3" strokeWidth={1.5} />
+                    <SortIcon state={column.getIsSorted()} />
                 </button>
             ),
             cell: ({ row }) => (
@@ -94,13 +133,14 @@ export function ContactsTable({
         },
         {
             accessorKey: 'created_at',
+            meta: { sortable: true },
             header: ({ column }) => (
                 <button
                     className="tap-24 flex cursor-pointer items-center gap-1 transition-colors duration-1 ease-standard hover:text-ink"
                     onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
                 >
                     Created
-                    <ArrowUpDown className="size-3" strokeWidth={1.5} />
+                    <SortIcon state={column.getIsSorted()} />
                 </button>
             ),
             cell: ({ row }) => (
@@ -149,7 +189,11 @@ export function ContactsTable({
                     {table.getHeaderGroups().map((headerGroup) => (
                         <TableRow key={headerGroup.id} className="hover:bg-transparent">
                             {headerGroup.headers.map((header) => (
-                                <TableHead key={header.id} className="px-3.5">
+                                <TableHead
+                                    key={header.id}
+                                    className="px-3.5"
+                                    aria-sort={sortStateOf(header.column)}
+                                >
                                     {header.isPlaceholder
                                         ? null
                                         : flexRender(header.column.columnDef.header, header.getContext())}
