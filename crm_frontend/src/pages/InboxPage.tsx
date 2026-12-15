@@ -418,8 +418,12 @@ export function InboxPage() {
                                             The reason is the queue's whole value, so it
                                             travels with the row rather than living in a
                                             separate panel. */}
+                                        {/* Two lines, not one: the amount is the whole
+                                            reason this line exists, and a single line cut
+                                            it off at the invoice number. Clamped so a long
+                                            reason cannot push the list out of rhythm. */}
                                         {followup && (
-                                            <p className="truncate text-micro text-ink-3">{followup.reason}</p>
+                                            <p className="line-clamp-2 text-micro text-ink-3">{followup.reason}</p>
                                         )}
                                     </button>
                                     {followup && (
