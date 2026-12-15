@@ -97,4 +97,12 @@ describe('the way in, on each screen', () => {
     fireEvent.click(button);
     await waitFor(() => expect(screen.getAllByRole('region', { name: 'Tasks' }).length).toBeGreaterThan(0));
   });
+
+  it('a task on a record can be rescheduled from that record', async () => {
+    renderScreen(<RecordTasks record="contact" recordId={41} />, '/contacts');
+    // The control has to be on the row itself: a reminder you can only move
+    // from a page you have to go and find is one people stop using.
+    const controls = await screen.findAllByRole('button', { name: /^Reschedule: / });
+    expect(controls.length).toBeGreaterThan(0);
+  });
 });

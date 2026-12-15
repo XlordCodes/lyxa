@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import { ListState } from '@/components/ui/list-state'
 import { errorMessage } from '@/lib/pagination'
 import { useCloseTask, useTasks, type Task, type TaskStatus } from '@/hooks/useTasks'
+import { TaskReschedule } from '@/components/tasks/TaskReschedule'
 
 type Group = { label: string; tasks: Task[] }
 
@@ -110,7 +111,7 @@ export function Tasks() {
                   {group.tasks.map(task => {
                     const link = recordLink(task)
                     return (
-                      <li key={task.id} className="flex items-start gap-2">
+                      <li key={task.id} className="flex flex-wrap items-start gap-2">
                         {task.status === 'open' ? (
                           <button
                             type="button"
@@ -152,6 +153,9 @@ export function Tasks() {
                             ) : null}
                           </p>
                         </div>
+                        {task.status === 'open' ? (
+                          <TaskReschedule task={task} />
+                        ) : null}
                         {task.status === 'open' ? (
                           <button
                             type="button"
