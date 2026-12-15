@@ -13,6 +13,7 @@ from app import database
 from app import models
 from app.models.tenant import Tenant
 from app.core.config import settings
+from app.core.context import set_tenant_id
 from app.core.reauth import CONFIRM_HEADER, require_password
 import logging
 
@@ -370,6 +371,12 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
         )
 
     hashed_password = hashing.hash_password(user.password)
+    # Signup creates the workspace row itself and checks the email across every
+    # workspace, so neither step can run under a tenant: the tenants insert has
+    # no tenant to write into and the WITH CHECK rejects it, and the duplicate
+    # check would be blind. Declared here, then the new workspace's own rows are
+    # written under its tenant.
+    database.set_identity_lookup_mode(db)
     new_user = crud.register_workspace(
         db=db,
         email=user.email,
@@ -377,6 +384,8 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
         hashed_password=hashed_password,
         company_name=getattr(user, 'company_name', None)
     )
+    set_tenant_id(new_user.tenant_id)
+    database.apply_tenant_context(db)
 
     # The receipt, in the same transaction as the account: a workspace that
     # exists without one is the state this work removes.
@@ -433,7 +442,17 @@ def login_for_access_token(
             headers={"Retry-After": str(LOCKOUT_TIME)},
         )
 
+    # The account lookup has to read across workspaces: at sign-in nobody knows
+    # which one yet, and `users` is policed like every other tenant-scoped
+    # table, so on a plain session the policy matches no rows and a correct
+    # password comes back as a wrong one. Declared for this query only; the
+    # workspace it finds is applied straight after, so everything below runs
+    # confined to it.
+    database.set_identity_lookup_mode(db)
     user = crud.get_user_by_email(db, email=username)
+    if user is not None:
+        set_tenant_id(user.tenant_id)
+        database.apply_tenant_context(db)
     password_ok = bool(user) and hashing.verify_password(form_data.password, user.hashed_password)
 
     if not password_ok:
