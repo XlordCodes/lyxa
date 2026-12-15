@@ -1,0 +1,1834 @@
+[
+ {
+  "file": "components/FollowupQueue.tsx",
+  "tag": "button",
+  "label": "rows",
+  "handler": "{() => setActive(kind)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/FollowupQueue.tsx",
+  "tag": "button",
+  "label": "Try again",
+  "handler": "{() => refetch()}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/FollowupQueue.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => onOpenConversation(row.conversation_id)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/FollowupQueue.tsx",
+  "tag": "button",
+  "label": "Dismiss",
+  "handler": "{() => dismiss.mutate( { kind: row.kind, conversation_id: row.conversation_id }, { onSucce",
+  "endpoints": [
+   "POST /inbox/followups/dismiss (via useDismissFollowup)"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/auth/ConfirmPasswordDialog.tsx",
+  "tag": "form",
+  "label": "Your password Cancel Continue",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/auth/ConfirmPasswordDialog.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{() => answerPasswordPrompt(null)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/auth/ConfirmPasswordDialog.tsx",
+  "tag": "Button",
+  "label": "Continue",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/auth/SessionExpiredGate.tsx",
+  "tag": "form",
+  "label": "Your session expired Sign in again to carry on. This screen keeps what you have ",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/auth/SessionExpiredGate.tsx",
+  "tag": "Button",
+  "label": "Sign out",
+  "handler": "{handleSignOut}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "components/auth/SessionExpiredGate.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/contacts/ConsentPanel.tsx",
+  "tag": "Button",
+  "label": "Record a yes",
+  "handler": "{grant}",
+  "endpoints": [
+   "GET /contacts/${contactId}/consent (via useRecordConsent)",
+   "POST /contacts/${contactId}/consent (via useRecordConsent)",
+   "GET /contacts/${contactId}/consent (via useConsent)",
+   "POST /contacts/${contactId}/consent (via useConsent)"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/contacts/ConsentPanel.tsx",
+  "tag": "Button",
+  "label": "They said stop",
+  "handler": "{revoke}",
+  "endpoints": [
+   "GET /contacts/${contactId}/consent (via useRecordConsent)",
+   "POST /contacts/${contactId}/consent (via useRecordConsent)",
+   "GET /contacts/${contactId}/consent (via useConsent)",
+   "POST /contacts/${contactId}/consent (via useConsent)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/contacts/ContactDrawer.tsx",
+  "tag": "Button",
+  "label": "Ask about this contact",
+  "handler": "{() => askAbout({ type: 'contact', id: contactId })}",
+  "endpoints": [
+   "GET /contacts/${contactId}"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/contacts/ContactDrawer.tsx",
+  "tag": "button",
+  "label": "Close",
+  "handler": "{onClose}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/contacts/ContactPicker.tsx",
+  "tag": "button",
+  "label": "Change",
+  "handler": "{() => onChange(null)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "components/contacts/ContactPicker.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => { onChange({ id: c.id, name: c.name }); setQuery(''); }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/contacts/ContactsTable.tsx",
+  "tag": "button",
+  "label": "Name",
+  "handler": "{() => column.toggleSorting(column.getIsSorted() === 'asc')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/contacts/ContactsTable.tsx",
+  "tag": "button",
+  "label": "Created",
+  "handler": "{() => column.toggleSorting(column.getIsSorted() === 'asc')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/contacts/ContactsTable.tsx",
+  "tag": "TableRow",
+  "label": "(unlabelled)",
+  "handler": "{onRowClick ? () => onRowClick(row.original) : undefined}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/contacts/ContactsTable.tsx",
+  "tag": "button",
+  "label": "Clear search",
+  "handler": "{() => setGlobalFilter('')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/dashboard/CommandChat.tsx",
+  "tag": "form",
+  "label": "(form submit)",
+  "handler": "",
+  "endpoints": [
+   "POST /ai/ask"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/dashboard/CommandChat.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "POST /ai/ask"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/dashboard/CommandChat.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{startNewConversation}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/dashboard/CommandChat.tsx",
+  "tag": "form",
+  "label": "(form submit)",
+  "handler": "",
+  "endpoints": [
+   "POST /ai/ask"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/dashboard/CommandChat.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "POST /ai/ask"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/export/ExportButton.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{run}",
+  "endpoints": [
+   "POST /exports/jobs",
+   "GET /exports/jobs/${job.id}",
+   "GET /exports/jobs/${job.id}/download"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/finance/DealsTable.tsx",
+  "tag": "button",
+  "label": "Value",
+  "handler": "{() => column.toggleSorting(column.getIsSorted() === 'asc')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/finance/DealsTable.tsx",
+  "tag": "button",
+  "label": "Date Closed",
+  "handler": "{() => column.toggleSorting(column.getIsSorted() === 'asc')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/CommandSearch.tsx",
+  "tag": "button",
+  "label": "⌘K",
+  "handler": "{() => setOpen(true)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/CommandSearch.tsx",
+  "tag": "button",
+  "label": "Retry",
+  "handler": "{() => setAttempt((n) => n + 1)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/CommandSearch.tsx",
+  "tag": "CommandItem",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/CommandSearch.tsx",
+  "tag": "CommandItem",
+  "label": "Pipeline",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/CommandSearch.tsx",
+  "tag": "CommandItem",
+  "label": "Contacts",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/CommandSearch.tsx",
+  "tag": "CommandItem",
+  "label": "Inbox",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/CommandSearch.tsx",
+  "tag": "CommandItem",
+  "label": "Dashboard",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/CommandSearch.tsx",
+  "tag": "CommandItem",
+  "label": "Finance",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/CommandSearch.tsx",
+  "tag": "CommandItem",
+  "label": "Inventory",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/NotificationsBell.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/NotificationsBell.tsx",
+  "tag": "Button",
+  "label": "Mark all read",
+  "handler": "{() => markAllRead.mutate()}",
+  "endpoints": [
+   "GET /notifications (via useMarkAllNotificationsRead)",
+   "POST /notifications/${id}/read (via useMarkAllNotificationsRead)",
+   "POST /notifications/read-all (via useMarkAllNotificationsRead)"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/layout/NotificationsBell.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => follow(notification)}",
+  "endpoints": [
+   "GET /notifications (via useMarkNotificationRead)",
+   "POST /notifications/${id}/read (via useMarkNotificationRead)",
+   "POST /notifications/read-all (via useMarkNotificationRead)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/layout/Sidebar.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/Sidebar.tsx",
+  "tag": "DropdownMenuItem",
+  "label": "Settings",
+  "handler": "{() => navigate('/settings')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/layout/Sidebar.tsx",
+  "tag": "DropdownMenuItem",
+  "label": "Log out",
+  "handler": "{handleLogout}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "components/pipeline/CommunicationTabs.tsx",
+  "tag": "form",
+  "label": "(form submit)",
+  "handler": "",
+  "endpoints": [
+   "GET /messages?from_number=${encodeURIComponent(phoneNumber)} (via useSendWhatsApp)",
+   "POST /whatsapp/send-text (via useSendWhatsApp)",
+   "POST /send-email (via useSendWhatsApp)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/CommunicationTabs.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "GET /messages?from_number=${encodeURIComponent(phoneNumber)} (via useSendWhatsApp)",
+   "POST /whatsapp/send-text (via useSendWhatsApp)",
+   "POST /send-email (via useSendWhatsApp)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/ConvertLeadDialog.tsx",
+  "tag": "form",
+  "label": "Convert Lead Convert into an active deal. Please enter the expected deal value. ",
+  "handler": "",
+  "endpoints": [
+   "POST /leads/${id}/convert?value_cents=${valueCents}"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/ConvertLeadDialog.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{onClose}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/ConvertLeadDialog.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "POST /leads/${id}/convert?value_cents=${valueCents}"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/CsvImportWizard.tsx",
+  "tag": "Button",
+  "label": "Import CSV",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "components/pipeline/CsvImportWizard.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{handleImport}",
+  "endpoints": [
+   "POST /leads/bulk-import (via useBulkImportLeads)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/EmailEditor.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => editor.chain().focus().toggleBold().run()}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/EmailEditor.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => editor.chain().focus().toggleItalic().run()}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/EmailEditor.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => editor.chain().focus().toggleStrike().run()}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/EmailEditor.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => editor.chain().focus().toggleBulletList().run()}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/EmailEditor.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{handleSend}",
+  "endpoints": [
+   "GET /messages?from_number=${encodeURIComponent(phoneNumber)} (via useSendEmail)",
+   "POST /whatsapp/send-text (via useSendEmail)",
+   "POST /send-email (via useSendEmail)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/KanbanView.tsx",
+  "tag": "button",
+  "label": "Convert",
+  "handler": "{(e) => { e.stopPropagation(); onConvert(lead); }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/LeadDrawer.tsx",
+  "tag": "Button",
+  "label": "Ask about this lead",
+  "handler": "{() => askAbout({ type: 'lead', id: lead.id })}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/LeadDrawer.tsx",
+  "tag": "Button",
+  "label": "Convert to Deal",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/LeadDrawer.tsx",
+  "tag": "form",
+  "label": "Convert Lead Convert into an active deal. Please enter the expected deal value. ",
+  "handler": "",
+  "endpoints": [
+   "POST /leads/${lead.id}/convert?value_cents=${valueCents}"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/LeadDrawer.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "",
+  "endpoints": [
+   "POST /leads/${lead.id}/convert?value_cents=${valueCents}"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/LeadDrawer.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "POST /leads/${lead.id}/convert?value_cents=${valueCents}"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/LeadDrawer.tsx",
+  "tag": "button",
+  "label": "Cancel",
+  "handler": "{() => setIsPickingContact(false)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/LeadDrawer.tsx",
+  "tag": "button",
+  "label": "Change",
+  "handler": "{() => setIsPickingContact(true)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "components/pipeline/LeadDrawer.tsx",
+  "tag": "button",
+  "label": "Remove",
+  "handler": "{() => linkContactMutation.mutate(null)}",
+  "endpoints": [
+   "PATCH /leads/${lead.id}",
+   "POST /leads/${lead.id}/convert?value_cents=${valueCents}"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/LeadDrawer.tsx",
+  "tag": "button",
+  "label": "Link a contact",
+  "handler": "{() => setIsPickingContact(true)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/ListView.tsx",
+  "tag": "Button",
+  "label": "Convert",
+  "handler": "{(e) => { e.stopPropagation(); setConvertLead(row.original); }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/ListView.tsx",
+  "tag": "Button",
+  "label": "Delete",
+  "handler": "{() => setDeleteConfirmOpen(true)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "components/pipeline/ListView.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{() => setDeleteConfirmOpen(false)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/pipeline/ListView.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{handleBulkDelete}",
+  "endpoints": [
+   "PATCH /leads/${id}",
+   "POST /leads/bulk-delete (via useBulkDeleteLeads)",
+   "PATCH /leads/bulk-update (via useBulkDeleteLeads)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/pipeline/ListView.tsx",
+  "tag": "TableRow",
+  "label": "(unlabelled)",
+  "handler": "{() => onLeadClick(row.original)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/settings/IngestKeys.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => copy(issued.secret, 'Key')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/settings/IngestKeys.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => copy(issued.address, 'Address')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/settings/IngestKeys.tsx",
+  "tag": "Button",
+  "label": "I have copied it",
+  "handler": "{() => setIssued(null)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/settings/IngestKeys.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => issue.mutate()}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/settings/IngestKeys.tsx",
+  "tag": "Button",
+  "label": "Rotate",
+  "handler": "{() => setConfirming({ kind: 'rotate', key: row })}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/settings/IngestKeys.tsx",
+  "tag": "Button",
+  "label": "Revoke",
+  "handler": "{() => setConfirming({ kind: 'revoke', key: row })}",
+  "endpoints": [
+   "DELETE /ingest-keys/${id}"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/settings/IngestKeys.tsx",
+  "tag": "Button",
+  "label": "Save feed",
+  "handler": "{() => feedKey && saveFeed.mutate({ id: feedKey.id, feed_url: feedDraft[feedKey.id] ?? fee",
+  "endpoints": [
+   "PUT /ingest-keys/${id}/feed"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/settings/IngestKeys.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{async () => { if (confirming.kind !== 'revoke') { rotate.mutate(confirming.key.id) return",
+  "endpoints": [
+   "DELETE /ingest-keys/${id}"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "components/settings/IngestKeys.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{() => setConfirming(null)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/settings/ModulesCard.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => update.mutate({ module: module.name, enabled: !module.enabled })}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/settings/ModulesCard.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => applyProfile.mutate(profile.name)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/ui/dialog.tsx",
+  "tag": "Button",
+  "label": "Close",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/ui/error-boundary.tsx",
+  "tag": "Button",
+  "label": "Try again",
+  "handler": "{this.retry}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/ui/error-boundary.tsx",
+  "tag": "Button",
+  "label": "Reload the app",
+  "handler": "{() => window.location.reload()}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/ui/error-boundary.tsx",
+  "tag": "Button",
+  "label": "Start over",
+  "handler": "{() => window.location.assign(\"/\")}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/ui/error-boundary.tsx",
+  "tag": "Button",
+  "label": "Try this screen again",
+  "handler": "{this.retry}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/ui/list-state.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{onRetry}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/ui/pagination.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => onPageChange(page - 1)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "components/ui/pagination.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => onPageChange(page + 1)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/AcceptInvite.tsx",
+  "tag": "form",
+  "label": "Your name Password At least 8 characters, with a capital, a number and a symbol.",
+  "handler": "",
+  "endpoints": [
+   "POST /auth/invite/accept"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/AcceptInvite.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "POST /auth/invite/accept"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Audit.tsx",
+  "tag": "Button",
+  "label": "Show more",
+  "handler": "{() => setLimit((current) => Math.min(current + PAGE, 1000))}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Campaigns.tsx",
+  "tag": "Button",
+  "label": "New campaign",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Campaigns.tsx",
+  "tag": "form",
+  "label": "Campaign name * Channel WhatsApp Email Who it is for * Build a new segment… A se",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Campaigns.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => setRules(rules.filter((_, i) => i !== index))}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Campaigns.tsx",
+  "tag": "Button",
+  "label": "Add rule",
+  "handler": "{() => setRules([...rules, { field: 'name', op: 'contains', value: '' }])}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Campaigns.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{runPreview}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Campaigns.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Campaigns.tsx",
+  "tag": "Button",
+  "label": "Build your first campaign",
+  "handler": "{() => setIsOpen(true)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Contacts.tsx",
+  "tag": "Button",
+  "label": "New Contact",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Contacts.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{handleSubmit}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Contacts.tsx",
+  "tag": "Button",
+  "label": "Back to first page",
+  "handler": "{() => setPage(1)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Contacts.tsx",
+  "tag": "Button",
+  "label": "Add your first contact",
+  "handler": "{() => setSheetOpen(true)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Deals.tsx",
+  "tag": "button",
+  "label": "Lost →",
+  "handler": "{() => { const el = boardRef.current; if (el) el.scrollTo({ left: el.scrollWidth, behavior",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Deals.tsx",
+  "tag": "button",
+  "label": "Board",
+  "handler": "{() => setView('board')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Deals.tsx",
+  "tag": "button",
+  "label": "List",
+  "handler": "{() => setView('list')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Deals.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => setPendingDelete(deal)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Deals.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{() => setPendingDelete(null)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Deals.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{async () => { if (!pendingDelete) return; // A deal is gone once deleted, so the person p",
+  "endpoints": [
+   "DELETE /deals/${id}"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "Create Invoice",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "form",
+  "label": "Contact * Required. An invoice is issued to one contact. Currency Due Date Line ",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "button",
+  "label": "Change",
+  "handler": "{() => setSelectedContact(null)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => { setSelectedContact({ id: c.id, name: c.name }) setContactQuery(\"\") }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "Add",
+  "handler": "{handleAddItem}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => handleRemoveItem(index)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "Create your first invoice",
+  "handler": "{() => { // Start from the workspace currency each time the // sheet opens, so a code type",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "DropdownMenuItem",
+  "label": "Money history",
+  "handler": "{() => setHistoryInvoice(inv)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "DropdownMenuItem",
+  "label": "Record payment",
+  "handler": "{() => { setPayingInvoice(inv) setPaymentAmount(String(inv.balance ?? \"\")) setPaymentError",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "DropdownMenuItem",
+  "label": "Send via Email",
+  "handler": "{() => handleSendEmailClick(inv)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "DropdownMenuItem",
+  "label": "Print invoice",
+  "handler": "{() => { // A print view, not a generated file: what // the buyer gets is what this page s",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "DropdownMenuItem",
+  "label": "(unlabelled)",
+  "handler": "{() => { setDocumentInvoice(inv) setDocumentError(null) }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "DropdownMenuItem",
+  "label": "Send on WhatsApp",
+  "handler": "{() => { // The item is disabled without a document; // the handler refuses too, because a",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "form",
+  "label": "Amount Cancel",
+  "handler": "",
+  "endpoints": [
+   "POST /finance/payments (via useRecordPayment)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{closePaymentDialog}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "POST /finance/payments (via useRecordPayment)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "form",
+  "label": "Send Invoice via Email Enter the recipient's email address for Invoice # . Recip",
+  "handler": "",
+  "endpoints": [
+   "GET /email/queue/${jobId}"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{() => setEmailDialogOpen(false)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "GET /email/queue/${jobId}"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "form",
+  "label": "Document (PDF) Stored as uploaded. Northstar does not scan files for malware. Is",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{closeDocumentDialog}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "form",
+  "label": "Send to Message (optional) Cancel",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{closeSendDialog}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Finance.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/ForgotPassword.tsx",
+  "tag": "form",
+  "label": "Email address Back to sign in",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/ForgotPassword.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => { setAssignFilter(kind) setSelectedConvoId(null) }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => handleSelectThread(convo.id)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => { setSummaryError(null) summarize.mutate(selectedConvoId, { onSuccess: (data) => se",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => { sendInvoice.mutate( { invoiceId: pendingInvoice.id, caption: invoiceCaption }, { ",
+  "endpoints": [
+   "GET /inbox/conversations/${conversationId}/invoices (via useSendInvoice)",
+   "POST /finance/invoices/${invoiceId}/send-document (via useSendInvoice)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{() => { setPendingInvoice(null) setInvoiceCaption(\"\") }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => loadOlder()}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "button",
+  "label": "Detect mood",
+  "handler": "{() => sentimentMut.mutate({ messageId: msg.id, convoId: selectedConvoId! })}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "button",
+  "label": "(unlabelled)",
+  "handler": "{() => applySuggestion(suggestion.suggestion)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "Button",
+  "label": "Suggest replies",
+  "handler": "{handleGenerateSuggestions}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "Button",
+  "label": "Save",
+  "handler": "{() => { saveReply.mutate( { title: replyTitle.trim(), body: messageInput.trim() }, { onSu",
+  "endpoints": [
+   "GET /saved-replies (via useSaveReply)",
+   "POST /saved-replies (via useSaveReply)"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{() => { setSavingReply(false); setReplyTitle(\"\") }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "Button",
+  "label": "Save as reply",
+  "handler": "{() => setSavingReply(true)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/InboxPage.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{handleSendMessage}",
+  "endpoints": [
+   "GET /whatsapp/status (via useWhatsAppStatus)",
+   "GET /messages?from_number=${encodeURIComponent(phoneNumber)} (via useSendWhatsApp)",
+   "POST /whatsapp/send-text (via useSendWhatsApp)",
+   "POST /send-email (via useSendWhatsApp)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Inventory.tsx",
+  "tag": "Button",
+  "label": "New Product",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Inventory.tsx",
+  "tag": "form",
+  "label": "Name * SKU * Description Price ($) * Reorder Point",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Inventory.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Inventory.tsx",
+  "tag": "Button",
+  "label": "Add your first product",
+  "handler": "{() => setIsSheetOpen(true)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Login.tsx",
+  "tag": "form",
+  "label": "Email Address Password Forgot your password? Don't have an account? Sign up",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Login.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Pipeline.tsx",
+  "tag": "Button",
+  "label": "Dismiss",
+  "handler": "{() => setLeadParam(null, true)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Pipeline.tsx",
+  "tag": "Button",
+  "label": "Board",
+  "handler": "{() => setView('kanban')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Pipeline.tsx",
+  "tag": "Button",
+  "label": "List",
+  "handler": "{() => setView('list')}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Pipeline.tsx",
+  "tag": "Button",
+  "label": "New Lead",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Pipeline.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{handleSubmit}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Pipeline.tsx",
+  "tag": "Button",
+  "label": "Clear filters",
+  "handler": "{() => { setStatusFilter('all'); setDateFilter('all'); setPage(1); }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Pipeline.tsx",
+  "tag": "Button",
+  "label": "Add your first lead",
+  "handler": "{() => setSheetOpen(true)}",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Register.tsx",
+  "tag": "form",
+  "label": "I accept the terms of service and the privacy notice · Read the terms · Read the",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Register.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/ResetPassword.tsx",
+  "tag": "form",
+  "label": "New password At least 8 characters, with a capital, a number and a symbol. The s",
+  "handler": "",
+  "endpoints": [
+   "POST /auth/password-reset/confirm"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/ResetPassword.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "POST /auth/password-reset/confirm"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "form",
+  "label": "Full Name Email Address Email address cannot be changed Phone Number",
+  "handler": "",
+  "endpoints": [
+   "PUT /auth/users/me (via useUpdateProfile)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "PUT /auth/users/me (via useUpdateProfile)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "form",
+  "label": "Current Password New Password Confirm New Password",
+  "handler": "",
+  "endpoints": [
+   "PUT /auth/users/password (via useUpdatePassword)"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "PUT /auth/users/password (via useUpdatePassword)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "Invite Employee",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": true,
+  "verdict": "NO ENDPOINT"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => copyToClipboard(temporaryPassword)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "Done",
+  "handler": "{() => { setTemporaryPassword(null) setInviteDialogOpen(false) }}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "form",
+  "label": "Full Name Email Address Role",
+  "handler": "",
+  "endpoints": [
+   "POST /auth/users/invite (via useInviteUser)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "POST /auth/users/invite (via useInviteUser)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => setDeleteConfirmOpen(teamUser.id)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "Cancel",
+  "handler": "{() => setDeleteConfirmOpen(null)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "Remove User",
+  "handler": "{async () => { if (deleteConfirmOpen) { const target = tenantUsers?.find(u => u.id === del",
+  "endpoints": [
+   "DELETE /auth/users/${userId} (via useDeleteUser)"
+  ],
+  "promises_server": true,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "form",
+  "label": "Currency Three letters, such as USD, EUR, GBP or INR. Deals and inventory prices",
+  "handler": "",
+  "endpoints": [
+   "PATCH /tenants/${tenantId} (via useUpdateTenant)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "PATCH /tenants/${tenantId} (via useUpdateTenant)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "form",
+  "label": "Resend Email Delivery Resend API Key Only provide a new key if you want to repla",
+  "handler": "",
+  "endpoints": [
+   "PATCH /tenants/${tenantId}/credentials (via useUpdateTenantCredentials)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Settings.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [
+   "PATCH /tenants/${tenantId}/credentials (via useUpdateTenantCredentials)"
+  ],
+  "promises_server": false,
+  "verdict": "has endpoint"
+ },
+ {
+  "file": "pages/Templates.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => syncTemplates.mutate()}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Templates.tsx",
+  "tag": "Button",
+  "label": "New template",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Templates.tsx",
+  "tag": "form",
+  "label": "Name * Lower case letters, digits and underscores. Meta refuses anything else. L",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Templates.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Templates.tsx",
+  "tag": "Button",
+  "label": "Write your first template",
+  "handler": "{() => setIsSheetOpen(true)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ },
+ {
+  "file": "pages/Templates.tsx",
+  "tag": "Button",
+  "label": "(unlabelled)",
+  "handler": "{() => submitTemplate.mutate(template.id)}",
+  "endpoints": [],
+  "promises_server": false,
+  "verdict": "local"
+ }
+]
