@@ -16,12 +16,18 @@ export interface User {
     email_verified?: boolean;
 }
 
+/** What the password step came back with: a session, or a request for the second factor. */
+export interface LoginOutcome {
+    mfaRequired: boolean;
+    challengeToken?: string;
+}
+
 interface AuthContextType {
     user: User | null;
     token: string | null;
     isAuthenticated: boolean;
     isLoading: boolean;
-    login: (email: string, password: string) => Promise<void>;
+    login: (email: string, password: string) => Promise<LoginOutcome>;
     register: (
         name: string,
         email: string,
@@ -30,6 +36,11 @@ interface AuthContextType {
     ) => Promise<void>;
     /** Ends the session on the server as well as on screen. */
     logout: () => Promise<void>;
+    /** Finish a sign-in the password step paused for a code. */
+    loginWithSecondFactor: (
+        challengeToken: string,
+        answer: { code?: string; recovery_code?: string },
+    ) => Promise<void>;
     updateUser: (updatedUser: User) => void;
     refreshUser: () => Promise<void>;
 }

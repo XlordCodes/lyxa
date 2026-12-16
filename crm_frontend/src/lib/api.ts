@@ -61,4 +61,21 @@ export const loginUser = async (email: string, password: string) => {
     return response.data;
 };
 
+/**
+ * The second half of signing in: the challenge the password step handed back,
+ * plus a code from the person's app or one of their recovery codes. Public
+ * route, so no bearer token is involved - the challenge token in the body is
+ * the whole authorisation, and it only lasts five minutes.
+ */
+export const verifyMfa = async (
+    challengeToken: string,
+    answer: { code?: string; recovery_code?: string },
+) => {
+    const response = await api.post('/auth/mfa/verify', {
+        challenge_token: challengeToken,
+        ...answer,
+    });
+    return response.data;
+};
+
 export default api;

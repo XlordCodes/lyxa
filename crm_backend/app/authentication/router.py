@@ -555,6 +555,24 @@ def login_for_access_token(
     if refusal:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refusal)
 
+    # A second factor, when this account has one. The password is right, so the
+    # answer is not a refusal: it is a short-lived challenge that says which
+    # account may finish signing in, and cannot be used for anything else.
+    from app.services import mfa as mfa_service
+
+    if mfa_service.enabled(user):
+        challenge = jwt.encode(
+            {
+                "sub": user.email,
+                "id": user.id,
+                "purpose": "mfa_challenge",
+                "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+            },
+            settings.JWT_SECRET_KEY,
+            algorithm=settings.JWT_ALGORITHM,
+        )
+        return {"mfa_required": True, "challenge_token": challenge, "token_type": "bearer"}
+
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     
     # This allows the middleware to extract them later for RLS context

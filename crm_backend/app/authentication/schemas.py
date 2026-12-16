@@ -111,10 +111,17 @@ class PasswordUpdate(BaseModel):
 
 class Token(BaseModel):
     """
-    JWT Token response structure.
+    What the sign-in route answers.
+
+    Normally a token. When the account has a second factor, the password step
+    answers with a challenge instead: mfa_required is true, access_token is
+    absent, and challenge_token is what the next request carries along with the
+    code from the app.
     """
-    access_token: str
-    token_type: str
+    access_token: Optional[str] = None
+    token_type: str = "bearer"
+    mfa_required: bool = False
+    challenge_token: Optional[str] = None
 
 class RoleSchema(BaseModel):
     """

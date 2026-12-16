@@ -1494,6 +1494,39 @@ CREATE SEQUENCE public.messages_id_seq
 ALTER SEQUENCE public.messages_id_seq OWNED BY public.messages.id;
 
 --
+-- Name: mfa_recovery_codes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mfa_recovery_codes (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    user_id integer NOT NULL,
+    code_hash character varying(64) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    used_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.mfa_recovery_codes FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: mfa_recovery_codes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mfa_recovery_codes_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: mfa_recovery_codes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.mfa_recovery_codes_id_seq OWNED BY public.mfa_recovery_codes.id;
+
+--
 -- Name: notifications; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2073,7 +2106,10 @@ CREATE TABLE public.users (
     tenant_id integer NOT NULL,
     created_at timestamp with time zone,
     token_version integer DEFAULT 0 NOT NULL,
-    email_verified_at timestamp with time zone
+    email_verified_at timestamp with time zone,
+    mfa_secret_encrypted text,
+    mfa_enabled_at timestamp with time zone,
+    mfa_last_step bigint
 );
 
 ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;
@@ -2391,6 +2427,12 @@ ALTER TABLE ONLY public.message_status ALTER COLUMN id SET DEFAULT nextval('publ
 --
 
 ALTER TABLE ONLY public.messages ALTER COLUMN id SET DEFAULT nextval('public.messages_id_seq'::regclass);
+
+--
+-- Name: mfa_recovery_codes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_recovery_codes ALTER COLUMN id SET DEFAULT nextval('public.mfa_recovery_codes_id_seq'::regclass);
 
 --
 -- Name: notifications id; Type: DEFAULT; Schema: public; Owner: -
@@ -2758,6 +2800,13 @@ ALTER TABLE ONLY public.message_status
 
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+--
+-- Name: mfa_recovery_codes mfa_recovery_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_recovery_codes
+    ADD CONSTRAINT mfa_recovery_codes_pkey PRIMARY KEY (id);
 
 --
 -- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3763,6 +3812,30 @@ CREATE INDEX ix_messages_tenant_id ON public.messages USING btree (tenant_id);
 CREATE INDEX ix_messages_to_number ON public.messages USING btree (to_number);
 
 --
+-- Name: ix_mfa_recovery_codes_code_hash; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_mfa_recovery_codes_code_hash ON public.mfa_recovery_codes USING btree (code_hash);
+
+--
+-- Name: ix_mfa_recovery_codes_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_mfa_recovery_codes_tenant_id ON public.mfa_recovery_codes USING btree (tenant_id);
+
+--
+-- Name: ix_mfa_recovery_codes_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_mfa_recovery_codes_user_id ON public.mfa_recovery_codes USING btree (user_id);
+
+--
+-- Name: ix_mfa_recovery_codes_user_unused; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_mfa_recovery_codes_user_unused ON public.mfa_recovery_codes USING btree (user_id, used_at);
+
+--
 -- Name: ix_notifications_recipient; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4372,6 +4445,13 @@ ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
 
 --
+-- Name: mfa_recovery_codes mfa_recovery_codes_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_recovery_codes
+    ADD CONSTRAINT mfa_recovery_codes_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
 -- Name: notifications notifications_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4750,6 +4830,12 @@ ALTER TABLE public.message_status ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: mfa_recovery_codes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.mfa_recovery_codes ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: notifications; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5040,6 +5126,12 @@ CREATE POLICY tenant_isolation ON public.message_status USING ((EXISTS ( SELECT 
 --
 
 CREATE POLICY tenant_isolation ON public.messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: mfa_recovery_codes tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.mfa_recovery_codes USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: notifications tenant_isolation; Type: POLICY; Schema: public; Owner: -

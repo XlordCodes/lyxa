@@ -170,3 +170,39 @@ def _jti_from(authorization: Optional[str]) -> Optional[str]:
     except jwt.InvalidTokenError:
         return None
     return payload.get("jti")
+
+
+def issue_access_token(db: Session, *, user, user_agent=None, ip_address=None) -> str:
+    """
+    Mint a token, record the session behind it, and return the token.
+
+    One place for this, because the sign-in route and the second-factor route
+    both end here, and a session row that one of them forgot to write would be a
+    token that cannot be ended from the settings screen.
+    """
+    from app.core.config import settings
+
+    # Imported here: app.authentication.router imports this module.
+    from app.authentication.router import create_access_token
+
+    jti = new_jti()
+    payload = {
+        "sub": user.email,
+        "id": user.id,
+        "tenant_id": user.tenant_id,
+        "tv": user.token_version or 0,
+        "jti": jti,
+    }
+    token = create_access_token(
+        data=payload, expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    start(
+        db,
+        tenant_id=user.tenant_id,
+        user_id=user.id,
+        jti=jti,
+        expires_at=expires_at_for(settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        user_agent=user_agent,
+        ip_address=ip_address,
+    )
+    return token

@@ -10,7 +10,7 @@ in another account.
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -178,3 +178,204 @@ def resend_verification(
             detail="The confirmation email could not be sent. Try again in a few minutes.",
         ) from exc
     return VerifyOut(verified=False, message="If this address still needs confirming, a link is on its way.")
+
+
+# ---------------------------------------------------------------------------
+# A second factor
+# ---------------------------------------------------------------------------
+
+
+class EnrolOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class ConfirmIn(BaseModel):
+    code: str
+
+
+class ConfirmOut(BaseModel):
+    enabled: bool
+    recovery_codes: List[str] = []
+
+
+class DisableIn(BaseModel):
+    password: str
+
+
+class ChallengeIn(BaseModel):
+    challenge_token: str
+    code: str = ""
+    recovery_code: str = ""
+
+
+class SecondFactorSessionOut(BaseModel):
+    """A real session, minted only after the code checked out."""
+
+    access_token: str
+    token_type: str = "bearer"
+
+
+class MfaStatusOut(BaseModel):
+    enabled: bool
+    enabled_at: Optional[str] = None
+    recovery_codes_left: int = 0
+
+
+@router.get("/mfa/status", response_model=MfaStatusOut)
+def mfa_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """What the settings screen needs to draw the card: on or off, and codes left."""
+    from app.services import mfa
+
+    enabled_at = current_user.mfa_enabled_at
+    return MfaStatusOut(
+        enabled=mfa.enabled(current_user),
+        enabled_at=enabled_at.isoformat() if enabled_at else None,
+        recovery_codes_left=mfa.unused_recovery_code_count(db, current_user) if mfa.enabled(current_user) else 0,
+    )
+
+
+@router.post("/mfa/enrol", response_model=EnrolOut)
+def enrol_mfa(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    Start enrolling: hand back a secret and the URI an authenticator app reads.
+
+    Nothing is turned on yet. The secret is stored encrypted so the confirm step
+    can check a code against it, and mfa_enabled_at stays null until a code has
+    actually been proved: an enrolment nobody finished must not lock anybody out.
+    """
+    from app.services import mfa
+
+    secret = mfa.generate_secret()
+    mfa.store_secret(current_user, secret)
+    db.commit()
+    return EnrolOut(secret=secret, otpauth_uri=mfa.provisioning_uri(secret, current_user.email))
+
+
+@router.post("/mfa/confirm", response_model=ConfirmOut)
+def confirm_mfa(
+    payload: ConfirmIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    Turn the second factor on, once a code from the app has been proved.
+
+    The recovery codes come back here and only here: they are stored as hashes,
+    so this answer is the one moment they exist in clear.
+    """
+    from datetime import datetime, timezone
+
+    from app.services import mfa
+
+    if not current_user.mfa_secret_encrypted:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Start the setup first: there is no secret to check a code against.",
+        )
+    ok, _step = mfa.verify_code(current_user, payload.code)
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That code is not right. Codes change every 30 seconds; try the current one.",
+        )
+    current_user.mfa_enabled_at = datetime.now(timezone.utc)
+    # The step is not burned here: the code that switched the second factor on
+    # is the same code the person is about to sign in with, and refusing that
+    # would mean every new setup fails its first sign-in. Replay is refused at
+    # the door instead, where it would matter.
+    db.commit()
+    codes = mfa.issue_recovery_codes(db, current_user)
+    return ConfirmOut(enabled=True, recovery_codes=codes)
+
+
+@router.post("/mfa/disable", response_model=ConfirmOut)
+def disable_mfa(
+    payload: DisableIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    Turn the second factor off. The password is required: a borrowed session
+    must not be able to remove the thing that protects the account.
+    """
+    from app.authentication.hashing import verify_password
+    from app.models.mfa import MfaRecoveryCode
+    from app.services import mfa
+
+    if not verify_password(payload.password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="That password is not right.",
+        )
+    current_user.mfa_enabled_at = None
+    current_user.mfa_secret_encrypted = None
+    current_user.mfa_last_step = None
+    db.query(MfaRecoveryCode).filter(
+        MfaRecoveryCode.tenant_id == current_user.tenant_id, MfaRecoveryCode.user_id == current_user.id
+    ).delete(synchronize_session=False)
+    db.commit()
+    return ConfirmOut(enabled=False)
+
+
+@router.post("/mfa/verify", response_model=SecondFactorSessionOut)
+def verify_mfa(request: Request, payload: ChallengeIn, db: Session = Depends(get_db)):
+    """
+    The second step of signing in: a code from the app, or a recovery code.
+
+    Public by design, like the sign-in route itself: the person is not signed in
+    yet. What authorises it is the short-lived challenge token the password step
+    handed out, which names the account and cannot be used for anything else.
+    """
+    import jwt
+
+    from app.core.config import settings
+    from app.models.auth import User
+    from app.services import mfa, session_service
+
+    try:
+        claims = jwt.decode(
+            payload.challenge_token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
+        )
+    except jwt.InvalidTokenError:
+        claims = None
+    if claims is None or claims.get("purpose") != "mfa_challenge":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="That sign-in took too long. Start again.",
+        )
+
+    user = db.query(User).filter(User.id == claims.get("id")).first()
+    if user is None or not mfa.enabled(user):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in again.")
+
+    accepted = False
+    step = None
+    if payload.recovery_code:
+        accepted = mfa.use_recovery_code(db, user, payload.recovery_code)
+    else:
+        ok, step = mfa.verify_code(user, payload.code)
+        # A code already used inside its own thirty seconds is refused: the same
+        # digits twice is a replay, not a second sign-in.
+        accepted = ok and (user.mfa_last_step is None or step > user.mfa_last_step)
+        if accepted:
+            user.mfa_last_step = step
+            db.commit()
+
+    if not accepted:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="That code is not right. Try the current one, or use a recovery code.",
+        )
+
+    client_ip = request.client.host if request.client else None
+    token = session_service.issue_access_token(
+        db, user=user, user_agent=request.headers.get("user-agent"), ip_address=client_ip
+    )
+    return {"access_token": token, "token_type": "bearer"}

@@ -12,7 +12,7 @@ Security Note:
 - Roles are scoped to Tenants to allow custom permission sets per organization.
 """
 
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import BigInteger, Column, Integer, String, Text, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.database import Base
@@ -62,6 +62,12 @@ class User(Base):
     #: never proven; accounts that existed before this column did are marked at
     #: their creation time by the migration.
     email_verified_at = Column(DateTime(timezone=True), nullable=True)
+
+    #: The second factor: the encrypted TOTP secret, when it was turned on, and
+    #: the last step a code was accepted for (so a code cannot be replayed).
+    mfa_secret_encrypted = Column(Text, nullable=True)
+    mfa_enabled_at = Column(DateTime(timezone=True), nullable=True)
+    mfa_last_step = Column(BigInteger, nullable=True)
     
     # RBAC & Multi-Tenancy
     role_id = Column(Integer, ForeignKey("roles.id"), nullable=True)

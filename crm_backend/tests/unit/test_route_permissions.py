@@ -42,6 +42,11 @@ PUBLIC_ROUTES = {
     # signed out. The signed token in the body is the whole authorisation, it
     # names the address it was minted for, and it expires in two days.
     ("POST", "/v1/api/auth/email/verify"),
+    # The second half of signing in: the caller has a password and no session
+    # yet, which is the point. What authorises it is the signed challenge token
+    # in the body (five minutes, purpose-bound, refused as an access token) plus
+    # a code from the person's own authenticator app.
+    ("POST", "/v1/api/auth/mfa/verify"),
     # A pay link: the person opening it is a customer with an invoice, not a
     # user of this product. What authorises it is the signed token in the path,
     # which names one invoice in one workspace and cannot be edited to name

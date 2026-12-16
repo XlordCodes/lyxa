@@ -25,6 +25,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/analytics/sentiment` | any authenticated role |
 | GET | `/v1/api/audit/activity` | any authenticated role |
 | GET | `/v1/api/audit/logs` | admin |
+| GET | `/v1/api/auth/mfa/status` | any authenticated role |
 | GET | `/v1/api/auth/roles` | admin |
 | GET | `/v1/api/auth/sessions` | any authenticated role |
 | GET | `/v1/api/auth/tenant/users` | admin |
@@ -111,6 +112,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/ai/sentiment/{message_id}` | admin, member |
 | POST | `/v1/api/auth/email/resend` | any authenticated role |
 | POST | `/v1/api/auth/logout` | any authenticated role |
+| POST | `/v1/api/auth/mfa/confirm` | any authenticated role |
+| POST | `/v1/api/auth/mfa/disable` | any authenticated role |
+| POST | `/v1/api/auth/mfa/enrol` | any authenticated role |
 | POST | `/v1/api/auth/sessions/end-others` | any authenticated role |
 | POST | `/v1/api/auth/users/invite` | admin |
 | POST | `/v1/api/auth/users/invite/{invite_id}/resend` | admin |
