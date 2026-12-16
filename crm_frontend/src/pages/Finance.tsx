@@ -23,6 +23,7 @@ import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Li
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { DunningCard } from "@/components/finance/DunningCard"
+import { RecurringCard } from "@/components/finance/RecurringCard"
 import { useInvoicePayLink, usePaymentsProvider } from '@/hooks/usePaymentsProvider'
 import { ExportButton } from "@/components/export/ExportButton"
 import {
@@ -538,6 +539,10 @@ export function Finance() {
                 until the first invoice existed. */}
             <div className="mb-6">
                 <DunningCard />
+            </div>
+
+            <div className="mb-6">
+                <RecurringCard />
             </div>
 
             <div className="flex flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
