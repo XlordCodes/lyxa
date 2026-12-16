@@ -9,6 +9,14 @@ interface TenantUpdateInput {
   message_retention_days?: number | null
   activity_retention_days?: number | null
   ai_context_ttl_hours?: number | null
+  // The workspace's own tax identity: what an issued invoice prints.
+  legal_name?: string
+  gstin?: string
+  state_code?: string
+  address_line1?: string
+  address_line2?: string
+  city?: string
+  postal_code?: string
 }
 
 /**
@@ -29,6 +37,10 @@ export function useUpdateTenant() {
     },
     onSuccess: async (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['tenant', variables.tenantId] })
+      // The tax identity is read through its own query on the finance side, so
+      // a save here has to reach it or the card keeps showing the old values
+      // and keeps saying nothing has been saved.
+      queryClient.invalidateQueries({ queryKey: ['gst-supplier'] })
       queryClient.invalidateQueries({ queryKey: ['dashboardKPIs'] })
       await refreshUser?.()
     },
