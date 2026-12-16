@@ -78,6 +78,29 @@ def catalogue() -> List[Plan]:
     return [PLAN_CATALOGUE[plan_id] for plan_id in PLAN_ORDER]
 
 
+def seat_breakdown(db: Session, tenant_id: int) -> tuple:
+    """
+    (people, pending): the seats taken by accounts, and the seats promised to
+    invitations nobody has accepted yet.
+
+    The screen shows both, because "3 of 3 seats used" and "2 people, 1
+    invitation waiting" send an admin to different places to fix it.
+    """
+    from app.models.auth import User
+    from app.models.invite import Invite
+
+    people = (
+        db.query(func.count(User.id)).filter(User.tenant_id == tenant_id).scalar() or 0
+    )
+    pending = (
+        db.query(func.count(Invite.id))
+        .filter(Invite.tenant_id == tenant_id, Invite.used_at.is_(None))
+        .scalar()
+        or 0
+    )
+    return int(people), int(pending)
+
+
 def seats_used(db: Session, tenant_id: int) -> int:
     """
     People in the workspace, counting the ones who have been invited but have
@@ -88,22 +111,8 @@ def seats_used(db: Session, tenant_id: int) -> int:
     invitation through because nobody has clicked yet is how a workspace ends up
     over its limit with no warning.
     """
-    from app.models.auth import User
-    from app.models.invite import Invite
-
-    people = (
-        db.query(func.count(User.id))
-        .filter(User.tenant_id == tenant_id)
-        .scalar()
-        or 0
-    )
-    pending = (
-        db.query(func.count(Invite.id))
-        .filter(Invite.tenant_id == tenant_id, Invite.used_at.is_(None))
-        .scalar()
-        or 0
-    )
-    return int(people) + int(pending)
+    people, pending = seat_breakdown(db, tenant_id)
+    return people + pending
 
 
 class SeatLimitReached(Exception):

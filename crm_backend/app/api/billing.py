@@ -36,6 +36,10 @@ class PlanOut(BaseModel):
 class BillingOut(BaseModel):
     plan: PlanOut
     seats_used: int
+    #: Seats held by people who have accounts.
+    seats_people: int
+    #: Seats promised to invitations nobody has accepted yet.
+    seats_pending: int
     seats_included: int
     seats_left: int
     plans: List[PlanOut]
@@ -63,10 +67,13 @@ def _plan_out(plan: plans.Plan, current_id: str) -> PlanOut:
 
 def _billing(db: Session, tenant: models.Tenant) -> BillingOut:
     plan = plans.get(tenant.plan)
-    used = plans.seats_used(db, tenant.id)
+    people, pending = plans.seat_breakdown(db, tenant.id)
+    used = people + pending
     return BillingOut(
         plan=_plan_out(plan, plan.id),
         seats_used=used,
+        seats_people=people,
+        seats_pending=pending,
         seats_included=plan.seats_included,
         seats_left=max(plan.seats_included - used, 0),
         plans=[_plan_out(entry, plan.id) for entry in plans.catalogue()],

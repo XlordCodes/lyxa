@@ -30,6 +30,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { SignedInDevices } from '@/components/settings/SignedInDevices'
 import { TwoFactorCard } from '@/components/settings/TwoFactorCard'
+import { PlanCard } from '@/components/settings/PlanCard'
 import { ModulesCard } from '@/components/settings/ModulesCard'
 import { PaymentsCard } from '@/components/settings/PaymentsCard'
 import { IngestKeys } from '@/components/settings/IngestKeys'
@@ -433,6 +434,7 @@ export default function Settings() {
 
         <TabsContent value="team">
           <RoleGuard allowedRoles={['admin']}>
+            <PlanCard />
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>

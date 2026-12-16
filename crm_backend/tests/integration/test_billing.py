@@ -38,6 +38,8 @@ async def test_a_new_workspace_is_on_the_default_plan(
     assert body["plan"]["id"] == plans.DEFAULT_PLAN
     assert body["plan"]["current"] is True
     assert body["seats_used"] == 1
+    assert body["seats_people"] == 1
+    assert body["seats_pending"] == 0
     assert body["seats_left"] == body["seats_included"] - 1
 
 
@@ -76,8 +78,46 @@ async def test_an_invitation_past_the_seat_allowance_is_refused(
 
     assert over.status_code == 409
     assert "plan" in over.text.lower()
+    # The workspace really is full: the two invitations that did go out took the
+    # last two seats, so the screen and the check agree.
+    billing = (await client.get("/v1/api/billing", headers=headers_for(me))).json()
+    assert billing["seats_used"] == starter.seats_included
+    assert billing["seats_left"] == 0
     # The refusal names the limit rather than failing silently later.
     assert str(starter.seats_included) in over.text
+
+
+async def test_an_invitation_nobody_has_accepted_still_holds_its_seat(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, role_id_for
+):
+    """
+    A pending invitation is a seat promised.
+
+    Letting it go uncounted is how a workspace ends up over its limit with no
+    warning: the admin invites ten people on a three-seat plan and finds out
+    when the tenth clicks the link.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from app.models.invite import Invite
+
+    me = make_workspace_user()
+    db_session.add(
+        Invite(
+            tenant_id=me.tenant_id,
+            email="waiting@example.com",
+            role_id=role_id_for(me, "member"),
+            token_hash="a" * 64,
+            expires_at=datetime.now(timezone.utc) + timedelta(days=2),
+        )
+    )
+    db_session.commit()
+
+    body = (await client.get("/v1/api/billing", headers=headers_for(me))).json()
+
+    assert body["seats_pending"] == 1
+    assert body["seats_people"] == 1
+    assert body["seats_used"] == 2
 
 
 async def test_a_bigger_plan_makes_room(
