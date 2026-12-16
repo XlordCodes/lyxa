@@ -45,7 +45,9 @@ export function DunningCard() {
           <h3 className="text-label font-medium text-ink">Payment reminders</h3>
           <p className="mt-1 text-micro text-ink-3">
             One email per unpaid invoice, a few days before it is due and then at 1, 7, 14 and 30
-            days late. Nothing is sent until you turn this on.
+            days late. The last one also leaves a task for whoever owns the customer. Nothing is
+            sent until you turn this on, and a marketing unsubscribe does not stop a bill - use
+            "stop chasing" on an invoice instead.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

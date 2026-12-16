@@ -18,13 +18,22 @@ collections:
   the first time has invoices ninety days old. Sending them the day-30 email and
   then the day-14 one is a backlog, not a cadence, so older steps are recorded as
   skipped with the reason.
-- **Stop on paid, cancelled, or withdrawn consent.** Money already in is not
-  chased, a voided document is not sent as if it were owed, and somebody who
-  unsubscribed is left alone even though a bill is not a newsletter: a person can
-  still send that one by hand, and cannot un-send software's fifth email.
+- **Stop on paid or cancelled, not on a marketing opt-out.** Money already in is
+  not chased, and a voided document is not sent as if it were owed. A marketing
+  unsubscribe does not stop a bill: an invoice is transactional, the same way the
+  products this is compared against treat it, and a customer who asked for no
+  newsletters has not asked to be let off paying. The way out of the ladder is
+  stopping the chase on that one invoice by hand, which is audited. What keeps
+  the ladder from being a way round the opt-out is that it can only send the
+  bill: the words come from this module, never from a caller, and the template is
+  `invoice_reminder` and nothing else.
 - **A due date that moves starts again.** The step is tied to the due date it was
   computed from, so a customer who gets an extension is not chased for the old
   date.
+- **It ends with a person.** At the last step the sweep writes a task for
+  somebody in the workspace - the invoice number, the customer and the amount in
+  the title - so the fifth letter is not the last thing that happens to an
+  invoice that is a month overdue.
 - **Once per step, ever.** The unique key on (invoice, step, due date) is what
   makes a retried sweep a no-op rather than a second email.
 """
@@ -42,8 +51,8 @@ from sqlalchemy.orm import Session
 from app.models.crm import Contact
 from app.models.dunning import FAILED, SENT, SKIPPED, InvoiceReminder
 from app.models.finance import Invoice, Payment
+from app.models.task import Task
 from app.models.tenant import Tenant
-from app.services.consent_service import ConsentService
 
 logger = logging.getLogger(__name__)
 
@@ -160,8 +169,6 @@ def plan(
             continue
         if _outstanding(db, tenant_id, invoice) <= 0:
             continue
-        if unsubscribed(db, tenant_id, contact.id):
-            continue
 
         due_on = invoice.due_date.date()
         newest = _newest_due_step(due_on, now)
@@ -185,6 +192,77 @@ def plan(
             )
         )
     return planned
+
+
+#: The last step in the cadence. When it goes out, the invoice stops being
+#: something a machine chases and becomes something a person has to deal with.
+LAST_STEP = len(CADENCE) - 1
+
+
+def _task_owner(db: Session, tenant_id: int, invoice: Invoice, contact: Contact) -> Optional[int]:
+    """
+    Who the task belongs to.
+
+    A task nobody owns is a task nobody does, so this always names somebody: the
+    person who owns the customer, and failing that the workspace's first admin.
+    The owner is who knows the job; the admin is who exists.
+    """
+    # An invoice carries no author column of its own - the issuer writes it into
+    # the audit trail - so the chain starts at the person who owns the customer.
+    for candidate in (contact.owner_id,):
+        if candidate:
+            return candidate
+
+    from app.models.auth import User
+
+    row = (
+        db.query(User.id)
+        .filter(User.tenant_id == tenant_id)
+        .order_by(User.id)
+        .first()
+    )
+    return row[0] if row else None
+
+
+def _task_for_last_step(
+    db: Session, tenant_id: int, invoice: Invoice, contact: Contact, outstanding: Decimal
+) -> Optional[Task]:
+    """
+    The task that ends the cadence: one overdue invoice, for one person to deal with.
+
+    The title names the invoice and the customer because there is no invoice link
+    on a task yet - inventing a column for it here would be a schema change
+    dressed up as a feature. The contact link is real, so the task also points at
+    the person it is about.
+    """
+    owner_id = _task_owner(db, tenant_id, invoice, contact)
+    if owner_id is None:
+        logger.warning(
+            "no task owner for an overdue invoice", extra={"invoice_id": invoice.id}
+        )
+        return None
+
+    number = invoice.invoice_number or f"#{invoice.id}"
+    amount = f"{invoice.currency or ''} {outstanding:,.2f}".strip()
+    title = f"Overdue: invoice {number} for {contact.name} ({amount})"[:200]
+
+    task = Task(
+        tenant_id=tenant_id,
+        owner_id=owner_id,
+        created_by=None,
+        title=title,
+        notes=(
+            f"Reminders have run their course on invoice {number}. "
+            "Decide what to do next: call the customer, agree a date, or stop the chase."
+        ),
+        due_at=datetime.now(timezone.utc),
+        status="open",
+        contact_id=contact.id,
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return task
 
 
 def _write(
@@ -280,6 +358,12 @@ def run(
             )
             if row is not None:
                 outcomes.append(Outcome(item.invoice.id, item.step, FAILED, str(exc)))
+                if item.step == LAST_STEP:
+                    # The email did not go, which is exactly when somebody has to
+                    # pick it up by hand.
+                    _task_for_last_step(
+                        db, tenant_id, item.invoice, item.contact, item.outstanding
+                    )
             continue
 
         row = _write(
@@ -294,6 +378,14 @@ def run(
         if row is not None:
             outcomes.append(Outcome(item.invoice.id, item.step, SENT))
 
+        # The cadence ends here, and it ends with somebody's name on it. The
+        # unique row above is the guard: a retried sweep does not write it twice,
+        # so it does not raise a second task either.
+        if row is not None and item.step == LAST_STEP:
+            _task_for_last_step(
+                db, tenant_id, item.invoice, item.contact, item.outstanding
+            )
+
     return outcomes
 
 
@@ -301,18 +393,3 @@ def workspaces_with_dunning(db: Session) -> List[int]:
     """Every workspace that has switched this on."""
     rows = db.query(Tenant.id).filter(Tenant.dunning_enabled.is_(True)).all()
     return [row[0] for row in rows]
-
-
-def unsubscribed(db: Session, tenant_id: int, contact_id: int) -> bool:
-    """
-    Whether this customer has told the workspace to stop emailing them.
-
-    A billing reminder is not a newsletter, and a workspace could argue it should
-    still arrive. It does not: the software stops, and a person can send the one
-    email that matters by hand. Sending a fifth automated email to somebody who
-    asked for none is how a workspace loses the customer and its sending domain.
-    """
-    from app.models.consent import REVOKED
-
-    service = ConsentService(db)
-    return service.status(tenant_id, contact_id, "email", "marketing") == REVOKED

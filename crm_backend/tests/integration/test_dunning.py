@@ -6,10 +6,12 @@ The rules here are the ones that make the difference between a reminder and a
 nuisance, so each one is a test rather than a comment:
 
 - one invoice per message, and only the newest step that has come due;
-- nothing for money already in, a cancelled invoice, or a customer who asked not
-  to be emailed;
+- nothing for money already in or a cancelled invoice;
+- a marketing unsubscribe does not stop a bill, and the ladder still cannot be
+  used to send anything promotional;
 - a step goes out once, even if the sweep runs twice;
-- a due date that moves starts the cadence again.
+- a due date that moves starts the cadence again;
+- the last step raises a task for a person, once.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -142,7 +144,20 @@ async def test_a_cancelled_invoice_is_not_chased(db_session, make_workspace_user
     assert calls == []
 
 
-async def test_a_customer_who_unsubscribed_is_not_chased(db_session, make_workspace_user):
+async def test_a_marketing_unsubscribe_does_not_stop_a_billing_reminder(
+    db_session, make_workspace_user
+):
+    """
+    This test used to assert the opposite, and the opposite was wrong.
+
+    A bill is transactional. The products this is compared against keep billing
+    mail out of the marketing opt-out, and a customer who asked for no newsletters
+    has not asked to be let off paying. The way out of the ladder is stopping the
+    chase on that one invoice by hand, which is audited.
+
+    Kept rather than deleted, so the new rule is pinned by the same test that
+    pinned the old one.
+    """
     me, _tenant = _workspace(db_session, make_workspace_user)
     contact = _contact(db_session, me)
     _invoice(db_session, me, contact, due_days_ago=9)
@@ -153,7 +168,123 @@ async def test_a_customer_who_unsubscribed_is_not_chased(db_session, make_worksp
 
     dunning.run(db_session, me.tenant_id, send=send)
 
-    assert calls == [], "somebody who asked not to be emailed was emailed"
+    assert len(calls) == 1, "an unpaid bill was not chased because of a marketing opt-out"
+    assert calls[0].to_email == contact.email
+
+
+async def test_a_marketing_unsubscribe_still_stops_every_campaign_path(
+    db_session, make_workspace_user
+):
+    """
+    The other half of the rule above: the opt-out is still an opt-out for
+    marketing. Campaigns ask this question through ConsentService, on both
+    channels, so it is asked here the same way they ask it.
+    """
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    ConsentService(db_session).record(
+        me.tenant_id, contact.id, "email", "marketing", "revoked", note="unsubscribe link"
+    )
+
+    service = ConsentService(db_session)
+    assert service.allows(me.tenant_id, contact.id, "email", "marketing") is False
+    assert service.allows(me.tenant_id, contact.id, "whatsapp", "marketing") is False
+    # The revocation writes marketing events and nothing else: there is no
+    # consent record for a transactional purpose either way, because the billing
+    # path does not ask consent at all. It asks whether the bill is still owed.
+    assert service.status(me.tenant_id, contact.id, "email", "service") == "none"
+
+
+async def test_the_ladder_can_only_send_the_bill(db_session, make_workspace_user, monkeypatch):
+    """
+    The reason a billing email is allowed past a marketing opt-out is that it
+    cannot carry anything else. So: the sender always uses the reminder template,
+    and the words are the ones this module computes - no caller supplies a body,
+    a subject or a template name.
+    """
+    from app.services import invoice_reminder_email
+    from app.services.email_service import Emailer
+
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    _invoice(db_session, me, contact, due_days_ago=9)
+
+    sent = {}
+
+    def fake_send(self, **kwargs):
+        sent.update(kwargs)
+
+    monkeypatch.setattr(Emailer, "send_mail", fake_send)
+    monkeypatch.setattr(invoice_reminder_email, "render_pdf", lambda document: b"%PDF-1.4\n%%EOF\n")
+
+    dunning.run(db_session, me.tenant_id)
+
+    assert sent["template_name"] == "invoice_reminder"
+    assert sent["to_email"] == contact.email
+    # The subject is the billing sentence for this step, not anything a caller
+    # passed in.
+    assert sent["subject"].startswith("Invoice INV/26/0001")
+
+
+async def test_the_last_step_raises_a_task_naming_the_invoice(
+    db_session, make_workspace_user
+):
+    from app.models.task import Task
+
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    invoice = _invoice(db_session, me, contact, due_days_ago=31, total="12500.00")
+    calls, send = _sent()
+
+    dunning.run(db_session, me.tenant_id, send=send)
+
+    assert [item.step for item in calls] == [dunning.LAST_STEP]
+    tasks = db_session.query(Task).filter(Task.tenant_id == me.tenant_id).all()
+    assert len(tasks) == 1, "the fifth email was the last thing that happened"
+    task = tasks[0]
+    assert invoice.invoice_number in task.title
+    assert contact.name in task.title
+    assert "12,500.00" in task.title
+    assert task.owner_id == me.id
+    assert task.contact_id == contact.id
+    assert task.status == "open"
+    assert task.due_at is not None
+
+
+async def test_the_task_is_raised_once_even_if_the_sweep_runs_twice(
+    db_session, make_workspace_user
+):
+    from app.models.task import Task
+
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    _invoice(db_session, me, contact, due_days_ago=31)
+    calls, send = _sent()
+
+    dunning.run(db_session, me.tenant_id, send=send)
+    dunning.run(db_session, me.tenant_id, send=send)
+
+    assert len(calls) == 1
+    assert db_session.query(Task).filter(Task.tenant_id == me.tenant_id).count() == 1
+
+
+async def test_a_failed_last_send_still_raises_the_task(db_session, make_workspace_user):
+    """
+    The email failing is exactly when a person has to pick it up, so the task is
+    raised on the attempt, not only on a successful send.
+    """
+    from app.models.task import Task
+
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    _invoice(db_session, me, contact, due_days_ago=31)
+
+    def boom(db, tenant_id, item):
+        raise RuntimeError("mailbox refused")
+
+    dunning.run(db_session, me.tenant_id, send=boom)
+
+    assert db_session.query(Task).filter(Task.tenant_id == me.tenant_id).count() == 1
 
 
 async def test_no_email_no_reminder(db_session, make_workspace_user):
