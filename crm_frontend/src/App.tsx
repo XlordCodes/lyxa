@@ -10,6 +10,7 @@ import ResetPassword from "./pages/ResetPassword"
 import AcceptInvite from "./pages/AcceptInvite"
 import Register from "./pages/Register"
 import Dashboard from "./pages/Dashboard"
+import Reports from "./pages/Reports"
 import Deals from "./pages/Deals"
 import Pipeline from "./pages/Pipeline"
 import { Contacts } from "./pages/Contacts"
@@ -59,6 +60,7 @@ function App() {
                 <Route path="deals" element={<ModuleRoute module="deals"><Deals /></ModuleRoute>} />
                 <Route path="contacts" element={<Contacts />} />
                 <Route path="finance" element={<ModuleRoute module="finance"><Finance /></ModuleRoute>} />
+                <Route path="reports" element={<ModuleRoute module="finance"><Reports /></ModuleRoute>} />
                 <Route path="inventory" element={<ModuleRoute module="inventory"><Inventory /></ModuleRoute>} />
                 <Route path="inbox" element={<ModuleRoute module="inbox"><InboxPage /></ModuleRoute>} />
                 {/* Tasks hang off records in every module, so the page is not
