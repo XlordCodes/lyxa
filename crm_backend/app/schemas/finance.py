@@ -301,6 +301,9 @@ class InvoiceIssueIn(BaseModel):
 
     contact_id: int
     items: List[IssueLineIn] = Field(..., min_length=1)
+    #: When the money is due. Optional, because an invoice issued without one is
+    #: still an invoice - but the routes that do receive one now keep it.
+    due_date: Optional[datetime] = None
 
 
 class GstRateRow(BaseModel):
