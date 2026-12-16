@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.models.chat import ChatMessage, Conversation
 from app.models.crm import Contact
+from app.core.invoice_status import OWED_STATUSES
 from app.models.finance import Invoice, Payment
 
 #: How long a customer's message may sit before the row appears.
@@ -125,7 +126,7 @@ def _unpaid_invoices(db: Session, tenant_id: int, contact_ids: List[int], now: d
             Invoice.contact_id.in_(contact_ids),
             Invoice.due_date.isnot(None),
             Invoice.due_date < now,
-            Invoice.status.in_(("issued", "sent", "overdue")),
+            Invoice.status.in_(OWED_STATUSES),
             Invoice.cancelled_at.is_(None),
         )
         .all()

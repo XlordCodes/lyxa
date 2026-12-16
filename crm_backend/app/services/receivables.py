@@ -30,8 +30,10 @@ from sqlalchemy.orm import Session
 from app.models.crm import Contact
 from app.models.finance import Invoice, Payment
 
-#: Statuses that mean the document was issued and the money is expected.
-OWED_STATUSES = ("issued", "sent", "overdue")
+#: Statuses that mean the document was issued and money is still expected. One
+#: definition lives in app/core/invoice_status.py, because the payment path also
+#: writes "partial" and a list written here by hand forgot it.
+from app.core.invoice_status import OWED_STATUSES  # noqa: E402
 
 
 def _reference_date(invoice: Invoice) -> Optional[datetime]:

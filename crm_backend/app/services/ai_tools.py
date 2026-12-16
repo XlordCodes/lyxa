@@ -58,9 +58,9 @@ OPEN_STAGES = ("new", "qualified", "proposal", "negotiation")
 #: one as outstanding - so a workspace that issues its own invoices was told it
 #: had nothing outstanding while the invoices sat there.
 INVOICE_STATUSES = ("draft", "issued", "sent", "paid", "overdue", "cancelled")
-#: The statuses that mean "this is owed to the workspace". An issued invoice is
-#: as outstanding as a sent one; the difference is who made the document.
-OUTSTANDING_STATUSES = ("issued", "sent", "overdue")
+#: The statuses that mean "this is owed to the workspace", from the one place
+#: that defines them: an issued invoice and a part-paid one both still owe.
+from app.core.invoice_status import OWED_STATUSES as OUTSTANDING_STATUSES  # noqa: E402
 
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -570,7 +570,7 @@ def _list_invoices(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolRes
     if args.get("overdue_only"):
         query = query.filter(
             Invoice.due_date < datetime.now(timezone.utc),
-            Invoice.status.in_(("issued", "sent", "overdue")),
+            Invoice.status.in_(OUTSTANDING_STATUSES),
         )
 
     invoices = query.order_by(Invoice.due_date.asc().nullslast()).limit(_limit(args) + 1).all()

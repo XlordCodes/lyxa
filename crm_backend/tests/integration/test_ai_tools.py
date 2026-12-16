@@ -70,7 +70,7 @@ def _workspace(db, make_workspace_user, label: str):
         contact_id=contact.id,
         total_amount=1000,
         currency="USD",
-        status="sent",
+        status="issued",
         due_date=now - timedelta(days=3),
         created_at=now,
     )
@@ -328,7 +328,7 @@ def test_list_invoices_overdue_only(db_session, two_workspaces):
 
     overdue = run_tool("list_invoices", db_session, a["tenant_id"], {"overdue_only": True})
     assert overdue.row_count == 1
-    assert overdue.rows[0][2] == "sent"
+    assert overdue.rows[0][2] == "issued"
 
     paid = run_tool("list_invoices", db_session, a["tenant_id"], {"status": ["paid"]})
     assert paid.row_count == 0
@@ -553,8 +553,11 @@ def test_an_issued_invoice_is_outstanding_and_can_be_listed(db_session, two_work
     db_session.add(issued)
     db_session.commit()
 
+    # The workspace's other invoice is issued too (the product writes "issued",
+    # never "sent"), so both are outstanding and both are listed.
     listed = run_tool("list_invoices", db_session, a["tenant_id"], {"status": ["issued"]})
-    assert [row[0] for row in listed.rows] == [str(issued.id)], listed.rows
+    listed_ids = {row[0] for row in listed.rows}
+    assert str(issued.id) in listed_ids, listed.rows
 
     unpaid = run_tool("unpaid_total", db_session, a["tenant_id"], {})
     assert unpaid.rows == [["USD", "1,780.00", "2"]], unpaid.rows
