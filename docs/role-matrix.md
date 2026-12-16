@@ -129,6 +129,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/finance/payments` | admin, member |
 | POST | `/v1/api/finance/recurring-invoices` | admin, member |
 | POST | `/v1/api/finance/recurring-invoices/{schedule_id}/run-now` | admin, member |
+| POST | `/v1/api/imports/commit` | admin, member |
+| POST | `/v1/api/imports/preview` | any authenticated role |
 | POST | `/v1/api/inbox/conversations/{cid}/assign` | admin, member |
 | POST | `/v1/api/inbox/followups/dismiss` | admin, member |
 | POST | `/v1/api/ingest-keys` | admin |

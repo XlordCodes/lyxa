@@ -27,6 +27,7 @@ from app.api.followup import router as followup_router
 
 # 3. CRM Data (Pod A/B)
 from app.api.contacts import router as contacts_router
+from app.api.imports import router as imports_router
 from app.api.messages import router as messages_router
 from app.api.deals import router as deals_router
 
@@ -101,6 +102,7 @@ api_router.include_router(exports_router, tags=["Exports"])
 
 # CRM
 api_router.include_router(contacts_router, tags=["Contacts"]) 
+api_router.include_router(imports_router, prefix="/imports", tags=["Imports"])
 api_router.include_router(messages_router, tags=["Messages"], dependencies=[Depends(require_module("inbox"))]) 
 api_router.include_router(
     leads_router, prefix="/leads", tags=["Leads"], dependencies=[Depends(require_module("leads"))]
