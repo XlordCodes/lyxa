@@ -19,6 +19,7 @@ import { Inventory } from "./pages/Inventory"
 import { InboxPage } from "./pages/InboxPage"
 import { Tasks } from "./pages/Tasks"
 import { Companies } from "./pages/Companies"
+import { Quotes } from "./pages/Quotes"
 import { Campaigns } from "./pages/Campaigns"
 import { Templates } from "./pages/Templates"
 import Settings from "./pages/Settings"
@@ -67,6 +68,9 @@ function App() {
                 {/* Companies hang off contacts in every module, so the list is
                     not module-gated either. */}
                 <Route path="companies" element={<Companies />} />
+                {/* A quote becomes an invoice, so the page sits behind the
+                    finance module rather than in every workspace. */}
+                <Route path="quotes" element={<ModuleRoute module="finance"><Quotes /></ModuleRoute>} />
                 <Route path="campaigns" element={<ModuleRoute module="campaigns"><Campaigns /></ModuleRoute>} />
                 <Route path="templates" element={<ModuleRoute module="campaigns"><Templates /></ModuleRoute>} />
                 <Route path="settings" element={<Settings />} />

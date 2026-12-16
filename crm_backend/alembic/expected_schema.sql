@@ -1513,6 +1513,86 @@ CREATE SEQUENCE public.products_id_seq
 ALTER SEQUENCE public.products_id_seq OWNED BY public.products.id;
 
 --
+-- Name: quote_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.quote_items (
+    id integer NOT NULL,
+    quote_id integer NOT NULL,
+    description character varying NOT NULL,
+    quantity numeric(12,3) DEFAULT 1 NOT NULL,
+    unit_price numeric(10,2) NOT NULL,
+    hsn_sac character varying(8),
+    unit character varying(16),
+    tax_rate_bp integer DEFAULT 0 NOT NULL,
+    taxable_value numeric(12,2)
+);
+
+--
+-- Name: quote_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.quote_items_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: quote_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.quote_items_id_seq OWNED BY public.quote_items.id;
+
+--
+-- Name: quotes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.quotes (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    number character varying(24),
+    company_id integer,
+    contact_id integer,
+    status character varying(16) DEFAULT 'draft'::character varying NOT NULL,
+    valid_until date,
+    currency character varying(3) DEFAULT 'INR'::character varying NOT NULL,
+    subtotal numeric(12,2) DEFAULT 0 NOT NULL,
+    tax_total numeric(12,2) DEFAULT 0 NOT NULL,
+    total_amount numeric(12,2) DEFAULT 0 NOT NULL,
+    notes text,
+    invoice_id integer,
+    accepted_at timestamp with time zone,
+    declined_at timestamp with time zone,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone,
+    CONSTRAINT ck_quotes_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'sent'::character varying, 'accepted'::character varying, 'declined'::character varying, 'expired'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.quotes FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: quotes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.quotes_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: quotes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.quotes_id_seq OWNED BY public.quotes.id;
+
+--
 -- Name: reply_suggestions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2150,6 +2230,18 @@ ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.pay
 ALTER TABLE ONLY public.products ALTER COLUMN id SET DEFAULT nextval('public.products_id_seq'::regclass);
 
 --
+-- Name: quote_items id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_items ALTER COLUMN id SET DEFAULT nextval('public.quote_items_id_seq'::regclass);
+
+--
+-- Name: quotes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quotes ALTER COLUMN id SET DEFAULT nextval('public.quotes_id_seq'::regclass);
+
+--
 -- Name: reply_suggestions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2487,6 +2579,20 @@ ALTER TABLE ONLY public.payments
 
 ALTER TABLE ONLY public.products
     ADD CONSTRAINT products_pkey PRIMARY KEY (id);
+
+--
+-- Name: quote_items quote_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_items
+    ADD CONSTRAINT quote_items_pkey PRIMARY KEY (id);
+
+--
+-- Name: quotes quotes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_pkey PRIMARY KEY (id);
 
 --
 -- Name: reply_suggestions reply_suggestions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3416,6 +3522,24 @@ CREATE INDEX ix_products_sku ON public.products USING btree (sku);
 CREATE INDEX ix_products_tenant_id ON public.products USING btree (tenant_id);
 
 --
+-- Name: ix_quote_items_quote_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_quote_items_quote_id ON public.quote_items USING btree (quote_id);
+
+--
+-- Name: ix_quotes_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_quotes_tenant_id ON public.quotes USING btree (tenant_id);
+
+--
+-- Name: ix_quotes_tenant_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_quotes_tenant_status ON public.quotes USING btree (tenant_id, status);
+
+--
 -- Name: ix_reply_suggestions_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3558,6 +3682,12 @@ CREATE UNIQUE INDEX uq_invoice_tenant_fy_number ON public.invoices USING btree (
 --
 
 CREATE UNIQUE INDEX uq_payment_tenant_reference ON public.payments USING btree (tenant_id, reference_id) WHERE (reference_id IS NOT NULL);
+
+--
+-- Name: uq_quotes_tenant_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_quotes_tenant_number ON public.quotes USING btree (tenant_id, number) WHERE (number IS NOT NULL);
 
 --
 -- Name: invoice_history trg_invoice_history_append_only; Type: TRIGGER; Schema: public; Owner: -
@@ -3890,6 +4020,41 @@ ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
 
 --
+-- Name: quote_items quote_items_quote_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_items
+    ADD CONSTRAINT quote_items_quote_id_fkey FOREIGN KEY (quote_id) REFERENCES public.quotes(id) ON DELETE CASCADE;
+
+--
+-- Name: quotes quotes_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE SET NULL;
+
+--
+-- Name: quotes quotes_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
+--
+-- Name: quotes quotes_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: quotes quotes_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id) ON DELETE SET NULL;
+
+--
 -- Name: reply_suggestions reply_suggestions_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4211,6 +4376,12 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: quotes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.quotes ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: reply_suggestions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4479,6 +4650,12 @@ CREATE POLICY tenant_isolation ON public.payments USING (((NULLIF(current_settin
 --
 
 CREATE POLICY tenant_isolation ON public.products USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: quotes tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.quotes USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: reply_suggestions tenant_isolation; Type: POLICY; Schema: public; Owner: -

@@ -39,6 +39,7 @@ import products from './fixtures/products.json';
 import tasks from './fixtures/tasks';
 import companies from './fixtures/companies.json';
 import receivables from './fixtures/receivables.json';
+import quotes from './fixtures/quotes.json';
 import roles from './fixtures/roles.json';
 import savedReplies from './fixtures/saved_replies.json';
 import segments from './fixtures/segments.json';
@@ -64,6 +65,7 @@ const FIXTURES: Array<[string, unknown]> = [
   ['/modules', modules],
   ['/notifications', notifications],
   ['/saved-replies', savedReplies],
+  ['/quotes', quotes],
   ['/segments', segments],
   ['/tenants/1', tenant],
   ['/whatsapp/status', whatsappStatus],

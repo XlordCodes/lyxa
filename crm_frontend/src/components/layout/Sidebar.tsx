@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare, Building2 } from "lucide-react"
+import { LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare, Building2, FileText } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import {
   DropdownMenu,
@@ -117,6 +117,12 @@ export function Sidebar() {
                         <NavLink to="/finance" className={({ isActive }) => navRowClass(isActive)}>
                             <DollarSign className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
                             <span>Finance</span>
+                        </NavLink>
+                    ) : null}
+                    {finance ? (
+                        <NavLink to="/quotes" className={({ isActive }) => navRowClass(isActive)}>
+                            <FileText className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                            <span>Quotes</span>
                         </NavLink>
                     ) : null}
                     {inventory ? (

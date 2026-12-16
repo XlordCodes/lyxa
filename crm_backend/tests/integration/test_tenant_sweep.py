@@ -158,6 +158,7 @@ RESOURCE_FOR_PARAM = {
     # user, so a stranger's read attempt must not find it.
     "notification_id": "notification_id",
     "saved_reply_id": "saved_reply_id",
+    "quote_id": "quote_id",
     # A task from the other workspace: personal to that workspace's user, so a
     # stranger's id must read as not found.
     "task_id": "task_id",
@@ -208,6 +209,12 @@ BODY_FOR = {
     ("POST", "/v1/api/tasks"): {"title": "Sweep task"},
     ("PATCH", "/v1/api/tasks/{task_id}"): {"title": "Sweep task renamed"},
     ("PATCH", "/v1/api/companies/{company_id}"): {"notes": "swept"},
+    # A quote: one line is enough for the sweep, and the workspace check
+    # answers before any price is looked at.
+    ("POST", "/v1/api/quotes"): {
+        "items": [{"description": "Sweep line", "quantity": "1", "unit_price": "10.00"}]
+    },
+    ("PATCH", "/v1/api/quotes/{quote_id}/status"): {"status": "sent"},
     ("POST", "/v1/api/companies/{company_id}/contacts"): {"contact_id": 0},
     ("PUT", "/v1/api/contacts/{contact_id}"): {"name": "Sweep Write"},
     ("PATCH", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
@@ -515,6 +522,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "saved_reply_id": _sweep_saved_reply(db_session, a.tenant.id, a.user.id),
         "task_id": _sweep_task(db_session, a.tenant.id, a.user.id),
         "company_id": _sweep_company(db_session, a.tenant.id),
+        "quote_id": _sweep_quote(db_session, a.tenant.id, a.user.id),
     }
     return a, b
 
@@ -632,6 +640,22 @@ def _sweep_invite(db, tenant_id: int, created_by: int) -> int:
         expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
         created_by=created_by,
     )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
+
+
+def _sweep_quote(db, tenant_id: int, created_by: int) -> int:
+    """
+    One quote in workspace A, so the quote routes have a real id of A's to
+    resolve. Written as a row rather than through the route: the sweep is about
+    which workspace an id belongs to, and the route would be the thing under
+    test.
+    """
+    from app.models.quote import Quote
+
+    row = Quote(tenant_id=tenant_id, number=f"Q/SWEEP/{uuid.uuid4().hex[:4]}", created_by=created_by)
     db.add(row)
     db.commit()
     db.refresh(row)

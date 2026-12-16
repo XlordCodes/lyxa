@@ -1,0 +1,508 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { ListState } from '@/components/ui/list-state'
+import { StatusPill, type StatusTone } from '@/components/ui/status-pill'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useCompanies } from '@/hooks/useCompanies'
+import { useContacts } from '@/hooks/useContacts'
+import {
+  useConvertQuote,
+  useCreateQuote,
+  useQuotes,
+  useQuote,
+  useSetQuoteStatus,
+  type Quote,
+  type QuoteDetail,
+  type QuoteLine,
+  type QuoteStatus,
+} from '@/hooks/useQuotes'
+import { errorMessage } from '@/lib/pagination'
+import { formatMoney } from '@/lib/money'
+
+/**
+ * Quotes: a price offered, before it is money owed.
+ *
+ * The page exists because the alternative today is a draft invoice, and a draft
+ * invoice cannot say the two things a quote has to say: it expires, and the
+ * customer can decline it. What this screen is for, in the order people use it:
+ * write the offer, record what the customer said, and turn an accepted one into
+ * the invoice - once.
+ */
+
+const TONE: Record<QuoteStatus, StatusTone> = {
+  draft: 'neutral',
+  sent: 'info',
+  accepted: 'positive',
+  declined: 'risk',
+  expired: 'attention',
+}
+
+const LABEL: Record<QuoteStatus, string> = {
+  draft: 'Draft',
+  sent: 'Sent',
+  accepted: 'Accepted',
+  declined: 'Declined',
+  expired: 'Expired',
+}
+
+function formatDay(value: string | null): string {
+  if (!value) return 'no expiry'
+  const date = new Date(`${value}T00:00:00`)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+export function Quotes() {
+  const [status, setStatus] = useState<QuoteStatus | ''>('')
+  const quotes = useQuotes(status)
+  const rows = quotes.data ?? []
+  const [openId, setOpenId] = useState<number | null>(null)
+
+  const state = quotes.isLoading ? 'loading' : quotes.isError ? 'error' : rows.length === 0 ? 'empty' : 'ready'
+
+  return (
+    <div className="w-full px-4 py-6 lg:px-8">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-title font-semibold text-ink">Quotes</h1>
+          <p className="mt-1 text-micro text-ink-3">
+            A price you offered, with the date it stops being one. An accepted quote becomes an invoice.
+          </p>
+        </div>
+        <NewQuote />
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Label htmlFor="quote-status" className="text-micro text-ink-2">
+          Status
+        </Label>
+        <select
+          id="quote-status"
+          value={status}
+          onChange={(event) => setStatus(event.target.value as QuoteStatus | '')}
+          className="h-8 rounded-md border border-input bg-transparent px-2 text-sm"
+        >
+          <option value="">All</option>
+          {(['draft', 'sent', 'accepted', 'declined', 'expired'] as QuoteStatus[]).map((value) => (
+            <option key={value} value={value}>
+              {LABEL[value]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <ListState
+        status={state}
+        noun="quotes"
+        error={quotes.error}
+        onRetry={() => quotes.refetch()}
+        retrying={quotes.isFetching}
+        emptyTitle={status ? `No ${LABEL[status].toLowerCase()} quotes` : 'No quotes yet'}
+        emptyBody={
+          status
+            ? 'Nothing is in this state right now. Switch the filter back to All to see everything.'
+            : 'A quote is the price you offer before the work. Write one here, and when the customer accepts it, turn it into the invoice.'
+        }
+      >
+        <ul className="divide-y divide-line rounded-sm border border-line bg-panel">
+          {rows.map((quote) => (
+            <li key={quote.id}>
+              <button
+                type="button"
+                onClick={() => setOpenId(quote.id)}
+                className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2 text-left hover:bg-panel-alt"
+              >
+                <span className="text-body text-ink">{quote.number ?? `Quote ${quote.id}`}</span>
+                <StatusPill tone={quote.is_expired ? TONE.expired : TONE[quote.status]}>
+                  {quote.is_expired ? 'Expired' : LABEL[quote.status]}
+                </StatusPill>
+                {quote.invoice_id ? (
+                  <span className="text-micro text-ink-3">became invoice #{quote.invoice_id}</span>
+                ) : null}
+                <span className="text-micro text-ink-3">valid until {formatDay(quote.valid_until)}</span>
+                <span className="ml-auto text-body text-ink">
+                  {formatMoney(quote.total_amount, quote.currency)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </ListState>
+
+      <Sheet open={openId !== null} onOpenChange={(isOpen) => (isOpen ? undefined : setOpenId(null))}>
+        <SheetContent className="w-full overflow-y-auto px-4 py-4 sm:max-w-lg">
+          {openId !== null ? <QuoteSheet quoteId={openId} /> : null}
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+function QuoteSheet({ quoteId }: { quoteId: number }) {
+  const detail = useQuote(quoteId)
+  const setStatus = useSetQuoteStatus()
+  const convert = useConvertQuote()
+  const [refusal, setRefusal] = useState<string | null>(null)
+
+  const quote: QuoteDetail | undefined = detail.data
+
+  const move = async (next: QuoteStatus) => {
+    if (!quote) return
+    setRefusal(null)
+    try {
+      await setStatus.mutateAsync({ id: quote.id, status: next })
+      toast.success(next === 'accepted' ? 'Marked accepted.' : `Marked ${LABEL[next].toLowerCase()}.`)
+    } catch (caught) {
+      // The server's refusal is the sentence worth showing: it names the date
+      // the quote expired, or the invoice it already became.
+      setRefusal(errorMessage(caught) || 'Could not change that quote.')
+    }
+  }
+
+  const makeInvoice = async () => {
+    if (!quote) return
+    setRefusal(null)
+    try {
+      const updated = await convert.mutateAsync(quote.id)
+      toast.success(`Invoice #${updated.invoice_id} created from ${updated.number ?? 'this quote'}.`)
+    } catch (caught) {
+      setRefusal(errorMessage(caught) || 'Could not turn that quote into an invoice.')
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <SheetHeader>
+        <SheetTitle>{quote?.number ?? 'Quote'}</SheetTitle>
+        <SheetDescription>
+          {quote
+            ? `${LABEL[quote.status]} · valid until ${formatDay(quote.valid_until)}`
+            : 'Reading this quote'}
+        </SheetDescription>
+      </SheetHeader>
+
+      {detail.isError ? (
+        <p className="text-micro text-ink-2">Could not read this quote. {errorMessage(detail.error)}</p>
+      ) : null}
+
+      {quote ? (
+        <>
+          <section aria-label="Lines">
+            <h3 className="text-micro font-semibold uppercase tracking-wide text-ink-3">Lines</h3>
+            <ul className="mt-1 divide-y divide-line">
+              {quote.items.map((line) => (
+                <li key={line.id ?? line.description} className="flex flex-wrap items-baseline gap-x-2 py-2">
+                  <span className="text-body text-ink">{line.description}</span>
+                  <span className="text-micro text-ink-3">
+                    {Number(line.quantity)} × {formatMoney(line.unit_price, quote.currency)}
+                    {line.tax_rate_bp ? ` · ${line.tax_rate_bp / 100}% tax` : ''}
+                  </span>
+                  <span className="ml-auto text-body text-ink">
+                    {formatMoney(line.taxable_value ?? 0, quote.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <dl className="space-y-1 border-t border-line pt-2 text-body">
+            <div className="flex justify-between">
+              <dt className="text-ink-3">Before tax</dt>
+              <dd className="text-ink">{formatMoney(quote.subtotal, quote.currency)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-ink-3">Tax</dt>
+              <dd className="text-ink">{formatMoney(quote.tax_total, quote.currency)}</dd>
+            </div>
+            <div className="flex justify-between font-semibold">
+              <dt className="text-ink">Total</dt>
+              <dd className="text-ink">{formatMoney(quote.total_amount, quote.currency)}</dd>
+            </div>
+          </dl>
+
+          {refusal ? (
+            <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+              {refusal}
+            </p>
+          ) : null}
+
+          {quote.invoice_id ? (
+            <p className="text-body text-ink-2">
+              This quote is invoice #{quote.invoice_id}.{' '}
+              <Link to="/finance" className="underline hover:text-ink">
+                Open Finance
+              </Link>
+            </p>
+          ) : (
+            <section aria-label="What happens next" className="flex flex-wrap gap-2">
+              {quote.status === 'draft' ? (
+                <Button type="button" size="sm" onClick={() => move('sent')} disabled={setStatus.isPending}>
+                  Mark sent
+                </Button>
+              ) : null}
+              {quote.status === 'draft' || quote.status === 'sent' ? (
+                <>
+                  <Button type="button" size="sm" onClick={() => move('accepted')} disabled={setStatus.isPending}>
+                    Accepted
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => move('declined')}
+                    disabled={setStatus.isPending}
+                  >
+                    Declined
+                  </Button>
+                </>
+              ) : null}
+              {quote.status === 'accepted' ? (
+                <Button type="button" size="sm" onClick={makeInvoice} disabled={convert.isPending}>
+                  {convert.isPending ? 'Creating the invoice…' : 'Make the invoice'}
+                </Button>
+              ) : null}
+            </section>
+          )}
+          {quote.status === 'accepted' && !quote.invoice_id ? (
+            <p className="text-micro text-ink-3">
+              The invoice takes this quote's lines and its own serial, so the two documents cannot disagree about the
+              amount.
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+type DraftLine = { description: string; quantity: string; unit_price: string; tax_percent: string }
+
+const EMPTY_LINE: DraftLine = { description: '', quantity: '1', unit_price: '', tax_percent: '0' }
+
+function NewQuote() {
+  const create = useCreateQuote()
+  const companies = useCompanies()
+  const contacts = useContacts(1, 50, '')
+  const [open, setOpen] = useState(false)
+  const [contactId, setContactId] = useState('')
+  const [companyId, setCompanyId] = useState('')
+  const [validUntil, setValidUntil] = useState('')
+  const [notes, setNotes] = useState('')
+  const [lines, setLines] = useState<DraftLine[]>([{ ...EMPTY_LINE }])
+  const [error, setError] = useState<string | null>(null)
+
+  const contactOptions = useMemo(() => contacts.data?.items ?? [], [contacts.data])
+
+  const setLine = (index: number, patch: Partial<DraftLine>) => {
+    setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)))
+  }
+
+  const submit = async () => {
+    const prepared: QuoteLine[] = lines
+      .filter((line) => line.description.trim() !== '' && line.unit_price.trim() !== '')
+      .map((line) => ({
+        description: line.description.trim(),
+        quantity: line.quantity.trim() || '1',
+        unit_price: line.unit_price.trim(),
+        tax_rate_bp: Math.round(Number(line.tax_percent || '0') * 100),
+      }))
+
+    if (prepared.length === 0) {
+      setError('Add at least one line with a description and a price.')
+      return
+    }
+
+    try {
+      const created = await create.mutateAsync({
+        contact_id: contactId ? Number(contactId) : null,
+        company_id: companyId ? Number(companyId) : null,
+        valid_until: validUntil || null,
+        notes: notes.trim() || null,
+        items: prepared,
+      })
+      toast.success(`${created.number ?? 'Quote'} saved.`)
+      setLines([{ ...EMPTY_LINE }])
+      setNotes('')
+      setValidUntil('')
+      setError(null)
+      setOpen(false)
+    } catch (caught) {
+      setError(errorMessage(caught) || 'Could not save that quote.')
+    }
+  }
+
+  if (!open) {
+    return (
+      <Button type="button" size="sm" onClick={() => setOpen(true)}>
+        New quote
+      </Button>
+    )
+  }
+
+  return (
+    <form
+      className="w-full max-w-xl space-y-3 rounded-sm border border-line bg-panel p-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        submit()
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="quote-contact" className="text-micro text-ink-2">
+            Contact
+          </Label>
+          <select
+            id="quote-contact"
+            value={contactId}
+            onChange={(event) => setContactId(event.target.value)}
+            className="h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+          >
+            <option value="">Nobody yet</option>
+            {contactOptions.map((contact) => (
+              <option key={contact.id} value={contact.id}>
+                {contact.name}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-micro text-ink-3">
+            A quote needs a contact before it can become an invoice.
+          </p>
+        </div>
+        <div>
+          <Label htmlFor="quote-company" className="text-micro text-ink-2">
+            Company (optional)
+          </Label>
+          <select
+            id="quote-company"
+            value={companyId}
+            onChange={(event) => setCompanyId(event.target.value)}
+            className="h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+          >
+            <option value="">No company</option>
+            {(companies.data ?? []).map((company) => (
+              <option key={company.id} value={company.id}>
+                {company.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="quote-valid-until" className="text-micro text-ink-2">
+            Valid until
+          </Label>
+          <Input
+            id="quote-valid-until"
+            type="date"
+            value={validUntil}
+            onChange={(event) => setValidUntil(event.target.value)}
+            className="h-8"
+          />
+        </div>
+        <div>
+          <Label htmlFor="quote-notes" className="text-micro text-ink-2">
+            Notes (optional)
+          </Label>
+          <Input id="quote-notes" value={notes} onChange={(event) => setNotes(event.target.value)} className="h-8" />
+        </div>
+      </div>
+
+      <fieldset className="space-y-2">
+        <legend className="text-micro font-semibold uppercase tracking-wide text-ink-3">Lines</legend>
+        {lines.map((line, index) => (
+          <div key={index} className="grid gap-2 sm:grid-cols-[1fr_4rem_6rem_4rem]">
+            <div>
+              <Label htmlFor={`line-desc-${index}`} className="sr-only">
+                Description
+              </Label>
+              <Input
+                id={`line-desc-${index}`}
+                placeholder="What you are quoting for"
+                value={line.description}
+                onChange={(event) => setLine(index, { description: event.target.value })}
+                className="h-8"
+              />
+            </div>
+            <div>
+              <Label htmlFor={`line-qty-${index}`} className="sr-only">
+                Quantity
+              </Label>
+              <Input
+                id={`line-qty-${index}`}
+                inputMode="decimal"
+                value={line.quantity}
+                onChange={(event) => setLine(index, { quantity: event.target.value })}
+                className="h-8"
+              />
+            </div>
+            <div>
+              <Label htmlFor={`line-price-${index}`} className="sr-only">
+                Price
+              </Label>
+              <Input
+                id={`line-price-${index}`}
+                inputMode="decimal"
+                placeholder="Price"
+                value={line.unit_price}
+                onChange={(event) => setLine(index, { unit_price: event.target.value })}
+                className="h-8"
+              />
+            </div>
+            <div>
+              <Label htmlFor={`line-tax-${index}`} className="sr-only">
+                Tax percent
+              </Label>
+              <Input
+                id={`line-tax-${index}`}
+                inputMode="decimal"
+                placeholder="Tax %"
+                value={line.tax_percent}
+                onChange={(event) => setLine(index, { tax_percent: event.target.value })}
+                className="h-8"
+              />
+            </div>
+          </div>
+        ))}
+        <div className="flex items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setLines((current) => [...current, { ...EMPTY_LINE }])}
+          >
+            Add a line
+          </Button>
+          {/* No total here on purpose: tax is worked out by the server, and a
+              number on this form that disagreed with the saved quote would be
+              the one thing a customer would remember. */}
+          <p className="text-micro text-ink-3">The total, with tax, is worked out when the quote is saved.</p>
+        </div>
+      </fieldset>
+
+      {error ? (
+        <p role="alert" className="text-micro text-risk">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={create.isPending}>
+          {create.isPending ? 'Saving…' : 'Save quote'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+export type { Quote }
