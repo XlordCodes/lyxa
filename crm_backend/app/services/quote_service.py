@@ -216,7 +216,7 @@ class QuoteService:
         self.db.refresh(quote)
         return quote
 
-    def convert(self, tenant_id: int, actor, quote_id: int) -> Invoice:
+    def convert(self, tenant_id: int, actor, quote_id: int, due_date=None) -> Invoice:
         """
         Turn an accepted quote into an issued invoice, lines and all.
 
@@ -257,7 +257,12 @@ class QuoteService:
         ]
         try:
             invoice = invoice_issue.issue(
-                self.db, tenant_id, quote.contact_id, lines, actor_id=actor.id
+                self.db,
+                tenant_id,
+                quote.contact_id,
+                lines,
+                actor_id=actor.id,
+                due_date=due_date,
             )
         except invoice_issue.IssueRefused as exc:
             # The refusal is the issuer's, and it names what to fix - a missing

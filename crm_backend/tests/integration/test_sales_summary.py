@@ -32,7 +32,7 @@ def _contact(db, tenant_id: int, name: str, owner_id: int) -> Contact:
 
 
 def _invoice(db, tenant_id: int, contact_id: int, amount: str, *, issued_at=None, due_at=None,
-             status="sent", currency="USD") -> Invoice:
+             status="issued", currency="USD") -> Invoice:
     invoice = Invoice(
         tenant_id=tenant_id,
         contact_id=contact_id,
