@@ -366,7 +366,8 @@ CREATE TABLE public.bulk_messages (
     attempts integer,
     last_error text,
     contact_id integer,
-    rendered text
+    rendered text,
+    tenant_id integer NOT NULL
 );
 
 ALTER TABLE ONLY public.bulk_messages FORCE ROW LEVEL SECURITY;
@@ -1033,7 +1034,8 @@ CREATE TABLE public.invoice_items (
     tax_rate_bp integer,
     cgst_amount numeric(12,2),
     sgst_amount numeric(12,2),
-    igst_amount numeric(12,2)
+    igst_amount numeric(12,2),
+    tenant_id integer NOT NULL
 );
 
 ALTER TABLE ONLY public.invoice_items FORCE ROW LEVEL SECURITY;
@@ -1107,8 +1109,11 @@ CREATE TABLE public.invoice_schedule_items (
     unit_price numeric(10,2) NOT NULL,
     hsn_sac character varying(8),
     unit character varying(16),
-    tax_rate_bp integer DEFAULT 0 NOT NULL
+    tax_rate_bp integer DEFAULT 0 NOT NULL,
+    tenant_id integer NOT NULL
 );
+
+ALTER TABLE ONLY public.invoice_schedule_items FORCE ROW LEVEL SECURITY;
 
 --
 -- Name: invoice_schedule_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -1643,8 +1648,11 @@ CREATE TABLE public.quote_items (
     hsn_sac character varying(8),
     unit character varying(16),
     tax_rate_bp integer DEFAULT 0 NOT NULL,
-    taxable_value numeric(12,2)
+    taxable_value numeric(12,2),
+    tenant_id integer NOT NULL
 );
+
+ALTER TABLE ONLY public.quote_items FORCE ROW LEVEL SECURITY;
 
 --
 -- Name: quote_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -1719,7 +1727,8 @@ CREATE TABLE public.reply_suggestions (
     message_id integer,
     suggestion text,
     rank integer,
-    created_at timestamp with time zone
+    created_at timestamp with time zone,
+    tenant_id integer NOT NULL
 );
 
 ALTER TABLE ONLY public.reply_suggestions FORCE ROW LEVEL SECURITY;
@@ -3144,6 +3153,12 @@ CREATE INDEX ix_bulk_messages_job_id ON public.bulk_messages USING btree (job_id
 CREATE INDEX ix_bulk_messages_status ON public.bulk_messages USING btree (status);
 
 --
+-- Name: ix_bulk_messages_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_bulk_messages_tenant_id ON public.bulk_messages USING btree (tenant_id);
+
+--
 -- Name: ix_bulk_messages_to_number; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3468,6 +3483,12 @@ CREATE INDEX ix_invoice_items_id ON public.invoice_items USING btree (id);
 CREATE INDEX ix_invoice_items_invoice_id ON public.invoice_items USING btree (invoice_id);
 
 --
+-- Name: ix_invoice_items_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_items_tenant_id ON public.invoice_items USING btree (tenant_id);
+
+--
 -- Name: ix_invoice_reminders_tenant_created; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3484,6 +3505,12 @@ CREATE INDEX ix_invoice_reminders_tenant_id ON public.invoice_reminders USING bt
 --
 
 CREATE INDEX ix_invoice_schedule_items_schedule_id ON public.invoice_schedule_items USING btree (schedule_id);
+
+--
+-- Name: ix_invoice_schedule_items_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_schedule_items_tenant_id ON public.invoice_schedule_items USING btree (tenant_id);
 
 --
 -- Name: ix_invoice_schedule_runs_schedule_id; Type: INDEX; Schema: public; Owner: -
@@ -3744,6 +3771,12 @@ CREATE INDEX ix_products_tenant_id ON public.products USING btree (tenant_id);
 CREATE INDEX ix_quote_items_quote_id ON public.quote_items USING btree (quote_id);
 
 --
+-- Name: ix_quote_items_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_quote_items_tenant_id ON public.quote_items USING btree (tenant_id);
+
+--
 -- Name: ix_quotes_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3760,6 +3793,12 @@ CREATE INDEX ix_quotes_tenant_status ON public.quotes USING btree (tenant_id, st
 --
 
 CREATE INDEX ix_reply_suggestions_id ON public.reply_suggestions USING btree (id);
+
+--
+-- Name: ix_reply_suggestions_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_reply_suggestions_tenant_id ON public.reply_suggestions USING btree (tenant_id);
 
 --
 -- Name: ix_roles_id; Type: INDEX; Schema: public; Owner: -
@@ -4568,6 +4607,12 @@ ALTER TABLE public.invoice_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoice_reminders ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: invoice_schedule_items; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.invoice_schedule_items ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: invoice_schedule_runs; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4644,6 +4689,12 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: quote_items; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.quote_items ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: quotes; Type: ROW SECURITY; Schema: public; Owner: -
@@ -4727,11 +4778,7 @@ CREATE POLICY tenant_isolation ON public.bulk_jobs USING (((NULLIF(current_setti
 -- Name: bulk_messages tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY tenant_isolation ON public.bulk_messages USING ((EXISTS ( SELECT 1
-   FROM public.bulk_jobs parent_row
-  WHERE (parent_row.id = bulk_messages.job_id)))) WITH CHECK ((EXISTS ( SELECT 1
-   FROM public.bulk_jobs parent_row
-  WHERE (parent_row.id = bulk_messages.job_id))));
+CREATE POLICY tenant_isolation ON public.bulk_messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: chat_messages tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -4839,17 +4886,19 @@ CREATE POLICY tenant_isolation ON public.invoice_history USING (((NULLIF(current
 -- Name: invoice_items tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY tenant_isolation ON public.invoice_items USING ((EXISTS ( SELECT 1
-   FROM public.invoices parent_row
-  WHERE (parent_row.id = invoice_items.invoice_id)))) WITH CHECK ((EXISTS ( SELECT 1
-   FROM public.invoices parent_row
-  WHERE (parent_row.id = invoice_items.invoice_id))));
+CREATE POLICY tenant_isolation ON public.invoice_items USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: invoice_reminders tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.invoice_reminders USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: invoice_schedule_items tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.invoice_schedule_items USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: invoice_schedule_runs tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -4934,6 +4983,12 @@ CREATE POLICY tenant_isolation ON public.payments USING (((NULLIF(current_settin
 CREATE POLICY tenant_isolation ON public.products USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
+-- Name: quote_items tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.quote_items USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
 -- Name: quotes tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -4943,11 +4998,7 @@ CREATE POLICY tenant_isolation ON public.quotes USING (((NULLIF(current_setting(
 -- Name: reply_suggestions tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY tenant_isolation ON public.reply_suggestions USING ((EXISTS ( SELECT 1
-   FROM public.chat_messages parent_row
-  WHERE (parent_row.id = reply_suggestions.message_id)))) WITH CHECK ((EXISTS ( SELECT 1
-   FROM public.chat_messages parent_row
-  WHERE (parent_row.id = reply_suggestions.message_id))));
+CREATE POLICY tenant_isolation ON public.reply_suggestions USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: roles tenant_isolation; Type: POLICY; Schema: public; Owner: -
