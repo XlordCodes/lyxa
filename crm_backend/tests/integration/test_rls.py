@@ -15,6 +15,7 @@ import pathlib
 import pytest
 import sqlalchemy as sa
 from sqlalchemy import text
+from sqlalchemy.orm import sessionmaker
 from sqlalchemy.exc import DBAPIError
 
 from app.authentication.deps import get_current_user
@@ -551,9 +552,21 @@ def _worker_under_policy():
     security. Everything is undone on the way out, including the role, so the
     rest of the suite keeps running without either.
     """
-    from app.database import CROSS_TENANT_SESSION, SessionLocal
+    from sqlalchemy.pool import NullPool
 
-    session = SessionLocal()
+    from app.core.config import settings
+    from app.database import CROSS_TENANT_SESSION, set_tenant_context
+
+    # A connection of its own, thrown away afterwards. On a pooled connection
+    # SET ROLE outlives the transaction, so a session handed back to the pool
+    # could carry the restricted role into the next test and fail it with a
+    # permission error that has nothing to do with what that test is checking.
+    engine = sa.create_engine(settings.DATABASE_URL, poolclass=NullPool)
+    # The app arms the tenant setting from a listener on its own session class,
+    # so this session gets the same listener rather than a hand-rolled copy.
+    SessionClass = sessionmaker(bind=engine)
+    sa.event.listen(SessionClass, "after_begin", set_tenant_context)
+    session = SessionClass()
     # Seeding happens on this connection too, as the owner, and a forced policy
     # applies to the owner: the bypass is what makes the setup rows writable.
     session.info[CROSS_TENANT_SESSION] = True
@@ -589,12 +602,25 @@ def _worker_under_policy():
         except Exception:  # noqa: BLE001 - cleanup must never mask a result
             session.rollback()
         session.close()
+        engine.dispose()
 
 
 def _read_back(job_id: int) -> str:
-    from app.database import CROSS_TENANT_SESSION, SessionLocal
+    from sqlalchemy.pool import NullPool
 
-    session = SessionLocal()
+    from app.core.config import settings
+    from app.database import CROSS_TENANT_SESSION, set_tenant_context
+
+    # A connection of its own, thrown away afterwards. On a pooled connection
+    # SET ROLE outlives the transaction, so a session handed back to the pool
+    # could carry the restricted role into the next test and fail it with a
+    # permission error that has nothing to do with what that test is checking.
+    engine = sa.create_engine(settings.DATABASE_URL, poolclass=NullPool)
+    # The app arms the tenant setting from a listener on its own session class,
+    # so this session gets the same listener rather than a hand-rolled copy.
+    SessionClass = sessionmaker(bind=engine)
+    sa.event.listen(SessionClass, "after_begin", set_tenant_context)
+    session = SessionClass()
     session.info[CROSS_TENANT_SESSION] = True
     try:
         from app.models.bulk import BulkMessage
