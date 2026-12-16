@@ -51,6 +51,11 @@ PERSONAL_WRITES = {
     ("POST", "/v1/api/notifications/{notification_id}/read"),
     ("POST", "/v1/api/notifications/read-all"),
     ("POST", "/v1/api/auth/logout"),
+    # Ending a device you are signed in on is the same kind of act as logging
+    # out: it changes nothing in the workspace, and a role that cannot end its
+    # own sessions is a role that cannot leave a shared computer.
+    ("DELETE", "/v1/api/auth/sessions/{session_id}"),
+    ("POST", "/v1/api/auth/sessions/end-others"),
 }
 
 #: Routes where the RoleChecker is not the whole rule.

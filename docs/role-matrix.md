@@ -5,6 +5,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 
 | Method | Route | Declared roles |
 | --- | --- | --- |
+| DELETE | `/v1/api/auth/sessions/{session_id}` | any authenticated role |
 | DELETE | `/v1/api/auth/users/{user_id}` | admin |
 | DELETE | `/v1/api/companies/{company_id}/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
@@ -25,6 +26,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/audit/activity` | any authenticated role |
 | GET | `/v1/api/audit/logs` | admin |
 | GET | `/v1/api/auth/roles` | admin |
+| GET | `/v1/api/auth/sessions` | any authenticated role |
 | GET | `/v1/api/auth/tenant/users` | admin |
 | GET | `/v1/api/auth/users/me` | any authenticated role |
 | GET | `/v1/api/bulk/jobs` | any authenticated role |
@@ -108,6 +110,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/ai/replies/{convo_id}` | admin, member |
 | POST | `/v1/api/ai/sentiment/{message_id}` | admin, member |
 | POST | `/v1/api/auth/logout` | any authenticated role |
+| POST | `/v1/api/auth/sessions/end-others` | any authenticated role |
 | POST | `/v1/api/auth/users/invite` | admin |
 | POST | `/v1/api/auth/users/invite/{invite_id}/resend` | admin |
 | POST | `/v1/api/bulk/jobs` | admin, member |

@@ -166,6 +166,9 @@ RESOURCE_FOR_PARAM = {
     # A company in the other workspace: a stranger's id must read as not found,
     # and their attempt to attach a contact must not reach this one.
     "company_id": "company_id",
+    # A signed-in device belonging to the other workspace's user: ending it from
+    # here must read as not found, and must not end their session.
+    "session_id": "session_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -533,6 +536,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "saved_reply_id": _sweep_saved_reply(db_session, a.tenant.id, a.user.id),
         "task_id": _sweep_task(db_session, a.tenant.id, a.user.id),
         "company_id": _sweep_company(db_session, a.tenant.id),
+        "session_id": _sweep_session(db_session, a.tenant.id, a.user.id),
         "quote_id": _sweep_quote(db_session, a.tenant.id, a.user.id),
         "schedule_id": _sweep_schedule(db_session, a.tenant.id, contact.id, a.user.id),
     }
@@ -704,6 +708,25 @@ def _sweep_schedule(db, tenant_id: int, contact_id: int, created_by: int) -> int
         )
     )
     db.commit()
+    return row.id
+
+
+def _sweep_session(db, tenant_id: int, user_id: int) -> int:
+    """A signed-in device for the other workspace's user."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.models.session import UserSession
+
+    row = UserSession(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        jti=f"sweep{uuid.uuid4().hex}",
+        user_agent="sweep",
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
     return row.id
 
 
