@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "number": "Q/26/0001",
+    "company_id": 4,
+    "contact_id": 1,
+    "status": "draft",
+    "valid_until": "2026-12-31",
+    "currency": "INR",
+    "subtotal": "7200.00",
+    "tax_total": "1134.00",
+    "total_amount": "8334.00",
+    "notes": null,
+    "invoice_id": null,
+    "is_expired": false
+  },
+  {
+    "id": 2,
+    "number": "Q/26/0002",
+    "company_id": null,
+    "contact_id": 1,
+    "status": "sent",
+    "valid_until": "2026-11-30",
+    "currency": "INR",
+    "subtotal": "1500.00",
+    "tax_total": "270.00",
+    "total_amount": "1770.00",
+    "notes": null,
+    "invoice_id": null,
+    "is_expired": true
+  }
+]

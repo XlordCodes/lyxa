@@ -26,6 +26,7 @@ import { Contacts } from '@/pages/Contacts';
 import Deals from '@/pages/Deals';
 import Pipeline from '@/pages/Pipeline';
 import { Finance } from '@/pages/Finance';
+import { Quotes } from '@/pages/Quotes';
 import Settings from '@/pages/Settings';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
@@ -97,6 +98,7 @@ const SCREENS = [
   { name: 'deals', route: '/deals', element: <Deals />, heading: 'Deals', content: /Delete Me Lead/ },
   { name: 'pipeline', route: '/pipeline', element: <Pipeline />, heading: 'Sales Pipeline', content: /Delete Me Lead/ },
   { name: 'finance', route: '/finance', element: <Finance />, heading: 'Finance', content: /INVOICE ID/i },
+  { name: 'quotes', route: '/quotes', element: <Quotes />, heading: 'Quotes', content: /Q\/26\/0001/ },
   { name: 'settings', route: '/settings', element: <Settings />, heading: 'Settings', content: /Profile Information/ },
 ];
 
