@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { useSalesSummary, type MonthlyRevenue, type SalesSummary } from '@/hooks/useSalesSummary'
 import { formatMoneyFromCents } from '@/lib/money'
 import { ListState } from '@/components/ui/list-state'
@@ -41,23 +41,35 @@ function Panel({ title, note, children }: { title: string; note?: string; childr
   )
 }
 
-function Figure({ label, value, delta }: { label: string; value: string; delta?: number | null }) {
+function Figure({
+  label,
+  value,
+  delta,
+  note,
+}: {
+  label: string
+  value: string
+  /** Percentage change on the same month last year, when there is one to show. */
+  delta?: number | null
+  /** What the number is, in a few words, when a comparison does not apply. */
+  note?: string
+}) {
   const tone = delta == null ? 'text-ink-4' : delta >= 0 ? 'text-positive' : 'text-risk'
-  const Icon = delta == null ? ArrowRight : delta >= 0 ? ArrowUpRight : ArrowDownRight
+  const Icon = delta == null ? null : delta >= 0 ? ArrowUpRight : ArrowDownRight
   return (
     <div className="rounded-md border border-line bg-surface p-3">
       <div className="text-micro font-medium text-ink-3">{label}</div>
       <div className="mt-1 text-[25px] leading-[30px] font-medium tracking-[-0.025em] text-ink tabular-nums">
         {value}
       </div>
-      {delta == null ? (
-        <div className="mt-1 text-[11px] leading-4 text-ink-4">no figure for the same month last year</div>
-      ) : (
+      {delta != null && Icon ? (
         <div className={`mt-1 flex items-center gap-1 text-[11px] leading-4 ${tone}`}>
           <Icon className="size-3" strokeWidth={1.5} />
           <span className="tabular-nums">{Math.abs(delta)}%</span>
           <span className="text-ink-4">against the same month last year</span>
         </div>
+      ) : (
+        <div className="mt-1 text-[11px] leading-4 text-ink-4">{note ?? 'no figure for the same month last year'}</div>
       )}
     </div>
   )
@@ -123,10 +135,12 @@ function Body({ summary }: { summary: SalesSummary }) {
         <Figure
           label="Owed to us"
           value={formatMoneyFromCents(summary.receivables.total_cents, currency)}
+          note={`${summary.receivables.invoice_count} open ${summary.receivables.invoice_count === 1 ? 'invoice' : 'invoices'}`}
         />
         <Figure
           label="Quotes accepted"
           value={`${summary.quotes.conversion_percent}%`}
+          note={`${summary.quotes.accepted} of ${summary.quotes.sent} sent`}
         />
       </div>
 
