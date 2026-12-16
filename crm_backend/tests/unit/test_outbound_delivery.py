@@ -267,7 +267,7 @@ def test_bulk_job_sends_with_the_jobs_workspace_credentials(db_session, workspac
     )
     db_session.add(job)
     db_session.commit()
-    db_session.add(BulkMessage(job_id=job.id, to_number="919000000001", status="pending"))
+    db_session.add(BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number="919000000001", status="pending"))
     db_session.commit()
 
     post = mocker.patch(
@@ -294,7 +294,7 @@ def test_bulk_job_without_whatsapp_credentials_sends_nothing(db_session, bare_wo
     )
     db_session.add(job)
     db_session.commit()
-    db_session.add(BulkMessage(job_id=job.id, to_number="919000000003", status="pending"))
+    db_session.add(BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number="919000000003", status="pending"))
     db_session.commit()
 
     post = mocker.patch("app.integrations.whatsapp_client.requests.post")
@@ -313,7 +313,7 @@ def test_retry_worker_resends_whatsapp_from_the_workspace_number(db_session, wor
         channel="whatsapp",
         status="running",
     )
-    message = BulkMessage(to_number="919000000002", status="failed", attempts=1)
+    message = BulkMessage(tenant_id=workspace.id, to_number="919000000002", status="failed", attempts=1)
     message.job = job
     db_session.add_all([job, message])
     db_session.commit()
@@ -372,7 +372,7 @@ def test_bulk_email_job_sends_with_the_workspaces_resend_key(db_session, workspa
     )
     db_session.add(job)
     db_session.commit()
-    db_session.add(BulkMessage(job_id=job.id, to_number="reader@example.com", status="pending"))
+    db_session.add(BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number="reader@example.com", status="pending"))
     db_session.commit()
     _consented_email_customer(db_session, workspace, "reader@example.com")
 
@@ -540,7 +540,7 @@ def test_bulk_email_records_a_suppressed_send_as_failed(db_session, bare_workspa
     )
     db_session.add(job)
     db_session.commit()
-    db_session.add(BulkMessage(job_id=job.id, to_number="reader@example.com", status="pending"))
+    db_session.add(BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number="reader@example.com", status="pending"))
     db_session.commit()
     _consented_email_customer(db_session, bare_workspace, "reader@example.com")
 
