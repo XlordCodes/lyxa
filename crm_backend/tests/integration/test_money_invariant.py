@@ -50,6 +50,9 @@ ZERO = Decimal("0")
 MONEY_MUTATIONS = {
     ("POST", "/v1/api/finance/invoices"),
     ("POST", "/v1/api/finance/invoices/issue"),
+    # Issuing a draft turns a form into a bill: it assigns the serial, computes
+    # the tax and writes the ledger, exactly like issuing a new invoice.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/issue"),
     ("POST", "/v1/api/finance/payments"),
     # A quote conversion issues an invoice: it creates the total the customer
     # owes and the ledger entry behind it. Covered by
@@ -281,7 +284,9 @@ async def test_books_balance_after_every_operation(
     outstanding: dict[int, Decimal] = {}
 
     for _ in range(10):
-        choice = rng.choice(["new_invoice", "issue_invoice", "payment", "payment", "overpay", "payment"])
+        choice = rng.choice(
+            ["new_invoice", "issue_invoice", "issue_draft", "payment", "payment", "overpay", "payment"]
+        )
 
         if choice == "issue_invoice":
             invoice_id = await _issue_invoice(client, auth_headers, contact.id, rng)
@@ -295,6 +300,15 @@ async def test_books_balance_after_every_operation(
             # paying one is the refusal `test_a_draft_invoice_cannot_be_paid`
             # covers.
             await _create_invoice(client, auth_headers, contact.id, rng)
+
+        elif choice == "issue_draft":
+            # The draft form writes a draft, then the workspace issues it: the
+            # same money as issuing a new invoice, by the other route.
+            invoice_id = await _create_invoice(client, auth_headers, contact.id, rng)
+            await _issue_draft(client, auth_headers, db_session, invoice_id)
+            invoice = db_session.get(Invoice, invoice_id)
+            db_session.refresh(invoice)
+            outstanding[invoice_id] = Decimal(str(invoice.total_amount))
 
         elif not outstanding:
             invoice_id = await _issue_invoice(client, auth_headers, contact.id, rng)
@@ -372,6 +386,24 @@ def test_the_finance_mutations_are_all_covered():
 # =============================================================================
 # Negative checks: the invariant bites
 # =============================================================================
+
+async def _issue_draft(client: AsyncClient, auth_headers: dict, db_session, invoice_id: int, rate_bp: int = 1800) -> int:
+    """Issue a draft through the route, with the tax details its form omits."""
+    invoice = db_session.get(Invoice, invoice_id)
+    db_session.refresh(invoice)
+    response = await client.post(
+        f"/v1/api/finance/invoices/{invoice_id}/issue",
+        json={
+            "items": [
+                {"item_id": item.id, "hsn_sac": "998311", "unit": "HRS", "tax_rate_bp": rate_bp}
+                for item in invoice.items
+            ]
+        },
+        headers=auth_headers,
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["id"]
+
 
 async def _paid_invoice(client, auth_headers, test_user, db_session, amount="100.00"):
     """An issued invoice, paid in full: a draft cannot take a payment."""

@@ -32,6 +32,7 @@ from app.schemas.finance import (
     GstSupplierOut,
     GstSummaryOut,
     InvoiceCreate,
+    InvoiceIssueDraftIn,
     InvoiceIssueIn,
     InvoiceDocumentIn,
     InvoiceDocumentSendIn,
@@ -124,6 +125,63 @@ def issue_invoice(
 
     # The answer is built before anything is committed, so a value the response
     # model refuses cannot leave an issued invoice behind: no row, no serial.
+    try:
+        answer = InvoiceResponse.model_validate(invoice)
+    except Exception:
+        db.rollback()
+        raise
+
+    db.commit()
+    db.refresh(invoice)
+    return answer
+
+
+@router.post("/invoices/{invoice_id}/issue", response_model=InvoiceResponse)
+def issue_draft_invoice(
+    invoice_id: int,
+    payload: InvoiceIssueDraftIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Issue a draft that is already in the register.
+
+    The other half of the draft route: a draft has no serial and no tax document,
+    so it cannot take a payment and nothing can be chased against it. Issuing it
+    goes through the same identity guard, the same tax and the same serial
+    writer as creating and issuing in one step, applied to the row that exists.
+
+    The body carries only the Rule 46 details the draft form does not ask for -
+    an HSN or SAC code, a unit and a tax rate per line. Everything the customer
+    agreed to stays the draft's own.
+    """
+    try:
+        invoice = invoice_issue.issue_draft(
+            db,
+            current_user.tenant_id,
+            invoice_id,
+            {
+                line.item_id: invoice_issue.LineGst(
+                    hsn_sac=line.hsn_sac,
+                    unit=line.unit,
+                    tax_rate_bp=line.tax_rate_bp,
+                )
+                for line in payload.items
+            },
+            actor_id=current_user.id,
+            due_date=payload.due_date,
+            commit=False,
+        )
+    except invoice_issue.IssueNotFound as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except invoice_issue.IssueRefused as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    # Same discipline as issuing a new invoice: the answer is built before
+    # anything is committed, so a value the response model refuses cannot leave
+    # an issued invoice behind - no status change, no serial.
     try:
         answer = InvoiceResponse.model_validate(invoice)
     except Exception:

@@ -310,6 +310,28 @@ class InvoiceIssueIn(BaseModel):
     due_date: Optional[datetime] = None
 
 
+class IssueDraftLineIn(BaseModel):
+    """The Rule 46 details one draft line needs before it can be issued."""
+
+    item_id: int
+    hsn_sac: str = Field(..., min_length=4, max_length=8, description="HSN for goods, SAC for services")
+    unit: str = Field(..., min_length=1, max_length=16)
+    tax_rate_bp: int = Field(..., ge=0, le=2800, description="Rate in basis points: 18% is 1800")
+
+
+class InvoiceIssueDraftIn(BaseModel):
+    """
+    What issuing an existing draft needs on top of the draft itself.
+
+    The description, quantity and price are the draft's own: they are what was
+    agreed with the customer. These are the tax details the draft form does not
+    ask for, and Rule 46 will not print a line without them.
+    """
+
+    items: List[IssueDraftLineIn] = Field(..., min_length=1)
+    due_date: Optional[datetime] = None
+
+
 class GstRateRow(BaseModel):
     """One rate and what was charged at it."""
 
