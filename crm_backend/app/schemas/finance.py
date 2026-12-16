@@ -280,7 +280,11 @@ class InvoiceDocumentSent(BaseModel):
 class IssueLineIn(BaseModel):
     """One line of an invoice Northstar issues itself."""
 
-    description: str = Field(..., min_length=1, max_length=200)
+    # Three characters, matching what the response model requires and what the
+    # printed document needs. At one character the request was accepted, the
+    # invoice was issued and committed, and then serialising the answer failed:
+    # a 500 for the caller with a real invoice in the books.
+    description: str = Field(..., min_length=3, max_length=200)
     quantity: Decimal = Field(..., gt=0)
     unit_price: Decimal = Field(..., ge=0)
     hsn_sac: str = Field(..., min_length=4, max_length=8, description="HSN for goods, SAC for services")

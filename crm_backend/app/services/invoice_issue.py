@@ -166,6 +166,7 @@ def issue(
     actor_id: Optional[int] = None,
     now: Optional[datetime] = None,
     due_date: Optional[datetime] = None,
+    commit: bool = True,
 ) -> Invoice:
     """
     Issue one invoice: assign the serial, compute the tax, write the ledger.
@@ -367,8 +368,14 @@ def issue(
     if tenant.first_invoice_issued_at is None:
         tenant.first_invoice_issued_at = moment
 
-    db.commit()
-    db.refresh(invoice)
+    # A caller that has to serialise the result first passes commit=False and
+    # commits itself once that has succeeded. Otherwise a failure while building
+    # the response leaves an issued invoice behind - a row in the books, a GST
+    # serial consumed - and the caller sees a 500 and retries, which is how a
+    # workspace ends up with phantom invoices.
+    if commit:
+        db.commit()
+        db.refresh(invoice)
     logger.info(
         "invoice issued",
         extra={
