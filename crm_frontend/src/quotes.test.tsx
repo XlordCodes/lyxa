@@ -100,8 +100,14 @@ describe('quotes', () => {
 
   it('shows the server refusal instead of appearing to do nothing', async () => {
     mockGet();
+    // The shape the API actually sends: HTTPException is wrapped in the app's
+    // {error: {code, message}} envelope. Mocking {detail} here would pass while
+    // the real screen showed "Request failed with status code 409".
     vi.spyOn(api, 'post').mockRejectedValue({
-      response: { data: { detail: 'Quote Q/26/0002 is draft. Only an accepted quote becomes an invoice.' } },
+      response: {
+        status: 409,
+        data: { error: { code: 'conflict', message: 'Quote Q/26/0002 is draft. Only an accepted quote becomes an invoice.' } },
+      },
     } as never);
     renderScreen(<Quotes />, '/quotes');
 
