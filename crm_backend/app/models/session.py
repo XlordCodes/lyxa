@@ -1,0 +1,46 @@
+# app/models/session.py
+"""
+A signed-in device.
+
+A token used to be a bearer of authority with nothing behind it: valid until it
+expired, and impossible to end from anywhere but the clock. One row per sign-in
+gives a person the thing they actually want from a settings screen: the list of
+where they are signed in, and a way to end one of them without changing their
+password and without ending the others.
+"""
+
+from datetime import datetime, timezone
+
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.orm import relationship
+
+from app.database import Base
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, index=True, nullable=False)
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    #: The token's own identifier. Every token minted from now on carries one,
+    #: and a token whose row is revoked stops working on its next request.
+    jti = Column(String(64), nullable=False, unique=True)
+
+    #: What the person recognises in the list. Never trusted for a decision.
+    user_agent = Column(Text, nullable=True)
+    #: The address the sign-in came from, as the socket peer saw it.
+    ip_address = Column(String(64), nullable=True)
+
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    last_seen_at = Column(DateTime(timezone=True), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User", backref="sessions")
+
+    __table_args__ = (
+        Index("ix_user_sessions_user_active", "user_id", "revoked_at"),
+    )
