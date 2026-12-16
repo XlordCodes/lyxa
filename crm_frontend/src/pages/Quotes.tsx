@@ -282,7 +282,10 @@ function QuoteSheet({ quoteId }: { quoteId: number }) {
 
 type DraftLine = { description: string; quantity: string; unit_price: string; tax_percent: string }
 
-const EMPTY_LINE: DraftLine = { description: '', quantity: '1', unit_price: '', tax_percent: '0' }
+// Empty, not "1": the placeholder is the only label these three boxes have at
+// narrow widths, and a pre-filled 1 hides the word "Qty" behind a number that
+// reads as if somebody had typed it. An empty quantity saves as 1.
+const EMPTY_LINE: DraftLine = { description: '', quantity: '', unit_price: '', tax_percent: '' }
 
 function NewQuote() {
   const create = useCreateQuote()
@@ -418,8 +421,12 @@ function NewQuote() {
       <fieldset className="space-y-2">
         <legend className="text-micro font-semibold uppercase tracking-wide text-ink-3">Lines</legend>
         {lines.map((line, index) => (
-          <div key={index} className="grid gap-2 sm:grid-cols-[1fr_4rem_6rem_4rem]">
-            <div>
+          // The description is the field people type most into, so it keeps a
+          // row of its own until there is width for four columns. At 640 the
+          // sidebar leaves 408px, and four columns there gave the description
+          // 78px - the most-used field as the narrowest one.
+          <div key={index} className="grid grid-cols-3 gap-2 md:grid-cols-[1fr_4rem_6rem_4rem]">
+            <div className="col-span-3 md:col-span-1">
               <Label htmlFor={`line-desc-${index}`} className="sr-only">
                 Description
               </Label>
@@ -438,6 +445,7 @@ function NewQuote() {
               <Input
                 id={`line-qty-${index}`}
                 inputMode="decimal"
+                placeholder="Qty"
                 value={line.quantity}
                 onChange={(event) => setLine(index, { quantity: event.target.value })}
                 className="h-8"
@@ -451,6 +459,7 @@ function NewQuote() {
                 id={`line-price-${index}`}
                 inputMode="decimal"
                 placeholder="Price"
+                aria-label="Price"
                 value={line.unit_price}
                 onChange={(event) => setLine(index, { unit_price: event.target.value })}
                 className="h-8"
@@ -464,6 +473,7 @@ function NewQuote() {
                 id={`line-tax-${index}`}
                 inputMode="decimal"
                 placeholder="Tax %"
+                aria-label="Tax percent"
                 value={line.tax_percent}
                 onChange={(event) => setLine(index, { tax_percent: event.target.value })}
                 className="h-8"
