@@ -16,6 +16,7 @@ What is guarded, and why each one matters:
   the page: whoever holds the link holds only the invoice.
 """
 
+import base64
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -120,8 +121,20 @@ async def test_an_edited_token_reads_as_an_invalid_link(client: AsyncClient, db_
     invoice = _invoice(db_session, tenant.id)
     token = pay_link.make_token(tenant.id, invoice.id)
 
-    # One character changed in the signature.
-    tampered = token[:-1] + ("A" if token[-1] != "A" else "B")
+    # The signature changed, deterministically. Flipping the token's last
+    # character is not a valid way to do this: base64url ignores the spare bits
+    # of a final partial group, so some last-character edits decode to the very
+    # same bytes and the token still verifies. That is a property of base64, not
+    # a hole in the signature - but a test that relies on it fails one run in
+    # several and blames the wrong thing.
+    padded = token + "=" * (-len(token) % 4)
+    purpose, tenant_id, invoice_id, signature = base64.urlsafe_b64decode(padded).decode().split(".")
+    forged = "0" * len(signature) if signature[0] != "0" else "1" * len(signature)
+    tampered = base64.urlsafe_b64encode(
+        f"{purpose}.{tenant_id}.{invoice_id}.{forged}".encode()
+    ).decode().rstrip("=")
+    assert tampered != token
+
     response = await client.get(f"/v1/api/pay/{tampered}")
     assert response.status_code == 404
     assert "not valid" in response.text.lower()
