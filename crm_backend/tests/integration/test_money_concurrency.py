@@ -68,7 +68,7 @@ def committed_invoice():
         tenant_id=tenant.id,
         contact_id=contact.id,
         total_amount=Decimal("1000.00"),
-        status="draft",
+        status="issued",
     )
     session.add(invoice)
     session.commit()

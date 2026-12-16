@@ -32,6 +32,8 @@ from app.models.finance import Invoice, LedgerEntry, Payment
 from app.models.tenant import Tenant
 from app.repos.finance_repo import FinanceRepo
 
+from tests.integration.money_fixtures import issue_invoice_for_payment
+
 pytestmark = pytest.mark.asyncio
 
 
@@ -48,17 +50,11 @@ def _contact(db: Session, tenant_id: int, owner_id: int) -> Contact:
     return contact
 
 
-async def _invoice(client: AsyncClient, headers: dict, contact_id: int, total: str = "100.00") -> int:
-    response = await client.post(
-        "/v1/api/finance/invoices",
-        json={
-            "contact_id": contact_id,
-            "items": [{"description": "Widget", "quantity": 1, "unit_price": total}],
-        },
-        headers=headers,
-    )
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
+async def _invoice(
+    client: AsyncClient, headers: dict, db: Session, tenant_id: int, contact_id: int, total: str = "100.00"
+) -> int:
+    """An issued invoice for exactly ``total``: a draft cannot take a payment."""
+    return await issue_invoice_for_payment(client, headers, db, tenant_id, contact_id, total)
 
 
 # =============================================================================
@@ -69,7 +65,7 @@ async def test_a_retried_payment_is_recorded_once(
     client: AsyncClient, auth_headers: dict, test_user, db_session: Session
 ):
     contact = _contact(db_session, test_user.tenant_id, test_user.id)
-    invoice_id = await _invoice(client, auth_headers, contact.id)
+    invoice_id = await _invoice(client, auth_headers, db_session, test_user.tenant_id, contact.id)
 
     payload = {
         "invoice_id": invoice_id,
@@ -118,7 +114,7 @@ async def test_the_index_is_the_guard_when_the_service_check_is_skipped(
     which a full-payment retry would not, so the second insert actually runs.
     """
     contact = _contact(db_session, test_user.tenant_id, test_user.id)
-    invoice_id = await _invoice(client, auth_headers, contact.id)
+    invoice_id = await _invoice(client, auth_headers, db_session, test_user.tenant_id, contact.id)
     reference = f"pi_{uuid.uuid4().hex}"
     payload = {"invoice_id": invoice_id, "amount": "40.00", "method": "stripe", "reference_id": reference}
 
@@ -149,7 +145,7 @@ async def test_two_different_references_are_two_payments(
 ):
     """The dedupe key is the reference, not the invoice or the amount."""
     contact = _contact(db_session, test_user.tenant_id, test_user.id)
-    invoice_id = await _invoice(client, auth_headers, contact.id)
+    invoice_id = await _invoice(client, auth_headers, db_session, test_user.tenant_id, contact.id)
 
     for amount, reference in (("40.00", f"pi_{uuid.uuid4().hex}"), ("60.00", f"pi_{uuid.uuid4().hex}")):
         response = await client.post(
@@ -173,7 +169,7 @@ async def test_a_payment_without_a_reference_is_never_treated_as_a_duplicate(
 ):
     """Cash has no provider reference, and two cash payments are two payments."""
     contact = _contact(db_session, test_user.tenant_id, test_user.id)
-    invoice_id = await _invoice(client, auth_headers, contact.id)
+    invoice_id = await _invoice(client, auth_headers, db_session, test_user.tenant_id, contact.id)
 
     for amount in ("10.00", "20.00"):
         response = await client.post(
