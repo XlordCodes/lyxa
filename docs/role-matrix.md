@@ -20,6 +20,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/analytics/avg-response` | any authenticated role |
 | GET | `/v1/api/analytics/dashboard/kpis` | any authenticated role |
 | GET | `/v1/api/analytics/kpis` | any authenticated role |
+| GET | `/v1/api/analytics/sales-summary` | any authenticated role |
 | GET | `/v1/api/analytics/sentiment` | any authenticated role |
 | GET | `/v1/api/audit/activity` | any authenticated role |
 | GET | `/v1/api/audit/logs` | admin |
