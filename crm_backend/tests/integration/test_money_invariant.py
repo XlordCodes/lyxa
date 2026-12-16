@@ -27,6 +27,7 @@ mistakes those paths would make.
 
 import random
 import uuid
+from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
@@ -52,6 +53,10 @@ MONEY_MUTATIONS = {
     # owes and the ledger entry behind it. Covered by
     # test_a_converted_quote_issues_an_invoice_whose_books_balance below.
     ("POST", "/v1/api/quotes/{quote_id}/convert"),
+    # Running a recurring schedule issues an invoice: a total, a serial and a
+    # ledger entry. Covered by
+    # test_a_recurring_run_issues_an_invoice_whose_books_balance below.
+    ("POST", "/v1/api/finance/recurring-invoices/{schedule_id}/run-now"),
 }
 
 #: Finance mutations that cannot move money, each with the reason it is here.
@@ -68,6 +73,11 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # Emails an issued invoice with its PDF. It writes no amount, no payment and
     # no ledger entry: it renders a document and hands it to the mailer.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/send-email"),
+    # Creating, editing and ending a recurring schedule writes a standing
+    # instruction, not money. What can issue an invoice is run-now, above.
+    ("POST", "/v1/api/finance/recurring-invoices"),
+    ("PATCH", "/v1/api/finance/recurring-invoices/{schedule_id}"),
+    ("DELETE", "/v1/api/finance/recurring-invoices/{schedule_id}"),
     # Connects the workspace's payment provider: it stores credentials and moves
     # no money. What can move money is the webhook, which is outside /finance and
     # is covered in tests/integration/test_pay_provider.py.
@@ -474,4 +484,53 @@ async def test_a_converted_quote_issues_an_invoice_whose_books_balance(
     invoice = db_session.get(Invoice, invoice_id)
     db_session.refresh(invoice)
     assert Decimal(str(invoice.total_amount)) == Decimal(quote["total_amount"])
+    assert_books_balance(db_session, invoice_id)
+
+
+async def test_a_recurring_run_issues_an_invoice_whose_books_balance(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """
+    A recurring run is a money mutation outside the invoice routes, so it gets the
+    same treatment: a real schedule, run, and the books asserted afterwards. The
+    total is compared with the schedule's own lines, because a run that re-priced
+    them would balance its books and still bill the customer something else.
+    """
+    contact = _contact(db_session, test_user.tenant_id, test_user.id)
+    _make_it_a_gst_workspace(db_session, test_user.tenant_id, contact)
+
+    items = [
+        {
+            "description": "Monthly retainer",
+            "quantity": "1",
+            "unit_price": "25000.00",
+            "hsn_sac": "998311",
+            "unit": "MON",
+            "tax_rate_bp": 1800,
+        }
+    ]
+    created = await client.post(
+        "/v1/api/finance/recurring-invoices",
+        json={
+            "name": "Retainer",
+            "contact_id": contact.id,
+            "frequency": "monthly",
+            "start_on": datetime.now(timezone.utc).date().isoformat(),
+            "items": items,
+        },
+        headers=auth_headers,
+    )
+    assert created.status_code == 201, created.text
+
+    run = await client.post(
+        f"/v1/api/finance/recurring-invoices/{created.json()['id']}/run-now",
+        headers=auth_headers,
+    )
+    assert run.status_code == 200, run.text
+    invoice_id = run.json()["last_invoice_id"]
+
+    # 25,000 plus 18% is 29,500 - the schedule's own numbers, not a re-price.
+    invoice = db_session.get(Invoice, invoice_id)
+    db_session.refresh(invoice)
+    assert Decimal(str(invoice.total_amount)) == Decimal("29500.00")
     assert_books_balance(db_session, invoice_id)

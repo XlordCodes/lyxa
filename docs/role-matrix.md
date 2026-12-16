@@ -10,6 +10,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}` | admin, member |
 | DELETE | `/v1/api/finance/payments-provider` | admin, member |
+| DELETE | `/v1/api/finance/recurring-invoices/{schedule_id}` | admin, member |
 | DELETE | `/v1/api/ingest-keys/{key_id}` | admin |
 | DELETE | `/v1/api/messages/{message_id}` | admin, member |
 | DELETE | `/v1/api/privacy/customers/{contact_id}` | admin |
@@ -55,6 +56,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/finance/invoices/{invoice_id}/pay-link` | admin, member |
 | GET | `/v1/api/finance/payments-provider` | admin, member |
 | GET | `/v1/api/finance/receivables` | admin, member |
+| GET | `/v1/api/finance/recurring-invoices` | admin, member |
+| GET | `/v1/api/finance/recurring-invoices/{schedule_id}` | admin, member |
 | GET | `/v1/api/inbox/assignees` | any authenticated role |
 | GET | `/v1/api/inbox/conversations` | any authenticated role |
 | GET | `/v1/api/inbox/conversations/{cid}/invoices` | admin, member |
@@ -89,6 +92,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PATCH | `/v1/api/companies/{company_id}` | admin, member |
 | PATCH | `/v1/api/deals/{deal_id}` | admin, member |
 | PATCH | `/v1/api/finance/dunning` | admin, member |
+| PATCH | `/v1/api/finance/recurring-invoices/{schedule_id}` | admin, member |
 | PATCH | `/v1/api/leads/bulk-update` | admin, member |
 | PATCH | `/v1/api/leads/{lead_id}` | admin, member |
 | PATCH | `/v1/api/modules/{module}` | admin |
@@ -122,6 +126,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/finance/invoices/{invoice_id}/send-email` | admin, member |
 | POST | `/v1/api/finance/invoices/{invoice_id}/void` | admin, member |
 | POST | `/v1/api/finance/payments` | admin, member |
+| POST | `/v1/api/finance/recurring-invoices` | admin, member |
+| POST | `/v1/api/finance/recurring-invoices/{schedule_id}/run-now` | admin, member |
 | POST | `/v1/api/inbox/conversations/{cid}/assign` | admin, member |
 | POST | `/v1/api/inbox/followups/dismiss` | admin, member |
 | POST | `/v1/api/ingest-keys` | admin |
