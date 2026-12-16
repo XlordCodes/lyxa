@@ -29,6 +29,7 @@ from app.api.followup import router as followup_router
 from app.api.contacts import router as contacts_router
 from app.api.imports import router as imports_router
 from app.api.sessions import router as sessions_router
+from app.api.billing import router as billing_router
 from app.api.messages import router as messages_router
 from app.api.deals import router as deals_router
 
@@ -105,6 +106,7 @@ api_router.include_router(exports_router, tags=["Exports"])
 api_router.include_router(contacts_router, tags=["Contacts"]) 
 api_router.include_router(imports_router, prefix="/imports", tags=["Imports"])
 api_router.include_router(sessions_router, prefix="/auth", tags=["Sessions"])
+api_router.include_router(billing_router, prefix="/billing", tags=["Billing"])
 api_router.include_router(messages_router, tags=["Messages"], dependencies=[Depends(require_module("inbox"))]) 
 api_router.include_router(
     leads_router, prefix="/leads", tags=["Leads"], dependencies=[Depends(require_module("leads"))]

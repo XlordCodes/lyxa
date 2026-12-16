@@ -44,6 +44,12 @@ class Tenant(Base):
     # -------------------------------------------------------------------------
     currency = Column(String(3), nullable=False, server_default="USD")
 
+    #: The plan this workspace is on. What each plan allows - seats, the AI
+    #: ceiling - lives in app/services/plans.py, so a limit is written once.
+    #: A workspace is never without one: the migration backfilled everybody to
+    #: the starter plan, which is what they were effectively getting anyway.
+    plan = Column(String(20), nullable=False, server_default="starter")
+
     #: Whether the daily sweep may chase this workspace's unpaid invoices.
     #: Off until somebody turns it on: a deployment must not start emailing a
     #: workspace's customers because a feature shipped.
