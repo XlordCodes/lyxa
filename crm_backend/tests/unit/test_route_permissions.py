@@ -38,6 +38,10 @@ PUBLIC_ROUTES = {
     # Accepting an invitation: the person has no session yet, and the token in
     # the body is the only thing that authorises it. Single use, expiring.
     ("POST", "/v1/api/auth/invite/accept"),
+    # Confirming an email address: the link is clicked from a mail client, often
+    # signed out. The signed token in the body is the whole authorisation, it
+    # names the address it was minted for, and it expires in two days.
+    ("POST", "/v1/api/auth/email/verify"),
     # A pay link: the person opening it is a customer with an invoice, not a
     # user of this product. What authorises it is the signed token in the path,
     # which names one invoice in one workspace and cannot be edited to name

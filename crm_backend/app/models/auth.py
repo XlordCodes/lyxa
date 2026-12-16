@@ -57,6 +57,11 @@ class User(Base):
     # before the bump stale: a role change, a password change or a removal takes
     # effect on the next request instead of when the token happens to expire.
     token_version = Column(Integer, nullable=False, server_default="0", default=0)
+
+    #: When the address was proven to belong to this person. Null means it was
+    #: never proven; accounts that existed before this column did are marked at
+    #: their creation time by the migration.
+    email_verified_at = Column(DateTime(timezone=True), nullable=True)
     
     # RBAC & Multi-Tenancy
     role_id = Column(Integer, ForeignKey("roles.id"), nullable=True)

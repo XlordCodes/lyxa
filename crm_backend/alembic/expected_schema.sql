@@ -2072,7 +2072,8 @@ CREATE TABLE public.users (
     role_id integer,
     tenant_id integer NOT NULL,
     created_at timestamp with time zone,
-    token_version integer DEFAULT 0 NOT NULL
+    token_version integer DEFAULT 0 NOT NULL,
+    email_verified_at timestamp with time zone
 );
 
 ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;
