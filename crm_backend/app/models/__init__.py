@@ -81,3 +81,4 @@ from app.models.recurring import (  # noqa: E402,F401
     InvoiceScheduleItem,
     InvoiceScheduleRun,
 )
+from app.models.mfa import MfaRecoveryCode  # noqa: E402,F401

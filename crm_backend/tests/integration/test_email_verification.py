@@ -157,3 +157,19 @@ async def test_the_profile_says_whether_the_address_is_confirmed(
 
     confirmed = await client.get("/v1/api/auth/users/me", headers=headers_for(me))
     assert confirmed.json()["email_verified"] is True
+
+
+async def test_a_verification_token_is_not_a_session(
+    client: AsyncClient, db_session, make_workspace_user
+):
+    """The link goes through mailboxes; it must not also open the API."""
+    from app.services import email_verification
+
+    me = make_workspace_user()
+    token = email_verification.mint(me)
+
+    res = await client.get(
+        "/v1/api/auth/users/me", headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert res.status_code == 401

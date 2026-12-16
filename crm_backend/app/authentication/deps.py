@@ -50,6 +50,11 @@ async def get_current_user(
 
     try:
         payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        # A token minted for one job is not a session. Verification links and
+        # second-factor challenges are handed to whoever holds the link or the
+        # password, so accepting them here would hand out the account itself.
+        if payload.get("purpose"):
+            raise credentials_exception
         email: str = payload.get("sub")
         if email is None:
             raise credentials_exception

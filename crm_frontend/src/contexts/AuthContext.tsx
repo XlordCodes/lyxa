@@ -1,7 +1,7 @@
 import { useState, useEffect, ReactNode } from 'react';
 import { AuthContext } from './auth-context';
-import type { User } from './auth-context';
-import api, { loginUser } from '@/lib/api';
+import type { LoginOutcome, User } from './auth-context';
+import api, { loginUser, verifyMfa } from '@/lib/api';
 
 type RawUser = Partial<User> & {
     role_name?: string | null;
@@ -54,8 +54,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         checkAuth();
     }, []);
 
-    const login = async (email: string, password: string) => {
-        const { access_token } = await loginUser(email, password);
+    // A password is not always the whole sign-in. When the account has a second
+    // factor the server answers with a challenge instead of a token, and this
+    // returns that instead of pretending the person is in.
+    const login = async (email: string, password: string): Promise<LoginOutcome> => {
+        const answer = await loginUser(email, password);
+
+        if (answer?.mfa_required) {
+            return { mfaRequired: true, challengeToken: answer.challenge_token as string };
+        }
+
+        localStorage.setItem('token', answer.access_token);
+        setToken(answer.access_token);
+
+        const response = await api.get('/auth/users/me');
+        setUser(parseUser(response.data));
+        return { mfaRequired: false };
+    };
+
+    const loginWithSecondFactor = async (
+        challengeToken: string,
+        answer: { code?: string; recovery_code?: string },
+    ) => {
+        const { access_token } = await verifyMfa(challengeToken, answer);
         localStorage.setItem('token', access_token);
         setToken(access_token);
 
@@ -133,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const isAuthenticated = !!user && !!token;
 
     return (
-        <AuthContext.Provider value={{ user, token, isAuthenticated, isLoading, login, register, logout, updateUser, refreshUser }}>
+        <AuthContext.Provider value={{ user, token, isAuthenticated, isLoading, login, loginWithSecondFactor, register, logout, updateUser, refreshUser }}>
             {children}
         </AuthContext.Provider>
     );

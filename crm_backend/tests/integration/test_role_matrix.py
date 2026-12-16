@@ -56,6 +56,12 @@ PERSONAL_WRITES = {
     # own sessions is a role that cannot leave a shared computer.
     ("DELETE", "/v1/api/auth/sessions/{session_id}"),
     ("POST", "/v1/api/auth/sessions/end-others"),
+    # A second factor belongs to the person, not the workspace. A viewer who
+    # cannot turn on their own authenticator is a viewer whose account is
+    # weaker than the admin's for no reason.
+    ("POST", "/v1/api/auth/mfa/enrol"),
+    ("POST", "/v1/api/auth/mfa/confirm"),
+    ("POST", "/v1/api/auth/mfa/disable"),
 }
 
 #: Routes where the RoleChecker is not the whole rule.
