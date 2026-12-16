@@ -59,12 +59,19 @@ def verify(db: Session, token: str) -> Tuple[bool, str]:
     A token minted for an address the account no longer has is refused: it
     proves a mailbox, and that mailbox is no longer the one on the account.
     """
+    from app.database import set_identity_lookup_mode
     from app.models.auth import User
 
     payload = read(token)
     if payload is None:
         return False, "This link is not valid any more. Ask for a new one."
 
+    # The link is clicked with no session, so there is no tenant in scope yet
+    # and the users policy would hide every row: a valid link would be refused
+    # as invalid. The lookup is the identity step, so it declares itself, the
+    # same way the bearer-token lookup does, and the tenant it finds is applied
+    # before anything is written.
+    set_identity_lookup_mode(db)
     user = db.query(User).filter(User.id == payload.get("id")).first()
     if user is None or (user.email or "").lower() != (payload.get("sub") or "").lower():
         return False, "This link is not valid any more. Ask for a new one."

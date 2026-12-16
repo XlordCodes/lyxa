@@ -336,6 +336,7 @@ def verify_mfa(request: Request, payload: ChallengeIn, db: Session = Depends(get
     import jwt
 
     from app.core.config import settings
+    from app.database import apply_tenant_context, set_identity_lookup_mode
     from app.models.auth import User
     from app.services import mfa, session_service
 
@@ -351,9 +352,14 @@ def verify_mfa(request: Request, payload: ChallengeIn, db: Session = Depends(get
             detail="That sign-in took too long. Start again.",
         )
 
+    # No session yet, so no tenant is in scope: the challenge token names the
+    # account and the lookup is the identity step. Without this the users policy
+    # hides every row and a correct code is refused as a wrong one.
+    set_identity_lookup_mode(db)
     user = db.query(User).filter(User.id == claims.get("id")).first()
     if user is None or not mfa.enabled(user):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in again.")
+    apply_tenant_context(db)
 
     accepted = False
     step = None
