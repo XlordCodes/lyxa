@@ -2,11 +2,28 @@ name: CI
 
 # Runs on every push to main and on every pull request, from the repository root.
 # The old workflow lived in crm_backend/.github/workflows/, which GitHub never reads.
+# Unrelated changes should not spend CI minutes. A pull request that touches only
+# prose and docs does not build the product, and the local gate (backend suite,
+# frontend suite, lint, types, production build) is what verifies those before
+# they merge.
+#
+# The trade-off, written down because it is a real one: with path filters a
+# documentation-only PR shows no checks at all. Nothing here makes checks
+# required, so that is a human noticing, not a rule - which is exactly why the
+# local gate exists.
 on:
   push:
     branches: ["main"]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
   pull_request:
     branches: ["main"]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
