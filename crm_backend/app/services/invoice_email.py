@@ -78,9 +78,11 @@ def _document(db: Session, tenant: Tenant, invoice: Invoice) -> PdfInvoice:
     return PdfInvoice(
         number=invoice.invoice_number or "",
         issued_on=issued_on,
-        supplier_name=tenant.legal_name or tenant.name,
-        supplier_address=address,
-        supplier_gstin=tenant.gstin,
+        # The identity this invoice was issued under. The workspace is the
+        # fallback only for a row that predates the snapshot.
+        supplier_name=invoice.issuer_name or tenant.legal_name or tenant.name,
+        supplier_address=invoice.issuer_address or address,
+        supplier_gstin=invoice.issuer_gstin or tenant.gstin,
         recipient_name=invoice.recipient_name or "",
         recipient_address=invoice.recipient_address,
         recipient_gstin=invoice.recipient_gstin,

@@ -288,6 +288,19 @@ def issue(
         reverse_charge=False,
         subtotal=subtotal,
         tax_total=tax_total,
+        issuer_name=tenant.legal_name or tenant.name,
+        issuer_gstin=tenant.gstin,
+        issuer_state_code=tenant.state_code,
+        issuer_address=", ".join(
+            part
+            for part in (
+                tenant.address_line1,
+                tenant.address_line2,
+                tenant.city,
+                tenant.postal_code,
+            )
+            if part
+        ),
         recipient_name=contact.name,
         recipient_gstin=contact.gstin,
         recipient_state_code=state,
