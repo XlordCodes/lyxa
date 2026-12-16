@@ -11,6 +11,7 @@ import { useDeals } from '@/hooks/useDeals'
 import { formatMoneyFromCents } from '@/lib/money'
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency'
 import { ConsentPanel } from '@/components/contacts/ConsentPanel'
+import { ContactCompanies } from '@/components/contacts/ContactCompanies'
 import { RecordTasks } from '@/components/tasks/RecordTasks'
 
 /*
@@ -53,7 +54,6 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
     const currency = useWorkspaceCurrency()
 
     const contact = query.data
-    const company = (contact?.custom_fields?.company as string | undefined) || null
     const status = (query.error as { response?: { status?: number } } | null)?.response?.status
     const notFound = query.isError && status === 404
 
@@ -116,7 +116,9 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                                 </div>
                                 <div>
                                     <dt className="text-micro font-medium text-ink-3">Company</dt>
-                                    <dd className="text-body text-ink">{company || '—'}</dd>
+                                    <dd className="text-body text-ink">
+                                        <ContactCompanies contactId={contact.id} />
+                                    </dd>
                                 </div>
                                 <div>
                                     <dt className="text-micro font-medium text-ink-3">Added</dt>

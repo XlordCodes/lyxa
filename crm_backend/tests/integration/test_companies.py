@@ -184,3 +184,33 @@ def test_domains_normalise_to_the_registrable_name():
     assert company_domain_for("someone@gmail.com") is None
     assert company_domain_for("someone@yahoo.co.in") is None
     assert company_domain_for("not-an-email") is None
+
+
+async def test_the_contact_side_lists_the_firms_that_person_is_at(
+    client, db_session, make_workspace_user, headers_for
+):
+    """The drawer asks from the contact, so the answer has to be on the contact."""
+    me = make_workspace_user(role="member")
+    one = (await client.post("/v1/api/companies", json={"name": "One"}, headers=headers_for(me))).json()
+    two = (await client.post("/v1/api/companies", json={"name": "Two"}, headers=headers_for(me))).json()
+    contact = _contact(db_session, me, name="Both", email="both@example.com")
+    other = _contact(db_session, me, name="Elsewhere", email="else@example.com")
+
+    await client.post(
+        f"/v1/api/companies/{one['id']}/contacts",
+        json={"contact_id": contact.id, "is_primary": False},
+        headers=headers_for(me),
+    )
+    await client.post(
+        f"/v1/api/companies/{two['id']}/contacts",
+        json={"contact_id": contact.id, "is_primary": True},
+        headers=headers_for(me),
+    )
+
+    res = await client.get(f"/v1/api/contacts/{contact.id}/companies", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    # The first one first, and only this person's firms.
+    assert [row["name"] for row in res.json()] == ["Two", "One"]
+
+    stranger = await client.get(f"/v1/api/contacts/{other.id}/companies", headers=headers_for(me))
+    assert stranger.json() == []

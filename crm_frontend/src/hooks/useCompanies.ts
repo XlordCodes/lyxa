@@ -32,6 +32,19 @@ export function useCompanies(query?: string) {
   })
 }
 
+/** The firms one person is at. Asked from the contact, not the company. */
+export function useContactCompanies(contactId: number | null) {
+  return useQuery({
+    queryKey: ['companies', 'for-contact', contactId],
+    queryFn: async (): Promise<Company[]> => {
+      const { data } = await api.get(`/contacts/${contactId}/companies`)
+      return data
+    },
+    enabled: contactId !== null,
+    retry: false,
+  })
+}
+
 export function useCompany(id: number | null) {
   return useQuery({
     queryKey: ['companies', 'detail', id],

@@ -78,6 +78,20 @@ class CompanyService:
             for link, contact in rows
         ]
 
+    def for_contact(self, tenant_id: int, contact_id: int) -> List[Company]:
+        """The firms this person is at, the first one first."""
+        return (
+            self.db.query(Company)
+            .join(ContactCompany, ContactCompany.company_id == Company.id)
+            .filter(
+                ContactCompany.tenant_id == tenant_id,
+                ContactCompany.contact_id == contact_id,
+                Company.tenant_id == tenant_id,
+            )
+            .order_by(ContactCompany.is_primary.desc(), func.lower(Company.name))
+            .all()
+        )
+
     def contact_count(self, tenant_id: int, company_id: int) -> int:
         return (
             self.db.query(func.count(ContactCompany.id))
