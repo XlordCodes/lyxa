@@ -8,9 +8,10 @@ step, and it never threatens: the person reading it is often an assistant who
 cannot authorise a payment, and the thing that gets a bill paid is an amount, a
 date, and a way to reply.
 
-No payment link is included because this product does not take card payments
-online. The ask is to reply, and the invoice PDF is attached so the email is
-self-contained - the same reasoning as "one invoice per message".
+A payment link is included only when the workspace has connected a payment
+provider. Without one there is nothing to link to, and a link to a page that says
+"not switched on" is worse than asking them to reply, so the ask is to reply and
+the invoice PDF is attached - the same reasoning as "one invoice per message".
 """
 
 import base64
@@ -149,6 +150,13 @@ def send_reminder(db: Session, tenant_id: int, item) -> None:
     pdf = render_pdf(_document(db, tenant, invoice))
     filename = f"{number.replace('/', '-')}.pdf"
 
+    # Only a workspace that can take payment gets a link in the message. This is
+    # also what keeps a billing email from being a marketing one: the link is the
+    # workspace's own pay page, and nothing here composes promotional copy.
+    from app.services import payments_provider
+
+    pay_url = payments_provider.pay_url(invoice, tenant)
+
     Emailer().send_mail(
         db=db,
         tenant_id=tenant_id,
@@ -162,6 +170,7 @@ def send_reminder(db: Session, tenant_id: int, item) -> None:
             "invoice_number": number,
             "due_date": invoice.due_date.strftime("%d %b %Y") if invoice.due_date else None,
             "workspace": tenant.legal_name or tenant.name,
+            "pay_url": pay_url,
         },
         attachments=[
             {"filename": filename, "content": base64.b64encode(pdf).decode("ascii")}

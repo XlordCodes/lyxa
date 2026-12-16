@@ -19,6 +19,9 @@
             <p><strong>Amount Due:</strong> {{ amount_due }}</p>
             <p><strong>Due Date:</strong> {{ due_date }}</p>
         </div>
+        {% if pay_url %}
+        <p style="margin:18px 0"><a href="{{ pay_url }}" style="display:inline-block;padding:11px 18px;border-radius:8px;background:#191A1C;color:#fff;text-decoration:none;font-weight:600">Pay {{ amount_due }}</a></p>
+        {% endif %}
         <p>Thank you for choosing Northstar Demo for your IT & Services needs. If you have any questions, reply to this email or visit <a href="https://example.com">example.com</a>.</p>
 
         <div class="footer">

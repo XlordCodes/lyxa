@@ -19,10 +19,11 @@ import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2 } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { DunningCard } from "@/components/finance/DunningCard"
+import { useInvoicePayLink, usePaymentsProvider } from '@/hooks/usePaymentsProvider'
 import { ExportButton } from "@/components/export/ExportButton"
 import {
     Sheet,
@@ -61,6 +62,26 @@ export function Finance() {
     const [paymentAmount, setPaymentAmount] = useState("")
     const [paymentError, setPaymentError] = useState<string | null>(null)
     const voidInvoice = useVoidInvoice()
+    // The pay link is only offered when the workspace can take payment: an action
+    // that answers 409 is an action that should not have been on the menu.
+    const paymentsProvider = usePaymentsProvider()
+    const payLink = useInvoicePayLink()
+    const canTakePayment = paymentsProvider.data?.connected === true
+
+    const copyPayLink = async (invoiceId: number) => {
+        try {
+            const url = await payLink.mutateAsync(invoiceId)
+            try {
+                await navigator.clipboard.writeText(url)
+                toast.success('Pay link copied.')
+            } catch {
+                // A browser that refuses the clipboard still gets the link.
+                window.prompt('Copy this pay link', url)
+            }
+        } catch (caught) {
+            toast.error(errorMessage(caught) || 'Could not build that pay link.')
+        }
+    }
     // The invoice being voided and the sentence that goes on the row. A void
     // without a reason is a number that vanishes with no explanation, so the
     // reason is required here exactly as the server requires it.
@@ -642,6 +663,15 @@ export function Finance() {
                                                     <History className="w-3.5 h-3.5" />
                                                     Money history
                                                 </DropdownMenuItem>
+                                                {canTakePayment ? (
+                                                    <DropdownMenuItem
+                                                        onClick={() => copyPayLink(inv.id)}
+                                                        className="text-[13px] cursor-pointer"
+                                                    >
+                                                        <Link2 className="w-3.5 h-3.5" />
+                                                        Copy pay link
+                                                    </DropdownMenuItem>
+                                                ) : null}
                                                 <RoleGuard allowedRoles={['admin', 'manager']}>
                                                     <DropdownMenuItem
                                                         onClick={() => {

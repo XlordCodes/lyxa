@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ModulesCard } from '@/components/settings/ModulesCard'
+import { PaymentsCard } from '@/components/settings/PaymentsCard'
 import { IngestKeys } from '@/components/settings/IngestKeys'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -320,7 +321,11 @@ export default function Settings() {
       <h1 className="text-2xl font-semibold mb-6">Settings</h1>
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-7">
+        {/* Seven tabs in a seven-column grid do not fit 408px - the width left by
+            the sidebar on a 640 screen - so the labels ran into each other and the
+            last two spilled past the card. Three columns until there is room, and
+            the height follows the rows instead of staying at one row's h-9. */}
+        <TabsList className="grid h-auto! w-full grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-7">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
@@ -764,6 +769,11 @@ export default function Settings() {
          </TabsContent>
 
          <TabsContent value="integrations">
+           <div className="mb-6">
+             <RoleGuard allowedRoles={['admin', 'manager']}>
+               <PaymentsCard />
+             </RoleGuard>
+           </div>
            <RoleGuard allowedRoles={['admin']}>
              <Card>
                <CardHeader>
