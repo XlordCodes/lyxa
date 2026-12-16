@@ -110,20 +110,11 @@ def _supplier(tenant: Tenant) -> None:
         )
 
 
-def assert_identity_editable(tenant: Tenant) -> None:
-    """
-    Refuse a change to the supplier's tax identity once a document exists.
-
-    Every issued invoice quotes the GSTIN and the state it was issued under.
-    Editing either afterwards leaves documents in buyers' hands that disagree
-    with the register, and no amount of editing here fixes them.
-    """
-    if tenant.first_invoice_issued_at is not None:
-        raise IssueRefused(
-            "This workspace has already issued an invoice, so its GSTIN and state "
-            "are fixed. Changing them would make documents already sent disagree "
-            "with the register; a new workspace is the way to a new GSTIN."
-        )
+# The identity used to be frozen once a document existed. It is not any more:
+# an invoice now stores the supplier details it was issued under, so a business
+# can correct its address or change its name without rewriting documents that
+# are already in a customer's hands. Every change is audited on the workspace
+# route instead of refused here.
 
 
 def _next_serial(db: Session, tenant: Tenant) -> int:
