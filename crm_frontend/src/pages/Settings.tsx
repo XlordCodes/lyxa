@@ -366,7 +366,7 @@ export default function Settings() {
                   {profileForm.formState.errors.phone_number && <p className="text-sm text-red-500">{profileForm.formState.errors.phone_number.message}</p>}
                 </div>
               </CardContent>
-              <CardFooter className="flex flex-col items-end gap-2">
+              <CardFooter className="flex flex-col items-end gap-2 pt-0">
                 {profileError ? (
                   <p role="alert" className="w-full rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-left text-body text-ink">
                     {profileError}
@@ -390,7 +390,7 @@ export default function Settings() {
               <CardTitle>Change Password</CardTitle>
               <CardDescription>Update your account password</CardDescription>
             </CardHeader>
-            <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}>
+            <form className="flex flex-col gap-4" onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="current_password">Current Password</Label>
