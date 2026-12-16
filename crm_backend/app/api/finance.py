@@ -115,6 +115,7 @@ def issue_invoice(
                 for line in payload.items
             ],
             actor_id=current_user.id,
+            due_date=payload.due_date,
         )
     except invoice_issue.IssueRefused as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))

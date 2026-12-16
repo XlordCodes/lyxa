@@ -17,6 +17,16 @@ from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
 
+#: The statuses that mean an invoice was really issued. The product writes
+#: exactly four: draft, issued, paid and cancelled. A draft is not money yet and
+#: a cancelled invoice never was, so neither belongs in a month's invoiced total.
+#: A paid invoice does, because it was invoiced in the month it was issued.
+ISSUED_STATUSES = ("issued", "paid")
+
+#: Still owed. A paid invoice is settled, a draft was never issued, and a
+#: cancelled one was withdrawn. This is the set the receivables list uses.
+OPEN_STATUSES = ("issued",)
+
 class ReportService:
     def __init__(self, db: Session):
         self.db = db
@@ -183,7 +193,7 @@ class SalesSummaryService:
             )
             .filter(
                 Invoice.tenant_id == tenant_id,
-                Invoice.status != "cancelled",
+                Invoice.status.in_(ISSUED_STATUSES),
                 in_workspace_currency,
                 func.coalesce(Invoice.issued_at, Invoice.created_at) >= window_start,
             )
@@ -228,7 +238,7 @@ class SalesSummaryService:
             self.db.query(func.sum(Invoice.total_amount))
             .filter(
                 Invoice.tenant_id == tenant_id,
-                Invoice.status != "cancelled",
+                Invoice.status.in_(ISSUED_STATUSES),
                 in_workspace_currency,
                 func.coalesce(Invoice.issued_at, Invoice.created_at) >= last_year_start,
                 func.coalesce(Invoice.issued_at, Invoice.created_at) < last_year_end,
@@ -288,7 +298,7 @@ class SalesSummaryService:
             self.db.query(Invoice)
             .filter(
                 Invoice.tenant_id == tenant_id,
-                Invoice.status.in_(("sent", "overdue")),
+                Invoice.status.in_(OPEN_STATUSES),
                 in_workspace_currency,
             )
             .all()

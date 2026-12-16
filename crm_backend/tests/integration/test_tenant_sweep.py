@@ -181,6 +181,9 @@ BODY_FOR = {
     # Every field is optional, so an empty body reaches the handler: the sweep is
     # about which workspace the invoice belongs to, not about the send.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/send-document"): {},
+    # The due date is optional, so an empty body reaches the handler: the sweep
+    # is about which workspace the quote belongs to, not about the terms.
+    ("POST", "/v1/api/quotes/{quote_id}/convert"): {},
     # A reason is required; whether the invoice belongs to the caller is what
     # the sweep is testing, and that is answered before the body matters.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/void"): {"reason": "Sweep"},

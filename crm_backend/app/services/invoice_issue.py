@@ -174,6 +174,7 @@ def issue(
     *,
     actor_id: Optional[int] = None,
     now: Optional[datetime] = None,
+    due_date: Optional[datetime] = None,
 ) -> Invoice:
     """
     Issue one invoice: assign the serial, compute the tax, write the ledger.
@@ -278,6 +279,9 @@ def issue(
         invoice_number=number,
         financial_year=year,
         issued_at=moment,
+        # The due date the person asked for. It used to be dropped here, which
+        # left dunning with no plan and receivables with nothing to age.
+        due_date=due_date,
         place_of_supply_state_code=state,
         place_of_supply_state_name=STATE_NAMES.get(state),
         tax_treatment="intra_state" if intra_state else "inter_state",

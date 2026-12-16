@@ -8,7 +8,7 @@ is being decided is the quote's fate: it either becomes exactly one invoice or i
 is refused with the reason.
 """
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Optional
 
@@ -48,6 +48,13 @@ class QuoteIn(BaseModel):
     valid_until: Optional[date] = None
     notes: Optional[str] = None
     items: List[QuoteLineIn] = Field(default_factory=list)
+
+
+class QuoteConvertIn(BaseModel):
+    """What an accepted quote becomes an invoice with. The due date is the one
+    thing an invoice needs that a quote does not carry."""
+
+    due_date: Optional[datetime] = None
 
 
 class QuoteOut(BaseModel):
@@ -160,8 +167,17 @@ def set_quote_status(
 @router.post("/quotes/{quote_id}/convert", response_model=QuoteOut)
 def convert_quote(
     quote_id: int,
+    payload: Optional[QuoteConvertIn] = None,
     service: QuoteService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
-    service.convert(current_user.tenant_id, current_user, quote_id)
+    # An accepted quote becomes an invoice with the same payment terms the
+    # person would have given a hand-written one. The body is optional so an
+    # existing caller that sends nothing keeps working.
+    service.convert(
+        current_user.tenant_id,
+        current_user,
+        quote_id,
+        due_date=payload.due_date if payload else None,
+    )
     return _out(service.get(current_user.tenant_id, quote_id))
