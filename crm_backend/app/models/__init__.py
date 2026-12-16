@@ -74,6 +74,7 @@ __all__ = [
 from app.models.lead_provenance import LeadProvenance  # noqa: F401
 from app.models.dunning import InvoiceReminder  # noqa: E402,F401
 from app.models.company import Company, ContactCompany  # noqa: E402,F401
+from app.models.session import UserSession  # noqa: E402,F401
 from app.models.quote import Quote, QuoteItem  # noqa: E402,F401
 from app.models.recurring import (  # noqa: E402,F401
     InvoiceSchedule,

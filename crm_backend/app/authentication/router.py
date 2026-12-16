@@ -560,8 +560,23 @@ def login_for_access_token(
         "tv": user.token_version or 0,
     }
     
+    # The session row is what makes this token endable from the settings screen.
+    # The jti names it, and the row carries the device and the expiry.
+    from app.services import session_service
+
+    jti = session_service.new_jti()
+    token_payload["jti"] = jti
     access_token = create_access_token(
         data=token_payload, expires_delta=access_token_expires
+    )
+    session_service.start(
+        db,
+        tenant_id=user.tenant_id,
+        user_id=user.id,
+        jti=jti,
+        expires_at=session_service.expires_at_for(settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        user_agent=request.headers.get("user-agent"),
+        ip_address=client_ip,
     )
     return {"access_token": access_token, "token_type": "bearer"}
 

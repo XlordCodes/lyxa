@@ -2023,6 +2023,43 @@ CREATE SEQUENCE public.tenants_id_seq
 ALTER SEQUENCE public.tenants_id_seq OWNED BY public.tenants.id;
 
 --
+-- Name: user_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_sessions (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    user_id integer NOT NULL,
+    jti character varying(64) NOT NULL,
+    user_agent text,
+    ip_address character varying(64),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone,
+    expires_at timestamp with time zone NOT NULL,
+    revoked_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.user_sessions FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: user_sessions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_sessions_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: user_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_sessions_id_seq OWNED BY public.user_sessions.id;
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2437,6 +2474,12 @@ ALTER TABLE ONLY public.tasks ALTER COLUMN id SET DEFAULT nextval('public.tasks_
 --
 
 ALTER TABLE ONLY public.tenants ALTER COLUMN id SET DEFAULT nextval('public.tenants_id_seq'::regclass);
+
+--
+-- Name: user_sessions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_sessions ALTER COLUMN id SET DEFAULT nextval('public.user_sessions_id_seq'::regclass);
 
 --
 -- Name: users id; Type: DEFAULT; Schema: public; Owner: -
@@ -2938,6 +2981,20 @@ ALTER TABLE ONLY public.whatsapp_templates
 
 ALTER TABLE ONLY public.workspace_modules
     ADD CONSTRAINT uq_workspace_modules_tenant_module UNIQUE (tenant_id, module);
+
+--
+-- Name: user_sessions user_sessions_jti_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_sessions
+    ADD CONSTRAINT user_sessions_jti_key UNIQUE (jti);
+
+--
+-- Name: user_sessions user_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_sessions
+    ADD CONSTRAINT user_sessions_pkey PRIMARY KEY (id);
 
 --
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3891,6 +3948,24 @@ CREATE INDEX ix_tenants_id ON public.tenants USING btree (id);
 CREATE INDEX ix_tenants_wa_phone_number_id ON public.tenants USING btree (wa_phone_number_id);
 
 --
+-- Name: ix_user_sessions_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_sessions_tenant_id ON public.user_sessions USING btree (tenant_id);
+
+--
+-- Name: ix_user_sessions_user_active; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_sessions_user_active ON public.user_sessions USING btree (user_id, revoked_at);
+
+--
+-- Name: ix_user_sessions_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_user_sessions_user_id ON public.user_sessions USING btree (user_id);
+
+--
 -- Name: ix_users_email; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4434,6 +4509,13 @@ ALTER TABLE ONLY public.tasks
 
 ALTER TABLE ONLY public.tasks
     ADD CONSTRAINT tasks_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: user_sessions user_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_sessions
+    ADD CONSTRAINT user_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
 -- Name: users users_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -5043,6 +5125,12 @@ CREATE POLICY tenant_isolation ON public.tasks USING (((NULLIF(current_setting('
 CREATE POLICY tenant_isolation ON public.tenants USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
+-- Name: user_sessions tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.user_sessions USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
 -- Name: users tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -5065,6 +5153,12 @@ CREATE POLICY tenant_isolation ON public.workspace_modules USING (((NULLIF(curre
 --
 
 ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: user_sessions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.user_sessions ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: users; Type: ROW SECURITY; Schema: public; Owner: -

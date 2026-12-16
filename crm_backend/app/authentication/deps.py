@@ -76,6 +76,20 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # A token that names a session has to find it still open. Tokens minted
+    # before sessions existed carry no jti and are left to expire.
+    jti = payload.get("jti")
+    if jti is not None:
+        from app.services import session_service
+
+        if not await run_in_threadpool(session_service.active, db, jti):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="This session has been signed out. Sign in again.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        await run_in_threadpool(session_service.touch, db, jti)
+
     if user.tenant_id is None:
         # Every account belongs to a workspace. Without one there is no tenant
         # to scope the request to, and running unscoped is how a row leaks.
