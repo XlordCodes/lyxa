@@ -38,6 +38,17 @@ PUBLIC_ROUTES = {
     # Accepting an invitation: the person has no session yet, and the token in
     # the body is the only thing that authorises it. Single use, expiring.
     ("POST", "/v1/api/auth/invite/accept"),
+    # A pay link: the person opening it is a customer with an invoice, not a
+    # user of this product. What authorises it is the signed token in the path,
+    # which names one invoice in one workspace and cannot be edited to name
+    # another (tests/integration/test_pay_link.py proves that).
+    ("GET", "/v1/api/pay/{token}"),
+    # The two halves of paying: starting an order and receiving the provider's
+    # signed webhook. The customer has no session (they are the customer), the
+    # token in the path authorises the start, and the webhook is authorised by
+    # the HMAC over the raw body with the workspace's own webhook secret.
+    ("POST", "/v1/api/pay/{token}/start"),
+    ("POST", "/v1/api/pay/{token}/webhook"),
     # The webhook is authenticated by its HMAC signature, not by a token.
     ("GET", "/v1/api/webhooks/whatsapp"),
     ("POST", "/v1/api/webhooks/whatsapp"),

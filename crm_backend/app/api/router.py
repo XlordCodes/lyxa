@@ -67,6 +67,7 @@ from app.api.privacy import router as privacy_router
 from app.api.campaigns import router as campaigns_router
 from app.api.files import router as files_router
 from app.api.unsubscribe import router as unsubscribe_router
+from app.api.pay import router as pay_router
 
 # 10. Modules (which parts of the product this workspace uses)
 from app.api.modules import router as modules_router
@@ -174,6 +175,9 @@ api_router.include_router(tasks_router, prefix="/tasks", tags=["Tasks"])
 # The unsubscribe link is public on purpose: the person clicking it is a
 # customer, not a user, and the signed token is what protects it.
 api_router.include_router(unsubscribe_router, tags=["Unsubscribe"])
+# The pay link is public for the same reason the unsubscribe link is: the person
+# opening it is a customer with an invoice, not a user of this product.
+api_router.include_router(pay_router, tags=["Pay"])
 
 # Modules: always available, whatever the workspace has switched off.
 api_router.include_router(modules_router, tags=["Modules"])

@@ -1866,6 +1866,10 @@ CREATE TABLE public.tenants (
     email_from_address character varying(254),
     email_from_name character varying(120),
     dunning_enabled boolean DEFAULT false NOT NULL,
+    payments_provider character varying(24),
+    payments_key_id character varying(120),
+    payments_key_secret character varying,
+    payments_webhook_secret character varying,
     CONSTRAINT ck_tenants_activity_retention_positive CHECK (((activity_retention_days IS NULL) OR (activity_retention_days >= 1))),
     CONSTRAINT ck_tenants_ai_context_ttl_positive CHECK (((ai_context_ttl_hours >= 1) AND (ai_context_ttl_hours <= 8760))),
     CONSTRAINT ck_tenants_message_retention_positive CHECK (((message_retention_days IS NULL) OR (message_retention_days >= 1)))
