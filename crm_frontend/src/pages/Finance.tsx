@@ -510,6 +510,15 @@ export function Finance() {
                 </div>
             </div>
 
+            {/* The reminders card sits outside the invoice list on purpose: the
+                switch decides whether anything is sent at all, and a workspace
+                with no invoices yet is exactly the one that has not thought
+                about reminders. Inside the list's ready state it was invisible
+                until the first invoice existed. */}
+            <div className="mb-6">
+                <DunningCard />
+            </div>
+
             <div className="flex flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
                 <ListState
                     status={status}
@@ -539,9 +548,6 @@ export function Finance() {
                 >
                 <div className="mb-6">
                     <ReceivablesBoard />
-                </div>
-                <div className="mb-6">
-                    <DunningCard />
                 </div>
                 {/* Eight columns do not fit a 1280 screen without squeezing the
                     document, so the table scrolls inside its card rather than
