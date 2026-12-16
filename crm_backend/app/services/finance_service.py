@@ -77,19 +77,16 @@ class FinanceService:
             # 2. Persist Invoice (Flush only, ID generated)
             invoice = self.repo.create_invoice(tenant_id, schema, total)
             
-            # 3. Ledger Entry (Debit Accounts Receivable) - Flush only
-            # Tracks that money is owed to the business
-            self.repo.add_ledger_entry(
-                tenant_id=tenant_id,
-                tx_type="debit",
-                amount=total,
-                description=f"Invoice #{invoice.id} Generated",
-                ref_entity="Invoice",
-                ref_id=invoice.id
-            )
-            
+            # 3. No ledger entry. This route writes a draft, and a draft is not
+            # money: it has no serial and no tax document, so it can take no
+            # payment and nothing can be chased against it. Debiting receivables
+            # here put a receivable in the books for every form somebody started
+            # and abandoned, and issuing the draft then debited it a second time.
+            # The ledger is written when an invoice is issued, by
+            # app/services/invoice_issue.py, which is the only thing that turns a
+            # draft into a document.
+
             # 4. Atomic Commit
-            # Both the Invoice and the Ledger entry are saved together.
             self.db.commit()
             self.db.refresh(invoice)
             

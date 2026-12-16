@@ -9,6 +9,7 @@ import { Pagination } from "@/components/ui/pagination"
 import { useCreateInvoice } from "@/hooks/useCreateInvoice"
 import { useRecordPayment } from "@/hooks/useRecordPayment"
 import { useVoidInvoice } from "@/hooks/useVoidInvoice"
+import { useIssueDraftInvoice } from "@/hooks/useIssueDraftInvoice"
 import { errorMessage } from "@/lib/pagination"
 import api from "@/lib/api"
 import { toast } from "sonner"
@@ -19,7 +20,7 @@ import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2 } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, FileCheck } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { DunningCard } from "@/components/finance/DunningCard"
@@ -112,6 +113,67 @@ export function Finance() {
         setVoidingInvoice(null)
         setVoidReason("")
         setVoidError(null)
+    }
+
+    // The draft being issued. A draft has no serial and no tax document, so it
+    // can take no payment and nothing can be chased against it: without this
+    // action a draft is a document that exists only to be abandoned. The form
+    // asks for what a draft does not carry - an HSN or SAC code, a unit and a
+    // tax rate per line - and the server computes the tax and takes the serial.
+    const issueDraft = useIssueDraftInvoice()
+    const [issuingInvoice, setIssuingInvoice] = useState<InvoiceResponse | null>(null)
+    const [issueLines, setIssueLines] = useState<Record<number, { hsn_sac: string; unit: string; rate: string }>>({})
+    const [issueDueDate, setIssueDueDate] = useState("")
+    const [issueError, setIssueError] = useState<string | null>(null)
+
+    const openIssueDialog = (invoice: InvoiceResponse) => {
+        const lines: Record<number, { hsn_sac: string; unit: string; rate: string }> = {}
+        for (const item of invoice.items) {
+            lines[item.id] = { hsn_sac: "", unit: "NOS", rate: "18" }
+        }
+        setIssueLines(lines)
+        setIssueDueDate(invoice.due_date ? invoice.due_date.slice(0, 10) : "")
+        setIssueError(null)
+        setIssuingInvoice(invoice)
+    }
+
+    const closeIssueDialog = () => {
+        setIssuingInvoice(null)
+        setIssueLines({})
+        setIssueDueDate("")
+        setIssueError(null)
+    }
+
+    const submitIssue = () => {
+        if (!issuingInvoice || issueDraft.isPending) return
+        const items = issuingInvoice.items.map((item) => {
+            const line = issueLines[item.id]
+            return {
+                item_id: item.id,
+                hsn_sac: (line?.hsn_sac ?? "").trim(),
+                unit: (line?.unit ?? "").trim(),
+                tax_rate_bp: Math.round(Number(line?.rate ?? "0") * 100),
+            }
+        })
+        const short = items.find((line) => line.hsn_sac.length < 4 || !line.unit)
+        if (short) {
+            setIssueError("Every line needs an HSN or SAC code of at least four characters and a unit.")
+            return
+        }
+        issueDraft.mutate(
+            {
+                invoice_id: issuingInvoice.id,
+                items,
+                due_date: issueDueDate ? `${issueDueDate}T00:00:00` : null,
+            },
+            {
+                onSuccess: () => {
+                    toast.success(`Invoice #${issuingInvoice.id} is issued.`)
+                    closeIssueDialog()
+                },
+                onError: (error: unknown) => setIssueError(errorMessage(error) || "Not issued. The server refused it."),
+            },
+        )
     }
 
     const submitVoid = () => {
@@ -608,7 +670,12 @@ export function Finance() {
                     <tbody className="divide-y divide-zinc-100">
                         {invoices.map((inv) => (
                                 <tr key={inv.id} className="hover:bg-panel-alt transition-colors">
-                                    <td className="px-4 py-4 text-[13px] font-medium text-ink">#{(inv.id > 0) ? inv.id : '---'}</td>
+                                    {/* The serial is what the buyer quotes back, so it is what the
+                                        row leads with once the invoice has one. Before that the row
+                                        has only its id, which is a handle, not a document number. */}
+                                    <td className="px-4 py-4 text-[13px] font-medium text-ink">
+                                        {inv.invoice_number ?? `#${(inv.id > 0) ? inv.id : '---'}`}
+                                    </td>
                                     <td className="px-4 py-4 text-[13px] text-ink-3">{inv.contact_name || `Contact #${inv.contact_id}`}</td>
                                     <td className="px-4 py-4 text-[13px] font-semibold text-ink">
                                         {formatCurrency(inv.total_amount, inv.currency)}
@@ -696,6 +763,15 @@ export function Finance() {
                                                         <Mail className="w-3.5 h-3.5" />
                                                         Send via Email
                                                     </DropdownMenuItem>
+                                                    {inv.status === 'draft' ? (
+                                                        <DropdownMenuItem
+                                                            onClick={() => openIssueDialog(inv)}
+                                                            className="text-[13px] cursor-pointer"
+                                                        >
+                                                            <FileCheck className="w-3.5 h-3.5" />
+                                                            Issue this invoice
+                                                        </DropdownMenuItem>
+                                                    ) : null}
                                                     {inv.invoice_number && inv.status !== 'void' ? (
                                                         <DropdownMenuItem
                                                             onClick={() => {
@@ -819,6 +895,101 @@ export function Finance() {
                             </Button>
                             <Button type="submit" disabled={recordPayment.isPending || !paymentAmount.trim()}>
                                 {recordPayment.isPending ? "Recording..." : "Record payment"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Issue a draft: the other half of the draft route. The description,
+                quantity and price are the draft's own - they are what the customer
+                agreed to - and only the Rule 46 details are asked for here. */}
+            <Dialog open={!!issuingInvoice} onOpenChange={(open) => (open ? null : closeIssueDialog())}>
+                <DialogContent className="sm:max-w-[520px]">
+                    <DialogHeader>
+                        <DialogTitle>Issue this invoice</DialogTitle>
+                        <DialogDescription>
+                            {issuingInvoice
+                                ? `Invoice #${issuingInvoice.id} becomes a real bill: it takes a number, the tax is computed and it can then be paid.`
+                                : null}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            submitIssue()
+                        }}
+                    >
+                        <div className="space-y-3 py-4">
+                            {(issuingInvoice?.items ?? []).map((item) => (
+                                <div key={item.id} className="rounded-sm border border-line px-3 py-2.5 space-y-2">
+                                    <div className="flex items-baseline justify-between gap-2">
+                                        <p className="text-body text-ink truncate">{item.description}</p>
+                                        <p className="text-micro text-ink-3 shrink-0">
+                                            {item.quantity} × {formatCurrency(Number(item.unit_price), issuingInvoice?.currency ?? "INR")}
+                                        </p>
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <div className="space-y-1">
+                                            <Label htmlFor={`hsn-${item.id}`} className="text-micro text-ink-3">HSN / SAC</Label>
+                                            <Input
+                                                id={`hsn-${item.id}`}
+                                                value={issueLines[item.id]?.hsn_sac ?? ""}
+                                                onChange={(e) => setIssueLines((prev) => ({ ...prev, [item.id]: { ...prev[item.id], hsn_sac: e.target.value } }))}
+                                                placeholder="998311"
+                                                className="h-8"
+                                                maxLength={8}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor={`unit-${item.id}`} className="text-micro text-ink-3">Unit</Label>
+                                            <Input
+                                                id={`unit-${item.id}`}
+                                                value={issueLines[item.id]?.unit ?? ""}
+                                                onChange={(e) => setIssueLines((prev) => ({ ...prev, [item.id]: { ...prev[item.id], unit: e.target.value } }))}
+                                                placeholder="NOS"
+                                                className="h-8"
+                                                maxLength={16}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor={`rate-${item.id}`} className="text-micro text-ink-3">Tax %</Label>
+                                            <Input
+                                                id={`rate-${item.id}`}
+                                                type="number"
+                                                min="0"
+                                                max="28"
+                                                step="0.01"
+                                                value={issueLines[item.id]?.rate ?? ""}
+                                                onChange={(e) => setIssueLines((prev) => ({ ...prev, [item.id]: { ...prev[item.id], rate: e.target.value } }))}
+                                                className="h-8"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                            <div className="space-y-1">
+                                <Label htmlFor="issue-due-date" className="text-micro text-ink-3">Due date</Label>
+                                <Input
+                                    id="issue-due-date"
+                                    type="date"
+                                    value={issueDueDate}
+                                    onChange={(e) => setIssueDueDate(e.target.value)}
+                                    className="h-8"
+                                />
+                            </div>
+                            {issueError ? (
+                                <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                    {issueError}
+                                </p>
+                            ) : null}
+                        </div>
+                        <DialogFooter className="gap-2">
+                            <Button type="button" variant="ghost" onClick={closeIssueDialog}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={issueDraft.isPending}>
+                                {issueDraft.isPending ? "Issuing..." : "Issue invoice"}
                             </Button>
                         </DialogFooter>
                     </form>

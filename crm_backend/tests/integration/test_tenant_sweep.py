@@ -181,6 +181,12 @@ BODY_FOR = {
     # Every field is optional, so an empty body reaches the handler: the sweep is
     # about which workspace the invoice belongs to, not about the send.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/send-document"): {},
+    # Issuing a draft: the sweep is about which workspace the invoice belongs to,
+    # so an item id that does not exist is answered by the handler's own refusal
+    # (400 naming the line) rather than by the request model.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/issue"): {
+        "items": [{"item_id": 0, "hsn_sac": "998311", "unit": "HRS", "tax_rate_bp": 1800}]
+    },
     # The due date is optional, so an empty body reaches the handler: the sweep
     # is about which workspace the quote belongs to, not about the terms.
     ("POST", "/v1/api/quotes/{quote_id}/convert"): {},

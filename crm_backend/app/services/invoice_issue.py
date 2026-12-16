@@ -43,7 +43,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.crm import Contact
-from app.models.finance import Invoice, InvoiceItem
+from app.models.finance import Invoice, InvoiceItem, LedgerEntry
 from app.models.tenant import Tenant
 from app.services.gst_states import STATE_NAMES
 
@@ -57,6 +57,14 @@ class IssueLine(NamedTuple):
     description: str
     quantity: Decimal
     unit_price: Decimal
+    hsn_sac: str
+    unit: str
+    tax_rate_bp: int
+
+
+class LineGst(NamedTuple):
+    """The Rule 46 details a draft line does not carry until it is issued."""
+
     hsn_sac: str
     unit: str
     tax_rate_bp: int
@@ -157,24 +165,34 @@ def _number(tenant: Tenant, year: str, serial: int) -> str:
     return number
 
 
-def issue(
-    db: Session,
-    tenant_id: int,
-    contact_id: int,
-    lines: Iterable[IssueLine],
-    *,
-    actor_id: Optional[int] = None,
-    now: Optional[datetime] = None,
-    due_date: Optional[datetime] = None,
-    commit: bool = True,
-) -> Invoice:
-    """
-    Issue one invoice: assign the serial, compute the tax, write the ledger.
+class IssueNotFound(LookupError):
+    """No invoice with that id in this workspace."""
 
-    Nothing is written until every refusal has passed, so a refused invoice
-    leaves no row and burns no number.
+
+class Priced(NamedTuple):
+    """Everything issuing needs to write, worked out before anything is."""
+
+    state: str
+    intra_state: bool
+    line_values: list[tuple[IssueLine, Decimal]]
+    line_tax: dict[int, Decimal]
+    subtotal: Decimal
+    tax_total: Decimal
+    total: Decimal
+    year: str
+    serial: int
+    number: str
+
+
+def _context(
+    db: Session, tenant_id: int, contact_id: int
+) -> tuple[Tenant, Contact, str]:
     """
-    moment = now or datetime.now(timezone.utc)
+    The workspace and the customer, with the refusals that come before any work.
+
+    Nothing is written until these pass, so a refused issue leaves no row and
+    burns no number.
+    """
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if tenant is None:
         raise IssueRefused("That workspace no longer exists.")
@@ -200,7 +218,24 @@ def issue(
             f"{contact.name} has no state on their address, so the place of supply "
             "is unknown. Add a billing or delivery state to the contact first."
         )
+    return tenant, contact, state
 
+
+def _price(
+    db: Session,
+    tenant: Tenant,
+    contact: Contact,
+    state: str,
+    lines: Iterable[IssueLine],
+    moment: datetime,
+) -> Priced:
+    """
+    The tax, the total and the serial, in that order.
+
+    Both ways of issuing - a new invoice and a draft already in the register -
+    come through here, so there is one tax algorithm and one serial writer. The
+    serial is taken last: a refusal anywhere above it has not consumed a number.
+    """
     prepared = list(lines)
     if not prepared:
         raise IssueRefused("An invoice needs at least one line.")
@@ -262,85 +297,78 @@ def issue(
     serial = _next_serial(db, tenant)
     number = _number(tenant, year, serial)
 
-    invoice = Invoice(
-        tenant_id=tenant_id,
-        contact_id=contact_id,
-        total_amount=total,
-        currency="INR",
-        status="issued",
-        invoice_number=number,
-        financial_year=year,
-        issued_at=moment,
-        # The due date the person asked for. It used to be dropped here, which
-        # left dunning with no plan and receivables with nothing to age.
-        due_date=due_date,
-        place_of_supply_state_code=state,
-        place_of_supply_state_name=STATE_NAMES.get(state),
-        tax_treatment="intra_state" if intra_state else "inter_state",
-        reverse_charge=False,
+    return Priced(
+        state=state,
+        intra_state=intra_state,
+        line_values=line_values,
+        line_tax=line_tax,
         subtotal=subtotal,
         tax_total=tax_total,
-        issuer_name=tenant.legal_name or tenant.name,
-        issuer_gstin=tenant.gstin,
-        issuer_state_code=tenant.state_code,
-        issuer_address=", ".join(
-            part
-            for part in (
-                tenant.address_line1,
-                tenant.address_line2,
-                tenant.city,
-                tenant.postal_code,
-            )
-            if part
-        ),
-        recipient_name=contact.name,
-        recipient_gstin=contact.gstin,
-        recipient_state_code=state,
-        recipient_address=contact.shipping_address or contact.billing_address,
-        delivery_state_code=contact.shipping_state_code,
-        delivery_address=contact.shipping_address,
+        total=total,
+        year=year,
+        serial=serial,
+        number=number,
     )
-    db.add(invoice)
-    db.flush()
 
-    for index, (line, taxable) in enumerate(line_values):
-        tax = line_tax.get(index, Decimal("0.00"))
-        if intra_state:
-            # The two halves must add to the tax exactly, so the second half is
-            # the remainder rather than a second rounding.
-            cgst = _money(tax / 2)
-            sgst = tax - cgst
-        else:
-            cgst = sgst = Decimal("0.00")
-        db.add(
-            InvoiceItem(
-                invoice_id=invoice.id,
-                tenant_id=tenant_id,
-                description=line.description,
-                quantity=Decimal(str(line.quantity)),
-                unit_price=Decimal(str(line.unit_price)),
-                hsn_sac=line.hsn_sac,
-                unit=line.unit,
-                taxable_value=taxable,
-                tax_rate_bp=line.tax_rate_bp,
-                cgst_amount=cgst if intra_state else None,
-                sgst_amount=sgst if intra_state else None,
-                igst_amount=tax if not intra_state else None,
-            )
+
+def _split(tax: Decimal, intra_state: bool) -> tuple[Decimal, Decimal, Decimal]:
+    """The tax as (cgst, sgst, igst). The two halves add to the tax exactly."""
+    if not intra_state:
+        return Decimal("0.00"), Decimal("0.00"), tax
+    cgst = _money(tax / 2)
+    return cgst, tax - cgst, Decimal("0.00")
+
+
+def _stamp(invoice: Invoice, tenant: Tenant, contact: Contact, priced: Priced, moment: datetime) -> None:
+    """What the printed document says about who issued it and to whom."""
+    invoice.total_amount = priced.total
+    invoice.currency = "INR"
+    invoice.status = "issued"
+    invoice.invoice_number = priced.number
+    invoice.financial_year = priced.year
+    invoice.issued_at = moment
+    invoice.place_of_supply_state_code = priced.state
+    invoice.place_of_supply_state_name = STATE_NAMES.get(priced.state)
+    invoice.tax_treatment = "intra_state" if priced.intra_state else "inter_state"
+    invoice.reverse_charge = False
+    invoice.subtotal = priced.subtotal
+    invoice.tax_total = priced.tax_total
+    invoice.issuer_name = tenant.legal_name or tenant.name
+    invoice.issuer_gstin = tenant.gstin
+    invoice.issuer_state_code = tenant.state_code
+    invoice.issuer_address = ", ".join(
+        part
+        for part in (
+            tenant.address_line1,
+            tenant.address_line2,
+            tenant.city,
+            tenant.postal_code,
         )
+        if part
+    )
+    invoice.recipient_name = contact.name
+    invoice.recipient_gstin = contact.gstin
+    invoice.recipient_state_code = priced.state
+    invoice.recipient_address = contact.shipping_address or contact.billing_address
+    invoice.delivery_state_code = contact.shipping_state_code
+    invoice.delivery_address = contact.shipping_address
 
-    # Three entries, because issuing an invoice is three facts: money owed to
-    # us, revenue earned, and tax owed to the government. The single debit it
-    # wrote before made the tax indistinguishable from revenue, which is the
-    # number a GST return is built from.
+
+def _write_ledger(db: Session, tenant_id: int, invoice: Invoice, priced: Priced) -> None:
+    """
+    Three entries, because issuing an invoice is three facts: money owed to us,
+    revenue earned, and tax owed to the government. The single debit it wrote
+    before made the tax indistinguishable from revenue, which is the number a
+    GST return is built from.
+    """
     from app.repos.finance_repo import FinanceRepo
 
     repo = FinanceRepo(db)
     repo.add_ledger_entry(
         tenant_id=tenant_id,
         tx_type="debit",
-        amount=total,
-        description=f"Invoice {number} issued",
+        amount=priced.total,
+        description=f"Invoice {priced.number} issued",
         ref_entity="Invoice",
         ref_id=invoice.id,
         account="receivable",
@@ -348,23 +376,34 @@ def issue(
     repo.add_ledger_entry(
         tenant_id=tenant_id,
         tx_type="credit",
-        amount=subtotal,
-        description=f"Invoice {number} revenue",
+        amount=priced.subtotal,
+        description=f"Invoice {priced.number} revenue",
         ref_entity="Invoice",
         ref_id=invoice.id,
         account="revenue",
     )
-    if tax_total:
+    if priced.tax_total:
         repo.add_ledger_entry(
             tenant_id=tenant_id,
             tx_type="credit",
-            amount=tax_total,
-            description=f"Invoice {number} output tax",
+            amount=priced.tax_total,
+            description=f"Invoice {priced.number} output tax",
             ref_entity="Invoice",
             ref_id=invoice.id,
             account="tax_payable",
         )
 
+
+def _finish(
+    db: Session,
+    invoice: Invoice,
+    tenant: Tenant,
+    tenant_id: int,
+    priced: Priced,
+    moment: datetime,
+    actor_id: Optional[int],
+    commit: bool,
+) -> Invoice:
     if tenant.first_invoice_issued_at is None:
         tenant.first_invoice_issued_at = moment
 
@@ -381,8 +420,181 @@ def issue(
         extra={
             "invoice_id": invoice.id,
             "tenant_id": tenant_id,
-            "number": number,
+            "number": priced.number,
             "actor_id": actor_id,
         },
     )
     return invoice
+
+
+def issue(
+    db: Session,
+    tenant_id: int,
+    contact_id: int,
+    lines: Iterable[IssueLine],
+    *,
+    actor_id: Optional[int] = None,
+    now: Optional[datetime] = None,
+    due_date: Optional[datetime] = None,
+    commit: bool = True,
+) -> Invoice:
+    """
+    Issue one invoice: assign the serial, compute the tax, write the ledger.
+
+    Nothing is written until every refusal has passed, so a refused invoice
+    leaves no row and burns no number.
+    """
+    moment = now or datetime.now(timezone.utc)
+    tenant, contact, state = _context(db, tenant_id, contact_id)
+    priced = _price(db, tenant, contact, state, lines, moment)
+
+    invoice = Invoice(
+        tenant_id=tenant_id,
+        contact_id=contact_id,
+        due_date=due_date,
+    )
+    _stamp(invoice, tenant, contact, priced, moment)
+    db.add(invoice)
+    db.flush()
+
+    for index, (line, taxable) in enumerate(priced.line_values):
+        tax = priced.line_tax.get(index, Decimal("0.00"))
+        cgst, sgst, igst = _split(tax, priced.intra_state)
+        db.add(
+            InvoiceItem(
+                invoice_id=invoice.id,
+                tenant_id=tenant_id,
+                description=line.description,
+                quantity=Decimal(str(line.quantity)),
+                unit_price=Decimal(str(line.unit_price)),
+                hsn_sac=line.hsn_sac,
+                unit=line.unit,
+                taxable_value=taxable,
+                tax_rate_bp=line.tax_rate_bp,
+                cgst_amount=cgst if priced.intra_state else None,
+                sgst_amount=sgst if priced.intra_state else None,
+                igst_amount=igst if not priced.intra_state else None,
+            )
+        )
+
+    _write_ledger(db, tenant_id, invoice, priced)
+    return _finish(db, invoice, tenant, tenant_id, priced, moment, actor_id, commit)
+
+
+def issue_draft(
+    db: Session,
+    tenant_id: int,
+    invoice_id: int,
+    line_gst: dict[int, LineGst],
+    *,
+    actor_id: Optional[int] = None,
+    now: Optional[datetime] = None,
+    due_date: Optional[datetime] = None,
+    commit: bool = True,
+) -> Invoice:
+    """
+    Issue an invoice that is already a draft in the register.
+
+    A draft has no serial and no tax document, so it cannot take a payment and
+    nothing can be chased against it: a draft the workspace cannot issue is a
+    document that exists only to be abandoned. This is the other half of the
+    draft route - the same identity guard, the same tax and the same serial
+    writer as issuing a new invoice, applied to the row that already exists.
+
+    ``line_gst`` carries the Rule 46 details the draft form does not ask for,
+    keyed by invoice item id: the HSN or SAC code, the unit and the tax rate.
+    The description, quantity and price are the draft's own, because the draft
+    is what somebody already agreed with the customer.
+    """
+    moment = now or datetime.now(timezone.utc)
+
+    invoice = (
+        db.query(Invoice)
+        .filter(Invoice.id == invoice_id, Invoice.tenant_id == tenant_id)
+        .with_for_update()
+        .first()
+    )
+    if invoice is None:
+        raise IssueNotFound(f"No invoice with id {invoice_id} in this workspace.")
+
+    if invoice.status == "cancelled":
+        raise IssueRefused(
+            f"Invoice #{invoice.id} was cancelled, so there is nothing to issue. "
+            "Raise a new invoice instead."
+        )
+    if invoice.status != "draft":
+        raise IssueRefused(
+            f"Invoice #{invoice.id} is already {invoice.status}"
+            + (f" ({invoice.invoice_number})" if invoice.invoice_number else "")
+            + ", so it cannot be issued twice."
+        )
+
+    # A draft can only have payments if they were recorded before the payment
+    # path refused drafts. Issuing on top of that would leave a document with
+    # money against it that never had a serial, which is the state this whole
+    # slice exists to prevent.
+    if invoice.payments:
+        raise IssueRefused(
+            f"Invoice #{invoice.id} already has {len(invoice.payments)} payment(s) "
+            "recorded against it, so it cannot be issued cleanly. Raise a new "
+            "invoice for the amount and reverse this one."
+        )
+
+    items = list(invoice.items)
+    if not items:
+        raise IssueRefused(
+            f"Invoice #{invoice.id} has no lines, and an invoice needs at least one."
+        )
+
+    missing = [item for item in items if item.id not in line_gst]
+    if missing:
+        names = ", ".join(f"'{item.description}'" for item in missing)
+        raise IssueRefused(
+            f"These lines need an HSN or SAC code, a unit and a tax rate before the "
+            f"invoice can be issued: {names}."
+        )
+
+    tenant, contact, state = _context(db, tenant_id, invoice.contact_id)
+
+    lines: list[IssueLine] = []
+    for item in items:
+        detail = line_gst[item.id]
+        lines.append(
+            IssueLine(
+                description=item.description,
+                quantity=Decimal(str(item.quantity)),
+                unit_price=Decimal(str(item.unit_price)),
+                hsn_sac=detail.hsn_sac,
+                unit=detail.unit,
+                tax_rate_bp=detail.tax_rate_bp,
+            )
+        )
+
+    priced = _price(db, tenant, contact, state, lines, moment)
+
+    if due_date is not None:
+        invoice.due_date = due_date
+    _stamp(invoice, tenant, contact, priced, moment)
+
+    for index, (item, (line, taxable)) in enumerate(zip(items, priced.line_values)):
+        tax = priced.line_tax.get(index, Decimal("0.00"))
+        cgst, sgst, igst = _split(tax, priced.intra_state)
+        item.hsn_sac = line.hsn_sac
+        item.unit = line.unit
+        item.tax_rate_bp = line.tax_rate_bp
+        item.taxable_value = taxable
+        item.cgst_amount = cgst if priced.intra_state else None
+        item.sgst_amount = sgst if priced.intra_state else None
+        item.igst_amount = igst if not priced.intra_state else None
+
+    # A draft written before this route existed carries a receivable debit from
+    # the draft form, which would count the same money twice once the invoice is
+    # issued. Issuing replaces those entries rather than adding to them.
+    db.query(LedgerEntry).filter(
+        LedgerEntry.tenant_id == tenant_id,
+        LedgerEntry.reference_entity == "Invoice",
+        LedgerEntry.reference_id == invoice.id,
+    ).delete(synchronize_session=False)
+
+    _write_ledger(db, tenant_id, invoice, priced)
+    return _finish(db, invoice, tenant, tenant_id, priced, moment, actor_id, commit)
