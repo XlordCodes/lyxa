@@ -95,6 +95,38 @@ class Tenant(Base):
     wa_business_account_id = Column(String, nullable=True)
 
     # -------------------------------------------------------------------------
+    # BYON: payments (Razorpay, and whatever comes after it)
+    #
+    # The provider name is a plain column because it is a choice, not a secret.
+    # The key id is a plain column too: it is the public half, the one that ends
+    # up in a checkout page. The two secrets are Fernet tokens, like the other
+    # BYON credentials, and code reads them through the properties below.
+    #
+    # All four are nullable. A workspace that has not connected a provider still
+    # has a pay page; the page says so rather than pretending to take a card.
+    # -------------------------------------------------------------------------
+    payments_provider = Column(String(24), nullable=True)
+    payments_key_id = Column(String(120), nullable=True)
+    _payments_key_secret = Column("payments_key_secret", String, nullable=True)
+    _payments_webhook_secret = Column("payments_webhook_secret", String, nullable=True)
+
+    @property
+    def payments_key_secret(self):
+        return decrypt_value(self._payments_key_secret)
+
+    @payments_key_secret.setter
+    def payments_key_secret(self, value):
+        self._payments_key_secret = encrypt_value(value)
+
+    @property
+    def payments_webhook_secret(self):
+        return decrypt_value(self._payments_webhook_secret)
+
+    @payments_webhook_secret.setter
+    def payments_webhook_secret(self, value):
+        self._payments_webhook_secret = encrypt_value(value)
+
+    # -------------------------------------------------------------------------
     # Message retention
     # How long this workspace keeps WhatsApp messages, in days. NULL means keep
     # them forever, which is the default: a workspace that has not decided

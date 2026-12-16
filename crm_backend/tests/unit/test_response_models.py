@@ -31,6 +31,8 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("GET", "/v1/api/exports/jobs/{job_id}/download"): "file download",
     ("GET", "/v1/api/unsubscribe/{token}"): "HTML page for a customer",
     ("GET", "/v1/api/pay/{token}"): "HTML page for a customer paying an invoice",
+    ("POST", "/v1/api/pay/{token}/start"): "HTML page that opens the provider's checkout",
+    ("POST", "/v1/api/pay/{token}/webhook"): "provider ack, always 200 unless the signature fails",
     ("POST", "/v1/api/unsubscribe/{token}"): "HTML page or a provider's one-click ack",
     ("GET", "/v1/api/webhooks/whatsapp"): "Meta's verification challenge",
     ("POST", "/v1/api/webhooks/whatsapp"): "provider ack, always 200",

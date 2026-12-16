@@ -43,6 +43,12 @@ PUBLIC_ROUTES = {
     # which names one invoice in one workspace and cannot be edited to name
     # another (tests/integration/test_pay_link.py proves that).
     ("GET", "/v1/api/pay/{token}"),
+    # The two halves of paying: starting an order and receiving the provider's
+    # signed webhook. The customer has no session (they are the customer), the
+    # token in the path authorises the start, and the webhook is authorised by
+    # the HMAC over the raw body with the workspace's own webhook secret.
+    ("POST", "/v1/api/pay/{token}/start"),
+    ("POST", "/v1/api/pay/{token}/webhook"),
     # The webhook is authenticated by its HMAC signature, not by a token.
     ("GET", "/v1/api/webhooks/whatsapp"),
     ("POST", "/v1/api/webhooks/whatsapp"),
