@@ -547,6 +547,14 @@ def login_for_access_token(
     # Clear failed attempts on successful login
     _clear_failures(user_key)
 
+    # An account that never proved its address has a week from creation, and
+    # then it has to: an unproven address is where a password reset goes.
+    from app.services import email_verification
+
+    refusal = email_verification.sign_in_refused(user)
+    if refusal:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refusal)
+
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     
     # This allows the middleware to extract them later for RLS context
