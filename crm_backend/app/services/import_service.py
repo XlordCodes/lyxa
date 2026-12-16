@@ -21,7 +21,7 @@ from typing import Any, Dict, Iterable, List, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-ENTITIES = ("contacts", "companies")
+ENTITIES = ("contacts", "companies", "deals")
 
 # What a column can be called in somebody's spreadsheet, per field. Compared
 # lowercased with spaces, underscores and dashes removed, so "E-mail Address"
@@ -40,9 +40,17 @@ FIELD_ALIASES: Dict[str, Dict[str, tuple]] = {
         "domain": ("domain", "website", "url", "web", "site", "companydomain"),
         "notes": ("notes", "note", "description", "comments"),
     },
+    # A deal hangs from a customer. The file names the customer; this import
+    # finds the one already here and refuses the row if there is none, rather
+    # than inventing a customer to hang the deal on.
+    "deals": {
+        "customer": ("customer", "contact", "contactemail", "email", "client", "account", "company"),
+        "value": ("value", "amount", "dealvalue", "valueamount", "price"),
+        "stage": ("stage", "status", "dealdstage", "phase"),
+    },
 }
 
-REQUIRED = {"contacts": ("name",), "companies": ("name",)}
+REQUIRED = {"contacts": ("name",), "companies": ("name",), "deals": ("customer", "value")}
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -121,7 +129,7 @@ def _company_key(values: Dict[str, str]) -> List[str]:
 def _existing_index(db: Session, tenant_id: int, entity: str) -> Dict[str, int]:
     """Every key the workspace already holds, mapped to the row that holds it."""
     from app.models.company import Company
-    from app.models.crm import Contact
+    from app.models.crm import Contact, Deal
 
     index: Dict[str, int] = {}
     if entity == "contacts":
@@ -132,6 +140,11 @@ def _existing_index(db: Session, tenant_id: int, entity: str) -> Dict[str, int]:
                 index.setdefault(f"email:{email.lower()}", contact_id)
             if phone:
                 index.setdefault(f"phone:{_digits(phone)}", contact_id)
+    elif entity == "deals":
+        for deal_id, lead_id, value_cents, stage in db.query(
+            Deal.id, Deal.lead_id, Deal.value_cents, Deal.stage
+        ).filter(Deal.tenant_id == tenant_id):
+            index.setdefault(f"deal:{lead_id}:{int(value_cents)}:{(stage or 'new').lower()}", deal_id)
     else:
         for company_id, name, domain in db.query(Company.id, Company.name, Company.domain).filter(
             Company.tenant_id == tenant_id
@@ -161,7 +174,93 @@ def _validate(entity: str, values: Dict[str, str]) -> Optional[str]:
         domain = values.get("domain")
         if domain and "." not in _normalise_domain(domain):
             return f"'{domain}' is not a website address"
+    if entity == "deals":
+        cents = parse_money_cents(values.get("value", ""))
+        if cents is None:
+            return f"'{values.get('value')}' is not an amount"
+        if cents <= 0:
+            return "a deal needs a value above zero"
+        stage = (values.get("stage") or "new").strip().lower()
+        if stage not in DEAL_STAGES:
+            return f"'{values.get('stage')}' is not a stage. Use one of: {', '.join(DEAL_STAGES)}"
     return None
+
+
+DEAL_STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")
+
+_MONEY = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def parse_money_cents(text: str) -> Optional[int]:
+    """
+    An amount in cents from whatever the cell holds.
+
+    "1,200.50", "1200", "1200.5" and "1 200,50" all mean money; anything with no
+    digits in it does not. A comma before two trailing digits is read as a
+    decimal comma, because that is what it is in half of the world.
+    """
+    raw = _clean(text)
+    if not raw:
+        return None
+    raw = raw.replace(" ", "").replace("\u00a0", "")
+    if re.fullmatch(r"-?\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?", raw) or re.fullmatch(r"-?\d+,\d{1,2}", raw):
+        raw = raw.replace(".", "").replace(",", ".")
+    else:
+        raw = raw.replace(",", "")
+    match = _MONEY.search(raw)
+    if not match:
+        return None
+    return int(round(float(match.group(0)) * 100))
+
+
+def _deal_key(values: Dict[str, str], lead_id: int) -> List[str]:
+    cents = parse_money_cents(values.get("value", "")) or 0
+    stage = (values.get("stage") or "new").strip().lower()
+    return [f"deal:{lead_id}:{cents}:{stage}"]
+
+
+def _lead_for(db: Session, tenant_id: int, customer: str):
+    """
+    The lead a deal belongs to, found by the customer the row names.
+
+    An address matches a lead's own email or the email of the contact the lead
+    is for; anything else is matched against those names. No match means the row
+    is refused: creating the customer here would be guessing at who they are.
+    """
+    from app.models.crm import Contact, Lead
+
+    text = _clean(customer)
+    if not text:
+        return None
+    if "@" in text:
+        lead = (
+            db.query(Lead)
+            .filter(Lead.tenant_id == tenant_id, func.lower(Lead.email) == text.lower())
+            .first()
+        )
+        if lead is not None:
+            return lead
+        contact = (
+            db.query(Contact)
+            .filter(Contact.tenant_id == tenant_id, func.lower(Contact.email) == text.lower())
+            .first()
+        )
+    else:
+        contact = (
+            db.query(Contact)
+            .filter(Contact.tenant_id == tenant_id, func.lower(Contact.name) == text.lower())
+            .first()
+        )
+        if contact is None:
+            return db.query(Lead).filter(Lead.tenant_id == tenant_id, func.lower(Lead.name) == text.lower()).first()
+    if contact is None:
+        return None
+    return (
+        db.query(Lead)
+        .filter(Lead.tenant_id == tenant_id, Lead.contact_id == contact.id)
+        .order_by(Lead.id)
+        .first()
+    )
 
 
 def review(
@@ -193,7 +292,23 @@ def review(
             })
             continue
 
-        keys = _contact_key(values) if entity == "contacts" else _company_key(values)
+        if entity == "deals":
+            lead = _lead_for(db, tenant_id, values.get("customer", ""))
+            if lead is None:
+                decisions.append({
+                    "row": position + 1,
+                    "action": "invalid",
+                    "reason": f"no customer in this workspace matches '{values.get('customer')}'",
+                    "name": values.get("customer") or "",
+                })
+                continue
+            values["lead_id"] = str(lead.id)
+
+        keys = (
+            _contact_key(values) if entity == "contacts"
+            else _company_key(values) if entity == "companies"
+            else _deal_key(values, int(values["lead_id"]))
+        )
         matched = next((existing[key] for key in keys if key in existing), None)
         if matched is not None:
             decisions.append({
@@ -221,7 +336,7 @@ def review(
             "row": position + 1,
             "action": "create",
             "values": values,
-            "name": values.get("name") or "",
+            "name": values.get("name") or values.get("customer") or "",
         })
     return decisions
 
@@ -263,7 +378,7 @@ def apply(
     already in the workspace.
     """
     from app.models.company import Company, ContactCompany
-    from app.models.crm import Contact
+    from app.models.crm import Contact, Deal
 
     created = linked = 0
     for decision in decisions:
@@ -293,6 +408,16 @@ def apply(
                     )
                 )
                 linked += 1
+        elif entity == "deals":
+            db.add(
+                Deal(
+                    tenant_id=tenant_id,
+                    lead_id=int(values["lead_id"]),
+                    value_cents=parse_money_cents(values["value"]) or 0,
+                    stage=(values.get("stage") or "new").strip().lower(),
+                    seller_id=owner_id,
+                )
+            )
         else:
             db.add(
                 Company(

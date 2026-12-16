@@ -241,3 +241,138 @@ async def test_one_workspaces_rows_are_not_duplicates_of_anothers(
     assert res.json()["created"] == 1, "another workspace's customer is not a duplicate here"
     db_session.expire_all()
     assert db_session.query(Contact).filter(Contact.tenant_id == me.tenant_id).count() == 1
+
+
+# ---------------------------------------------------------------------------
+# Deals
+# ---------------------------------------------------------------------------
+#
+# A deal hangs from a customer. The file names that customer; the import finds
+# the one already here, and refuses the row when there is none, because inventing
+# a customer from a spreadsheet cell is how a pipeline fills with people who do
+# not exist.
+
+
+def _lead_for(db, tenant_id: int, owner_id: int, name: str, email: str) -> int:
+    from app.models.crm import Lead
+
+    contact = Contact(tenant_id=tenant_id, name=name, email=email, owner_id=owner_id)
+    db.add(contact)
+    db.commit()
+    db.refresh(contact)
+    lead = Lead(tenant_id=tenant_id, name=name, email=email, contact_id=contact.id, owner_id=owner_id)
+    db.add(lead)
+    db.commit()
+    db.refresh(lead)
+    return lead.id
+
+
+async def test_a_deal_is_created_for_the_customer_the_file_names(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    from app.models.crm import Deal
+
+    me = make_workspace_user()
+    lead_id = _lead_for(db_session, me.tenant_id, me.id, "Asha Rao", "asha@buyer.example")
+
+    payload = {
+        "entity": "deals",
+        "rows": _rows(
+            {"Customer": "asha@buyer.example", "Value": "1,200.50", "Stage": "negotiation"},
+        ),
+    }
+    res = await client.post("/v1/api/imports/commit", json=payload, headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    assert res.json()["created"] == 1
+
+    db_session.expire_all()
+    deal = db_session.query(Deal).filter(Deal.tenant_id == me.tenant_id).one()
+    assert deal.lead_id == lead_id
+    assert deal.value_cents == 120050, "a comma in the amount is a thousands separator"
+    assert deal.stage == "negotiation"
+
+
+async def test_a_deal_for_somebody_not_in_the_workspace_is_refused(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    from app.models.crm import Deal
+
+    me = make_workspace_user()
+    # Somebody else's lead is here, so a resolver that falls back to "any lead"
+    # would hang the stranger's deal on the wrong customer instead of refusing.
+    _lead_for(db_session, me.tenant_id, me.id, "Somebody Else", "else@buyer.example")
+    payload = {
+        "entity": "deals",
+        "rows": _rows({"Customer": "stranger@elsewhere.example", "Value": "500", "Stage": "new"}),
+    }
+
+    res = await client.post("/v1/api/imports/commit", json=payload, headers=headers_for(me))
+    body = res.json()
+
+    assert body["created"] == 0
+    assert body["invalid_skipped"] == 1
+    assert "no customer in this workspace matches" in body["rows"][0]["reason"]
+    db_session.expire_all()
+    assert db_session.query(Deal).filter(Deal.tenant_id == me.tenant_id).count() == 0
+
+
+async def test_the_same_deal_imported_twice_is_one_deal(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    from app.models.crm import Deal
+
+    me = make_workspace_user()
+    _lead_for(db_session, me.tenant_id, me.id, "Vikram Shah", "vikram@buyer.example")
+    payload = {
+        "entity": "deals",
+        "rows": _rows({"Customer": "Vikram Shah", "Value": "900", "Stage": "proposal"}),
+    }
+
+    first = await client.post("/v1/api/imports/commit", json=payload, headers=headers_for(me))
+    second = await client.post("/v1/api/imports/commit", json=payload, headers=headers_for(me))
+
+    assert first.json()["created"] == 1
+    assert second.json()["created"] == 0
+    assert second.json()["duplicates_skipped"] == 1
+    db_session.expire_all()
+    assert db_session.query(Deal).filter(Deal.tenant_id == me.tenant_id).count() == 1
+
+
+async def test_a_stage_this_product_does_not_have_is_refused_in_words(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    me = make_workspace_user()
+    _lead_for(db_session, me.tenant_id, me.id, "Meera Iyer", "meera@buyer.example")
+    payload = {
+        "entity": "deals",
+        "rows": _rows(
+            {"Customer": "meera@buyer.example", "Value": "700", "Stage": "hopeful"},
+            {"Customer": "meera@buyer.example", "Value": "not money", "Stage": "won"},
+        ),
+    }
+
+    res = await client.post("/v1/api/imports/commit", json=payload, headers=headers_for(me))
+    reasons = [row["reason"] for row in res.json()["rows"]]
+
+    assert res.json()["created"] == 0
+    assert "is not a stage" in reasons[0] and "negotiation" in reasons[0]
+    assert "is not an amount" in reasons[1]
+
+
+async def test_an_amount_written_the_european_way_is_read_correctly(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    from app.models.crm import Deal
+
+    me = make_workspace_user()
+    _lead_for(db_session, me.tenant_id, me.id, "Rahul Nair", "rahul@buyer.example")
+
+    res = await client.post(
+        "/v1/api/imports/commit",
+        json={"entity": "deals", "rows": _rows({"Customer": "rahul@buyer.example", "Value": "1.200,50"})},
+        headers=headers_for(me),
+    )
+    assert res.json()["created"] == 1, res.text
+
+    db_session.expire_all()
+    assert db_session.query(Deal).filter(Deal.tenant_id == me.tenant_id).one().value_cents == 120050
