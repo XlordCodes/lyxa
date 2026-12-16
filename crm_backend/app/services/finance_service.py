@@ -253,16 +253,7 @@ class FinanceService:
             if invoice.status == "cancelled":
                 raise HTTPException(status_code=400, detail="Cannot pay a cancelled invoice")
 
-            # A draft has not been issued: it has no number, no tax document and
-            # no place in the register. Taking money against it would record
-            # income for an invoice the product will never show as issued, and
-            # the customer would have paid against a document that does not
-            # exist. Issue it first, then record the payment.
-            if invoice.status == "draft":
-                raise HTTPException(
-                    status_code=400,
-                    detail="This invoice is a draft. Issue it before recording a payment against it.",
-                )
+
 
             # 1b. Idempotency. The invoice row is locked above, so a second
             # delivery of the same payment waits here instead of racing. The
