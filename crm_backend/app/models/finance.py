@@ -71,6 +71,15 @@ class Invoice(Base):
     reverse_charge = Column(Boolean, nullable=False, server_default=text("false"))
     subtotal = Column(Numeric(12, 2), nullable=True)
     tax_total = Column(Numeric(12, 2), nullable=True)
+    #: The supplier identity as it stood when this invoice was issued. Read from
+    #: the row, not from the workspace, so renaming the business or correcting
+    #: its address does not rewrite a document that is already in a customer's
+    #: hands. Nullable only for rows that predate the snapshot.
+    issuer_name = Column(String(160), nullable=True)
+    issuer_gstin = Column(String(15), nullable=True)
+    issuer_state_code = Column(String(2), nullable=True)
+    issuer_address = Column(Text, nullable=True)
+
     recipient_name = Column(String(160), nullable=True)
     recipient_gstin = Column(String(15), nullable=True)
     recipient_state_code = Column(String(2), nullable=True)

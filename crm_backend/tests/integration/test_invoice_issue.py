@@ -219,19 +219,30 @@ async def test_the_lines_add_up_to_the_total_to_the_paisa(db_session, make_works
     assert invoice.total_amount == Decimal("1049.99")
 
 
-async def test_the_supplier_identity_is_frozen_after_the_first_invoice(
+async def test_an_issued_invoice_keeps_the_identity_it_was_issued_under(
     db_session, make_workspace_user
 ):
-    from app.models.tenant import Tenant
+    """
+    The supplier identity stays editable, and the invoice does not move with it.
 
+    This used to assert the opposite: the workspace's GSTIN and state were frozen
+    after the first invoice, which made a typo a permanent support case. The
+    invoice now carries the supplier details it was issued under, so the
+    workspace can correct itself and the document already in a customer's hands
+    still says what it said.
+    """
     me = make_workspace_user()
     tenant = _workspace(db_session, me)
     contact = _contact(db_session, me)
 
-    invoice_issue.assert_identity_editable(tenant)  # nothing issued yet
-    invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
-    db_session.refresh(tenant)
+    invoice = invoice_issue.issue(db_session, me.tenant_id, contact.id, _lines(), now=MOMENT)
+    assert invoice.issuer_gstin == "33AABCN1234M1Z5"
 
-    with pytest.raises(IssueRefused) as refused:
-        invoice_issue.assert_identity_editable(tenant)
-    assert "fixed" in str(refused.value)
+    # The business moves and corrects its address afterwards.
+    tenant.gstin = "29AAGCR5678N1Z2"
+    tenant.address_line1 = "9 New Street"
+    db_session.commit()
+    db_session.refresh(invoice)
+
+    assert invoice.issuer_gstin == "33AABCN1234M1Z5"
+    assert invoice.issuer_address and "12 Mount Road" in invoice.issuer_address

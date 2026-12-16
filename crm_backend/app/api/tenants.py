@@ -93,8 +93,64 @@ def update_tenant(
         )
 
     update_data = payload.model_dump(exclude_unset=True)
+
+    # The identity is validated as a whole, after the patch is applied to a
+    # copy of the row: a partial update that leaves half an address, or a GSTIN
+    # whose check digit does not match, prints a document that looks complete and
+    # is not. Only the fields this request touches are checked, so an unrelated
+    # patch does not fail on an identity the workspace has not filled in yet.
+    identity_fields = {
+        "legal_name",
+        "gstin",
+        "state_code",
+        "address_line1",
+        "address_line2",
+        "city",
+        "postal_code",
+    }
+    if identity_fields & set(update_data):
+        from app.services import gst_identity
+
+        merged = {name: getattr(tenant, name) for name in identity_fields}
+        merged.update({k: v for k, v in update_data.items() if k in identity_fields})
+        problems = [
+            gst_identity.gstin_problem(merged["gstin"]),
+            gst_identity.state_code_problem(merged["state_code"]),
+            gst_identity.postal_address_problem(
+                merged["address_line1"], merged["city"], merged["postal_code"]
+            ),
+        ]
+        if not (merged["legal_name"] or "").strip():
+            problems.append("A legal name is required before this workspace can issue an invoice.")
+        problems = [problem for problem in problems if problem]
+        if problems:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=" ".join(problems)
+            )
+        if "gstin" in update_data:
+            update_data["gstin"] = gst_identity.normalise_gstin(update_data["gstin"])
+
+    changed = {
+        name: {"old": getattr(tenant, name), "new": value}
+        for name, value in update_data.items()
+        if getattr(tenant, name) != value
+    }
     for key, value in update_data.items():
         setattr(tenant, key, value)
+
+    if identity_fields & set(changed):
+        # An identity change is audited like any other workspace change: it is
+        # the one that moves what future documents print.
+        from app.services.audit_service import AuditService
+
+        AuditService(db).log_event(
+            actor_id=current_user.id,
+            entity="Tenant",
+            entity_id=tenant.id,
+            action="identity_updated",
+            changes={k: v for k, v in changed.items() if k in identity_fields},
+            tenant_id=tenant.id,
+        )
 
     db.commit()
     db.refresh(tenant)

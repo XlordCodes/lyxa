@@ -31,6 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { SignedInDevices } from '@/components/settings/SignedInDevices'
 import { TwoFactorCard } from '@/components/settings/TwoFactorCard'
 import { PlanCard } from '@/components/settings/PlanCard'
+import { BusinessIdentityCard } from '@/components/settings/BusinessIdentityCard'
 import { ModulesCard } from '@/components/settings/ModulesCard'
 import { PaymentsCard } from '@/components/settings/PaymentsCard'
 import { IngestKeys } from '@/components/settings/IngestKeys'
@@ -654,6 +655,7 @@ export default function Settings() {
 
          <TabsContent value="workspace">
            <RoleGuard allowedRoles={['admin']}>
+             <BusinessIdentityCard />
              <Card>
                <CardHeader>
                  <CardTitle>Workspace</CardTitle>

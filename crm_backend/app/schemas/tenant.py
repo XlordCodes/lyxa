@@ -58,6 +58,21 @@ class TenantUpdate(BaseModel):
         None,
         description="ISO 4217 code, three letters, for amounts with no code of their own",
     )
+    # The workspace's own tax identity. These are what every issued invoice
+    # prints as the supplier, and what /finance/invoices/issue refuses to run
+    # without. They stay editable after the first invoice: businesses move and
+    # correct typos, and an invoice keeps the details it was issued under.
+    legal_name: Optional[str] = Field(
+        None, max_length=160, description="The registered name printed on every invoice"
+    )
+    gstin: Optional[str] = Field(None, max_length=15, description="The workspace's GSTIN")
+    state_code: Optional[str] = Field(
+        None, max_length=2, description="Two-digit GST state code of the supplier"
+    )
+    address_line1: Optional[str] = Field(None, max_length=200)
+    address_line2: Optional[str] = Field(None, max_length=200)
+    city: Optional[str] = Field(None, max_length=120)
+    postal_code: Optional[str] = Field(None, max_length=10)
     message_retention_days: Optional[int] = Field(
         None,
         ge=1,
