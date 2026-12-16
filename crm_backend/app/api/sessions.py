@@ -336,6 +336,7 @@ def verify_mfa(request: Request, payload: ChallengeIn, db: Session = Depends(get
     import jwt
 
     from app.core.config import settings
+    from app.core.context import set_tenant_id
     from app.database import apply_tenant_context, set_identity_lookup_mode
     from app.models.auth import User
     from app.services import mfa, session_service
@@ -359,6 +360,11 @@ def verify_mfa(request: Request, payload: ChallengeIn, db: Session = Depends(get
     user = db.query(User).filter(User.id == claims.get("id")).first()
     if user is None or not mfa.enabled(user):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in again.")
+    # apply_tenant_context writes whatever the request context holds, and this
+    # request never resolved a tenant: it has to be set from the account the
+    # challenge named, or the update below matches no rows (StaleDataError) and
+    # the session row is refused.
+    set_tenant_id(user.tenant_id)
     apply_tenant_context(db)
 
     accepted = False
