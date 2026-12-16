@@ -3,6 +3,7 @@ import { Sidebar } from "./Sidebar"
 import { Header } from "./Header"
 import { ErrorBoundary } from "@/components/ui/error-boundary"
 import { AskPanel } from "@/components/ai/AskPanel"
+import { VerifyEmailBanner } from "./VerifyEmailBanner"
 
 /*
   Shell, per DESIGN.md section 6.
@@ -27,6 +28,7 @@ export function RootLayout() {
             <Sidebar />
             <div className="ml-[232px] flex min-h-screen flex-col">
                 <Header />
+                <VerifyEmailBanner />
                 <main id="main" tabIndex={-1} className="w-full flex-1 bg-canvas outline-none">
                     <ErrorBoundary variant="route" resetKey={pathname}>
                         <Outlet />
