@@ -25,6 +25,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/analytics/sentiment` | any authenticated role |
 | GET | `/v1/api/audit/activity` | any authenticated role |
 | GET | `/v1/api/audit/logs` | admin |
+| GET | `/v1/api/auth/mfa/status` | any authenticated role |
 | GET | `/v1/api/auth/roles` | admin |
 | GET | `/v1/api/auth/sessions` | any authenticated role |
 | GET | `/v1/api/auth/tenant/users` | admin |

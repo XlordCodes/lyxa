@@ -42,7 +42,8 @@ def upgrade() -> None:
     )
     op.create_index("ix_mfa_recovery_codes_tenant_id", "mfa_recovery_codes", ["tenant_id"])
     op.create_index("ix_mfa_recovery_codes_user_id", "mfa_recovery_codes", ["user_id"])
-    op.create_index("ix_mfa_recovery_codes_hash", "mfa_recovery_codes", ["code_hash"])
+    op.create_index("ix_mfa_recovery_codes_code_hash", "mfa_recovery_codes", ["code_hash"])
+    op.create_index("ix_mfa_recovery_codes_user_unused", "mfa_recovery_codes", ["user_id", "used_at"])
     for statement in policy_statements("mfa_recovery_codes", "tenant_id"):
         op.execute(statement)
 
@@ -52,7 +53,8 @@ def downgrade() -> None:
 
     for statement in drop_statements("mfa_recovery_codes"):
         op.execute(statement)
-    op.drop_index("ix_mfa_recovery_codes_hash", table_name="mfa_recovery_codes")
+    op.drop_index("ix_mfa_recovery_codes_user_unused", table_name="mfa_recovery_codes")
+    op.drop_index("ix_mfa_recovery_codes_code_hash", table_name="mfa_recovery_codes")
     op.drop_index("ix_mfa_recovery_codes_user_id", table_name="mfa_recovery_codes")
     op.drop_index("ix_mfa_recovery_codes_tenant_id", table_name="mfa_recovery_codes")
     op.drop_table("mfa_recovery_codes")

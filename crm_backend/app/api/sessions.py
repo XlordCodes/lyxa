@@ -209,6 +209,13 @@ class ChallengeIn(BaseModel):
     recovery_code: str = ""
 
 
+class SecondFactorSessionOut(BaseModel):
+    """A real session, minted only after the code checked out."""
+
+    access_token: str
+    token_type: str = "bearer"
+
+
 class MfaStatusOut(BaseModel):
     enabled: bool
     enabled_at: Optional[str] = None
@@ -317,7 +324,7 @@ def disable_mfa(
     return ConfirmOut(enabled=False)
 
 
-@router.post("/mfa/verify")
+@router.post("/mfa/verify", response_model=SecondFactorSessionOut)
 def verify_mfa(request: Request, payload: ChallengeIn, db: Session = Depends(get_db)):
     """
     The second step of signing in: a code from the app, or a recovery code.

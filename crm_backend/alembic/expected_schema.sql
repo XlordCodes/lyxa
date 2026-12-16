@@ -3812,10 +3812,10 @@ CREATE INDEX ix_messages_tenant_id ON public.messages USING btree (tenant_id);
 CREATE INDEX ix_messages_to_number ON public.messages USING btree (to_number);
 
 --
--- Name: ix_mfa_recovery_codes_hash; Type: INDEX; Schema: public; Owner: -
+-- Name: ix_mfa_recovery_codes_code_hash; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX ix_mfa_recovery_codes_hash ON public.mfa_recovery_codes USING btree (code_hash);
+CREATE INDEX ix_mfa_recovery_codes_code_hash ON public.mfa_recovery_codes USING btree (code_hash);
 
 --
 -- Name: ix_mfa_recovery_codes_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3828,6 +3828,12 @@ CREATE INDEX ix_mfa_recovery_codes_tenant_id ON public.mfa_recovery_codes USING 
 --
 
 CREATE INDEX ix_mfa_recovery_codes_user_id ON public.mfa_recovery_codes USING btree (user_id);
+
+--
+-- Name: ix_mfa_recovery_codes_user_unused; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_mfa_recovery_codes_user_unused ON public.mfa_recovery_codes USING btree (user_id, used_at);
 
 --
 -- Name: ix_notifications_recipient; Type: INDEX; Schema: public; Owner: -
