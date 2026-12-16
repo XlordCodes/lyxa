@@ -154,7 +154,8 @@ class BulkService:
             targets = numbers if channel == "whatsapp" else emails
             bulk_messages = [
                 BulkMessage(
-                    job_id=job.id, 
+                    job_id=job.id,
+                    tenant_id=tenant_id,
                     to_number=target,  # For emails, this holds the email address
                     status="pending"
                 ) 

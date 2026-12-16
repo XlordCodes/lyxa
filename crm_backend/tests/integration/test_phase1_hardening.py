@@ -145,7 +145,9 @@ async def test_delivery_kpis_are_tenant_scoped(client: AsyncClient, db_session):
         db_session.commit()
         db_session.refresh(job)
         db_session.add(
-            BulkMessage(job_id=job.id, to_number=f"+9190000000{tenant_id}", status=status)
+            BulkMessage(
+                job_id=job.id, tenant_id=job.tenant_id, to_number=f"+9190000000{tenant_id}", status=status
+            )
         )
         db_session.commit()
 

@@ -306,6 +306,7 @@ def issue(
         db.add(
             InvoiceItem(
                 invoice_id=invoice.id,
+                tenant_id=tenant_id,
                 description=line.description,
                 quantity=Decimal(str(line.quantity)),
                 unit_price=Decimal(str(line.unit_price)),

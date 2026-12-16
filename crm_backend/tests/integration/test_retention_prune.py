@@ -60,7 +60,9 @@ def test_a_message_older_than_the_window_goes_with_its_artefacts(db_session, mak
     old_id, old_convo_id = old_message.id, old_convo.id
     new_id, new_convo_id = new_message.id, new_convo.id
     db_session.add(MessageStatus(message_id=old_message.id, wa_status="read"))
-    db_session.add(ReplySuggestion(message_id=old_message.id, suggestion="hi", rank=1))
+    db_session.add(
+        ReplySuggestion(message_id=old_message.id, tenant_id=me.tenant_id, suggestion="hi", rank=1)
+    )
     db_session.add(
         Embedding(
             tenant_id=me.tenant_id,

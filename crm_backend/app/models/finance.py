@@ -131,6 +131,9 @@ class InvoiceItem(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     invoice_id = Column(Integer, ForeignKey("invoices.id"), nullable=False, index=True)
+    #: The tenant, carried on the line itself: the row holds amounts and a price,
+    #: so it is customer data in its own right rather than a detail of its parent.
+    tenant_id = Column(Integer, nullable=False, index=True)
     
     description = Column(String, nullable=False)
     # A line can be 2.5 hours or 1.25 kg. Integer quantities could not say so,

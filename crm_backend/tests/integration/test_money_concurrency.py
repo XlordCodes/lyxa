@@ -76,6 +76,7 @@ def committed_invoice():
     session.add(
         InvoiceItem(
             invoice_id=invoice.id,
+            tenant_id=tenant.id,
             description="One thing",
             quantity=1,
             unit_price=Decimal("1000.00"),

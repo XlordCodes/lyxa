@@ -131,6 +131,7 @@ async def test_a_line_can_be_two_and_a_half_of_something(db_session, make_worksp
 
     item = InvoiceItem(
         invoice_id=invoice.id,
+        tenant_id=me.tenant_id,
         description="Consulting",
         quantity="2.500",
         unit_price="500.00",

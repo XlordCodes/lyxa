@@ -203,6 +203,7 @@ def _replace_items(db: Session, schedule: InvoiceSchedule, items: List[ScheduleL
         db.add(
             InvoiceScheduleItem(
                 schedule_id=schedule.id,
+                tenant_id=schedule.tenant_id,
                 description=item.description,
                 quantity=item.quantity,
                 unit_price=item.unit_price,

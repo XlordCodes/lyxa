@@ -85,6 +85,7 @@ async def test_a_line_item_change_keeps_both_values(db_session, workspace, owner
     invoice = _invoice(db_session, workspace, contact)
     item = InvoiceItem(
         invoice_id=invoice.id,
+        tenant_id=workspace.id,
         description="Consulting",
         quantity=Decimal("2"),
         unit_price=Decimal("500.00"),

@@ -127,6 +127,7 @@ class InvoiceScheduleItem(Base):
     schedule_id = Column(
         Integer, ForeignKey("invoice_schedules.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    tenant_id = Column(Integer, nullable=False, index=True)
     description = Column(String, nullable=False)
     quantity = Column(Numeric(12, 3), nullable=False, server_default=text("1"))
     unit_price = Column(Numeric(10, 2), nullable=False)

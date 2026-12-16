@@ -57,7 +57,11 @@ def _customer(db, user, name: str, phone: str):
         messages.append(message)
 
     db.add(MessageStatus(message_id=messages[0].id, wa_status="delivered"))
-    db.add(ReplySuggestion(message_id=messages[0].id, suggestion="Yes, Tuesday.", rank=1))
+    db.add(
+        ReplySuggestion(
+            message_id=messages[0].id, tenant_id=user.tenant_id, suggestion="Yes, Tuesday.", rank=1
+        )
+    )
     db.add(
         Embedding(
             tenant_id=user.tenant_id,
@@ -70,7 +74,7 @@ def _customer(db, user, name: str, phone: str):
     db.add(job)
     db.commit()
     db.refresh(job)
-    db.add(BulkMessage(job_id=job.id, to_number=phone, status="sent"))
+    db.add(BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number=phone, status="sent"))
     db.add(
         Message(
             tenant_id=user.tenant_id,

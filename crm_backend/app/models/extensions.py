@@ -51,7 +51,10 @@ class ReplySuggestion(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     message_id = Column(Integer, ForeignKey("chat_messages.id", ondelete="CASCADE"))
-    
+    #: The tenant, on the row itself: a drafted reply quotes a customer's own
+    #: words, so it is customer content rather than a detail of the message.
+    tenant_id = Column(Integer, nullable=False, index=True)
+
     suggestion = Column(Text)
     rank = Column(Integer, default=1)
     

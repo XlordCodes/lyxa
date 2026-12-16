@@ -32,6 +32,7 @@ def _job(db, tenant_id: int, count: int) -> BulkJob:
         db.add(
             BulkMessage(
                 job_id=job.id,
+                tenant_id=job.tenant_id,
                 to_number=f"+9190000{index:05d}",
                 status="pending",
             )
