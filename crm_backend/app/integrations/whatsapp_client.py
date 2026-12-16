@@ -33,6 +33,8 @@ from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_excep
 
 from app.core.config import settings
 
+from app.core.phones import wa_recipient
+
 logger = logging.getLogger(__name__)
 
 #: How many times one call may be attempted when Meta says 429.
@@ -155,7 +157,9 @@ class WhatsAppClient:
 
         return {
             "messaging_product": "whatsapp",
-            "to": to_number,
+            # Meta wants digits: the stored form carries a plus, and a "to" with
+            # one is refused with a 400 before the message is considered.
+            "to": wa_recipient(to_number),
             "type": "template",
             "template": {
                 "name": template_name,
@@ -298,7 +302,8 @@ class WhatsAppClient:
         payload = {
             "messaging_product": "whatsapp",
             "recipient_type": "individual",
-            "to": to_phone,
+            # Digits only: see wa_recipient.
+            "to": wa_recipient(to_phone),
             "type": "text",
             "text": {
                 "preview_url": False,
@@ -381,7 +386,8 @@ class WhatsAppClient:
         payload = {
             "messaging_product": "whatsapp",
             "recipient_type": "individual",
-            "to": to_phone,
+            # Digits only: see wa_recipient.
+            "to": wa_recipient(to_phone),
             "type": "document",
             "document": document,
         }

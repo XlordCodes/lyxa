@@ -194,3 +194,38 @@ async def test_the_template_list_is_a_get_that_carries_no_body(monkeypatch):
     assert answer["data"][0]["status"] == "APPROVED"
     assert fake.calls[0]["url"].endswith("/WABA-9/message_templates")
     assert fake.calls[0]["params"]["fields"].startswith("id,name,language,status")
+
+
+@pytest.mark.asyncio
+async def test_a_recipient_reaches_meta_as_digits_with_no_plus(monkeypatch):
+    """
+    The workspace stores a number canonically, with a plus. Meta's Cloud API
+    wants digits in the "to" field and answers 400 for a plus, so every payload
+    the client builds has to strip it - the text send, the document send and the
+    template send alike.
+    """
+    fake = FakeAsyncClient([
+        httpx.Response(200, json={"messages": [{"id": "wamid.1"}]}),
+        httpx.Response(200, json={"messages": [{"id": "wamid.2"}]}),
+        httpx.Response(200, json={"messages": [{"id": "wamid.3"}]}),
+    ])
+    _use(monkeypatch, fake)
+    _sleeps(monkeypatch)
+
+    await whatsapp_client.send_text_message(
+        phone_number_id="PN-1", access_token="token", to_phone="+91 94442 85541", message="Hi"
+    )
+    await whatsapp_client.send_document_message(
+        phone_number_id="PN-1", access_token="token", to_phone="+919444285541",
+        media_id="media-1", filename="invoice.pdf",
+    )
+    await whatsapp_client.send_template_async(
+        phone_number_id="PN-1", access_token="token", to_number="00919444285541",
+        template_name="order_dispatched",
+    )
+
+    assert [call["json"]["to"] for call in fake.calls] == [
+        "919444285541",
+        "919444285541",
+        "919444285541",
+    ]
