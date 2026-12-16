@@ -1144,6 +1144,8 @@ CREATE TABLE public.invoice_schedule_runs (
     CONSTRAINT ck_invoice_schedule_runs_status CHECK (((status)::text = ANY ((ARRAY['issued'::character varying, 'failed'::character varying, 'skipped'::character varying])::text[])))
 );
 
+ALTER TABLE ONLY public.invoice_schedule_runs FORCE ROW LEVEL SECURITY;
+
 --
 -- Name: invoice_schedule_runs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -4566,6 +4568,12 @@ ALTER TABLE public.invoice_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoice_reminders ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: invoice_schedule_runs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.invoice_schedule_runs ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: invoice_schedules; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4842,6 +4850,12 @@ CREATE POLICY tenant_isolation ON public.invoice_items USING ((EXISTS ( SELECT 1
 --
 
 CREATE POLICY tenant_isolation ON public.invoice_reminders USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: invoice_schedule_runs tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.invoice_schedule_runs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: invoice_schedules tenant_isolation; Type: POLICY; Schema: public; Owner: -

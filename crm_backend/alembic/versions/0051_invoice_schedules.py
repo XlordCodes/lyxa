@@ -91,10 +91,13 @@ def upgrade() -> None:
 
         ALTER TABLE invoice_schedules ENABLE ROW LEVEL SECURITY;
         ALTER TABLE invoice_schedules FORCE ROW LEVEL SECURITY;
+        ALTER TABLE invoice_schedule_runs ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE invoice_schedule_runs FORCE ROW LEVEL SECURITY;
         """
     )
-    for statement in policy_statements("invoice_schedules", "tenant_id"):
-        op.execute(statement)
+    for table in ("invoice_schedules", "invoice_schedule_runs"):
+        for statement in policy_statements(table, "tenant_id"):
+            op.execute(statement)
 
 
 def downgrade() -> None:
