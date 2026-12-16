@@ -130,9 +130,13 @@ def _deliver(dataset, db, current_user, db_session_note=None) -> Response:
 
 
 @router.get("/contacts/export")
+# A viewer is read-only, and handing them the whole customer list as a file
+# defeats the role: everything the workspace knows about its customers, in one
+# download, by an account that may not edit a single row. Export is a member's
+# action.
 async def export_contacts(
     q: Optional[str] = Query(None, description="Search name, email, phone or company"),
-    current_user: User = Depends(require_viewer()),
+    current_user: User = Depends(require_member()),
     db: Session = Depends(get_db),
 ):
     """The contact list as CSV, with the same search filter as the screen."""
@@ -149,7 +153,7 @@ def export_leads(
     owner_id: Optional[int] = Query(default=None),
     created_after: Optional[datetime] = Query(default=None),
     q: Optional[str] = Query(default=None, description="Search name, email or phone"),
-    current_user: User = Depends(require_viewer()),
+    current_user: User = Depends(require_member()),
     db: Session = Depends(get_db),
 ):
     """The pipeline's leads as CSV, with the same filters as the pipeline."""
@@ -170,7 +174,7 @@ def export_leads(
 @router.get("/deals/export", dependencies=[Depends(require_module("deals"))])
 def export_deals(
     q: Optional[str] = Query(None, description="Search the deal's lead: name, email or phone"),
-    current_user: User = Depends(require_viewer()),
+    current_user: User = Depends(require_member()),
     db: Session = Depends(get_db),
 ):
     """
@@ -189,7 +193,7 @@ def export_deals(
 
 @router.get("/finance/invoices/export", dependencies=[Depends(require_module("finance"))])
 def export_invoices(
-    current_user: User = Depends(require_viewer()),
+    current_user: User = Depends(require_member()),
     db: Session = Depends(get_db),
 ):
     """The invoice list as CSV, with paid and outstanding worked out per row."""
