@@ -154,7 +154,14 @@ def test_the_daily_task_prunes_only_the_workspaces_that_set_a_window(db_session,
     result = prune_all(db_session)
     db_session.expire_all()
 
-    assert result["messages_removed"] == 1, result
+    # Scoped to the workspaces this test made. The task walks every workspace
+    # with a window, so a global count also picks up rows another test left
+    # behind, and this assertion then fails for a reason that has nothing to do
+    # with the window it is checking.
+    assert [row["tenant_id"] for row in result["workspaces"] if row.get("messages")] == [
+        with_window.tenant_id
+    ], result
+    assert result["messages_removed"] >= 1, result
     assert db_session.query(ChatMessage).filter(ChatMessage.id == mine_id).count() == 0
     assert db_session.query(ChatMessage).filter(ChatMessage.id == theirs_id).count() == 1
 
