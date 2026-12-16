@@ -1,0 +1,45 @@
+# The harness: the checks pytest cannot see.
+#
+# pytest runs on the owner connection and calls the routes it knows about. Both
+# MFA bugs and three dead report queries shipped green because of exactly that.
+# This job runs the application the way a person meets it: the app role, the
+# served schema, and a browser on every screen.
+name: harness
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+        ports: ["5432:5432"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install
+        run: |
+          python -m venv /tmp/venv311
+          /tmp/venv311/bin/pip install -q -r crm_backend/requirements.txt
+          (cd crm_frontend && npm ci)
+          npx --yes puppeteer browsers install chrome || true
+      - name: Harness
+        env:
+          PYTHON: /tmp/venv311/bin/python
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bash crm_backend/ops/harness/run_harness.sh

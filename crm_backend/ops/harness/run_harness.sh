@@ -1,0 +1,109 @@
+#!/bin/bash
+# The harness job: the three checks that would have caught tonight's bugs.
+#
+#   1. sweep  - every GET route in the served schema, as the app role, on a
+#               database built from the migrations. Any 5xx fails.
+#   2. flows  - the routes a signed-out person uses: sessions, MFA enrol and
+#               sign-in (code and recovery code), email verification with a
+#               freshly minted token, import preview and commit.
+#   3. screens- every main screen in a browser against the built frontend.
+#
+# It builds its own database and its own processes, so it is safe to run next to
+# a development stack and leaves nothing behind. Exit code 0 only when all three
+# pass, and every failure names the route or the screen.
+#
+# Usage: ops/harness/run_harness.sh   (needs postgres on /tmp, a venv at
+# PYTHON, node and google-chrome; see docs/harness.md)
+set -u -o pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+BACKEND="$REPO_ROOT/crm_backend"
+FRONTEND="$REPO_ROOT/crm_frontend"
+PYTHON="${PYTHON:-/tmp/venv311/bin/python}"
+APP_DB_USER="${APP_DB_USER:-crm_app}"
+APP_DB_PASSWORD="${APP_DB_PASSWORD:-crm_app_ci_password}"
+PGHOST="${PGHOST:-/tmp}"
+DB="harness_$(date +%s)"
+API_PORT="${API_PORT:-8100}"
+WEB_PORT="${WEB_PORT:-4180}"
+LOG_DIR="${LOG_DIR:-/tmp/harness}"
+mkdir -p "$LOG_DIR"
+
+cleanup() {
+  [ -n "${API_PID:-}" ] && kill "$API_PID" 2>/dev/null
+  [ -n "${WEB_PID:-}" ] && kill "$WEB_PID" 2>/dev/null
+  psql "postgresql://postgres@/$DB?host=$PGHOST" -q -c "SELECT 1" >/dev/null 2>&1 || true
+  psql "postgresql://postgres@/postgres?host=$PGHOST" -q -c "DROP DATABASE IF EXISTS $DB" 2>/dev/null
+}
+trap cleanup EXIT
+
+fail() { echo "HARNESS FAILED: $*" >&2; exit 1; }
+
+echo "== database"
+psql "postgresql://postgres@/postgres?host=$PGHOST" -q -c "CREATE DATABASE $DB" || fail "could not create $DB"
+( cd "$BACKEND" && DATABASE_URL="postgresql://postgres@/$DB?host=$PGHOST" "$PYTHON" -m alembic upgrade head ) >"$LOG_DIR/migrate.log" 2>&1 \
+  || { tail -20 "$LOG_DIR/migrate.log"; fail "alembic upgrade head"; }
+
+echo "== app role"
+APP_DB_USER="$APP_DB_USER" APP_DB_PASSWORD="$APP_DB_PASSWORD" POSTGRES_DB="$DB" PGHOST="$PGHOST" \
+  POSTGRES_USER="${POSTGRES_USER:-postgres}" \
+  bash "$BACKEND/ops/init-app-role.sh" >"$LOG_DIR/app-role.log" 2>&1 \
+  || { tail -20 "$LOG_DIR/app-role.log"; fail "ops/init-app-role.sh"; }
+
+echo "== seed"
+APP_DATABASE_URL="postgresql://$APP_DB_USER:$APP_DB_PASSWORD@/$DB?host=$PGHOST" \
+DATABASE_URL="postgresql://postgres@/$DB?host=$PGHOST" \
+ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}" ADMIN_PASSWORD="${ADMIN_PASSWORD:-harness_local_password_1}" \
+  "$PYTHON" "$BACKEND/ops/harness/seed.py" >"$LOG_DIR/seed.log" 2>&1 \
+  || { tail -20 "$LOG_DIR/seed.log"; fail "harness seed"; }
+
+# A process left on the port from an earlier run would be tested instead of the
+# one this run starts, and its settings would be the old ones.
+pkill -f "uvicorn app.main:app --port $API_PORT" 2>/dev/null
+pkill -f "vite preview --port $WEB_PORT" 2>/dev/null
+sleep 1
+
+echo "== api on :$API_PORT as the app role"
+( cd "$BACKEND" && \
+  DATABASE_URL="postgresql://$APP_DB_USER:$APP_DB_PASSWORD@/$DB?host=$PGHOST" \
+  ENFORCE_DB_ROLE_SAFETY=false FILE_STORAGE_ALLOW_UNMOUNTED=true \
+  BACKEND_CORS_ORIGINS='["http://127.0.0.1:4180","http://localhost:4180"]' \
+  "$PYTHON" -m uvicorn app.main:app --port "$API_PORT" --log-level warning ) >"$LOG_DIR/api.log" 2>&1 &
+API_PID=$!
+for _ in $(seq 1 60); do
+  curl -sf "http://127.0.0.1:$API_PORT/ops/health" >/dev/null && break
+  sleep 1
+done
+curl -sf "http://127.0.0.1:$API_PORT/ops/health" >/dev/null || { tail -20 "$LOG_DIR/api.log"; fail "the API did not come up"; }
+
+echo "== build the frontend"
+( cd "$FRONTEND" && VITE_API_URL="http://127.0.0.1:$API_PORT/v1/api" npm run build ) >"$LOG_DIR/build.log" 2>&1 \
+  || { tail -20 "$LOG_DIR/build.log"; fail "vite build"; }
+
+echo "== serve the frontend on :$WEB_PORT"
+( cd "$FRONTEND" && npx vite preview --port "$WEB_PORT" --strictPort ) >"$LOG_DIR/web.log" 2>&1 &
+WEB_PID=$!
+for _ in $(seq 1 40); do
+  curl -sf "http://127.0.0.1:$WEB_PORT/" >/dev/null && break
+  sleep 1
+done
+
+export API_BASE="http://127.0.0.1:$API_PORT"
+export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
+export ADMIN_PASSWORD="${ADMIN_PASSWORD:-harness_local_password_1}"
+export WEB_BASE="http://127.0.0.1:$WEB_PORT"
+export MINT_CMD="DATABASE_URL=postgresql://postgres@/$DB?host=$PGHOST $PYTHON $BACKEND/ops/harness/mint_verify_token.py $ADMIN_EMAIL"
+
+status=0
+echo "== sweep"
+"$PYTHON" "$BACKEND/scripts/smoke_sweep.py" sweep || status=1
+echo "== flows"
+"$PYTHON" "$BACKEND/scripts/smoke_sweep.py" flows || status=1
+echo "== screens"
+( cd "$FRONTEND" && node scripts/click_through.mjs ) || status=1
+
+if [ "$status" -ne 0 ]; then
+  echo "HARNESS FAILED: see the lines above; logs in $LOG_DIR" >&2
+  exit 1
+fi
+echo "HARNESS PASSED"
