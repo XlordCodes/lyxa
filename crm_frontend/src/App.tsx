@@ -12,6 +12,7 @@ import Register from "./pages/Register"
 import Dashboard from "./pages/Dashboard"
 import Reports from "./pages/Reports"
 import ImportPage from "./pages/Import"
+import VerifyEmail from "./pages/VerifyEmail"
 import Deals from "./pages/Deals"
 import Pipeline from "./pages/Pipeline"
 import { Contacts } from "./pages/Contacts"
@@ -45,6 +46,7 @@ function App() {
                 protect, and both pages are rate limited at the API. */}
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/accept-invite" element={<AcceptInvite />} />
             <Route path="/register" element={<Register />} />
             <Route path="/terms" element={<Legal document="terms" />} />

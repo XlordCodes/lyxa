@@ -12,6 +12,8 @@ export interface User {
     created_at: string;
     /** The workspace currency every amount without a code of its own is shown in. */
     workspace_currency?: string | null;
+    /** False until the address is confirmed; the shell shows a banner. */
+    email_verified?: boolean;
 }
 
 interface AuthContextType {

@@ -613,6 +613,10 @@ async def read_users_me(
         # Inject role_name directly onto the instance before serialization
         setattr(user, 'role_name', user.role.name)
 
+    # Whether the address is proven, for the banner in the shell.
+    if user:
+        setattr(user, 'email_verified', user.email_verified_at is not None)
+
     # The workspace currency travels with the profile because every signed-in
     # role needs it to format money, and /tenants/{id} is admin-only.
     if user and user.tenant_id:

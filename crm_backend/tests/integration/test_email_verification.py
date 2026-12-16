@@ -132,3 +132,28 @@ async def test_resend_says_so_when_the_mail_cannot_be_sent(
 
     assert res.status_code == 502, res.text
     assert "could not be sent" in res.text
+
+
+async def test_the_profile_says_whether_the_address_is_confirmed(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """The shell shows a banner from this flag, so the flag has to be true about the row."""
+    me = make_workspace_user()
+    db_session.expire_all()
+    user = db_session.merge(me)
+    user.email_verified_at = None
+    db_session.commit()
+
+    unconfirmed = await client.get("/v1/api/auth/users/me", headers=headers_for(me))
+    assert unconfirmed.status_code == 200
+    assert unconfirmed.json()["email_verified"] is False
+
+    from app.services import email_verification
+
+    db_session.expire_all()
+    user = db_session.merge(me)
+    token = email_verification.mint(user)
+    await client.post("/v1/api/auth/email/verify", json={"token": token})
+
+    confirmed = await client.get("/v1/api/auth/users/me", headers=headers_for(me))
+    assert confirmed.json()["email_verified"] is True
