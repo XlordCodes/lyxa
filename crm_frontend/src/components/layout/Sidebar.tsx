@@ -1,4 +1,4 @@
-import { BarChart3, LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare, Building2, FileText } from "lucide-react"
+import { BarChart3, Upload, LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare, Building2, FileText } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import {
   DropdownMenu,
@@ -103,6 +103,10 @@ export function Sidebar() {
                         <span>Inbox</span>
                     </NavLink>
                 ) : null}
+                <NavLink to="/import" className={({ isActive }) => navRowClass(isActive)}>
+                    <Upload className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                    <span>Import</span>
+                </NavLink>
                 {/* Tasks are not a module: every workspace has them. */}
                 <NavLink to="/tasks" className={({ isActive }) => navRowClass(isActive)}>
                     <CheckSquare className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
