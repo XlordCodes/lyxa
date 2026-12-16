@@ -14,7 +14,7 @@ import { errorMessage } from '@/lib/pagination'
   take. Nothing is written until the person presses Import.
 */
 
-type Entity = 'contacts' | 'companies'
+type Entity = 'contacts' | 'companies' | 'deals'
 
 interface RowDecision {
   row: number
@@ -57,6 +57,11 @@ const FIELDS: Record<Entity, { key: string; label: string; required?: boolean }[
     { key: 'name', label: 'Company name', required: true },
     { key: 'domain', label: 'Website' },
     { key: 'notes', label: 'Notes' },
+  ],
+  deals: [
+    { key: 'customer', label: 'Customer (email or name)', required: true },
+    { key: 'value', label: 'Value', required: true },
+    { key: 'stage', label: 'Stage' },
   ],
 }
 
@@ -149,7 +154,7 @@ export default function ImportPage() {
         <header>
           <h1 className="text-[15px] font-medium text-ink">Import</h1>
           <p className="mt-0.5 text-[12px] text-ink-4">
-            Bring in a list of contacts or companies from a spreadsheet. Nothing is saved until you
+            Bring in a list of contacts, companies or deals from a spreadsheet. Nothing is saved until you
             press Import, and every row that is not taken is reported with the reason.
           </p>
         </header>
@@ -165,6 +170,7 @@ export default function ImportPage() {
               >
                 <option value="contacts">Contacts</option>
                 <option value="companies">Companies</option>
+                <option value="deals">Deals</option>
               </select>
             </label>
 
