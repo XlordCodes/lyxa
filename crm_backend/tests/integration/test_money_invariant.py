@@ -48,6 +48,10 @@ MONEY_MUTATIONS = {
     ("POST", "/v1/api/finance/invoices"),
     ("POST", "/v1/api/finance/invoices/issue"),
     ("POST", "/v1/api/finance/payments"),
+    # A quote conversion issues an invoice: it creates the total the customer
+    # owes and the ledger entry behind it. Covered by
+    # test_a_converted_quote_issues_an_invoice_whose_books_balance below.
+    ("POST", "/v1/api/quotes/{quote_id}/convert"),
 }
 
 #: Finance mutations that cannot move money, each with the reason it is here.
@@ -64,6 +68,13 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # Emails an issued invoice with its PDF. It writes no amount, no payment and
     # no ledger entry: it renders a document and hands it to the mailer.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/send-email"),
+    # Writes a quote. It creates a price, not money owed: no invoice, no ledger
+    # entry, and nothing a customer is billed for until it is converted.
+    ("POST", "/v1/api/quotes"),
+    # Moves a quote's own status. It writes a timestamp and an audit row and
+    # touches no amount, no invoice and no ledger entry; what the status gates is
+    # the conversion, which is in MONEY_MUTATIONS above.
+    ("PATCH", "/v1/api/quotes/{quote_id}/status"),
     # Stops or resumes reminders on one invoice. It moves no money: it sets or
     # clears one timestamp and writes an audit row, and the balance it protects
     # is asserted in test_dunning.py.
@@ -318,7 +329,7 @@ def test_the_finance_mutations_are_all_covered():
     mutations = {
         (method, path)
         for path, route in app_routes()
-        if path.startswith("/v1/api/finance")
+        if path.startswith(("/v1/api/finance", "/v1/api/quotes"))
         for method in route.methods
         if method in ("POST", "PUT", "PATCH", "DELETE")
     }
@@ -405,3 +416,55 @@ async def test_a_missing_ledger_entry_breaks_the_invariant(
 
     with pytest.raises(AssertionError):
         assert_books_balance(db_session, invoice_id)
+
+
+# =============================================================================
+# A quote conversion is a money mutation too
+# =============================================================================
+
+async def test_a_converted_quote_issues_an_invoice_whose_books_balance(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """
+    The quote routes live outside /v1/api/finance, but a conversion issues an
+    invoice: it creates the total the customer owes and the ledger entry behind
+    it. So it gets the same treatment as the finance mutations - a real quote,
+    accepted, converted, and the books asserted afterwards.
+
+    The totals are compared with the quote's own, because a conversion that
+    re-priced the lines would balance its books and still bill the customer
+    something other than what they accepted.
+    """
+    contact = _contact(db_session, test_user.tenant_id, test_user.id)
+    _make_it_a_gst_workspace(db_session, test_user.tenant_id, contact)
+
+    items = [
+        {
+            "description": f"Service {n}",
+            "quantity": "2",
+            "unit_price": f"{120 + n}.50",
+            "hsn_sac": "998311",
+            "unit": "HRS",
+            "tax_rate_bp": 1800,
+        }
+        for n in range(2)
+    ]
+    created = await client.post(
+        "/v1/api/quotes", json={"contact_id": contact.id, "items": items}, headers=auth_headers
+    )
+    assert created.status_code == 201, created.text
+    quote = created.json()
+
+    accepted = await client.patch(
+        f"/v1/api/quotes/{quote['id']}/status", json={"status": "accepted"}, headers=auth_headers
+    )
+    assert accepted.status_code == 200, accepted.text
+
+    converted = await client.post(f"/v1/api/quotes/{quote['id']}/convert", headers=auth_headers)
+    assert converted.status_code == 200, converted.text
+    invoice_id = converted.json()["invoice_id"]
+
+    invoice = db_session.get(Invoice, invoice_id)
+    db_session.refresh(invoice)
+    assert Decimal(str(invoice.total_amount)) == Decimal(quote["total_amount"])
+    assert_books_balance(db_session, invoice_id)
