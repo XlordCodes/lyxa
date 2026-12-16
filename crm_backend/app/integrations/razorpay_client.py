@@ -99,7 +99,6 @@ def create_order(
             "currency": "INR",
             "receipt": receipt,
             "notes": notes,
-            "payment_capture": 1,
         },
     )
 

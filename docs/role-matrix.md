@@ -9,6 +9,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/companies/{company_id}/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}` | admin, member |
+| DELETE | `/v1/api/finance/payments-provider` | admin, member |
 | DELETE | `/v1/api/ingest-keys/{key_id}` | admin |
 | DELETE | `/v1/api/messages/{message_id}` | admin, member |
 | DELETE | `/v1/api/privacy/customers/{contact_id}` | admin |
@@ -51,6 +52,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/finance/invoices/export` | any authenticated role |
 | GET | `/v1/api/finance/invoices/{invoice_id}` | any authenticated role |
 | GET | `/v1/api/finance/invoices/{invoice_id}/history` | any authenticated role |
+| GET | `/v1/api/finance/invoices/{invoice_id}/pay-link` | admin, member |
+| GET | `/v1/api/finance/payments-provider` | admin, member |
 | GET | `/v1/api/finance/receivables` | admin, member |
 | GET | `/v1/api/inbox/assignees` | any authenticated role |
 | GET | `/v1/api/inbox/conversations` | any authenticated role |
@@ -152,5 +155,6 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PUT | `/v1/api/auth/users/password` | any authenticated role |
 | PUT | `/v1/api/contacts/{contact_id}` | admin, member |
 | PUT | `/v1/api/finance/invoices/{invoice_id}/document` | admin, member |
+| PUT | `/v1/api/finance/payments-provider` | admin, member |
 | PUT | `/v1/api/ingest-keys/{key_id}/feed` | admin |
 | PUT | `/v1/api/leads/{lead_id}` | admin, member |

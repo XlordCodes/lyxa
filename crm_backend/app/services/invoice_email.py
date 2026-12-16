@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.models.crm import Contact
 from app.models.finance import Invoice
 from app.models.tenant import Tenant
+from app.services import payments_provider
 from app.services.email_service import Emailer, EmailSuppressed
 from app.services.invoice_pdf import (
     PdfInvoice,
@@ -202,6 +203,10 @@ def send(
             "name": invoice.recipient_name or (contact.name if contact else ""),
             "amount_due": f"{invoice.total_amount}",
             "due_date": invoice.due_date.strftime("%d %b %Y") if invoice.due_date else "On receipt",
+            # Present only when the workspace has connected a payment provider:
+            # the template shows a button when it is there and says nothing when
+            # it is not.
+            "pay_url": payments_provider.pay_url(invoice, tenant),
         },
         attachments=[
             {

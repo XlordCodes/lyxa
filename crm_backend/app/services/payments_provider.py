@@ -27,9 +27,11 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.integrations import razorpay_client
 from app.models.finance import Invoice
 from app.models.tenant import Tenant
+from app.services import pay_link
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +72,21 @@ def config_for(tenant: Optional[Tenant]) -> Optional[ProviderConfig]:
         key_secret=key_secret,
         webhook_secret=(tenant.payments_webhook_secret or "").strip() or None,
     )
+
+
+def pay_url(invoice: Invoice, tenant: Optional[Tenant]) -> Optional[str]:
+    """
+    The link to put in a message, or None when this workspace cannot take payment.
+
+    None rather than a link to a page that says "not switched on": an invoice
+    email that sends a customer to a dead end is worse than one that asks them to
+    reply, and the reminder email's own words say so.
+    """
+    if config_for(tenant) is None:
+        return None
+    token = pay_link.make_token(invoice.tenant_id, invoice.id)
+    base = (settings.PUBLIC_BASE_URL or "").rstrip("/")
+    return f"{base}/v1/api/pay/{token}"
 
 
 def paise(amount: Decimal) -> int:
@@ -157,21 +174,37 @@ def read_capture(payload: dict) -> Optional[CapturedPayment]:
     ships goods against a payment that never settled.
     """
     event = payload.get("event")
-    if event != "payment.captured":
+    # `order.paid` carries the payment as well, and it is the event that means
+    # "the whole order settled". Handling both is not belt and braces: the two
+    # are separate subscriptions in the dashboard, and a workspace that turned on
+    # only one of them must still be paid. Both carry the same payment id, so the
+    # payment path's idempotency makes a workspace with both a no-op.
+    if event not in ("payment.captured", "order.paid"):
         return None
 
-    entity = ((payload.get("payload") or {}).get("payment") or {}).get("entity") or {}
+    body = payload.get("payload") or {}
+    entity = (body.get("payment") or {}).get("entity") or {}
     payment_id = entity.get("id")
     amount = entity.get("amount")
     if not payment_id or amount is None:
         return None
 
-    notes = entity.get("notes") or {}
-    invoice_id = notes.get("invoice_id")
-    try:
-        invoice_id_int = int(invoice_id) if invoice_id is not None else None
-    except (TypeError, ValueError):
-        invoice_id_int = None
+    # The payment entity's own notes are empty in Razorpay's payloads; the order's
+    # receipt is what names our invoice. It is only a cross-check - the signed
+    # token in the URL already names the invoice - so a mismatch is refused
+    # rather than trusted.
+    invoice_id_int = None
+    order_entity = (body.get("order") or {}).get("entity") or {}
+    receipt = order_entity.get("receipt") or ""
+    notes = order_entity.get("notes") or {}
+    for candidate in (notes.get("invoice_id"), receipt[4:] if receipt.startswith("inv-") else None):
+        if candidate is None:
+            continue
+        try:
+            invoice_id_int = int(candidate)
+            break
+        except (TypeError, ValueError):
+            continue
 
     return CapturedPayment(
         reference_id=str(payment_id),

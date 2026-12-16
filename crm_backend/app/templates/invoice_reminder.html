@@ -18,6 +18,9 @@
         <p>{{ lead }}</p>
         <p class="amount">{{ amount_due }}</p>
         <p>Invoice <strong>{{ invoice_number }}</strong>{% if due_date %}, due {{ due_date }}{% endif %}.</p>
+        {% if pay_url %}
+        <p style="margin:18px 0"><a href="{{ pay_url }}" style="display:inline-block;padding:11px 18px;border-radius:8px;background:#191A1C;color:#fff;text-decoration:none;font-weight:600">Pay {{ amount_due }}</a></p>
+        {% endif %}
         <p>{{ ask }}</p>
         <div class="footer">
             {{ workspace }}<br>

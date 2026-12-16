@@ -68,6 +68,7 @@ from app.api.campaigns import router as campaigns_router
 from app.api.files import router as files_router
 from app.api.unsubscribe import router as unsubscribe_router
 from app.api.pay import router as pay_router
+from app.api.payments import router as payments_router
 
 # 10. Modules (which parts of the product this workspace uses)
 from app.api.modules import router as modules_router
@@ -178,6 +179,7 @@ api_router.include_router(unsubscribe_router, tags=["Unsubscribe"])
 # The pay link is public for the same reason the unsubscribe link is: the person
 # opening it is a customer with an invoice, not a user of this product.
 api_router.include_router(pay_router, tags=["Pay"])
+api_router.include_router(payments_router, tags=["Payments"])
 
 # Modules: always available, whatever the workspace has switched off.
 api_router.include_router(modules_router, tags=["Modules"])

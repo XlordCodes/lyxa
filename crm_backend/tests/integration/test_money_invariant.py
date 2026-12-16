@@ -68,6 +68,13 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # Emails an issued invoice with its PDF. It writes no amount, no payment and
     # no ledger entry: it renders a document and hands it to the mailer.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/send-email"),
+    # Connects the workspace's payment provider: it stores credentials and moves
+    # no money. What can move money is the webhook, which is outside /finance and
+    # is covered in tests/integration/test_pay_provider.py.
+    ("PUT", "/v1/api/finance/payments-provider"),
+    # Disconnecting forgets the credentials. It moves no money; it stops future
+    # links from taking any.
+    ("DELETE", "/v1/api/finance/payments-provider"),
     # Writes a quote. It creates a price, not money owed: no invoice, no ledger
     # entry, and nothing a customer is billed for until it is converted.
     ("POST", "/v1/api/quotes"),
