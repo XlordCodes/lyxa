@@ -28,6 +28,7 @@ import { askForPassword } from "@/lib/confirm-password"
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { SignedInDevices } from '@/components/settings/SignedInDevices'
 import { ModulesCard } from '@/components/settings/ModulesCard'
 import { PaymentsCard } from '@/components/settings/PaymentsCard'
 import { IngestKeys } from '@/components/settings/IngestKeys'
@@ -425,6 +426,7 @@ export default function Settings() {
               </CardFooter>
             </form>
           </Card>
+          <SignedInDevices />
         </TabsContent>
 
         <TabsContent value="team">
