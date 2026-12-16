@@ -13,6 +13,7 @@ import importlib.util
 import pathlib
 
 import pytest
+import sqlalchemy as sa
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
@@ -714,17 +715,27 @@ def test_the_retention_prune_reads_suggestions_with_the_policy_on():
         # These rows were committed for real, on the worker's own connection, so
         # they outlive the test: left behind, the next run's seed collides on the
         # message id. Undo what the prune deliberately kept.
-        kept = [seeded["mine_new"], seeded["theirs_old"]]
-        db.query(ReplySuggestion).filter(ReplySuggestion.id.in_(kept)).delete(
-            synchronize_session=False
-        )
-        db.query(ChatMessage).filter(ChatMessage.message_id.like(f"wamid.rls.{run_id}.%")).delete(
-            synchronize_session=False
-        )
-        db.query(Tenant).filter(Tenant.id.in_([mine.id, theirs.id])).delete(
-            synchronize_session=False
-        )
+        mine_id, theirs_id = mine.id, theirs.id
+        # Plain deletes, in child-to-parent order, on this session: an ORM
+        # delete here ran after the role switch and left the tenants behind, and
+        # a workspace still carrying a retention window changes what every later
+        # prune counts.
+        for statement in (
+            "DELETE FROM reply_suggestions WHERE tenant_id IN :ids",
+            "DELETE FROM chat_messages WHERE tenant_id IN :ids",
+            "DELETE FROM tenants WHERE id IN :ids",
+        ):
+            db.execute(
+                text(statement).bindparams(sa.bindparam("ids", expanding=True)),
+                {"ids": [mine_id, theirs_id]},
+            )
         db.commit()
+        left = db.execute(
+            text("SELECT count(*) FROM tenants WHERE id IN (:a, :b)"),
+            {"a": mine_id, "b": theirs_id},
+        ).scalar()
+        assert left == 0, "the seed tenants outlived the test"
+
 
     assert removed["messages"] == 1, "the prune saw no messages under the policy"
     assert removed["suggestions"] == 1, "the prune saw no suggestions under the policy"
