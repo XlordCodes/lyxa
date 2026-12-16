@@ -11,12 +11,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.database import get_db
-from app.reports.service_report import ReportService
+from app.reports.service_report import ReportService, SalesSummaryService
 from app.models import User, Contact, Deal, Invoice, Payment
 from app.models.tenant import Tenant
 from app.core.permissions import require_viewer
 from app.services import dashboard_cache
-from app.schemas.analytics import DashboardKPIs, RevenueInOtherCurrency
+from app.schemas.analytics import DashboardKPIs, RevenueInOtherCurrency, SalesSummary
 
 router = APIRouter()
 
@@ -144,3 +144,19 @@ def get_response_time(
     Get average response time metrics per conversation for this workspace.
     """
     return ReportService(db).get_avg_response_time(current_user.tenant_id)
+
+@router.get("/sales-summary", response_model=SalesSummary)
+def get_sales_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    The sales picture for this workspace: money invoiced and collected by month,
+    the same month a year ago, the pipeline by stage with a weighted forecast,
+    the customers who paid the most, what is owed by how late it is, and what
+    became of the quotes we sent.
+
+    Every number is this workspace's. Money in another currency is reported
+    beside the totals, never added into them.
+    """
+    return SalesSummaryService(db).get_sales_summary(current_user.tenant_id)
