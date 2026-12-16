@@ -30,6 +30,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/auth/sessions` | any authenticated role |
 | GET | `/v1/api/auth/tenant/users` | admin |
 | GET | `/v1/api/auth/users/me` | any authenticated role |
+| GET | `/v1/api/billing` | any authenticated role |
 | GET | `/v1/api/bulk/jobs` | any authenticated role |
 | GET | `/v1/api/bulk/jobs/{job_id}` | any authenticated role |
 | GET | `/v1/api/bulk/quota` | any authenticated role |
@@ -118,6 +119,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/auth/sessions/end-others` | any authenticated role |
 | POST | `/v1/api/auth/users/invite` | admin |
 | POST | `/v1/api/auth/users/invite/{invite_id}/resend` | admin |
+| POST | `/v1/api/billing/plan` | admin |
 | POST | `/v1/api/bulk/jobs` | admin, member |
 | POST | `/v1/api/campaigns` | admin, member |
 | POST | `/v1/api/companies` | admin, member |

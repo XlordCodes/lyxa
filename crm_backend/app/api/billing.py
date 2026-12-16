@@ -1,0 +1,134 @@
+# app/api/billing.py
+"""
+The plan this workspace is on, and what is left of it.
+
+Read-only about money on purpose: nothing here charges anybody or calls a
+payment provider. What it does is make the workspace's plan a fact the product
+can act on - the seat check on invitations reads the same catalogue - and give
+the billing screen one honest answer: this plan, this many people of this many
+allowed, here is what the next one includes.
+"""
+
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app import database, models
+from app.core.permissions import require_admin, require_viewer
+from app.services import plans
+
+router = APIRouter(tags=["Billing"])
+
+
+class PlanOut(BaseModel):
+    id: str
+    name: str
+    price_per_seat_inr: Optional[int] = None
+    seats_included: int
+    ai_calls_per_day: int
+    blurb: str
+    features: List[str] = []
+    current: bool = False
+
+
+class BillingOut(BaseModel):
+    plan: PlanOut
+    seats_used: int
+    #: Seats held by people who have accounts.
+    seats_people: int
+    #: Seats promised to invitations nobody has accepted yet.
+    seats_pending: int
+    seats_included: int
+    seats_left: int
+    plans: List[PlanOut]
+    #: False until the prices are set. The screen says so rather than showing a
+    #: number nobody agreed to.
+    prices_set: bool
+
+
+class ChangePlanIn(BaseModel):
+    plan: str
+
+
+def _plan_out(plan: plans.Plan, current_id: str) -> PlanOut:
+    return PlanOut(
+        id=plan.id,
+        name=plan.name,
+        price_per_seat_inr=plan.price_per_seat_inr,
+        seats_included=plan.seats_included,
+        ai_calls_per_day=plan.ai_calls_per_day,
+        blurb=plan.blurb,
+        features=list(plan.features),
+        current=plan.id == current_id,
+    )
+
+
+def _billing(db: Session, tenant: models.Tenant) -> BillingOut:
+    plan = plans.get(tenant.plan)
+    people, pending = plans.seat_breakdown(db, tenant.id)
+    used = people + pending
+    return BillingOut(
+        plan=_plan_out(plan, plan.id),
+        seats_used=used,
+        seats_people=people,
+        seats_pending=pending,
+        seats_included=plan.seats_included,
+        seats_left=max(plan.seats_included - used, 0),
+        plans=[_plan_out(entry, plan.id) for entry in plans.catalogue()],
+        prices_set=all(entry.price_per_seat_inr is not None for entry in plans.catalogue()),
+    )
+
+
+@router.get("", response_model=BillingOut)
+def read_billing(
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(require_viewer()),
+):
+    """Anybody in the workspace may see which plan it is on and how many seats are left."""
+    tenant = db.query(models.Tenant).filter(models.Tenant.id == current_user.tenant_id).first()
+    if tenant is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No workspace.")
+    return _billing(db, tenant)
+
+
+@router.post("/plan", response_model=BillingOut)
+def change_plan(
+    payload: ChangePlanIn,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(require_admin()),
+):
+    """
+    Move the workspace to another plan.
+
+    A downgrade is refused when the workspace already has more people than the
+    smaller plan covers: silently leaving a workspace over its limit would mean
+    the next invitation fails with no explanation of why.
+    """
+    plan_id = (payload.plan or "").lower()
+    if plan_id not in plans.PLAN_CATALOGUE:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="That is not a plan this workspace can move to.",
+        )
+
+    tenant = db.query(models.Tenant).filter(models.Tenant.id == current_user.tenant_id).first()
+    if tenant is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No workspace.")
+
+    target = plans.PLAN_CATALOGUE[plan_id]
+    used = plans.seats_used(db, tenant.id)
+    if used > target.seats_included:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"{target.name} covers {target.seats_included} people and this workspace has "
+                f"{used}. Remove somebody first, or pick a bigger plan."
+            ),
+        )
+
+    tenant.plan = target.id
+    db.commit()
+    db.refresh(tenant)
+    return _billing(db, tenant)

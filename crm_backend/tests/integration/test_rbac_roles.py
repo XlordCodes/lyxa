@@ -190,9 +190,15 @@ async def test_member_cannot_touch_users_roles_or_credentials(client, workspace_
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_admin_can_manage_users_and_credentials(client, workspace_users):
+async def test_admin_can_manage_users_and_credentials(client, db_session, workspace_users):
     headers = _token_for(workspace_users["users"][ROLE_ADMIN])
     tenant_id = workspace_users["tenant"].id
+
+    # This test is about roles and credentials, not seats: the fixture already
+    # fills the starter plan's three seats, so it moves the workspace up first
+    # rather than being refused by the seat limit it is not testing.
+    workspace_users["tenant"].plan = "growth"
+    db_session.commit()
 
     users = await client.get("/v1/api/auth/tenant/users", headers=headers)
     assert users.status_code == 200

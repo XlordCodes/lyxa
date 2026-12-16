@@ -283,10 +283,21 @@ async def invite_user(
     that cannot invite anybody at all.
     """
     from app.services import invite as invite_service
+    from app.services import plans
     from app.services.channel_credentials import resend_api_key
     from app.services.email_service import EmailSuppressed
 
     _role_in_workspace(db, invite_data.role_id, current_user.tenant_id)
+
+    # A seat is a promise the workspace has already made, so the check happens
+    # before any invitation row or email exists: an invitation that cannot be
+    # accepted is worse than a refusal, because the person on the other end has
+    # already been told to join.
+    tenant = db.query(models.Tenant).filter(models.Tenant.id == current_user.tenant_id).first()
+    try:
+        plans.check_seat_available(db, tenant)
+    except plans.SeatLimitReached as limit:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(limit))
 
     # One address belongs to one account, and the account table is keyed by it
     # globally. Without this check the fallback path lets the unique index
