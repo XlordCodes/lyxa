@@ -60,7 +60,9 @@ def test_a_message_older_than_the_window_goes_with_its_artefacts(db_session, mak
     old_id, old_convo_id = old_message.id, old_convo.id
     new_id, new_convo_id = new_message.id, new_convo.id
     db_session.add(MessageStatus(message_id=old_message.id, wa_status="read"))
-    db_session.add(ReplySuggestion(message_id=old_message.id, suggestion="hi", rank=1))
+    db_session.add(
+        ReplySuggestion(message_id=old_message.id, tenant_id=me.tenant_id, suggestion="hi", rank=1)
+    )
     db_session.add(
         Embedding(
             tenant_id=me.tenant_id,
@@ -152,7 +154,14 @@ def test_the_daily_task_prunes_only_the_workspaces_that_set_a_window(db_session,
     result = prune_all(db_session)
     db_session.expire_all()
 
-    assert result["messages_removed"] == 1, result
+    # Scoped to the workspaces this test made. The task walks every workspace
+    # with a window, so a global count also picks up rows another test left
+    # behind, and this assertion then fails for a reason that has nothing to do
+    # with the window it is checking.
+    assert [row["tenant_id"] for row in result["workspaces"] if row.get("messages")] == [
+        with_window.tenant_id
+    ], result
+    assert result["messages_removed"] >= 1, result
     assert db_session.query(ChatMessage).filter(ChatMessage.id == mine_id).count() == 0
     assert db_session.query(ChatMessage).filter(ChatMessage.id == theirs_id).count() == 1
 

@@ -138,8 +138,8 @@ def test_the_day_is_counted_by_what_the_provider_took(
     db_session.commit()
     db_session.refresh(job)
     db_session.add_all([
-        BulkMessage(job_id=job.id, to_number="+919700000001", status="pending"),
-        BulkMessage(job_id=job.id, to_number="+919700000002", status="pending"),
+        BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number="+919700000001", status="pending"),
+        BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number="+919700000002", status="pending"),
     ])
     db_session.commit()
 

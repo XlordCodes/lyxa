@@ -60,6 +60,7 @@ class FinanceRepo:
         for item in schema.items:
             db_item = InvoiceItem(
                 invoice_id=db_invoice.id,
+                tenant_id=tenant_id,
                 description=item.description,
                 quantity=item.quantity,
                 unit_price=item.unit_price

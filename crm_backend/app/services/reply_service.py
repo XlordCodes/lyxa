@@ -131,6 +131,7 @@ class ReplyService:
         for i, text in enumerate(lines[:top_k]):
             suggestion = ReplySuggestion(
                 message_id=current_msg_id,
+                tenant_id=tenant_id,
                 suggestion=text,
                 rank=i+1
             )

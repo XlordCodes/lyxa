@@ -258,6 +258,7 @@ class CampaignService:
                 rows.append(
                     BulkMessage(
                         job_id=job.id,
+                        tenant_id=tenant_id,
                         to_number=target,
                         contact_id=contact.id,
                         status="skipped",
@@ -267,7 +268,11 @@ class CampaignService:
                 continue
             rows.append(
                 BulkMessage(
-                    job_id=job.id, to_number=target, contact_id=contact.id, status="pending"
+                    job_id=job.id,
+                    tenant_id=tenant_id,
+                    to_number=target,
+                    contact_id=contact.id,
+                    status="pending",
                 )
             )
 
@@ -280,6 +285,7 @@ class CampaignService:
             rows.append(
                 BulkMessage(
                     job_id=job.id,
+                    tenant_id=tenant_id,
                     to_number=target or "",
                     contact_id=contact.id,
                     status="skipped",

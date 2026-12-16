@@ -67,7 +67,11 @@ class BulkMessage(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     job_id = Column(Integer, ForeignKey("bulk_jobs.id", ondelete="CASCADE"), nullable=False, index=True)
-    
+    #: The tenant, on the row itself. This table holds a phone number and the
+    #: words that were sent to it, which is customer data rather than a detail of
+    #: the job it belongs to.
+    tenant_id = Column(Integer, nullable=False, index=True)
+
     to_number = Column(String, nullable=False, index=True)
 
     # Who this row is for, and the words they were sent. The report reads both

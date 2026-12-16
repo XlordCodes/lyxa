@@ -368,8 +368,8 @@ def test_a_bulk_job_skips_recipients_without_marketing_consent(
     db_session.commit()
     db_session.refresh(job)
     db_session.add_all([
-        BulkMessage(job_id=job.id, to_number=yes.phone, status="pending"),
-        BulkMessage(job_id=job.id, to_number=no.phone, status="pending"),
+        BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number=yes.phone, status="pending"),
+        BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number=no.phone, status="pending"),
     ])
     db_session.commit()
 
@@ -509,7 +509,9 @@ def test_a_batch_asks_the_database_a_fixed_number_of_times(db_session, make_work
     for i in range(50):
         contact = _contact(db_session, me, name=f"Person {i}", phone=f"+91940003{i:04d}")
         _event(db_session, tenant, contact, "whatsapp", "marketing", "granted", datetime.now(timezone.utc))
-        db_session.add(BulkMessage(job_id=job.id, to_number=contact.phone, status="pending"))
+        db_session.add(
+            BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number=contact.phone, status="pending")
+        )
     db_session.commit()
 
     import app.services.bulk_service as bulk_module

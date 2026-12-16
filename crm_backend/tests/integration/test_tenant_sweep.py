@@ -697,6 +697,7 @@ def _sweep_schedule(db, tenant_id: int, contact_id: int, created_by: int) -> int
     db.add(
         InvoiceScheduleItem(
             schedule_id=row.id,
+            tenant_id=tenant_id,
             description="Sweep line",
             quantity=1,
             unit_price=10,

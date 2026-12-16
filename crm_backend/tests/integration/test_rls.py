@@ -8,11 +8,14 @@ back with it, so the rest of the suite keeps running without policies.
 """
 
 import asyncio
+import contextlib
 import importlib.util
 import pathlib
 
 import pytest
+import sqlalchemy as sa
 from sqlalchemy import text
+from sqlalchemy.orm import sessionmaker
 from sqlalchemy.exc import DBAPIError
 
 from app.authentication.deps import get_current_user
@@ -39,7 +42,17 @@ def _set_tenant(db, tenant_id):
 
 
 def _visible_contact_names(db):
-    return {contact.name for contact in db.query(Contact).all()}
+    """
+    Only the contacts this test seeds.
+
+    Comparing the whole table made the assertion depend on a clean database: other
+    tests commit rows into the same one, and a leftover contact from any of them
+    failed a test about row level security. The policy is what this reads.
+    """
+    return {
+        contact.name
+        for contact in db.query(Contact).filter(Contact.phone.like("+9100000000%")).all()
+    }
 
 
 @pytest.fixture
@@ -371,3 +384,387 @@ def test_every_policy_is_forced_not_only_enabled(db_session):
         "- which in production is the application role, because it runs the "
         "migrations - reads every workspace's rows."
     )
+
+
+# =============================================================================
+# The child tables that carry customer data
+# =============================================================================
+#
+# These used to have no tenant of their own: every read went through the parent,
+# so the product behaved, but the policy could not filter them and the app role
+# could read another workspace's rows from them directly. Each one now carries
+# tenant_id, and this proves the policy bites on the table itself rather than on
+# the query that happens to join through the parent.
+
+CHILD_TABLES = {
+    # table: (parent table, foreign key column, parent model)
+    "invoice_items": ("invoices", "invoice_id"),
+    "quote_items": ("quotes", "quote_id"),
+    "invoice_schedule_items": ("invoice_schedules", "schedule_id"),
+    "bulk_messages": ("bulk_jobs", "job_id"),
+    "reply_suggestions": ("chat_messages", "message_id"),
+}
+
+
+def _seed_child_rows(db, tenant_id: int, marker: str) -> None:
+    """One row of every child table, for one tenant, with its parent."""
+    from app.models.bulk import BulkJob, BulkMessage
+    from app.models.crm import Contact
+    from app.models.chat import ChatMessage
+    from app.models.extensions import ReplySuggestion
+    from app.models.finance import Invoice, InvoiceItem
+    from app.models.quote import Quote, QuoteItem
+    from app.models.recurring import InvoiceSchedule, InvoiceScheduleItem
+    from app.models.auth import User
+
+    user = User(
+        email=f"rls_{tenant_id}_{marker}@example.com",
+        hashed_password="x",
+        name=f"Owner {marker}",
+        tenant_id=tenant_id,
+    )
+    db.add(user)
+    db.flush()
+
+    contact = Contact(
+        tenant_id=tenant_id, name=f"Buyer {marker}", phone=f"+9190000000{tenant_id}", owner_id=user.id
+    )
+    db.add(contact)
+    db.flush()
+
+    invoice = Invoice(
+        tenant_id=tenant_id,
+        contact_id=contact.id,
+        total_amount=10,
+        currency="INR",
+        status="draft",
+    )
+    db.add(invoice)
+    db.flush()
+    db.add(
+        InvoiceItem(
+            tenant_id=tenant_id,
+            invoice_id=invoice.id,
+            description=f"line {marker}",
+            quantity=1,
+            unit_price=10,
+        )
+    )
+
+    quote = Quote(tenant_id=tenant_id, number=f"Q/{tenant_id}/{marker}", status="draft")
+    db.add(quote)
+    db.flush()
+    db.add(
+        QuoteItem(
+            tenant_id=tenant_id, quote_id=quote.id, description=f"quote line {marker}", unit_price=10
+        )
+    )
+
+    schedule = InvoiceSchedule(
+        tenant_id=tenant_id,
+        name=f"schedule {marker}",
+        contact_id=contact.id,
+        frequency="monthly",
+        start_on=__import__("datetime").date(2026, 12, 1),
+        next_run_on=__import__("datetime").date(2026, 12, 1),
+    )
+    db.add(schedule)
+    db.flush()
+    db.add(
+        InvoiceScheduleItem(
+            tenant_id=tenant_id, schedule_id=schedule.id, description=f"schedule line {marker}", unit_price=10
+        )
+    )
+
+    job = BulkJob(tenant_id=tenant_id, name=f"job {marker}", channel="whatsapp", template_name="t")
+    db.add(job)
+    db.flush()
+    db.add(
+        BulkMessage(
+            tenant_id=tenant_id, job_id=job.id, to_number=f"+9190000000{tenant_id}", status="pending"
+        )
+    )
+
+    message = ChatMessage(
+        tenant_id=tenant_id,
+        conversation_id=None,
+        message_id=f"wamid.rls.{tenant_id}.{marker}",
+        from_number=f"+9190000000{tenant_id}",
+        text=f"message {marker}",
+    )
+    db.add(message)
+    db.flush()
+    db.add(ReplySuggestion(tenant_id=tenant_id, message_id=message.id, suggestion=f"reply {marker}", rank=1))
+
+
+@pytest.mark.parametrize("table", sorted(CHILD_TABLES))
+def test_a_direct_query_cannot_read_another_tenants_child_rows(
+    db_session, test_user, rls_role, table
+):
+    """
+    A direct SELECT on the child table, as the app role, under one tenant.
+
+    The parent is scoped correctly in every case, so a test that joined through it
+    would pass without any policy on the child. This one does not join.
+    """
+    _set_tenant(db_session, TENANT_BYPASS)
+    _seed_child_rows(db_session, 1, "a")
+    _seed_child_rows(db_session, 2, "b")
+    db_session.commit()
+
+    _set_tenant(db_session, 1)
+    rows = db_session.execute(text(f"SELECT tenant_id FROM {table}")).fetchall()
+    assert rows, f"the seed wrote nothing to {table}"
+    assert {row[0] for row in rows} == {1}, f"{table} showed another tenant's rows"
+
+    # A session that never resolved a tenant sees nothing at all, not everything.
+    _set_tenant(db_session, "")
+    assert db_session.execute(text(f"SELECT tenant_id FROM {table}")).fetchall() == []
+
+    # And cross-tenant work, which says so out loud, still sees both.
+    _set_tenant(db_session, TENANT_BYPASS)
+    assert len(db_session.execute(text(f"SELECT tenant_id FROM {table}")).fetchall()) >= 2
+
+
+# =============================================================================
+# The background jobs, with the policies on
+# =============================================================================
+#
+# A policy that blinds a worker is worse than the gap it closes. The campaign
+# sender and the retention prune are handed no tenant: they read across all of
+# them and declare the bypass on their own session. These run the real work with
+# the policies enabled, as a role the policies bind, and assert the row was read
+# and the job happened. A test that only checked the policy exists would pass
+# while the sender quietly saw nothing.
+#
+# The work runs on its own connection, because the test session's transaction
+# rolls back: a row it wrote is invisible to a worker's separate connection, and
+# a role it created does not exist there at all.
+
+
+@contextlib.contextmanager
+def _worker_under_policy():
+    """
+    A connection shaped like a Celery worker's, under the policies.
+
+    The policies are applied for real, so the role switch below matters: the
+    test database user owns the tables and Postgres lets an owner past row level
+    security. Everything is undone on the way out, including the role, so the
+    rest of the suite keeps running without either.
+    """
+    from sqlalchemy.pool import NullPool
+
+    from app.core.config import settings
+    from app.database import CROSS_TENANT_SESSION, set_tenant_context
+
+    # A connection of its own, thrown away afterwards. On a pooled connection
+    # SET ROLE outlives the transaction, so a session handed back to the pool
+    # could carry the restricted role into the next test and fail it with a
+    # permission error that has nothing to do with what that test is checking.
+    engine = sa.create_engine(settings.DATABASE_URL, poolclass=NullPool)
+    # The app arms the tenant setting from a listener on its own session class,
+    # so this session gets the same listener rather than a hand-rolled copy.
+    SessionClass = sessionmaker(bind=engine)
+    sa.event.listen(SessionClass, "after_begin", set_tenant_context)
+    session = SessionClass()
+    # Seeding happens on this connection too, as the owner, and a forced policy
+    # applies to the owner: the bypass is what makes the setup rows writable.
+    session.info[CROSS_TENANT_SESSION] = True
+    try:
+        session.execute(
+            text(
+                "DO $$ BEGIN CREATE ROLE rls_test_role NOLOGIN; "
+                "EXCEPTION WHEN duplicate_object THEN NULL; END $$"
+            )
+        )
+        session.execute(text("GRANT USAGE ON SCHEMA public TO rls_test_role"))
+        session.execute(
+            text("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rls_test_role")
+        )
+        session.execute(text("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rls_test_role"))
+        apply_tenant_rls(session.connection(), Base.metadata)
+        session.commit()
+
+        # The caller seeds here, while this is still the owner.
+        yield session, lambda: session.execute(text("SET ROLE rls_test_role"))
+    finally:
+        try:
+            session.rollback()
+            session.execute(text("RESET ROLE"))
+            # Back to the state a fresh `alembic upgrade head` leaves: policies
+            # present on every tenant table. Dropping them instead left the rest
+            # of the suite running against a database the migrations do not
+            # produce, and the migration guard failed on it.
+            apply_tenant_rls(session.connection(), Base.metadata)
+            session.execute(text("DROP OWNED BY rls_test_role"))
+            session.execute(text("DROP ROLE rls_test_role"))
+            session.commit()
+        except Exception:  # noqa: BLE001 - cleanup must never mask a result
+            session.rollback()
+        session.close()
+        engine.dispose()
+
+
+def _read_back(job_id: int) -> str:
+    from sqlalchemy.pool import NullPool
+
+    from app.core.config import settings
+    from app.database import CROSS_TENANT_SESSION, set_tenant_context
+
+    # A connection of its own, thrown away afterwards. On a pooled connection
+    # SET ROLE outlives the transaction, so a session handed back to the pool
+    # could carry the restricted role into the next test and fail it with a
+    # permission error that has nothing to do with what that test is checking.
+    engine = sa.create_engine(settings.DATABASE_URL, poolclass=NullPool)
+    # The app arms the tenant setting from a listener on its own session class,
+    # so this session gets the same listener rather than a hand-rolled copy.
+    SessionClass = sessionmaker(bind=engine)
+    sa.event.listen(SessionClass, "after_begin", set_tenant_context)
+    session = SessionClass()
+    session.info[CROSS_TENANT_SESSION] = True
+    try:
+        from app.models.bulk import BulkMessage
+
+        return session.query(BulkMessage).filter(BulkMessage.job_id == job_id).one().status
+    finally:
+        session.close()
+
+
+def test_the_campaign_sender_reads_and_sends_with_the_policy_on(monkeypatch):
+    from app.models.bulk import BulkJob, BulkMessage
+    from app.models.crm import Contact
+    from app.models.tenant import Tenant
+    from app.models.auth import User
+    from app.services.consent_service import ConsentService
+    from app.tasks import whatsapp_tasks
+    import app.services.bulk_service as bulk_module
+
+    phone = "+919700000001"
+    with _worker_under_policy() as (db, become_worker):
+        tenant = Tenant(name="Sender Workspace", wa_phone_number_id="PNIDRLS0001", wa_access_token="t")
+        db.add(tenant)
+        db.flush()
+        owner = User(
+            email=f"sender_{tenant.id}@example.com",
+            hashed_password="x",
+            name="Sender Owner",
+            tenant_id=tenant.id,
+        )
+        db.add(owner)
+        db.flush()
+        buyer = Contact(tenant_id=tenant.id, name="Consented Buyer", phone=phone, owner_id=owner.id)
+        db.add(buyer)
+        db.flush()
+        ConsentService(db).record(
+            tenant.id,
+            buyer.id,
+            "whatsapp",
+            "marketing",
+            "granted",
+            basis="explicit",
+            source="in_person",
+            wording="Yes, message me offers on WhatsApp.",
+            actor_id=owner.id,
+        )
+        job = BulkJob(tenant_id=tenant.id, template_name="offer", language_code="en_US")
+        db.add(job)
+        db.flush()
+        db.add(BulkMessage(tenant_id=tenant.id, job_id=job.id, to_number=phone, status="pending"))
+        db.commit()
+        job_id = job.id
+
+        sent = []
+        monkeypatch.setattr(
+            bulk_module.whatsapp_client,
+            "send_template_sync",
+            lambda **kwargs: (
+                sent.append(kwargs["to_number"]),
+                {"messages": [{"id": "wamid.rls"}]},
+            )[1],
+        )
+
+        become_worker()
+        monkeypatch.setattr(whatsapp_tasks, "worker_session", lambda: db)
+        whatsapp_tasks.process_bulk_whatsapp_job(job_id)
+
+    assert sent == [phone], "the sender could not read its own message under the policy"
+    assert _read_back(job_id) == "sent"
+
+
+def test_the_retention_prune_reads_suggestions_with_the_policy_on():
+    from datetime import datetime, timedelta, timezone
+
+    from app.models.chat import ChatMessage
+    from app.models.extensions import ReplySuggestion
+    from app.models.tenant import Tenant
+    from app.tasks.retention_tasks import prune_workspace
+
+    import uuid
+
+    old = datetime.now(timezone.utc) - timedelta(days=30)
+    fresh = datetime.now(timezone.utc) - timedelta(days=1)
+    run_id = uuid.uuid4().hex[:8]
+    seeded = {}
+
+    with _worker_under_policy() as (db, become_worker):
+        mine = Tenant(name="Mine", message_retention_days=7)
+        theirs = Tenant(name="Theirs", message_retention_days=7)
+        db.add_all([mine, theirs])
+        db.flush()
+
+        for label, tenant_id, when in (
+            ("mine_old", mine.id, old),
+            ("mine_new", mine.id, fresh),
+            ("theirs_old", theirs.id, old),
+        ):
+            message = ChatMessage(
+                tenant_id=tenant_id,
+                message_id=f"wamid.rls.{run_id}.{label}",
+                from_number="+919700000009",
+                text=label,
+                created_at=when,
+            )
+            db.add(message)
+            db.flush()
+            suggestion = ReplySuggestion(
+                tenant_id=tenant_id, message_id=message.id, suggestion=f"reply {label}", rank=1
+            )
+            db.add(suggestion)
+            db.flush()
+            seeded[label] = suggestion.id
+        db.commit()
+
+        become_worker()
+        removed = prune_workspace(db, db.get(Tenant, mine.id))
+        remaining = {row[0] for row in db.query(ReplySuggestion.id).all()}
+
+        # These rows were committed for real, on the worker's own connection, so
+        # they outlive the test: left behind, the next run's seed collides on the
+        # message id. Undo what the prune deliberately kept.
+        mine_id, theirs_id = mine.id, theirs.id
+        # Plain deletes, in child-to-parent order, on this session: an ORM
+        # delete here ran after the role switch and left the tenants behind, and
+        # a workspace still carrying a retention window changes what every later
+        # prune counts.
+        for statement in (
+            "DELETE FROM reply_suggestions WHERE tenant_id IN :ids",
+            "DELETE FROM chat_messages WHERE tenant_id IN :ids",
+            "DELETE FROM tenants WHERE id IN :ids",
+        ):
+            db.execute(
+                text(statement).bindparams(sa.bindparam("ids", expanding=True)),
+                {"ids": [mine_id, theirs_id]},
+            )
+        db.commit()
+        left = db.execute(
+            text("SELECT count(*) FROM tenants WHERE id IN (:a, :b)"),
+            {"a": mine_id, "b": theirs_id},
+        ).scalar()
+        assert left == 0, "the seed tenants outlived the test"
+
+
+    assert removed["messages"] == 1, "the prune saw no messages under the policy"
+    assert removed["suggestions"] == 1, "the prune saw no suggestions under the policy"
+    assert seeded["mine_old"] not in remaining
+    assert seeded["mine_new"] in remaining
+    assert seeded["theirs_old"] in remaining, "one workspace's window erased another's history"

@@ -149,6 +149,7 @@ class QuoteService:
             self.db.add(
                 QuoteItem(
                     quote_id=quote.id,
+                    tenant_id=tenant_id,
                     description=line.description,
                     quantity=quantity,
                     unit_price=unit_price,
