@@ -11,6 +11,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import api from '@/lib/api';
 import { DunningCard } from '@/components/finance/DunningCard';
 import { ReceivablesBoard } from '@/components/finance/ReceivablesBoard';
+import { Finance } from '@/pages/Finance';
 import { renderScreen } from '@/test/render-screen';
 
 const planned = {
@@ -102,5 +103,26 @@ describe('a table that scrolls at a narrow width', () => {
     renderScreen(<ReceivablesBoard />, '/finance');
     const board = await screen.findByRole('region', { name: /Receivables board, scrollable/i });
     expect(board).toHaveAttribute('tabindex', '0');
+  });
+});
+
+describe('the reminders switch is reachable before the first invoice exists', () => {
+  it('shows the card on an empty Finance page', async () => {
+    // The card used to live inside the invoice list's ready state, so a
+    // workspace with no invoices - the one that has not thought about
+    // reminders yet - could not see the switch at all.
+    vi.spyOn(api, 'get').mockImplementation((async (url: string) => {
+      if (url.startsWith('/finance/invoices')) return { data: { items: [], total: 0 }, headers: {} };
+      if (url === '/finance/dunning') return { data: { enabled: false, planned: [] } };
+      if (url.startsWith('/finance/receivables')) return { data: { customers: [], total_outstanding: '0' } };
+      return { data: [] };
+    }) as never);
+
+    renderScreen(<Finance />, '/finance');
+
+    expect(await screen.findByRole('region', { name: /Payment reminders/i })).toBeInTheDocument();
+    // The mock answers the invoice list with nothing, so this is the empty
+    // workspace: the switch is still there.
+    expect(screen.getByRole('button', { name: /Turn reminders on/i })).toBeInTheDocument();
   });
 });
