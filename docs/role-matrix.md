@@ -41,12 +41,12 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/companies` | any authenticated role |
 | GET | `/v1/api/companies/{company_id}` | any authenticated role |
 | GET | `/v1/api/contacts` | any authenticated role |
-| GET | `/v1/api/contacts/export` | any authenticated role |
+| GET | `/v1/api/contacts/export` | admin, member |
 | GET | `/v1/api/contacts/{contact_id}` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/companies` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/consent` | admin, member |
 | GET | `/v1/api/deals/` | any authenticated role |
-| GET | `/v1/api/deals/export` | any authenticated role |
+| GET | `/v1/api/deals/export` | admin, member |
 | GET | `/v1/api/email/queue/{job_id}` | admin, member |
 | GET | `/v1/api/exports/jobs/{job_id}` | any authenticated role |
 | GET | `/v1/api/exports/jobs/{job_id}/download` | any authenticated role |
@@ -55,7 +55,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/finance/gst/summary` | admin, member |
 | GET | `/v1/api/finance/gst/supplier` | admin, member |
 | GET | `/v1/api/finance/invoices` | any authenticated role |
-| GET | `/v1/api/finance/invoices/export` | any authenticated role |
+| GET | `/v1/api/finance/invoices/export` | admin, member |
 | GET | `/v1/api/finance/invoices/{invoice_id}` | any authenticated role |
 | GET | `/v1/api/finance/invoices/{invoice_id}/history` | any authenticated role |
 | GET | `/v1/api/finance/invoices/{invoice_id}/pay-link` | admin, member |
@@ -72,7 +72,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/inventory/products` | any authenticated role |
 | GET | `/v1/api/inventory/products/{product_id}` | any authenticated role |
 | GET | `/v1/api/leads/` | any authenticated role |
-| GET | `/v1/api/leads/export` | any authenticated role |
+| GET | `/v1/api/leads/export` | admin, member |
 | GET | `/v1/api/leads/{lead_id}` | any authenticated role |
 | GET | `/v1/api/leads/{lead_id}/timeline` | any authenticated role |
 | GET | `/v1/api/legal/acceptances` | any authenticated role |

@@ -12,7 +12,7 @@ password and without ending the others.
 from datetime import datetime, timezone
 
 from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text, func
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import backref, relationship
 
 from app.database import Base
 
@@ -46,7 +46,14 @@ class UserSession(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
 
-    user = relationship("User", backref="sessions")
+    # passive_deletes hands the delete to the database's ON DELETE CASCADE
+    # instead of letting SQLAlchemy null the child rows first, which it does by
+    # default and which fails on a NOT NULL foreign key: that is why removing a
+    # teammate who had ever signed in answered 500 while the row stayed put.
+    user = relationship(
+        "User",
+        backref=backref("sessions", cascade="all, delete-orphan", passive_deletes=True),
+    )
 
     __table_args__ = (
         Index("ix_user_sessions_user_active", "user_id", "revoked_at"),
