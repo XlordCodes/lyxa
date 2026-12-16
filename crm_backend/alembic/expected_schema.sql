@@ -1096,6 +1096,122 @@ CREATE SEQUENCE public.invoice_reminders_id_seq
 ALTER SEQUENCE public.invoice_reminders_id_seq OWNED BY public.invoice_reminders.id;
 
 --
+-- Name: invoice_schedule_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.invoice_schedule_items (
+    id integer NOT NULL,
+    schedule_id integer NOT NULL,
+    description character varying NOT NULL,
+    quantity numeric(12,3) DEFAULT 1 NOT NULL,
+    unit_price numeric(10,2) NOT NULL,
+    hsn_sac character varying(8),
+    unit character varying(16),
+    tax_rate_bp integer DEFAULT 0 NOT NULL
+);
+
+--
+-- Name: invoice_schedule_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.invoice_schedule_items_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: invoice_schedule_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.invoice_schedule_items_id_seq OWNED BY public.invoice_schedule_items.id;
+
+--
+-- Name: invoice_schedule_runs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.invoice_schedule_runs (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    schedule_id integer NOT NULL,
+    run_on date NOT NULL,
+    status character varying(16) NOT NULL,
+    invoice_id integer,
+    detail text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_invoice_schedule_runs_status CHECK (((status)::text = ANY ((ARRAY['issued'::character varying, 'failed'::character varying, 'skipped'::character varying])::text[])))
+);
+
+--
+-- Name: invoice_schedule_runs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.invoice_schedule_runs_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: invoice_schedule_runs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.invoice_schedule_runs_id_seq OWNED BY public.invoice_schedule_runs.id;
+
+--
+-- Name: invoice_schedules; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.invoice_schedules (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(200) NOT NULL,
+    contact_id integer NOT NULL,
+    frequency character varying(16) NOT NULL,
+    interval_count integer DEFAULT 1 NOT NULL,
+    start_on date NOT NULL,
+    next_run_on date NOT NULL,
+    end_on date,
+    due_in_days integer DEFAULT 15 NOT NULL,
+    send_email boolean DEFAULT false NOT NULL,
+    status character varying(16) DEFAULT 'active'::character varying NOT NULL,
+    last_error text,
+    last_run_at timestamp with time zone,
+    last_invoice_id integer,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone,
+    CONSTRAINT ck_invoice_schedules_due_days CHECK ((due_in_days >= 0)),
+    CONSTRAINT ck_invoice_schedules_frequency CHECK (((frequency)::text = ANY ((ARRAY['weekly'::character varying, 'monthly'::character varying, 'quarterly'::character varying, 'yearly'::character varying])::text[]))),
+    CONSTRAINT ck_invoice_schedules_interval CHECK ((interval_count >= 1)),
+    CONSTRAINT ck_invoice_schedules_status CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'paused'::character varying, 'ended'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.invoice_schedules FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: invoice_schedules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.invoice_schedules_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: invoice_schedules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.invoice_schedules_id_seq OWNED BY public.invoice_schedules.id;
+
+--
 -- Name: invoices; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2168,6 +2284,24 @@ ALTER TABLE ONLY public.invoice_items ALTER COLUMN id SET DEFAULT nextval('publi
 ALTER TABLE ONLY public.invoice_reminders ALTER COLUMN id SET DEFAULT nextval('public.invoice_reminders_id_seq'::regclass);
 
 --
+-- Name: invoice_schedule_items id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedule_items ALTER COLUMN id SET DEFAULT nextval('public.invoice_schedule_items_id_seq'::regclass);
+
+--
+-- Name: invoice_schedule_runs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedule_runs ALTER COLUMN id SET DEFAULT nextval('public.invoice_schedule_runs_id_seq'::regclass);
+
+--
+-- Name: invoice_schedules id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedules ALTER COLUMN id SET DEFAULT nextval('public.invoice_schedules_id_seq'::regclass);
+
+--
 -- Name: invoices id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2501,6 +2635,27 @@ ALTER TABLE ONLY public.invoice_reminders
     ADD CONSTRAINT invoice_reminders_pkey PRIMARY KEY (id);
 
 --
+-- Name: invoice_schedule_items invoice_schedule_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedule_items
+    ADD CONSTRAINT invoice_schedule_items_pkey PRIMARY KEY (id);
+
+--
+-- Name: invoice_schedule_runs invoice_schedule_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedule_runs
+    ADD CONSTRAINT invoice_schedule_runs_pkey PRIMARY KEY (id);
+
+--
+-- Name: invoice_schedules invoice_schedules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedules
+    ADD CONSTRAINT invoice_schedules_pkey PRIMARY KEY (id);
+
+--
 -- Name: invoices invoices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2723,6 +2878,13 @@ ALTER TABLE ONLY public.idempotency_keys
 
 ALTER TABLE ONLY public.invoice_reminders
     ADD CONSTRAINT uq_invoice_reminders_invoice_step_due UNIQUE (invoice_id, step, due_on);
+
+--
+-- Name: invoice_schedule_runs uq_invoice_schedule_runs_schedule_date; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedule_runs
+    ADD CONSTRAINT uq_invoice_schedule_runs_schedule_date UNIQUE (schedule_id, run_on);
 
 --
 -- Name: notifications uq_notifications_tenant_dedupe; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3314,6 +3476,54 @@ CREATE INDEX ix_invoice_reminders_tenant_created ON public.invoice_reminders USI
 --
 
 CREATE INDEX ix_invoice_reminders_tenant_id ON public.invoice_reminders USING btree (tenant_id);
+
+--
+-- Name: ix_invoice_schedule_items_schedule_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_schedule_items_schedule_id ON public.invoice_schedule_items USING btree (schedule_id);
+
+--
+-- Name: ix_invoice_schedule_runs_schedule_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_schedule_runs_schedule_id ON public.invoice_schedule_runs USING btree (schedule_id);
+
+--
+-- Name: ix_invoice_schedule_runs_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_schedule_runs_tenant_id ON public.invoice_schedule_runs USING btree (tenant_id);
+
+--
+-- Name: ix_invoice_schedules_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_schedules_contact_id ON public.invoice_schedules USING btree (contact_id);
+
+--
+-- Name: ix_invoice_schedules_due; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_schedules_due ON public.invoice_schedules USING btree (status, next_run_on);
+
+--
+-- Name: ix_invoice_schedules_next_run_on; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_schedules_next_run_on ON public.invoice_schedules USING btree (next_run_on);
+
+--
+-- Name: ix_invoice_schedules_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_schedules_status ON public.invoice_schedules USING btree (status);
+
+--
+-- Name: ix_invoice_schedules_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_invoice_schedules_tenant_id ON public.invoice_schedules USING btree (tenant_id);
 
 --
 -- Name: ix_invoices_contact_id; Type: INDEX; Schema: public; Owner: -
@@ -3954,6 +4164,48 @@ ALTER TABLE ONLY public.invoice_reminders
     ADD CONSTRAINT invoice_reminders_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id) ON DELETE CASCADE;
 
 --
+-- Name: invoice_schedule_items invoice_schedule_items_schedule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedule_items
+    ADD CONSTRAINT invoice_schedule_items_schedule_id_fkey FOREIGN KEY (schedule_id) REFERENCES public.invoice_schedules(id) ON DELETE CASCADE;
+
+--
+-- Name: invoice_schedule_runs invoice_schedule_runs_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedule_runs
+    ADD CONSTRAINT invoice_schedule_runs_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id) ON DELETE SET NULL;
+
+--
+-- Name: invoice_schedule_runs invoice_schedule_runs_schedule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedule_runs
+    ADD CONSTRAINT invoice_schedule_runs_schedule_id_fkey FOREIGN KEY (schedule_id) REFERENCES public.invoice_schedules(id) ON DELETE CASCADE;
+
+--
+-- Name: invoice_schedules invoice_schedules_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedules
+    ADD CONSTRAINT invoice_schedules_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+
+--
+-- Name: invoice_schedules invoice_schedules_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedules
+    ADD CONSTRAINT invoice_schedules_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: invoice_schedules invoice_schedules_last_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_schedules
+    ADD CONSTRAINT invoice_schedules_last_invoice_id_fkey FOREIGN KEY (last_invoice_id) REFERENCES public.invoices(id) ON DELETE SET NULL;
+
+--
 -- Name: invoices invoices_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4314,6 +4566,12 @@ ALTER TABLE public.invoice_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoice_reminders ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: invoice_schedules; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.invoice_schedules ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: invoices; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4584,6 +4842,12 @@ CREATE POLICY tenant_isolation ON public.invoice_items USING ((EXISTS ( SELECT 1
 --
 
 CREATE POLICY tenant_isolation ON public.invoice_reminders USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: invoice_schedules tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.invoice_schedules USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: invoices tenant_isolation; Type: POLICY; Schema: public; Owner: -

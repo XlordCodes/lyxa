@@ -63,6 +63,7 @@ celery_app.conf.imports = [
     "app.tasks.retention_tasks",
     "app.tasks.export_tasks",
     "app.tasks.dunning_tasks",
+    "app.tasks.recurring_tasks",
 ]
 
 # 4. Beat Schedule (Periodic Tasks)
@@ -98,6 +99,12 @@ celery_app.conf.beat_schedule = {
     # somebody turns it on.
     "send-invoice-reminders-daily": {
         "task": "send_invoice_reminders",
+        "schedule": 86400.0,
+    },
+    # Recurring invoices: the same shape, and the same safety - a workspace with
+    # no active schedule is never looked at, so a deploy cannot invent an invoice.
+    "issue-recurring-invoices-daily": {
+        "task": "issue_recurring_invoices",
         "schedule": 86400.0,
     },
     # Retention: delete messages older than each workspace's window, once a day.
