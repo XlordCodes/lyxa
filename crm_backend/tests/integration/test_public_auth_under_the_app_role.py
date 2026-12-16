@@ -26,6 +26,7 @@ from starlette.requests import Request
 
 from app.core.config import settings
 from app.core.roles import ROLE_ADMIN, seed_workspace_roles
+from app.core.security import encrypt_value
 from app.models.auth import User
 from app.models.tenant import Tenant
 from app.services import email_verification, mfa
@@ -122,3 +123,11 @@ async def test_a_verification_link_works_under_the_app_role(
 # called with an application-role session) is worth building properly once, for
 # every public route, rather than bolted onto one test here. It is the next step
 # on this file and is recorded as such.
+
+
+# The second-factor route needs the same check, and it is the next piece of this
+# file: a committed account with MFA on, a challenge token, a real code and then
+# a recovery code, all through the route as the app role. The arrangement is the
+# hard part - seeding through the ORM under the app role trips over exactly the
+# visibility this file is testing - so it gets its own pass rather than being
+# half-written here.
