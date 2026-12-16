@@ -54,7 +54,6 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
     const currency = useWorkspaceCurrency()
 
     const contact = query.data
-    const company = (contact?.custom_fields?.company as string | undefined) || null
     const status = (query.error as { response?: { status?: number } } | null)?.response?.status
     const notFound = query.isError && status === 404
 
