@@ -18,6 +18,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from app.core import invoice_status
 from app.schemas.finance import InvoiceCreate, PaymentCreate
 from app.repos.finance_repo import FinanceRepo
 from app.models.finance import Invoice
@@ -250,8 +251,19 @@ class FinanceService:
             if not invoice:
                 raise HTTPException(status_code=404, detail="Invoice not found")
 
-            if invoice.status == "cancelled":
+            if invoice.status == invoice_status.CANCELLED:
                 raise HTTPException(status_code=400, detail="Cannot pay a cancelled invoice")
+
+            # A draft has not been issued: no number, no tax document, nothing in
+            # the register. Money recorded against it would settle a document that
+            # does not exist, and the status writer would flip the draft straight
+            # to part-paid, which puts a never-issued invoice on the receivables
+            # board with a serial no customer ever saw.
+            if invoice.status == invoice_status.DRAFT:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot record a payment against a draft invoice. Issue it first.",
+                )
 
 
 

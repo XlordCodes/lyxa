@@ -20,6 +20,8 @@ DATABASE REQUIREMENTS:
 import pytest
 from decimal import Decimal
 from httpx import AsyncClient
+
+from tests.integration.money_fixtures import issue_invoice_for_payment
 from unittest.mock import MagicMock
 
 # Mark all tests in this module as asyncio
@@ -248,26 +250,11 @@ async def test_record_payment_success(client: AsyncClient, auth_headers, db_sess
         owner_id=test_user.id
     )
     
-    # 2. Create Invoice (Total: 100.00)
-    invoice_payload = {
-        "contact_id": contact.id,
-        "items": [
-            {
-                "description": "Test Service",
-                "quantity": 1,
-                "unit_price": "100.00"
-            }
-        ]
-    }
-    
-    invoice_response = await client.post(
-        "/v1/api/finance/invoices",
-        json=invoice_payload,
-        headers=auth_headers
+    # 2. Issue the invoice (total: 100.00). A draft cannot take a payment:
+    # it has no serial and no tax document, so the product refuses one.
+    invoice_id = await issue_invoice_for_payment(
+        client, auth_headers, db_session, test_user.tenant_id, contact.id, "100.00"
     )
-    
-    assert invoice_response.status_code == 201
-    invoice_id = invoice_response.json()["id"]
     
     # 3. Record Partial Payment (50.00)
     payment_payload = {
@@ -346,26 +333,11 @@ async def test_record_payment_overpayment(client: AsyncClient, auth_headers, db_
         owner_id=test_user.id
     )
     
-    # 2. Create Invoice (Total: 100.00)
-    invoice_payload = {
-        "contact_id": contact.id,
-        "items": [
-            {
-                "description": "Test Product",
-                "quantity": 1,
-                "unit_price": "100.00"
-            }
-        ]
-    }
-    
-    invoice_response = await client.post(
-        "/v1/api/finance/invoices",
-        json=invoice_payload,
-        headers=auth_headers
+    # 2. Issue the invoice (total: 100.00). A draft cannot take a payment:
+    # it has no serial and no tax document, so the product refuses one.
+    invoice_id = await issue_invoice_for_payment(
+        client, auth_headers, db_session, test_user.tenant_id, contact.id, "100.00"
     )
-    
-    assert invoice_response.status_code == 201
-    invoice_id = invoice_response.json()["id"]
     
     # 3. Attempt Overpayment (150.00 on a 100.00 invoice)
     overpayment_payload = {

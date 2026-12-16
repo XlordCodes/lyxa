@@ -38,6 +38,8 @@ from app.main import app
 from app.models.crm import Contact
 from app.models.finance import Invoice, LedgerEntry, Payment
 
+from tests.integration.money_fixtures import issue_invoice_for_payment
+
 pytestmark = pytest.mark.asyncio
 
 ZERO = Decimal("0")
@@ -287,8 +289,15 @@ async def test_books_balance_after_every_operation(
             db_session.refresh(invoice)
             outstanding[invoice_id] = Decimal(str(invoice.total_amount))
 
-        elif not outstanding or choice == "new_invoice":
-            invoice_id = await _create_invoice(client, auth_headers, contact.id, rng)
+        elif choice == "new_invoice":
+            # A draft is created and left alone. It has no serial and no tax
+            # document, so it is not money and never enters `outstanding`;
+            # paying one is the refusal `test_a_draft_invoice_cannot_be_paid`
+            # covers.
+            await _create_invoice(client, auth_headers, contact.id, rng)
+
+        elif not outstanding:
+            invoice_id = await _issue_invoice(client, auth_headers, contact.id, rng)
             invoice = db_session.get(Invoice, invoice_id)
             db_session.refresh(invoice)
             outstanding[invoice_id] = Decimal(str(invoice.total_amount))
@@ -320,7 +329,8 @@ async def test_a_full_sequence_ends_with_a_paid_invoice(
 ):
     """The sequence above must be able to reach the paid state, or it proves little."""
     contact = _contact(db_session, test_user.tenant_id, test_user.id)
-    invoice_id = await _create_invoice(client, auth_headers, contact.id, random.Random(0))
+    _make_it_a_gst_workspace(db_session, test_user.tenant_id, contact)
+    invoice_id = await _issue_invoice(client, auth_headers, contact.id, random.Random(0))
     invoice = db_session.get(Invoice, invoice_id)
     db_session.refresh(invoice)
 
@@ -364,17 +374,11 @@ def test_the_finance_mutations_are_all_covered():
 # =============================================================================
 
 async def _paid_invoice(client, auth_headers, test_user, db_session, amount="100.00"):
+    """An issued invoice, paid in full: a draft cannot take a payment."""
     contact = _contact(db_session, test_user.tenant_id, test_user.id)
-    response = await client.post(
-        "/v1/api/finance/invoices",
-        json={
-            "contact_id": contact.id,
-            "items": [{"description": "Widget", "quantity": 1, "unit_price": amount}],
-        },
-        headers=auth_headers,
+    invoice_id = await issue_invoice_for_payment(
+        client, auth_headers, db_session, test_user.tenant_id, contact.id, amount
     )
-    assert response.status_code == 201, response.text
-    invoice_id = response.json()["id"]
     assert (await _pay(client, auth_headers, invoice_id, Decimal(amount))).status_code == 200
     assert_books_balance(db_session, invoice_id)
     return invoice_id
