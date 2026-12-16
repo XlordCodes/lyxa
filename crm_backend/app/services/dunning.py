@@ -50,6 +50,7 @@ from sqlalchemy.orm import Session
 
 from app.models.crm import Contact
 from app.models.dunning import FAILED, SENT, SKIPPED, InvoiceReminder
+from app.core.invoice_status import OWED_STATUSES
 from app.models.finance import Invoice, Payment
 from app.models.task import Task
 from app.models.tenant import Tenant
@@ -142,7 +143,7 @@ def plan(
         db.query(Invoice)
         .filter(
             Invoice.tenant_id == tenant_id,
-            Invoice.status.in_(("issued", "sent", "overdue")),
+            Invoice.status.in_(OWED_STATUSES),
             Invoice.cancelled_at.is_(None),
             Invoice.chase_stopped_at.is_(None),
             Invoice.due_date.isnot(None),

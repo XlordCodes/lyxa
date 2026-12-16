@@ -64,7 +64,7 @@ def _owner(db: Session, tenant_id: int) -> User:
     return user
 
 
-def _invoice(db: Session, tenant: Tenant, *, total="11800.00", status="sent") -> Invoice:
+def _invoice(db: Session, tenant: Tenant, *, total="11800.00", status="issued") -> Invoice:
     contact = Contact(
         tenant_id=tenant.id,
         name="Priya Raman",
@@ -170,7 +170,7 @@ async def test_starting_a_payment_orders_the_amount_due_in_paise(
 
     # Nothing is marked paid by starting a payment.
     db_session.refresh(invoice)
-    assert invoice.status == "sent"
+    assert invoice.status == "issued"
 
 
 async def test_a_webhook_with_a_bad_signature_records_nothing(client: AsyncClient, db_session: Session):
@@ -188,7 +188,7 @@ async def test_a_webhook_with_a_bad_signature_records_nothing(client: AsyncClien
     assert response.status_code == 400
     assert db_session.query(Payment).filter(Payment.invoice_id == invoice.id).count() == 0
     db_session.refresh(invoice)
-    assert invoice.status == "sent"
+    assert invoice.status == "issued"
 
 
 async def test_a_signed_capture_marks_the_invoice_paid(client: AsyncClient, db_session: Session):
@@ -241,7 +241,7 @@ async def test_an_authorised_payment_is_not_money(client: AsyncClient, db_sessio
     assert response.status_code == 200
     assert response.json()["status"] == "ignored"
     db_session.refresh(invoice)
-    assert invoice.status == "sent"
+    assert invoice.status == "issued"
 
 
 async def test_a_capture_over_the_balance_records_the_balance_and_names_the_excess(

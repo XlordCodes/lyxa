@@ -17,15 +17,10 @@ from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
 
-#: The statuses that mean an invoice was really issued. The product writes
-#: exactly four: draft, issued, paid and cancelled. A draft is not money yet and
-#: a cancelled invoice never was, so neither belongs in a month's invoiced total.
-#: A paid invoice does, because it was invoiced in the month it was issued.
-ISSUED_STATUSES = ("issued", "paid")
-
-#: Still owed. A paid invoice is settled, a draft was never issued, and a
-#: cancelled one was withdrawn. This is the set the receivables list uses.
-OPEN_STATUSES = ("issued",)
+#: Which statuses count as issued money, and which as still owed. Defined once in
+#: app/core/invoice_status.py: the payment path writes "partial", and a list
+#: written by hand here left part-paid invoices out of both figures.
+from app.core.invoice_status import ISSUED_STATUSES, OWED_STATUSES as OPEN_STATUSES  # noqa: E402
 
 class ReportService:
     def __init__(self, db: Session):

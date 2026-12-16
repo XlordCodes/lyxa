@@ -253,6 +253,8 @@ class FinanceService:
             if invoice.status == "cancelled":
                 raise HTTPException(status_code=400, detail="Cannot pay a cancelled invoice")
 
+
+
             # 1b. Idempotency. The invoice row is locked above, so a second
             # delivery of the same payment waits here instead of racing. The
             # provider's reference is the key, and a repeat is a no-op that

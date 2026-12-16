@@ -72,7 +72,7 @@ def _invoice(db: Session, tenant: Tenant, *, total="11800.00") -> Invoice:
         contact_id=contact.id,
         total_amount=Decimal(total),
         currency="INR",
-        status="sent",
+        status="issued",
         invoice_number="INV/2026-27/0011",
         recipient_name="Priya Raman",
         due_date=datetime.now(timezone.utc) + timedelta(days=5),

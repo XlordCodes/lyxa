@@ -74,7 +74,7 @@ def _customer(db, user, name: str, phone: str):
     db.add(job)
     db.commit()
     db.refresh(job)
-    db.add(BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number=phone, status="sent"))
+    db.add(BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number=phone, status="issued"))
     db.add(
         Message(
             tenant_id=user.tenant_id,

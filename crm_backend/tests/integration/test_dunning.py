@@ -48,7 +48,7 @@ def _contact(db: Session, me, email="buyer@example.com"):
     return contact
 
 
-def _invoice(db: Session, me, contact, *, due_days_ago: int, total="1000.00", status="sent"):
+def _invoice(db: Session, me, contact, *, due_days_ago: int, total="1000.00", status="issued"):
     invoice = Invoice(
         tenant_id=me.tenant_id,
         contact_id=contact.id,

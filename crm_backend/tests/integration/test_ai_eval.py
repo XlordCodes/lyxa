@@ -132,7 +132,7 @@ def workspace(db_session, make_workspace_user):
         contact_id=customers[0].id,
         total_amount=Decimal("1180.00"),
         currency="INR",
-        status="sent",
+        status="issued",
     )
     db_session.add(invoice)
     db_session.commit()

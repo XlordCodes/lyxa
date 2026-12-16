@@ -58,7 +58,7 @@ def _owner(db: Session, tenant_id: int) -> User:
     return user
 
 
-def _invoice(db: Session, tenant_id: int, *, total="11800.00", status="sent", due=None) -> Invoice:
+def _invoice(db: Session, tenant_id: int, *, total="11800.00", status="issued", due=None) -> Invoice:
     contact = Contact(
         tenant_id=tenant_id,
         name="Priya Raman",
