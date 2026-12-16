@@ -38,7 +38,10 @@ class FakeAsyncClient:
         self.calls.append({"url": url, "headers": headers, "json": json})
         return self.responses.pop(0)
 
-    async def get(self, url, headers=None, json=None, params=None, timeout=None):
+    async def get(self, url, headers=None, params=None, timeout=None):
+        # httpx.get takes no json argument. The fake has to say so too: when it
+        # accepted one, a GET that passed a body looked fine here and failed the
+        # moment it ran against the real client.
         self.calls.append({"url": url, "headers": headers, "params": params})
         return self.responses.pop(0)
 
@@ -170,3 +173,24 @@ async def test_the_business_account_endpoint_is_where_templates_go(monkeypatch):
 
     assert fake.calls[0]["url"].endswith("/WABA-9/message_templates")
     assert fake.calls[0]["json"]["name"] == "order_dispatched"
+
+
+@pytest.mark.asyncio
+async def test_the_template_list_is_a_get_that_carries_no_body(monkeypatch):
+    """
+    The sync that tells a workspace what Meta has approved is a GET. httpx's
+    get() has no json argument, so passing a body to every call made this one
+    raise a TypeError before the request left the process - the workspace saw a
+    failed sync with nothing to fix.
+    """
+    fake = FakeAsyncClient([
+        httpx.Response(200, json={"data": [{"id": "meta-tpl-1", "status": "APPROVED"}]})
+    ])
+    _use(monkeypatch, fake)
+    _sleeps(monkeypatch)
+
+    answer = await whatsapp_client.list_templates(waba_id="WABA-9", access_token="token")
+
+    assert answer["data"][0]["status"] == "APPROVED"
+    assert fake.calls[0]["url"].endswith("/WABA-9/message_templates")
+    assert fake.calls[0]["params"]["fields"].startswith("id,name,language,status")

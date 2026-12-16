@@ -217,14 +217,25 @@ class WhatsAppClient:
             async with httpx.AsyncClient() as client:
                 # post/get rather than the generic request(): the send path's
                 # tests replace this client and assert on the POST it makes.
-                send = client.post if method.upper() == "POST" else client.get
-                response = await send(
-                    url,
-                    headers=self._get_headers(access_token),
-                    json=payload,
-                    params=params,
-                    timeout=15,
-                )
+                # Only a POST carries a body: httpx's get() has no json argument,
+                # so passing one unconditionally made every GET - the template
+                # list, the media lookup - fail with a TypeError before it left
+                # the process.
+                if method.upper() == "POST":
+                    response = await client.post(
+                        url,
+                        headers=self._get_headers(access_token),
+                        json=payload,
+                        params=params,
+                        timeout=15,
+                    )
+                else:
+                    response = await client.get(
+                        url,
+                        headers=self._get_headers(access_token),
+                        params=params,
+                        timeout=15,
+                    )
 
             if response.status_code == 429 and attempt < MAX_ATTEMPTS:
                 delay = retry_after_seconds(response.headers, attempt)
