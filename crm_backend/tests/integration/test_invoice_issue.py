@@ -246,3 +246,48 @@ async def test_an_issued_invoice_keeps_the_identity_it_was_issued_under(
 
     assert invoice.issuer_gstin == "33AABCN1234M1Z5"
     assert invoice.issuer_address and "12 Mount Road" in invoice.issuer_address
+
+
+async def test_a_line_the_answer_cannot_serialise_leaves_no_invoice_and_no_serial(
+    client, db_session, make_workspace_user, headers_for
+):
+    """
+    A failed issue must not consume a GST serial.
+
+    Issuing with a two-character line description used to accept the request,
+    write and commit the invoice, and then fail while serialising the answer: the
+    caller saw a 500, and the workspace held an issued invoice with a real serial
+    that nobody could see or void. A retry produced another one.
+    """
+    from app.models.finance import Invoice
+    from app.models.tenant import Tenant
+
+    me = make_workspace_user()
+    tenant = _workspace(db_session, me)
+    contact = _contact(db_session, me)
+    serial_before = tenant.next_invoice_serial
+
+    refused = await client.post(
+        "/v1/api/finance/invoices/issue",
+        json={
+            "contact_id": contact.id,
+            "items": [
+                {
+                    "description": "AB",
+                    "quantity": "1",
+                    "unit_price": "100.00",
+                    "hsn_sac": "998311",
+                    "unit": "HRS",
+                    "tax_rate_bp": 1800,
+                }
+            ],
+        },
+        headers=headers_for(me),
+    )
+
+    assert refused.status_code == 422, refused.text
+
+    db_session.expire_all()
+    assert db_session.query(Invoice).filter(Invoice.tenant_id == me.tenant_id).count() == 0
+    after = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
+    assert after.next_invoice_serial == serial_before, "a refused issue must not burn a serial"

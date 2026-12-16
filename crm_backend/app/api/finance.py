@@ -116,10 +116,23 @@ def issue_invoice(
             ],
             actor_id=current_user.id,
             due_date=payload.due_date,
+            commit=False,
         )
     except invoice_issue.IssueRefused as exc:
+        db.rollback()
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    return invoice
+
+    # The answer is built before anything is committed, so a value the response
+    # model refuses cannot leave an issued invoice behind: no row, no serial.
+    try:
+        answer = InvoiceResponse.model_validate(invoice)
+    except Exception:
+        db.rollback()
+        raise
+
+    db.commit()
+    db.refresh(invoice)
+    return answer
 
 
 @router.put("/invoices/{invoice_id}/document", response_model=InvoiceResponse)
