@@ -132,10 +132,15 @@ class FinanceRepo:
         """
         Lists invoices for a specific tenant, ordered by newest first.
         """
+        # Newest first, and the id breaks the tie in the same direction. Two
+        # invoices created in the same second are the normal case in an import,
+        # and a tiebreak that runs the other way from the primary sort is how a
+        # row appears on two pages or on none: the page boundary is a position in
+        # the order, and the order has to be total.
         return (
             self.db.query(Invoice)
             .filter(Invoice.tenant_id == tenant_id)
-            .order_by(desc(Invoice.created_at), Invoice.id.asc())
+            .order_by(desc(Invoice.created_at), desc(Invoice.id))
             .offset(skip)
             .limit(limit)
             .all()
