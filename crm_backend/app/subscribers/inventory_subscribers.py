@@ -10,6 +10,7 @@ These functions run asynchronously in the background.
 import logging
 import asyncio
 from app.core.event_bus import EventBus
+from app.database import worker_session
 from app.events.inventory_events import LowStockEvent, StockAdjustedEvent
 
 # Setup Logging
@@ -25,7 +26,6 @@ async def handle_low_stock(event: LowStockEvent):
     notification row on the bell, written in the request that caused it, for every
     admin of the workspace.
     """
-    from app.database import worker_session
     from app.services import notifications
 
     db = worker_session()

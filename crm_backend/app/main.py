@@ -26,8 +26,7 @@ from app.database import Base, engine
 
 # --- EVENT BUS IMPORTS (Module 7) ---
 from app.core.event_bus import event_bus
-from app.subscribers.inventory_subscribers import setup_inventory_subscribers
-from app.subscribers.crm_subscribers import setup_crm_subscribers
+from app.subscribers import registry
 
 # --- ROUTER IMPORTS ---
 # Importing this ensures all Models are loaded into Base.metadata via side-effects
@@ -60,8 +59,9 @@ async def lifespan(app: FastAPI):
     logger.info("Schema is managed by Alembic; run `alembic upgrade head` to apply migrations.")
 
     # 2. Initialize Event Bus Subscribers
-    setup_inventory_subscribers(event_bus)
-    setup_crm_subscribers(event_bus)
+    # The same module the worker imports, so the API and the worker register the
+    # same handlers from one place. Idempotent: importing it already registered.
+    registry.register_all(event_bus)
     logger.info("📡 Event Bus: Subscribers registered.")
 
     # 3. Say out loud when a production deployment is running its connections

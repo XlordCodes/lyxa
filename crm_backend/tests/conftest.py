@@ -671,3 +671,42 @@ def pytest_collection_modifyitems(config, items):
             + "\nAdd @pytest.mark.asyncio to each, or a module-level "
             "`pytestmark = pytest.mark.asyncio`."
         )
+
+
+@pytest.fixture(autouse=True)
+def handlers_write_in_the_test_transaction(request, monkeypatch):
+    """
+    An event handler that runs during a request must see the rows the test wrote.
+
+    The handlers open their own worker session, which is right in production: a
+    Celery task is handed an id and nothing else. In a test the whole test is one
+    uncommitted transaction, so a second connection cannot see the workspace user
+    the handler is being asked to write an audit row for, and the insert fails on
+    a foreign key - a failure that only appears once the handlers actually run.
+
+    This binds the handler's session to the test's own connection instead, in a
+    savepoint, so a handler's commit is part of the test and rolls back with it.
+    """
+    if "db_session" not in request.fixturenames:
+        return
+
+    import app.database as database
+    from sqlalchemy.orm import Session
+
+    db_session = request.getfixturevalue("db_session")
+
+    def session_on_the_test_connection():
+        session = Session(
+            bind=db_session.connection(), join_transaction_mode="create_savepoint"
+        )
+        session.info[database.CROSS_TENANT_SESSION] = True
+        return session
+
+    # Only the subscribers are redirected. app.database.worker_session stays as it
+    # is, because other callers - the restore_admin script among them - use it to
+    # open the real cross-tenant session and would be given the test's instead.
+    for module in (
+        "app.subscribers.crm_subscribers",
+        "app.subscribers.inventory_subscribers",
+    ):
+        monkeypatch.setattr(f"{module}.worker_session", session_on_the_test_connection)
