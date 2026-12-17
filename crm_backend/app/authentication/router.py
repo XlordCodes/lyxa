@@ -491,7 +491,10 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
     db.commit()
     # Re-fetch with eager-loaded role so Pydantic's @computed_field role_name resolves
     new_user = crud.get_user_by_email(db, email=user.email)
-    return new_user
+    # The same decoration /auth/users/me applies: the response says which money
+    # the workspace keeps, so a client that reads it does not decide the
+    # workspace has no currency and fall back to dollars on the first screen.
+    return _decorate_user(db, new_user)
 
 
 @router.post("/token", response_model=schemas.Token)
@@ -648,20 +651,33 @@ async def read_users_me(
         .options(joinedload(models.User.role))\
         .filter(models.User.id == current_user.id)\
         .first()
-    
+    return _decorate_user(db, user)
+
+
+def _decorate_user(db: Session, user: Optional[models.User]) -> Optional[models.User]:
+    """
+    The fields the user schema reports that are not columns on the user row.
+
+    Signup returns a user too, and it used to skip this: the response said the
+    workspace currency was null while the workspace was on INR, so a client that
+    reads the field decided there was no currency and fell back to dollars on
+    the first screen. One function, both routes.
+    """
+    if user is None:
+        return None
+
     # MATHEMATICAL GUARANTEE: role_name will never be null for valid users
     # Force serialize role name directly before Pydantic sees it
-    if user and user.role:
+    if user.role:
         # Inject role_name directly onto the instance before serialization
         setattr(user, 'role_name', user.role.name)
 
     # Whether the address is proven, for the banner in the shell.
-    if user:
-        setattr(user, 'email_verified', user.email_verified_at is not None)
+    setattr(user, 'email_verified', user.email_verified_at is not None)
 
     # The workspace currency travels with the profile because every signed-in
     # role needs it to format money, and /tenants/{id} is admin-only.
-    if user and user.tenant_id:
+    if user.tenant_id:
         tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).first()
         if tenant:
             setattr(user, 'workspace_currency', tenant.currency)
