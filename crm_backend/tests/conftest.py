@@ -24,6 +24,124 @@ os.environ.setdefault("ENFORCE_DB_ROLE_SAFETY", "false")
 # A test run has no mounted volume, and the startup check refuses one on purpose.
 os.environ.setdefault("FILE_STORAGE_ALLOW_UNMOUNTED", "true")
 
+# ---------------------------------------------------------------------------
+# One database per run
+#
+# Two pytest runs sharing one database deadlocked each other twice in an hour:
+# the migration test holds an AccessExclusiveLock while another run's tests read
+# the same tables, and the run that loses reports failures that have nothing to
+# do with its own code. So a run provisions its own database, named with its own
+# process id and a timestamp, migrates it, gives it the application role, and
+# drops it when it exits - including when it fails or is interrupted.
+#
+# This has to happen before any app module is imported, because the engine is
+# built from DATABASE_URL at import time.
+# ---------------------------------------------------------------------------
+
+_PROVISIONED_DB = None
+
+
+def _provision_own_database() -> None:
+    """Point DATABASE_URL at a database this process owns, and build it."""
+    global _PROVISIONED_DB
+    base_url = os.environ.get("DATABASE_URL", "")
+    if not base_url or os.environ.get("TEST_DB_PER_RUN", "1") == "0":
+        return
+    if os.environ.get("TEST_DB_ALREADY_OWNED") == "1":
+        return
+
+    from urllib.parse import urlsplit, urlunsplit
+
+    from sqlalchemy import create_engine as _create_engine, text as _text
+
+    parts = urlsplit(base_url)
+    base_name = (parts.path or "/crm_test").lstrip("/")
+    name = f"{base_name}_r{os.getpid()}_{int(time.time())}"
+
+    admin = _create_engine(urlunsplit(parts._replace(path="/postgres")), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conn:
+            conn.execute(_text(f'CREATE DATABASE "{name}"'))
+    except Exception as exc:  # noqa: BLE001 - a run that cannot own a database says so
+        print(f"\n[test setup] could not create {name}: {exc}. "
+              "Running against the database in DATABASE_URL instead.")
+        admin.dispose()
+        return
+    admin.dispose()
+
+    own_url = urlunsplit(parts._replace(path="/" + name))
+    os.environ["DATABASE_URL"] = own_url
+    _PROVISIONED_DB = (name, parts, own_url)
+
+    from alembic import command
+    from alembic.config import Config as AlembicConfig
+
+    cfg = AlembicConfig(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", own_url)
+    command.upgrade(cfg, "head")
+
+    # The RLS tests connect as the application role, which has to exist in this
+    # database too or those tests skip and the isolation they prove goes untested.
+    app_user = os.environ.get("APP_DB_USER", "crm_app")
+    app_pass = os.environ.get("APP_DB_PASSWORD", "crm_app_ci_password")
+    script = Path(__file__).resolve().parents[1] / "ops" / "init-app-role.sh"
+    if script.exists():
+        import subprocess
+
+        subprocess.run(
+            ["bash", str(script)],
+            env={
+                **os.environ,
+                "DATABASE_URL": own_url,
+                "APP_DB_USER": app_user,
+                "APP_DB_PASSWORD": app_pass,
+                "POSTGRES_DB": name,
+            },
+            check=False,
+            capture_output=True,
+        )
+    rls = urlunsplit(parts._replace(netloc=_with_credentials(parts.netloc, app_user, app_pass), path="/" + name))
+    os.environ.setdefault("RLS_APP_DATABASE_URL", rls)
+    print(f"\n[test setup] this run owns {name}")
+
+
+def _with_credentials(netloc: str, user: str, password: str) -> str:
+    host = netloc.rsplit("@", 1)[-1]
+    return f"{user}:{password}@{host}"
+
+
+def _drop_own_database() -> None:
+    global _PROVISIONED_DB
+    if not _PROVISIONED_DB:
+        return
+    name, parts, _ = _PROVISIONED_DB
+    _PROVISIONED_DB = None
+    from urllib.parse import urlunsplit
+
+    from sqlalchemy import create_engine as _create_engine, text as _text
+
+    admin = _create_engine(urlunsplit(parts._replace(path="/postgres")), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conn:
+            conn.execute(_text(
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                "WHERE datname = :name AND pid <> pg_backend_pid()"
+            ), {"name": name})
+            conn.execute(_text(f'DROP DATABASE IF EXISTS "{name}"'))
+    except Exception as exc:  # noqa: BLE001
+        print(f"\n[test setup] could not drop {name}: {exc}")
+    finally:
+        admin.dispose()
+
+
+import atexit
+import time
+from pathlib import Path
+
+_provision_own_database()
+atexit.register(_drop_own_database)
+
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy import create_engine, inspect as sa_inspect, text
 from sqlalchemy.orm import sessionmaker, Session

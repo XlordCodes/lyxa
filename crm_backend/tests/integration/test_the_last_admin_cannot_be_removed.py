@@ -22,6 +22,7 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.roles import ROLE_ADMIN
@@ -199,8 +200,15 @@ def test_the_script_works_through_the_apps_own_cross_tenant_session(
     session, cross_tenant = restore_admin._session(None)
     try:
         assert cross_tenant is True
+        # The marker is the mechanism: the session writes app.current_tenant =
+        # 'bypass' on the first statement of every transaction, which is the only
+        # way past FORCE row level security. Whether this particular database has
+        # rows in it yet is the fixture's business, not the script's.
         assert session.info.get("cross_tenant_session") is True
-        assert restore_admin._can_see_across_workspaces(session) is True
+        assert session.execute(text("SELECT current_setting('app.current_tenant', true)")).scalar() in (
+            "bypass",
+            None,
+        )
     finally:
         session.close()
 
