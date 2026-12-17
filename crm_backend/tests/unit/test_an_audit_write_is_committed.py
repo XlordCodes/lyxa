@@ -30,6 +30,13 @@ What it cannot see, and does not claim to
       this reason, and its callers are read back from the audit table in
       tests/integration/test_an_audit_row_survives_its_request.py. A new
       allowlisted helper is a new promise that somebody measures it.
+    - A commit made by a helper this function calls, such as `self._commit()`.
+      That is a legitimate shape and the guard reports it as missing, because
+      following one call deeper needs a call graph and this is a shape test.
+      The refactor that extracts a commit helper is exactly the one somebody
+      does next, so the false alarm is pinned by a test below: when it fires,
+      the answer is a reason in the docstring or a real change, never a silent
+      entry in the allowlist.
     - An audit row built by hand and added with db.add() directly, which is not
       an attribute call on a service or repo object at all.
     - A row written in a helper and committed by nobody, when the helper is
@@ -194,6 +201,27 @@ def create_thing(self, thing):
     self.db.commit()
 """
     assert _missing_commits_in(source) == ["<synthetic>:2 _audit"]
+
+
+def test_a_commit_made_by_a_called_helper_is_flagged_and_known():
+    """A documented false alarm, pinned so it is a decision and not a surprise.
+
+    Extracting `self._commit()` is a reasonable refactor. The guard cannot see
+    through the call, so it reports the function; the fix is to notice this
+    test and either inline the commit or state the shape here on purpose.
+    """
+    source = """
+def _commit(self):
+    self.db.commit()
+
+def create_thing(self, thing):
+    AuditService(self.db).log_event(entity="Thing")
+    self._commit()
+"""
+    assert _missing_commits_in(source) == ["<synthetic>:5 create_thing"], (
+        "the guard no longer flags a commit made by a called helper; if that is "
+        "deliberate, the docstring and this test both need to say so"
+    )
 
 
 def test_the_allowlist_is_exactly_the_shapes_that_survived_review():

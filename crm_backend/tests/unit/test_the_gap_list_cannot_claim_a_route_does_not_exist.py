@@ -76,6 +76,32 @@ def test_the_committed_route_list_is_the_apps_own_route_list():
     )
 
 
+def test_a_route_inside_a_mounted_app_keeps_its_mount_prefix():
+    """A URL nobody can call is not a fact about the app.
+
+    A Starlette Mount carries its own path instead of an include_context, so a
+    recursion that only reads include_context.prefix lists a POST inside a
+    sub-app mounted at /mounted as /hidden-in-sub - a route that does not
+    exist. The auditor built exactly this and the ledger named the wrong URL.
+    """
+    from fastapi import FastAPI
+
+    inner = FastAPI()
+
+    @inner.post("/hidden-in-sub")
+    def _hidden():
+        return {}
+
+    outer = FastAPI()
+    outer.mount("/mounted", inner)
+
+    found = {f"{method} {path}" for _, method, path in served_routes(outer.routes)}
+    assert "POST /mounted/hidden-in-sub" in found, (
+        f"the mounted route lost its prefix: {sorted(found)}"
+    )
+    assert "POST /hidden-in-sub" not in found
+
+
 #: Run in a fresh process on purpose. A route hidden with include_in_schema=False
 #: is served exactly as before and vanishes from the schema, but only from a
 #: schema built after the route was hidden; inside one process FastAPI keeps a
