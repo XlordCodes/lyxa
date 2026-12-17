@@ -26,45 +26,100 @@ PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF\n"
 PHONE = "+919444285541"
 
 
-@pytest.fixture
-def tenant_with_credentials(test_workspace, db_session):
-    tenant, _roles = test_workspace
-    tenant.wa_phone_number_id = "1234567890"
-    tenant.wa_access_token = "test-token"
-    db_session.add(tenant)
-    db_session.commit()
-    return tenant
+# ---------------------------------------------------------------------------
+# The API answers as the product's role; the seeding happens on the owner
+# connection, because creating a workspace and its first rows is cross-tenant
+# work by nature. These fixtures shadow the suite-wide `client` and `db_session`
+# for this file only, so every test below runs under the row level security
+# policy without a line of the test bodies changing.
+# ---------------------------------------------------------------------------
 
 
 @pytest.fixture
-def customer(tenant_with_credentials, db_session):
-    """A customer with a phone, consent for service messages, and an open window."""
+def seeded(app_role_client, mock_celery_tasks):
+    """A workspace with WhatsApp credentials, its admin, and a customer.
 
+    ``mock_celery_tasks`` is requested by name rather than relied on as an
+    autouse fixture: saving the incoming message queues an AI task, and with the
+    stub not yet in place that call went to a real broker and failed the setup.
+    """
+    from app.authentication.hashing import hash_password
+    from app.core.roles import ROLE_ADMIN, seed_workspace_roles
     from app.models.auth import User
     from app.models.crm import Contact
+    from app.models.tenant import Tenant
     from app.services.chat_service import ChatService
     from app.services.consent_service import ConsentService
 
-    owner = db_session.query(User).filter(User.tenant_id == tenant_with_credentials.id).first()
+    client, owner_session = app_role_client
+    tenant = Tenant(name=f"Docs {uuid.uuid4().hex[:6]}", currency="INR")
+    tenant.legal_name = "Docs Trading"
+    tenant.gstin = "33AABCN1234M1Z5"
+    tenant.state_code = "33"
+    tenant.address_line1 = "12 Mount Road"
+    tenant.city = "Chennai"
+    tenant.wa_phone_number_id = "1234567890"
+    tenant.wa_access_token = "test-token"
+    owner_session.add(tenant)
+    owner_session.commit()
+    owner_session.refresh(tenant)
+
+    roles = seed_workspace_roles(owner_session, tenant.id)
+    user = User(
+        email=f"docs_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password=hash_password("SecurePass123!"),
+        name="Docs Admin",
+        tenant_id=tenant.id,
+        role_id=roles[ROLE_ADMIN].id,
+    )
+    owner_session.add(user)
+    owner_session.commit()
+    owner_session.refresh(user)
+
     contact = Contact(
-        tenant_id=tenant_with_credentials.id,
+        tenant_id=tenant.id,
         name="Invoiced Customer",
         phone=PHONE,
         email=f"inv_{uuid.uuid4().hex[:8]}@example.com",
-        owner_id=owner.id,
+        owner_id=user.id,
     )
-    db_session.add(contact)
-    db_session.commit()
-    db_session.refresh(contact)
+    owner_session.add(contact)
+    owner_session.commit()
+    owner_session.refresh(contact)
 
-    ConsentService(db_session).record(
-        tenant_with_credentials.id, contact.id, "whatsapp", "service", "granted",
+    ConsentService(owner_session).record(
+        tenant.id, contact.id, "whatsapp", "service", "granted",
         basis="implied_transaction",
     )
-    ChatService(db_session).save_incoming(
-        tenant_with_credentials.id, PHONE, "Please send the invoice when it is ready."
+    ChatService(owner_session).save_incoming(
+        tenant.id, PHONE, "Please send the invoice when it is ready."
     )
-    return contact
+    return client, owner_session, tenant, user, contact
+
+
+@pytest.fixture
+def client(seeded):
+    return seeded[0]
+
+
+@pytest.fixture
+def db_session(seeded):
+    return seeded[1]
+
+
+@pytest.fixture
+def tenant_with_credentials(seeded):
+    return seeded[2]
+
+
+@pytest.fixture
+def customer(seeded):
+    return seeded[4]
+
+
+@pytest.fixture
+def auth_headers(seeded, headers_for):
+    return headers_for(seeded[3])
 
 
 async def _invoice_with_document(client, db_session, auth_headers, tenant_id, contact_id):
@@ -102,18 +157,31 @@ async def _invoice_with_document(client, db_session, auth_headers, tenant_id, co
 
 
 @pytest.fixture
-def provider(monkeypatch):
+def document_message_id():
+    """A unique id per test, because these rows are really committed now.
+
+    The mock used to return a fixed "wamid.DOC1". Under the shared transaction
+    that never mattered, because each test rolled back; on the owner connection
+    the row survives and the next test's insert collides with it. The provider
+    mints a unique id for every message, so the mock should too.
+    """
+    return f"wamid.DOC{uuid.uuid4().hex[:10]}"
+
+
+@pytest.fixture
+def provider(monkeypatch, document_message_id):
     """The two provider calls, recorded instead of made."""
 
     upload = AsyncMock(return_value="media-abc123")
-    send = AsyncMock(return_value={"messages": [{"id": "wamid.DOC1"}]})
+    send = AsyncMock(return_value={"messages": [{"id": document_message_id}]})
     monkeypatch.setattr(whatsapp_client, "upload_media", upload)
     monkeypatch.setattr(whatsapp_client, "send_document_message", send)
     return upload, send
 
 
 async def test_the_document_goes_by_uploaded_id_and_keeps_its_name(
-    client, auth_headers, db_session, tenant_with_credentials, customer, provider
+    client, auth_headers, db_session, tenant_with_credentials, customer, provider,
+    document_message_id,
 ):
     upload, send = provider
     invoice = await _invoice_with_document(
@@ -129,7 +197,7 @@ async def test_the_document_goes_by_uploaded_id_and_keeps_its_name(
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["status"] == "sent"
-    assert body["provider_message_id"] == "wamid.DOC1"
+    assert body["provider_message_id"] == document_message_id
     # No number given, so it went to the invoice's own customer.
     assert body["to_number"] == PHONE
     assert body["filename"] == "gst-issued-by-tally.pdf"
@@ -149,7 +217,8 @@ async def test_the_document_goes_by_uploaded_id_and_keeps_its_name(
 
 
 async def test_the_conversation_shows_the_document_that_was_sent(
-    client, auth_headers, db_session, tenant_with_credentials, customer, provider
+    client, auth_headers, db_session, tenant_with_credentials, customer, provider,
+    document_message_id,
 ):
     from app.models.chat import ChatMessage
 
@@ -168,7 +237,7 @@ async def test_the_conversation_shows_the_document_that_was_sent(
         db_session.query(ChatMessage)
         .filter(
             ChatMessage.tenant_id == tenant_with_credentials.id,
-            ChatMessage.message_id == "wamid.DOC1",
+            ChatMessage.message_id == document_message_id,
         )
         .one()
     )
@@ -443,3 +512,71 @@ async def test_a_typed_caption_is_sent_as_typed(
 
     assert res.status_code == 200, res.text
     assert send.await_args.kwargs["caption"] == "As promised, here it is."
+
+
+async def test_the_policy_hides_another_workspaces_invoice_document(seeded):
+    """The policy, not the send route's own scoping.
+
+    Every test above proves the send is confined to the caller's workspace. This
+    asks the database: an ordinary app-role session with a tenant set sees its own
+    invoice and not another workspace's.
+    """
+    from sqlalchemy import text
+
+    from app.models.finance import Invoice
+    from app.models.tenant import Tenant
+    from tests.conftest import app_role_sessionmaker
+
+    _, owner_session, mine, _, my_contact = seeded
+    other = Tenant(name=f"Docs {uuid.uuid4().hex[:6]}", currency="INR")
+    owner_session.add(other)
+    owner_session.commit()
+    owner_session.refresh(other)
+    their_contact = CustomerLike(other.id)
+    owner_session.add(their_contact)
+    owner_session.commit()
+    owner_session.refresh(their_contact)
+
+    my_invoice = Invoice(
+        tenant_id=mine.id, contact_id=my_contact.id,
+        total_amount=Decimal("1180.00"), status="draft",
+    )
+    their_invoice = Invoice(
+        tenant_id=other.id, contact_id=their_contact.id,
+        total_amount=Decimal("1180.00"), status="draft",
+    )
+    owner_session.add_all([my_invoice, their_invoice])
+    owner_session.commit()
+
+    engine, Session = app_role_sessionmaker()
+    try:
+        with Session() as db:
+            db.execute(
+                text("SELECT set_config('app.current_tenant', :tenant, true)"),
+                {"tenant": str(mine.id)},
+            )
+            seen = db.execute(
+                text("SELECT count(*) FROM invoices WHERE id = :id"), {"id": my_invoice.id}
+            ).scalar()
+            hidden = db.execute(
+                text("SELECT count(*) FROM invoices WHERE id = :id"), {"id": their_invoice.id}
+            ).scalar()
+    finally:
+        engine.dispose()
+
+    assert seen == 1, "the app role cannot see this workspace's own invoice"
+    assert hidden == 0, (
+        "the app role read another workspace's invoice with its own tenant set: "
+        f"{hidden}. Row level security is not enforcing the policy."
+    )
+
+
+def CustomerLike(tenant_id: int):
+    from app.models.crm import Contact
+
+    return Contact(
+        tenant_id=tenant_id,
+        name="Other Customer",
+        phone=PHONE,
+        email=f"other_{uuid.uuid4().hex[:8]}@example.com",
+    )
