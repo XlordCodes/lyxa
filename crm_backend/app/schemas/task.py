@@ -56,6 +56,10 @@ class TaskCreate(BaseModel):
 
 class TaskUpdate(BaseModel):
     """Any subset of the writable fields. Omitted means unchanged."""
+    # A field this schema does not model is refused rather than dropped:
+    # PATCH {"status": "done"} used to answer 200 and change nothing.
+    model_config = ConfigDict(extra="forbid")
+
 
     title: Optional[str] = Field(None, min_length=1, max_length=200)
     notes: Optional[str] = Field(None, max_length=4000)

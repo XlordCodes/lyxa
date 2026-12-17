@@ -92,6 +92,10 @@ class ContactUpdate(BaseModel):
     Payload for patching a Contact (Partial Update).
     All fields are optional.
     """
+    # A field this schema does not model is refused rather than dropped:
+    # PATCH {"status": "done"} used to answer 200 and change nothing.
+    model_config = ConfigDict(extra="forbid")
+
     name: Optional[str] = Field(None, min_length=1)
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
@@ -185,6 +189,10 @@ class LeadUpdate(BaseModel):
     
     SECURITY: Converted leads cannot be updated (enforced in service layer).
     """
+    # A field this schema does not model is refused rather than dropped:
+    # PATCH {"status": "done"} used to answer 200 and change nothing.
+    model_config = ConfigDict(extra="forbid")
+
     name: Optional[str] = Field(None, min_length=2, description="Full name of the lead")
     email: Optional[EmailStr] = Field(None, description="Contact email")
     phone: Optional[str] = Field(None, description="E.164 formatted phone number")
@@ -241,6 +249,10 @@ class BulkLeadDelete(BaseModel):
     lead_ids: List[int] = Field(..., min_length=1)
 
 class BulkLeadUpdate(BaseModel):
+    # A field this schema does not model is refused rather than dropped:
+    # PATCH {"status": "done"} used to answer 200 and change nothing.
+    model_config = ConfigDict(extra="forbid")
+
     lead_ids: List[int] = Field(..., min_length=1)
     updates: Dict[str, Any]
 
@@ -272,6 +284,10 @@ class DealCreate(BaseModel):
 
 class DealUpdate(BaseModel):
     """Any subset of the writable fields. Omitted means unchanged."""
+    # A field this schema does not model is refused rather than dropped:
+    # PATCH {"status": "done"} used to answer 200 and change nothing.
+    model_config = ConfigDict(extra="forbid")
+
     value_cents: Optional[int] = Field(default=None, ge=0)
     stage: Optional[DealStage] = None
     seller_id: Optional[int] = None

@@ -14,9 +14,10 @@ notification per task that has come due.
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
+from app.api.pagination import set_total
 from app.core.permissions import require_member, require_viewer
 from app.database import get_db
 from app.models.auth import User
@@ -32,14 +33,35 @@ def get_service(db: Session = Depends(get_db)) -> TaskService:
 
 @router.get("", response_model=List[TaskOut])
 def list_tasks(
+    response: Response,
     owner_id: Optional[int] = Query(None, description="Whose tasks. Omit for the whole workspace."),
     status_filter: Optional[str] = Query(None, alias="status", pattern="^(open|done|cancelled)$"),
     record: Optional[str] = Query(None, description="contact, deal, lead or conversation"),
     record_id: Optional[int] = Query(None),
     due_before: Optional[datetime] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
     service: TaskService = Depends(get_service),
     current_user: User = Depends(require_viewer()),
 ):
+    """
+    The workspace's tasks, in the order a person reads them.
+
+    The order is the service's: open work first, then by when it is due, then by
+    when it was written. The total is the count before the page, so a client can
+    say "26-50 of 143" rather than "26-50 of 50".
+    """
+    set_total(
+        response,
+        service.count(
+            current_user.tenant_id,
+            owner_id=owner_id,
+            status_filter=status_filter,
+            record=record,
+            record_id=record_id,
+            due_before=due_before,
+        ),
+    )
     return service.list(
         current_user.tenant_id,
         owner_id=owner_id,
@@ -47,6 +69,8 @@ def list_tasks(
         record=record,
         record_id=record_id,
         due_before=due_before,
+        skip=skip,
+        limit=limit,
     )
 
 
