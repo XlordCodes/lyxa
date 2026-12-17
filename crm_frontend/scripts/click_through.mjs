@@ -105,6 +105,91 @@ for (const screen of SCREENS) {
   console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} ${screen.name}`);
 }
 
+// ---------------------------------------------------------------------------
+// The printed invoice keeps the supplier it was issued under.
+//
+// The print view used to read the live workspace identity, so correcting the
+// address rewrote a document already in a customer's hands. What it reads is the
+// invoice's own supplier copy, so the check is: read an issued invoice, change
+// the workspace address, read the invoice and the printed page again, and
+// require both to be unchanged.
+// ---------------------------------------------------------------------------
+currentScreen = 'print';
+{
+  const before = failures.length;
+  const API = process.env.API_BASE || 'http://localhost:8000';
+  const token = await page.evaluate(() => {
+    const entry = Object.entries(localStorage).find(([key]) => /token/i.test(key));
+    return entry ? String(entry[1]).replace(/^"|"$/g, '') : '';
+  });
+  const call = (path, init = {}) =>
+    page.evaluate(
+      async (url, headers, method, body) => {
+        const response = await fetch(url, {
+          method,
+          headers,
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        const text = await response.text();
+        let parsed = null;
+        try { parsed = JSON.parse(text); } catch { /* not json */ }
+        return { status: response.status, body: parsed, text: text.slice(0, 200) };
+      },
+      `${API}${path}`,
+      { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      init.method || 'GET',
+      init.body,
+    );
+
+  const list = await call('/v1/api/finance/invoices?limit=50');
+  const rows = Array.isArray(list.body) ? list.body : list.body?.items ?? [];
+  const invoice = rows.find((row) => row.invoice_number);
+  if (!invoice) {
+    console.log('skip print: no issued invoice in this workspace');
+  } else {
+    const fields = ['issuer_name', 'issuer_gstin', 'issuer_address'];
+    const snapshot = Object.fromEntries(fields.map((field) => [field, invoice[field]]));
+
+    const tenant = await call(`/v1/api/tenants/${invoice.tenant_id}`);
+    const originalAddress = tenant.body?.address_line1 ?? '';
+
+    const changed = await call(`/v1/api/tenants/${invoice.tenant_id}`, {
+      method: 'PATCH',
+      body: { address_line1: `${originalAddress} (harness moved the office)` },
+    });
+    if (changed.status !== 200) {
+      failures.push(`print: could not change the workspace address (${changed.status} ${changed.text})`);
+    } else {
+      const again = await call(`/v1/api/finance/invoices/${invoice.id}`);
+      for (const field of fields) {
+        if (again.body?.[field] !== snapshot[field]) {
+          failures.push(
+            `print: the invoice's ${field} moved when the workspace did (${JSON.stringify(snapshot[field])} -> ${JSON.stringify(again.body?.[field])})`,
+          );
+        }
+      }
+
+      // And the page a customer gets: it must print the invoice's own address,
+      // not the workspace's new one.
+      await page.goto(`${WEB}/finance/invoices/${invoice.id}/print`, { waitUntil: 'networkidle2' });
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      const printed = await page.evaluate(() => document.body.innerText);
+      if (snapshot.issuer_address && !printed.includes(snapshot.issuer_address)) {
+        failures.push('print: the printed page does not show the address the invoice was issued under');
+      }
+      if (printed.includes('(harness moved the office)')) {
+        failures.push('print: the printed page picked up the changed workspace address');
+      }
+
+      await call(`/v1/api/tenants/${invoice.tenant_id}`, {
+        method: 'PATCH',
+        body: { address_line1: originalAddress },
+      });
+    }
+  }
+  console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} Print keeps its supplier`);
+}
+
 await browser.close();
 
 if (failures.length) {

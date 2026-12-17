@@ -49,7 +49,9 @@ export default function PrintInvoice() {
     const { invoiceId } = useParams();
     const id = invoiceId ? Number(invoiceId) : null;
     const invoice = useInvoice(id);
-    const supplier = useGstSupplier();
+    // The live workspace identity, used only when the invoice carries no
+    // snapshot of its own.
+    const liveSupplier = useGstSupplier();
 
     useEffect(() => {
         document.title = invoice.data?.invoice_number
@@ -71,6 +73,24 @@ export default function PrintInvoice() {
     }
 
     const data = invoice.data;
+    // What the document said when it was issued. Correcting the workspace
+    // address must not rewrite an invoice a customer already holds, so the
+    // invoice's own copy wins and the live identity is the fallback for a row
+    // that has none (an imported invoice, or one issued before snapshots).
+    const supplier = {
+        name: data.issuer_name || liveSupplier.data?.legal_name || 'Northstar',
+        address:
+            data.issuer_address ||
+            [
+                liveSupplier.data?.address_line1,
+                liveSupplier.data?.address_line2,
+                liveSupplier.data?.city,
+                liveSupplier.data?.postal_code,
+            ]
+                .filter(Boolean)
+                .join(', '),
+        gstin: data.issuer_gstin || liveSupplier.data?.gstin || null,
+    };
     const issued = Boolean(data.invoice_number);
     const intra = data.tax_treatment === 'intra_state';
     const lines = data.items ?? [];
@@ -79,18 +99,12 @@ export default function PrintInvoice() {
         <main className="mx-auto max-w-3xl bg-white p-10 text-ink">
             <header className="flex items-start justify-between gap-6 border-b border-line pb-6">
                 <div>
-                    <p className="text-[15px] font-semibold tracking-tight">
-                        {supplier.data?.legal_name || 'Northstar'}
-                    </p>
-                    {supplier.data?.address_line1 ? (
-                        <p className="mt-1 text-[12px] text-ink-2">
-                            {[supplier.data.address_line1, supplier.data.address_line2, supplier.data.city, supplier.data.postal_code]
-                                .filter(Boolean)
-                                .join(', ')}
-                        </p>
+                    <p className="text-[15px] font-semibold tracking-tight">{supplier.name}</p>
+                    {supplier.address ? (
+                        <p className="mt-1 text-[12px] text-ink-2">{supplier.address}</p>
                     ) : null}
-                    {supplier.data?.gstin ? (
-                        <p className="mt-1 text-[12px] text-ink-2">GSTIN {supplier.data.gstin}</p>
+                    {supplier.gstin ? (
+                        <p className="mt-1 text-[12px] text-ink-2">GSTIN {supplier.gstin}</p>
                     ) : null}
                 </div>
                 <div className="text-right">
@@ -256,7 +270,7 @@ export default function PrintInvoice() {
                             : 'Payable on receipt.'}
                 </p>
                 <div className="text-right">
-                    <p className="mb-6">For {supplier.data?.legal_name || 'Northstar'}</p>
+                    <p className="mb-6">For {supplier.name}</p>
                     <p>Authorised signatory</p>
                 </div>
             </footer>
