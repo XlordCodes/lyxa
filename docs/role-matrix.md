@@ -129,6 +129,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/contacts` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |
 | POST | `/v1/api/deals/` | admin, member |
+| POST | `/v1/api/deals/{deal_id}/close` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/reopen` | admin, member |
 | POST | `/v1/api/email/send-email` | admin, member |
 | POST | `/v1/api/exports/jobs` | admin, member |
