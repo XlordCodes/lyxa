@@ -277,6 +277,24 @@ class DealUpdate(BaseModel):
     seller_id: Optional[int] = None
 
 
+class DealReopen(BaseModel):
+    """
+    Where a closed deal goes back to.
+
+    Only an open stage: reopening means leaving won or lost, and a request that
+    names one of those is asking to stay closed.
+    """
+
+    stage: DealStage = "negotiation"
+
+    @field_validator("stage")
+    @classmethod
+    def _not_closed(cls, value: str) -> str:
+        if value in ("won", "lost"):
+            raise ValueError("Reopening means leaving a closed stage.")
+        return value
+
+
 class DealOut(BaseModel):
     """Response model for Deal details."""
     id: int

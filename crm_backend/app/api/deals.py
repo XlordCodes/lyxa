@@ -12,11 +12,12 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Header
 from sqlalchemy.orm import Session
 
+from app.core.errors import Refusal
 from app.database import get_db
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer
 from app.core.reauth import CONFIRM_HEADER, require_password
-from app.schemas.crm import DealCreate, DealOut, DealUpdate
+from app.schemas.crm import DealCreate, DealOut, DealReopen, DealUpdate
 from app.api.pagination import set_total
 from app.services.deal_service import DealService
 
@@ -95,7 +96,38 @@ def update_deal(
     A stage outside the fixed set is refused by the schema with the list of
     what is allowed; a deal in another workspace is a 404.
     """
-    deal = service.update_deal(current_user.tenant_id, deal_id, payload)
+    try:
+        deal = service.update_deal(
+            current_user.tenant_id, deal_id, payload, actor_id=current_user.id
+        )
+    except Refusal as refused:
+        # A closed deal is finished: the sentence says so and names the action
+        # that would reopen it, rather than accepting a change nobody meant.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
+    if deal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
+    return deal
+
+
+@router.post("/{deal_id}/reopen", response_model=DealOut)
+def reopen_deal(
+    deal_id: int,
+    payload: DealReopen,
+    service: DealService = Depends(get_service),
+    current_user: User = Depends(require_member())
+):
+    """
+    Put a won or lost deal back in the pipeline, as an action of its own.
+
+    Closing a deal ends it. Reopening is the deliberate way back, and it is
+    written to the deal's own trail with the stage it came from.
+    """
+    try:
+        deal = service.reopen(
+            current_user.tenant_id, deal_id, actor_id=current_user.id, stage=payload.stage
+        )
+    except Refusal as refused:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
     if deal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
     return deal

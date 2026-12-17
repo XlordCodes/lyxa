@@ -43,6 +43,22 @@ async def handle_deal_created(event: DealCreated) -> None:
             tenant_id=event.tenant_id,
         )
 
+        # The deal gets its own row. The conversion used to be recorded only on
+        # the lead, so the deal it produced had no history of its own and could
+        # be rewritten later with nothing to compare against.
+        audit_service.log_event(
+            actor_id=event.seller_id,
+            entity="Deal",
+            entity_id=event.deal_id,
+            action="create",
+            changes={
+                "lead_id": {"old": None, "new": event.lead_id},
+                "value_cents": {"old": None, "new": event.value_cents},
+                "currency": {"old": None, "new": event.currency},
+            },
+            tenant_id=event.tenant_id,
+        )
+
         # Phase 12: Post to global activity feed
         # The currency is the workspace's, carried on the event. It used to be
         # a dollar sign typed into the string, which put a $ in front of a
