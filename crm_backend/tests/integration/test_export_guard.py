@@ -32,6 +32,11 @@ class FakeRedis:
     def expire(self, key, seconds):
         return True
 
+    def get(self, key):
+        # The guard reads the counter before it counts anything, so a refusal
+        # costs the workspace nothing.
+        return self.store.get(key)
+
 
 @pytest.fixture
 def counter(monkeypatch):
