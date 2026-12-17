@@ -181,6 +181,7 @@ def register_workspace(
     email: str,
     hashed_password: str,
     company_name: Optional[str] = None,
+    currency: Optional[str] = None,
 ) -> models.User:
     """
     Atomic SaaS workspace provisioning:
@@ -214,7 +215,10 @@ def register_workspace(
     try:
         # Step 1: Create the Tenant
         tenant_name = company_name if company_name else f"{name}'s Workspace"
-        tenant = models.Tenant(name=tenant_name)
+        # Rupees unless the signup asked for something else: this product
+        # issues rupee invoices, so a workspace that starts anywhere else
+        # cannot issue one at all until somebody changes it.
+        tenant = models.Tenant(name=tenant_name, currency=currency or "INR")
         db.add(tenant)
         db.flush()  # Generate tenant.id
 

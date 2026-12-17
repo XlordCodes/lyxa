@@ -42,7 +42,10 @@ class Tenant(Base):
     # USD by the migration, which is what their stored amounts were already
     # being displayed in.
     # -------------------------------------------------------------------------
-    currency = Column(String(3), nullable=False, server_default="USD")
+    # Rupees by default: this product issues rupee invoices, and a workspace
+    # that starts on another currency cannot issue one until somebody changes
+    # it. A signup may name its own currency; this is what it gets otherwise.
+    currency = Column(String(3), nullable=False, default="INR", server_default="INR")
 
     #: The plan this workspace is on. What each plan allows - seats, the AI
     #: ceiling - lives in app/services/plans.py, so a limit is written once.
