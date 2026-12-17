@@ -32,6 +32,19 @@ mkdir -p "$LOG_DIR"
 cleanup() {
   [ -n "${API_PID:-}" ] && kill "$API_PID" 2>/dev/null
   [ -n "${WEB_PID:-}" ] && kill "$WEB_PID" 2>/dev/null
+  # Killing the wrapper does not kill the listener it started: API_PID is a
+  # subshell and WEB_PID is npm, so uvicorn and vite outlive a plain kill and
+  # the next phase finds the port held. Free our own ports by PID, and only for
+  # a command line that names this harness's port, so a stack on another port is
+  # left alone.
+  for port in "$API_PORT" "$WEB_PORT"; do
+    for pid in $(ss -ltnp 2>/dev/null | grep ":$port " | grep -oP 'pid=\K[0-9]+' | sort -u); do
+      cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
+      case "$cmd" in
+        *"--port $port"*|*"--port=$port"*) kill -9 "$pid" 2>/dev/null ;;
+      esac
+    done
+  done
   psql "postgresql://postgres@/$DB?host=$PGHOST" -q -c "SELECT 1" >/dev/null 2>&1 || true
   psql "postgresql://postgres@/postgres?host=$PGHOST" -q -c "DROP DATABASE IF EXISTS $DB" 2>/dev/null
 }
@@ -121,8 +134,6 @@ ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}" ADMIN_PASSWORD="${ADMIN_PASSWORD
 
 # A process left on the port from an earlier run would be tested instead of the
 # one this run starts, and its settings would be the old ones.
-pkill -f "uvicorn app.main:app --port $API_PORT" 2>/dev/null
-pkill -f "vite preview --port $WEB_PORT" 2>/dev/null
 sleep 1
 
 echo "== api on :$API_PORT as the app role"
