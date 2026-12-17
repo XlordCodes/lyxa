@@ -725,7 +725,7 @@ CREATE TABLE public.deals (
     id integer NOT NULL,
     tenant_id integer NOT NULL,
     lead_id integer NOT NULL,
-    value_cents integer NOT NULL,
+    value_cents bigint NOT NULL,
     seller_id integer,
     created_at timestamp with time zone DEFAULT now(),
     stage character varying(20) DEFAULT 'new'::character varying NOT NULL,
@@ -3311,6 +3311,14 @@ ALTER TABLE ONLY public.contacts
 
 ALTER TABLE ONLY public.contacts
     ADD CONSTRAINT uq_contacts_tenant_id_id UNIQUE (tenant_id, id);
+
+
+--
+-- Name: deals uq_deals_lead_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deals
+    ADD CONSTRAINT uq_deals_lead_id UNIQUE (lead_id);
 
 
 --

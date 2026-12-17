@@ -288,7 +288,15 @@ def replace_lead(
 @router.post("/{lead_id}/convert", response_model=DealOut)
 def convert_lead_to_deal(
     lead_id: int,
-    value_cents: int = Query(..., description="Estimated value of the deal in cents", ge=0),
+    # 64-bit on purpose: deals.value_cents is a bigint now, and a value above
+    # the column's range used to answer 500 with NumericValueOutOfRange. Out of
+    # range is the caller's mistake, so it is a 422 that says so.
+    value_cents: int = Query(
+        ...,
+        description="Estimated value of the deal in cents",
+        ge=0,
+        le=9_223_372_036_854_775_807,
+    ),
     service: LeadService = Depends(get_service),
     current_user: User = Depends(require_member())
 ):
@@ -342,5 +350,4 @@ def get_lead_timeline(
         lead_id=lead_id,
         tenant_id=current_user.tenant_id,
         limit=limit,
-        deal_id=service.deal_for_lead(current_user.tenant_id, lead_id),
     )

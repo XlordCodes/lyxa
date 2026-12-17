@@ -16,6 +16,7 @@ Security Note:
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Column,
     DateTime,
     ForeignKey,
@@ -206,7 +207,9 @@ class Deal(Base):
     lead_id = Column(Integer, ForeignKey("leads.id"), nullable=False, index=True)
     
     # Financials (Stored as integers to prevent floating point errors)
-    value_cents = Column(Integer, nullable=False, default=0)
+    #: Bigint, because a 32-bit cent value tops out around 2.1 crore and one
+    #: enterprise quote went over it with a 500.
+    value_cents = Column(BigInteger, nullable=False, default=0)
 
     # Where the deal is in the pipeline. The migration adds a CHECK constraint
     # with the same set, so a stage the board cannot show cannot be stored.

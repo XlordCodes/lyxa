@@ -148,7 +148,6 @@ class AuditService:
         lead_id: int,
         tenant_id: int,
         limit: int = 50,
-        deal_id: int | None = None,
     ) -> list[AuditLog]:
         """
         Retrieves the audit log timeline for a specific Lead entity.
@@ -164,23 +163,23 @@ class AuditService:
         Returns:
             List of AuditLog entries for this lead, newest first.
         """
-        if deal_id is None:
-            return self.audit_repo.list_logs(
-                tenant_id=tenant_id,
-                entity="Lead",
-                entity_id=lead_id,
-                limit=limit,
-            )
-        # A conversion is two rows: the lead's own and the deal it opened. A
-        # timeline that stops at the lead shows the person who clicked half of
-        # what their click did.
+        # Every deal the lead became, not one id. A lead that was converted
+        # twice by the race left two deals and one timeline that named only the
+        # last, and a lead with a deal that was later deleted still has rows.
+        from sqlalchemy import select
+
+        from app.models.crm import Deal
+
+        deal_ids = select(Deal.id).where(
+            Deal.tenant_id == tenant_id, Deal.lead_id == lead_id
+        )
         return (
             self.db.query(AuditLog)
             .filter(
                 AuditLog.tenant_id == tenant_id,
                 or_(
                     and_(AuditLog.entity == "Lead", AuditLog.entity_id == lead_id),
-                    and_(AuditLog.entity == "Deal", AuditLog.entity_id == deal_id),
+                    and_(AuditLog.entity == "Deal", AuditLog.entity_id.in_(deal_ids)),
                 ),
             )
             .order_by(AuditLog.id.desc())
