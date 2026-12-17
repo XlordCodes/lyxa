@@ -40,6 +40,7 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("POST", "/v1/api/ingest/calendar"): "provider ack",
     ("DELETE", "/v1/api/auth/users/{user_id}"): "one-line ack",
     ("DELETE", "/v1/api/contacts/{contact_id}"): "one-line ack",
+    ("DELETE", "/v1/api/finance/invoices/{invoice_id}"): "204, no body; the draft is gone",
     ("DELETE", "/v1/api/deals/{deal_id}"): "one-line ack",
     ("DELETE", "/v1/api/messages/{message_id}"): "one-line ack",
     ("DELETE", "/v1/api/privacy/customers/{contact_id}"): "one-line ack",

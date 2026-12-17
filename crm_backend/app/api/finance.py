@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 # --- Core Imports ---
 from app.database import get_db
 from app.core.errors import internal_error
+from app.core.reauth import CONFIRM_HEADER, require_password
 from app.models.auth import User
 from app.models.finance import Invoice, InvoiceHistory
 from app.core.permissions import require_member, require_viewer
@@ -278,6 +279,33 @@ def email_issued_invoice(
     except EmailSuppressed as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return InvoiceEmailedOut(sent_to=recipient)
+
+
+@router.delete("/invoices/{invoice_id}", status_code=status.HTTP_204_NO_CONTENT)
+def discard_draft(
+    invoice_id: int,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
+    service: FinanceService = Depends(get_service),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Throw away a draft that was never issued.
+
+    An issued invoice is a financial record and is never deleted; voiding is its
+    only exit. A draft has no serial, no tax document and cannot take a payment,
+    so a draft made by mistake is not a record of anything - and until this route
+    existed it could not be removed either, which made it immortal.
+
+    The caller proves it is them first, the same as every other destructive
+    action in this product.
+    """
+    require_password(current_user, confirm_password)
+    try:
+        service.delete_draft(
+            current_user.tenant_id, invoice_id, actor_id=current_user.id
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
 
 @router.post("/invoices/{invoice_id}/void", response_model=InvoiceResponse)

@@ -152,9 +152,20 @@ class FinanceService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found.")
 
         if invoice.invoice_number is None:
+            # Two different invoices land here and they used to get one sentence,
+            # the wrong one for the common case: an invoice carrying somebody
+            # else's document has nothing of ours to void, and a draft made in
+            # the app has nothing to void because it was never issued. Saying the
+            # first when it is the second is a refusal that describes a document
+            # the person never made.
+            if invoice.document_file_id is not None or invoice.document_issuer:
+                raise ValueError(
+                    "That invoice carries a document your accounting tool issued, so there is "
+                    "no serial of ours to void. Cancel it in that tool instead."
+                )
             raise ValueError(
-                "That invoice carries a document your accounting tool issued, so there is "
-                "no serial of ours to void. Cancel it in that tool instead."
+                "This invoice has no serial yet, because it was never issued: it is still a "
+                "draft. There is nothing to void. Delete the draft instead."
             )
         if invoice.cancelled_at is not None:
             raise ValueError(f"Invoice {invoice.invoice_number} is already voided.")
@@ -230,6 +241,68 @@ class FinanceService:
     def count_invoices(self, tenant_id: int) -> int:
         """Number of invoices in the workspace, for the list's total."""
         return self.repo.count_invoices(tenant_id)
+
+    def delete_draft(
+        self, tenant_id: int, invoice_id: int, *, actor_id: Optional[int] = None
+    ) -> None:
+        """
+        Delete a draft that was never issued.
+
+        An issued invoice is a financial record and is never deleted: it keeps its
+        serial and is voided instead. A draft is not: it has no serial, no tax
+        document, cannot take a payment, and until now it could not be removed
+        either, so a draft made by mistake sat in the register forever.
+
+        Refused, with the reason, for anything that is not a plain draft: an
+        issued invoice, one carrying a document somebody else issued, one with
+        money against it, and one already cancelled.
+        """
+        from app.models.finance import LedgerEntry
+
+        invoice = self.repo.get_invoice(invoice_id, tenant_id)
+        if invoice is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found.")
+
+        if invoice.invoice_number is not None:
+            raise ValueError(
+                f"Invoice {invoice.invoice_number} was issued, and an issued invoice is a "
+                "financial record: it is voided, never deleted."
+            )
+        if invoice.document_file_id is not None or invoice.document_issuer:
+            raise ValueError(
+                "That draft carries a document your accounting tool issued, so it is the "
+                "record of that document. Delete it in that tool instead."
+            )
+        if invoice.payments:
+            raise ValueError(
+                f"This draft has {len(invoice.payments)} payment(s) against it, so it is not "
+                "an empty draft. Move the money first."
+            )
+        if invoice.cancelled_at is not None:
+            raise ValueError(
+                "This draft was cancelled, which is a record of a decision. It stays."
+            )
+
+        AuditService(self.db).log_event(
+            actor_id=actor_id,
+            entity="Invoice",
+            entity_id=invoice.id,
+            action="delete_draft",
+            changes={
+                "contact_id": {"old": invoice.contact_id, "new": None},
+                "total_amount": {"old": str(invoice.total_amount), "new": None},
+            },
+            tenant_id=tenant_id,
+        )
+        # A draft written before drafts stopped writing a ledger entry carries one
+        # of its own. It goes with the draft; nothing else references it.
+        self.db.query(LedgerEntry).filter(
+            LedgerEntry.tenant_id == tenant_id,
+            LedgerEntry.reference_entity == "Invoice",
+            LedgerEntry.reference_id == invoice.id,
+        ).delete(synchronize_session=False)
+        self.db.delete(invoice)
+        self.db.commit()
 
     def process_payment(self, tenant_id: int, schema: PaymentCreate) -> Invoice:
         """

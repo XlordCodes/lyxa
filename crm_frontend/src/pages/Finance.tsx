@@ -10,6 +10,8 @@ import { useCreateInvoice } from "@/hooks/useCreateInvoice"
 import { useRecordPayment } from "@/hooks/useRecordPayment"
 import { useVoidInvoice } from "@/hooks/useVoidInvoice"
 import { useIssueDraftInvoice } from "@/hooks/useIssueDraftInvoice"
+import { useDiscardDraftInvoice } from "@/hooks/useDiscardDraftInvoice"
+import { askForPassword } from "@/lib/confirm-password"
 import { errorMessage } from "@/lib/pagination"
 import api from "@/lib/api"
 import { toast } from "sonner"
@@ -20,7 +22,7 @@ import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, FileCheck } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, FileCheck, Trash2 } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { DunningCard } from "@/components/finance/DunningCard"
@@ -90,6 +92,13 @@ export function Finance() {
     const [voidingInvoice, setVoidingInvoice] = useState<InvoiceResponse | null>(null)
     const [voidReason, setVoidReason] = useState("")
     const [voidError, setVoidError] = useState<string | null>(null)
+
+    // The draft being thrown away. A draft was never issued, so there is nothing
+    // to void and nothing to keep: it can be removed, once, and the dialog says
+    // so plainly. An issued invoice never reaches this dialog.
+    const discardDraft = useDiscardDraftInvoice()
+    const [discardingInvoice, setDiscardingInvoice] = useState<InvoiceResponse | null>(null)
+    const [discardError, setDiscardError] = useState<string | null>(null)
 
     // The invoice whose document is being attached, and what the document says.
     // Issuer and number are read off the document itself: this product carries
@@ -186,6 +195,30 @@ export function Finance() {
                     closeVoidDialog()
                 },
                 onError: (error: unknown) => setVoidError(errorMessage(error) || "Not voided. The server refused it."),
+            },
+        )
+    }
+
+    const closeDiscardDialog = () => {
+        setDiscardingInvoice(null)
+        setDiscardError(null)
+    }
+
+    const submitDiscard = async () => {
+        if (!discardingInvoice || discardDraft.isPending) return
+        setDiscardError(null)
+        const password = await askForPassword(`Discard draft invoice #${discardingInvoice.id}`)
+        if (!password) return
+        discardDraft.mutate(
+            { invoice_id: discardingInvoice.id, password },
+            {
+                onSuccess: () => {
+                    toast.success(`Draft #${discardingInvoice.id} is gone.`)
+                    closeDiscardDialog()
+                },
+                // The server's sentence is the useful one: it names the serial,
+                // the document or the payment that makes this row worth keeping.
+                onError: (error: unknown) => setDiscardError(errorMessage(error) || "Not discarded. The server refused it."),
             },
         )
     }
@@ -772,6 +805,18 @@ export function Finance() {
                                                             Issue this invoice
                                                         </DropdownMenuItem>
                                                     ) : null}
+                                                    {inv.status === 'draft' && !inv.invoice_number ? (
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setDiscardingInvoice(inv)
+                                                                setDiscardError(null)
+                                                            }}
+                                                            className="text-[13px] cursor-pointer text-risk"
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                            Discard draft
+                                                        </DropdownMenuItem>
+                                                    ) : null}
                                                     {inv.invoice_number && inv.status !== 'void' ? (
                                                         <DropdownMenuItem
                                                             onClick={() => {
@@ -993,6 +1038,40 @@ export function Finance() {
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Discard a draft. Nothing was issued, nothing was numbered, nobody
+                was billed: the row is a form somebody abandoned, and throwing it
+                away is the only exit it has. The dialog says it is gone for good,
+                because "remove" would read like it could be recovered. */}
+            <Dialog open={!!discardingInvoice} onOpenChange={(open) => (open ? null : closeDiscardDialog())}>
+                <DialogContent className="sm:max-w-[440px]">
+                    <DialogHeader>
+                        <DialogTitle>Throw this draft away?</DialogTitle>
+                        <DialogDescription>
+                            {discardingInvoice
+                                ? `Draft #${discardingInvoice.id} for ${discardingInvoice.contact_name ?? "a customer"} is deleted and cannot be recovered.`
+                                : null}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2 py-3 text-body text-ink-2">
+                        <p>It has no invoice number and was never issued, so no customer has seen it and it counts in no total.</p>
+                        <p>The customer, their other invoices and every report figure stay exactly as they are.</p>
+                        {discardError ? (
+                            <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                {discardError}
+                            </p>
+                        ) : null}
+                    </div>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="ghost" onClick={closeDiscardDialog}>
+                            Keep the draft
+                        </Button>
+                        <Button type="button" variant="destructive" onClick={() => void submitDiscard()} disabled={discardDraft.isPending}>
+                            {discardDraft.isPending ? "Discarding..." : "Throw it away"}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
 

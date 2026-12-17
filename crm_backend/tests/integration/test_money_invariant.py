@@ -112,6 +112,11 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # a file and writes a chat message; it changes no amount, no payment, no
     # ledger entry and no invoice status.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/send-document"),
+    # Throws away a draft that was never issued. It refuses anything carrying a
+    # serial, a document or a payment, so it can only remove a row that was never
+    # money; it writes an audit row and no amount. The books are asserted after a
+    # discard in test_discard_draft_invoice.py.
+    ("DELETE", "/v1/api/finance/invoices/{invoice_id}"),
 }
 
 
