@@ -463,7 +463,8 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
         email=user.email,
         name=user.name,
         hashed_password=hashed_password,
-        company_name=getattr(user, 'company_name', None)
+        company_name=getattr(user, 'company_name', None),
+        currency=getattr(user, 'currency', None),
     )
     set_tenant_id(new_user.tenant_id)
     database.apply_tenant_context(db)

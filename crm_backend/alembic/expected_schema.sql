@@ -2184,7 +2184,7 @@ CREATE TABLE public.tenants (
     wa_access_token character varying,
     wa_phone_number_id character varying,
     wa_business_account_id character varying,
-    currency character varying(3) DEFAULT 'USD'::character varying NOT NULL,
+    currency character varying(3) DEFAULT 'INR'::character varying NOT NULL,
     message_retention_days integer,
     ai_context_ttl_hours integer DEFAULT 24 NOT NULL,
     activity_retention_days integer,

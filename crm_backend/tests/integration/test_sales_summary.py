@@ -60,6 +60,21 @@ def _payment(db, tenant_id: int, invoice_id: int, amount: str, when=None) -> Pay
     return payment
 
 
+def _workspace_in(db, me, code: str = "USD"):
+    """
+    Say which money the workspace keeps.
+
+    The summary reports in the workspace currency, and these tests are about
+    dollar arithmetic. Relying on the product's default made them break the day
+    the default changed, which is a test that measures the default rather than
+    the arithmetic.
+    """
+    from app.models.tenant import Tenant
+
+    tenant = db.get(Tenant, me.tenant_id)
+    tenant.currency = code
+    db.commit()
+
 async def _summary(client, headers):
     res = await client.get("/v1/api/analytics/sales-summary", headers=headers)
     assert res.status_code == 200, res.text
@@ -70,6 +85,7 @@ async def test_money_is_counted_in_the_month_it_happened(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     buyer = _contact(db_session, me.tenant_id, "Buyer One", me.id)
 
     this_month = _invoice(db_session, me.tenant_id, buyer.id, "1000.00", issued_at=NOW, status="paid")
@@ -90,6 +106,7 @@ async def test_the_same_month_last_year_is_read_even_though_it_is_outside_the_wi
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     buyer = _contact(db_session, me.tenant_id, "Last Year", me.id)
 
     last_year = (NOW.replace(day=15) - timedelta(days=365)).replace(
@@ -111,6 +128,7 @@ async def test_receivables_age_by_how_late_they_are(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     buyer = _contact(db_session, me.tenant_id, "Slow Payer", me.id)
 
     _invoice(db_session, me.tenant_id, buyer.id, "100.00", due_at=NOW - timedelta(days=10))
@@ -136,6 +154,7 @@ async def test_a_partly_paid_invoice_is_owed_only_for_the_rest(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     buyer = _contact(db_session, me.tenant_id, "Half Paid", me.id)
     invoice = _invoice(db_session, me.tenant_id, buyer.id, "1000.00", due_at=NOW - timedelta(days=5))
     _payment(db_session, me.tenant_id, invoice.id, "600.00")
@@ -150,6 +169,7 @@ async def test_top_customers_rank_by_money_actually_collected(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     big = _contact(db_session, me.tenant_id, "Big Spender", me.id)
     small = _contact(db_session, me.tenant_id, "Small Spender", me.id)
     # A large invoice nobody paid is not a customer worth ranking.
@@ -170,6 +190,7 @@ async def test_a_draft_quote_is_not_a_lost_sale(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     for status, total in (("draft", "100.00"), ("sent", "200.00"), ("accepted", "300.00"),
                           ("declined", "400.00")):
         db_session.add(
@@ -192,6 +213,7 @@ async def test_the_pipeline_is_weighted_by_stage(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     lead = Lead(tenant_id=me.tenant_id, name="Pipeline Lead", owner_id=me.id)
     db_session.add(lead)
     db_session.commit()
@@ -217,6 +239,7 @@ async def test_a_workspace_without_the_deals_module_has_no_pipeline(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     set_module(db_session, me.tenant_id, "deals", False)
 
     body = await _summary(client, headers_for(me))
@@ -229,7 +252,9 @@ async def test_another_workspaces_money_never_appears(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     other = make_workspace_user()
+    _workspace_in(db_session, other)
     mine = _contact(db_session, me.tenant_id, "Mine", me.id)
     theirs = _contact(db_session, other.tenant_id, "Theirs", other.id)
 
@@ -251,6 +276,7 @@ async def test_money_in_another_currency_is_reported_beside_the_total(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
     buyer = _contact(db_session, me.tenant_id, "Exporter", me.id)
     dollars = _invoice(db_session, me.tenant_id, buyer.id, "250.00", issued_at=NOW,
                        status="paid", currency="USD")
@@ -270,6 +296,7 @@ async def test_an_empty_workspace_reports_zeros_rather_than_failing(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
+    _workspace_in(db_session, me)
 
     body = await _summary(client, headers_for(me))
 

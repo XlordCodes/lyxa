@@ -21,6 +21,27 @@ class UserCreate(UserBase):
     """
     password: str = Field(..., min_length=8)
     company_name: Optional[str] = None
+    # The money the workspace keeps its books in. A signup that names a
+    # currency gets it; one that does not gets rupees, because this product
+    # issues rupee invoices and a workspace on another currency cannot issue
+    # one until somebody changes it. It was silently ignored here, so a signup
+    # asking for INR landed on USD and the first invoice was refused.
+    currency: Optional[str] = Field(
+        None, description="ISO 4217 code, three letters, for the new workspace"
+    )
+
+    @field_validator("currency")
+    @classmethod
+    def normalise_currency(cls, value: Optional[str]) -> Optional[str]:
+        """Accept "inr" and store "INR"; refuse anything that is not three letters."""
+        if value is None:
+            return value
+        code = value.strip().upper()
+        if not re.match(r"^[A-Z]{3}$", code):
+            raise ValueError(
+                "currency must be a three-letter ISO 4217 code, such as INR or USD"
+            )
+        return code
     # The versions of the terms and privacy notice the person accepted. Required
     # and compared against what this deployment publishes: a signup cannot be
     # recorded as agreeing to something nobody showed it.
