@@ -216,10 +216,9 @@ function DeleteCustomer({ contact, onDeleted }: { contact: ContactDetail; onDele
     return (
         <div className="mt-6 border-t border-line pt-4">
             <h4 className="text-micro font-medium text-ink-3">Delete this customer</h4>
-            <p className="mt-2 text-micro text-ink-2">
-                Their tasks and quotes stay in the workspace with nobody attached, and their consent history is
-                kept. This cannot be undone.
-            </p>
+            {/* One line here, the whole decision in the dialog: the short
+                sentence is the one somebody reads before deciding to click. */}
+            <p className="mt-2 text-micro text-ink-2">This cannot be undone.</p>
             <Button
                 type="button"
                 variant="outline"
@@ -239,6 +238,9 @@ function DeleteCustomer({ contact, onDeleted }: { contact: ContactDetail; onDele
                         <DialogTitle>Delete {contact.name}?</DialogTitle>
                         <DialogDescription>This cannot be undone.</DialogDescription>
                     </DialogHeader>
+                    {/* The dialog is where the decision happens, so it carries
+                        the whole of it: what survives, and what would stop the
+                        delete. The panel above keeps one line. */}
                     <div className="space-y-2 py-3 text-body text-ink-2">
                         <p>What stays: their tasks and quotes, with nobody attached, and their consent history.</p>
                         <p>
