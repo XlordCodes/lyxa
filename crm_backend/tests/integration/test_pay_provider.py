@@ -245,18 +245,24 @@ async def test_an_authorised_payment_is_not_money(client: AsyncClient, db_sessio
 
 
 async def test_a_capture_over_the_balance_records_the_balance_and_names_the_excess(
-    client: AsyncClient, db_session: Session
+    committing_client, fresh_session
 ):
     """
     An order is for what was owed when it was created. If another payment lands
     first, the invoice takes what it can and the excess is named in the audit
     trail for the workspace to refund - it is not silently dropped, and the
     invoice is not left open with money sitting at the provider.
-    """
-    from app.models.audit import AuditLog
 
-    tenant = _tenant(db_session)
-    invoice = _invoice(db_session, tenant, total="1000.00")
+    Every read here goes through a second connection, because the money row and
+    the audit row are only worth anything if they were committed. Through the
+    shared transaction this test passed with the commit deleted: it was reading
+    the app's own uncommitted work.
+    """
+    from sqlalchemy import text
+
+    client, session = committing_client
+    tenant = _tenant(session)
+    invoice = _invoice(session, tenant, total="1000.00")
     token = pay_link.make_token(tenant.id, invoice.id)
     body = _capture_body(invoice.id, "pay_TEST5", 150000)  # 1,500 against 1,000
 
@@ -265,18 +271,26 @@ async def test_a_capture_over_the_balance_records_the_balance_and_names_the_exce
         content=body,
         headers={"x-razorpay-signature": _sign(body), "content-type": "application/json"},
     )
-
     assert response.status_code == 200, response.text
-    db_session.refresh(invoice)
-    assert invoice.status == "paid"
-    payments = db_session.query(Payment).filter(Payment.invoice_id == invoice.id).all()
-    assert Decimal(str(payments[0].amount)) == Decimal("1000.00")
 
-    rows = (
-        db_session.query(AuditLog)
-        .filter(AuditLog.entity == "Invoice", AuditLog.entity_id == invoice.id,
-                AuditLog.action == "provider_payment_over_balance")
-        .all()
-    )
-    assert len(rows) == 1
-    assert "pay_TEST5" in str(rows[0].changes)
+    reader = fresh_session()
+    status = reader.execute(
+        text("SELECT status FROM invoices WHERE id = :id"), {"id": invoice.id}
+    ).scalar()
+    assert status == "paid"
+
+    amounts = reader.execute(
+        text("SELECT amount FROM payments WHERE invoice_id = :id ORDER BY id"), {"id": invoice.id}
+    ).scalars().all()
+    assert len(amounts) == 1, amounts
+    assert Decimal(str(amounts[0])) == Decimal("1000.00")
+
+    changes = reader.execute(
+        text(
+            "SELECT changes FROM audit_logs WHERE entity = 'Invoice' AND entity_id = :id "
+            "AND action = 'provider_payment_over_balance' ORDER BY id"
+        ),
+        {"id": invoice.id},
+    ).scalars().all()
+    assert len(changes) == 1, f"no committed row naming the excess: {changes}"
+    assert "pay_TEST5" in str(changes[0])

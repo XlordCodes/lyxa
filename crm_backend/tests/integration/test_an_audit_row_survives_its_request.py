@@ -268,10 +268,13 @@ CASES = [
 #: of these is claimed as covered by something else.
 NOT_MEASURED = {
     "Tenant": "created by registration, before there is a workspace to audit into",
-    "User": "created by registration; the password-reset row is asserted in "
-    "test_password_reset.py through the shared transaction, which cannot see a commit",
-    "Invoice": "no create route in this build; the payment row is asserted in "
-    "test_pay_provider.py through the shared transaction, which cannot see a commit",
+    "User": "created by registration; the password-reset row is measured in "
+    "test_password_reset.py::test_the_reset_is_written_to_the_workspace_trail, "
+    "read through a second connection",
+    "Invoice": "no create route in this build; the over-balance payment row is "
+    "measured in test_pay_provider.py::"
+    "test_a_capture_over_the_balance_records_the_balance_and_names_the_excess, "
+    "read through a second connection",
     "InvoiceSchedule": "no create path wired into this table yet",
     "Company": "no create path wired into this table yet",
     "Payment": "written on payment with action delete_draft; needs an issued invoice, "
@@ -307,8 +310,14 @@ WRITE_PATHS = {
     "Export": {"measured": ["export"], "outside": []},
     "Quote": {"measured": ["converted", "edit"], "outside": ["create", "accept", "decline", "discard"]},
     "Tenant": {"measured": [], "outside": ["everything: no API write"]},
-    "User": {"measured": [], "outside": ["role change, password reset"]},
-    "Invoice": {"measured": [], "outside": ["every path"]},
+    "User": {
+        "measured": ["password reset (test_password_reset.py, second connection)"],
+        "outside": ["role change"],
+    },
+    "Invoice": {
+        "measured": ["over-balance provider payment (test_pay_provider.py, second connection)"],
+        "outside": ["issue", "void"],
+    },
     "InvoiceSchedule": {"measured": [], "outside": ["every path"]},
     "Company": {"measured": [], "outside": ["every path"]},
     "Payment": {"measured": [], "outside": ["every path"]},
