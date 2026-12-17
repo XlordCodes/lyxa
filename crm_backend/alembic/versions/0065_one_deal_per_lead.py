@@ -30,6 +30,32 @@ depends_on = None
 def upgrade() -> None:
     # Fold duplicates into the earliest deal per lead. The extra deals are the
     # product of the race this migration exists to stop.
+    #
+    # Deleting them on their own would leave their Deal create rows pointing at
+    # ids that no longer exist - the tombstone problem, arriving through a
+    # migration where nobody looks. So the fold writes its own row first, on the
+    # deal that survives, naming the one it removed and what it was worth. A
+    # migration that changes data leaves the same trail the application does.
+    op.execute(
+        """
+        INSERT INTO audit_logs (tenant_id, actor_id, entity, entity_id, action, changes, meta)
+        SELECT d.tenant_id,
+               NULL,
+               'Deal',
+               keep.id,
+               'folded_duplicate',
+               json_build_object(
+                   'duplicate_deal_id', d.id,
+                   'value_cents', d.value_cents,
+                   'reason', 'one lead may have one deal; this one was created by a race'
+               )::json,
+               json_build_object('source', 'migration 0065_one_deal_per_lead')::json
+        FROM deals d
+        JOIN deals keep
+          ON keep.lead_id = d.lead_id
+         AND keep.id < d.id
+        """
+    )
     op.execute(
         """
         DELETE FROM deals d
