@@ -29,6 +29,7 @@ import { DunningCard } from "@/components/finance/DunningCard"
 import { RecurringCard } from "@/components/finance/RecurringCard"
 import { useInvoicePayLink, usePaymentsProvider } from '@/hooks/usePaymentsProvider'
 import { ExportButton } from "@/components/export/ExportButton"
+import { invoiceExportFilters } from "@/lib/exportFilters"
 import {
     Sheet,
     SheetContent,
@@ -494,7 +495,7 @@ export function Finance() {
                     <p className="text-ink-3 text-[13px] font-medium tracking-tight">Manage invoices and payments.</p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <ExportButton kind="invoices" filters={{}} />
+                    <ExportButton kind="invoices" filters={invoiceExportFilters()} />
                 <RoleGuard allowedRoles={['admin', 'manager']}>
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                         <SheetTrigger asChild>

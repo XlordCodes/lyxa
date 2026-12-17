@@ -87,7 +87,7 @@ async def test_a_job_that_cannot_be_queued_does_not_cost_an_export(
         return counted["used"]
 
     monkeypatch.setattr(export_guard, "increment_counter_sync", increment)
-    monkeypatch.setattr(export_guard, "decrement_counter_sync", decrement)
+    monkeypatch.setattr(export_guard, "get_counter_sync", lambda key: counted["used"])
     monkeypatch.setattr(settings, "EXPORT_HOURLY_QUOTA", 1)
 
     def refuse(_job_id):
@@ -120,11 +120,7 @@ async def test_an_export_that_cannot_be_built_says_so_and_costs_nothing(
         "increment_counter_sync",
         lambda key, expire_seconds, amount=1: counted.__setitem__("used", counted["used"] + amount) or counted["used"],
     )
-    monkeypatch.setattr(
-        export_guard,
-        "decrement_counter_sync",
-        lambda key, floor=0: counted.__setitem__("used", max(floor, counted["used"] - 1)) or counted["used"],
-    )
+    monkeypatch.setattr(export_guard, "get_counter_sync", lambda key: counted["used"])
 
     def explode(_db, _job):
         raise RuntimeError("the rows would not come out")
@@ -142,3 +138,44 @@ async def test_an_export_that_cannot_be_built_says_so_and_costs_nothing(
     assert body["status"] == "failed", body
     assert body["error"] == export_jobs.FAILED_MESSAGE, body
     assert counted["used"] == 0, counted
+
+
+async def test_only_an_export_that_happened_costs_an_export(
+    client: AsyncClient, make_workspace_user, headers_for, monkeypatch
+):
+    """
+    A refusal is not an export.
+
+    Two exports and one refused request used to leave the counter at three, so a
+    workspace paid an hour's allowance for a file it never received.
+    """
+    me = make_workspace_user()
+    monkeypatch.setattr(settings, "EXPORT_HOURLY_QUOTA", 2)
+    counted = {"used": 0}
+
+    monkeypatch.setattr(
+        export_guard,
+        "increment_counter_sync",
+        lambda key, expire_seconds, amount=1: counted.__setitem__(
+            "used", counted["used"] + amount
+        )
+        or counted["used"],
+    )
+    monkeypatch.setattr(export_guard, "get_counter_sync", lambda key: counted["used"])
+
+    for expected in (201, 201):
+        res = await client.post(
+            "/v1/api/exports/jobs",
+            json={"kind": "contacts", "filters": {}},
+            headers=headers_for(me),
+        )
+        assert res.status_code == expected, res.text
+        assert res.json()["status"] == "ready", res.text
+
+    refused = await client.post(
+        "/v1/api/exports/jobs",
+        json={"kind": "contacts", "filters": {}},
+        headers=headers_for(me),
+    )
+    assert refused.status_code == 429, refused.text
+    assert counted["used"] == 2, f"a refusal cost an export: {counted}"

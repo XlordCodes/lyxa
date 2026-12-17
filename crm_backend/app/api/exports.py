@@ -107,7 +107,10 @@ def _csv_response(
 
 
 def _deliver(dataset, db, current_user, db_session_note=None) -> Response:
-    """Count what it costs, write it down, then stream the pages out."""
+    """Refuse if there is no allowance, count it, write it down, then stream."""
+    # Checked before a page is read: the dataset's pages are lazy, so refusing
+    # here costs no query.
+    export_guard.check(current_user.tenant_id)
     export_guard.consume(current_user.tenant_id)
     export_guard.record(
         db,
@@ -237,7 +240,9 @@ def start_export_job(
             detail=f"The {module} module is not switched on for this workspace.",
         )
 
-    export_guard.consume(current_user.tenant_id)
+    # Refused here if the workspace has no allowance; counted once the export has
+    # actually happened, so a refusal or a failure costs nothing.
+    export_guard.check(current_user.tenant_id)
     job = export_jobs.create(
         db,
         current_user.tenant_id,
@@ -252,10 +257,8 @@ def start_export_job(
         # screen downloads it without polling anything.
         export_jobs.run(job.id, db=db)
         db.refresh(job)
-        if job.status != "ready":
-            # Nothing was produced, so the attempt does not cost the workspace
-            # one of its exports for the hour.
-            export_guard.refund(current_user.tenant_id)
+        if job.status == "ready":
+            export_guard.consume(current_user.tenant_id)
         return job
 
     try:
@@ -266,7 +269,9 @@ def start_export_job(
         # sentence, and the allowance is given back because no export happened.
         logger.exception(f"Export job {job.id} could not be queued")
         export_jobs.mark_failed(db, job, export_jobs.NOT_QUEUED_MESSAGE)
-        export_guard.refund(current_user.tenant_id)
+    else:
+        # The queue took it, so this export is going to happen.
+        export_guard.consume(current_user.tenant_id)
     return job
 
 
