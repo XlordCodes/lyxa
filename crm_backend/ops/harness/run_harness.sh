@@ -45,6 +45,17 @@ cleanup() {
       esac
     done
   done
+  # Freeing the ports is part of the result, so it is said rather than assumed:
+  # a green served by a process this run did not start is not a green.
+  held=""
+  for port in "$API_PORT" "$WEB_PORT"; do
+    port_held "$port" && held="$held $port"
+  done
+  if [ -n "$held" ]; then
+    echo "HARNESS FAILED: port(s)$held still held after this run exited" >&2
+    exit 1
+  fi
+  echo "ok  ports free $API_PORT $WEB_PORT"
   psql "postgresql://postgres@/$DB?host=$PGHOST" -q -c "SELECT 1" >/dev/null 2>&1 || true
   psql "postgresql://postgres@/postgres?host=$PGHOST" -q -c "DROP DATABASE IF EXISTS $DB" 2>/dev/null
 }
