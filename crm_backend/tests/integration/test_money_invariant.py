@@ -93,6 +93,10 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # Writes a quote. It creates a price, not money owed: no invoice, no ledger
     # entry, and nothing a customer is billed for until it is converted.
     ("POST", "/v1/api/quotes"),
+    # Correcting a quote changes a price, not money: the totals are recomputed
+    # from the lines, no invoice or ledger entry is written, and what a customer
+    # owes still starts at conversion.
+    ("PUT", "/v1/api/quotes/{quote_id}"),
     # Moves a quote's own status. It writes a timestamp and an audit row and
     # touches no amount, no invoice and no ledger entry; what the status gates is
     # the conversion, which is in MONEY_MUTATIONS above.
