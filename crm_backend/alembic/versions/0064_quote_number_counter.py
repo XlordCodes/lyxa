@@ -27,10 +27,11 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE TABLE quote_counters (
+            id SERIAL PRIMARY KEY,
             tenant_id INTEGER NOT NULL,
             year VARCHAR(2) NOT NULL,
             last_number INTEGER NOT NULL DEFAULT 0,
-            PRIMARY KEY (tenant_id, year)
+            CONSTRAINT uq_quote_counters_tenant_year UNIQUE (tenant_id, year)
         );
         """
     )

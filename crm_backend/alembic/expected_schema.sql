@@ -1821,12 +1821,33 @@ ALTER SEQUENCE public.products_id_seq OWNED BY public.products.id;
 --
 
 CREATE TABLE public.quote_counters (
+    id integer NOT NULL,
     tenant_id integer NOT NULL,
     year character varying(2) NOT NULL,
     last_number integer DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY public.quote_counters FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: quote_counters_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.quote_counters_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: quote_counters_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.quote_counters_id_seq OWNED BY public.quote_counters.id;
 
 
 --
@@ -2708,6 +2729,13 @@ ALTER TABLE ONLY public.products ALTER COLUMN id SET DEFAULT nextval('public.pro
 
 
 --
+-- Name: quote_counters id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_counters ALTER COLUMN id SET DEFAULT nextval('public.quote_counters_id_seq'::regclass);
+
+
+--
 -- Name: quote_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3154,7 +3182,7 @@ ALTER TABLE ONLY public.products
 --
 
 ALTER TABLE ONLY public.quote_counters
-    ADD CONSTRAINT quote_counters_pkey PRIMARY KEY (tenant_id, year);
+    ADD CONSTRAINT quote_counters_pkey PRIMARY KEY (id);
 
 
 --
@@ -3331,6 +3359,14 @@ ALTER TABLE ONLY public.invoice_schedule_runs
 
 ALTER TABLE ONLY public.products
     ADD CONSTRAINT uq_product_tenant_sku UNIQUE (tenant_id, sku);
+
+
+--
+-- Name: quote_counters uq_quote_counters_tenant_year; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_counters
+    ADD CONSTRAINT uq_quote_counters_tenant_year UNIQUE (tenant_id, year);
 
 
 --

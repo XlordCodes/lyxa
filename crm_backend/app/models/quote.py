@@ -27,6 +27,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.sql import func
@@ -127,6 +128,11 @@ class QuoteCounter(Base):
 
     __tablename__ = "quote_counters"
 
-    tenant_id = Column(Integer, primary_key=True)
-    year = Column(String(2), primary_key=True)
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    year = Column(String(2), nullable=False)
     last_number = Column(Integer, nullable=False, server_default=text("0"))
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "year", name="uq_quote_counters_tenant_year"),
+    )
