@@ -39,6 +39,26 @@ trap cleanup EXIT
 
 fail() { echo "HARNESS FAILED: $*" >&2; exit 1; }
 
+# A port something else already holds is not ours to use.
+#
+# The harness builds its own database and its own processes so a run cannot
+# inherit another run's state. A killed run broke that promise: its preview
+# server outlived it, the next run's browser talked to the stale server, and the
+# leads phase reported a create that never landed - a result about a process
+# nobody started. Failing here says which port and whose problem it is, instead
+# of adopting it and producing a result.
+port_held() {
+  # A connect that succeeds means something is listening. Bounded, because a
+  # filtered port would otherwise hang the check.
+  timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" 2>/dev/null
+}
+
+for port in "$API_PORT" "$WEB_PORT"; do
+  if port_held "$port"; then
+    fail "a process from an earlier run still holds port $port; stop it and run again"
+  fi
+done
+
 # What the frontend bundle was built from. A flag that says "reuse the build"
 # is a promise somebody makes; this is a fact about the files. The leads phase
 # failed for an hour on a bundle built three hours before the run because a
