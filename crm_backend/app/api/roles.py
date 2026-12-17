@@ -77,7 +77,20 @@ def create_role(
         tenant_id=current_user.tenant_id,
         description=payload.description or ROLE_DESCRIPTIONS[name],
     )
-    # The repo flushes; the transaction is owned here.
+    # A role is a grant of authority. One appearing in a workspace used to leave
+    # nothing in the trail at all, which is the same hole the export had: a thing
+    # that changes who can do what, with no record of it. The repo flushes, so
+    # the row and the role land in this one commit.
+    from app.services.audit_service import AuditService
+
+    AuditService(service.db).log_event(
+        actor_id=current_user.id,
+        entity="Role",
+        entity_id=role.id,
+        action="create",
+        changes={"name": {"old": None, "new": role.name}},
+        tenant_id=current_user.tenant_id,
+    )
     service.db.commit()
     return role
 
