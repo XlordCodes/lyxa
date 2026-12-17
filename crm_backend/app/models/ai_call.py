@@ -45,7 +45,9 @@ class AiCall(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, index=True, nullable=False)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     # The question as typed, capped by the route before it gets here.
     # Nullable because it is cleared when the context window expires: the audit

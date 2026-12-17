@@ -82,11 +82,14 @@ class Contact(Base):
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     
+    # A contact belongs to the business, not to the person who entered it: a
+    # member leaving must not delete the customers they added. Null means
+    # nobody has picked it up, which is a state the list already shows.
     owner_id = Column(
-        Integer, 
-        ForeignKey("users.id", ondelete="CASCADE"), 
-        nullable=False, 
-        index=True
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
 
     # Relationships
@@ -168,7 +171,10 @@ class Lead(Base):
     contact_id = Column(Integer, nullable=True)
 
     # Ownership for RBAC
-    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    # See contacts.owner_id: the pipeline outlives the person who built it.
+    owner_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     __table_args__ = (
         # The tenant is part of the reference, so a lead cannot point at
@@ -207,7 +213,9 @@ class Deal(Base):
     stage = Column(String(20), nullable=False, default="new", server_default="new")
     
     # Sales attribution
-    seller_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    seller_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
