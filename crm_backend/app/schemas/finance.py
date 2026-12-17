@@ -157,6 +157,16 @@ class InvoiceResponse(BaseModel):
     reverse_charge: bool = False
     subtotal: Optional[Decimal] = None
     tax_total: Optional[Decimal] = None
+    # The supplier as the document was issued under, copied onto the invoice at
+    # issue time. A printed tax invoice has to keep saying what it said when it
+    # was issued: correcting the workspace address must not rewrite a document a
+    # customer already holds. The live workspace identity is only a fallback for
+    # a row that has no snapshot.
+    issuer_name: Optional[str] = None
+    issuer_gstin: Optional[str] = None
+    issuer_state_code: Optional[str] = None
+    issuer_address: Optional[str] = None
+
     recipient_name: Optional[str] = None
     recipient_gstin: Optional[str] = None
     recipient_state_code: Optional[str] = None

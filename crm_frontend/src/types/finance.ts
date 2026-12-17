@@ -80,6 +80,13 @@ export interface InvoiceResponse {
     recipient_gstin?: string | null;
     recipient_state_code?: string | null;
     recipient_address?: string | null;
+    // The supplier as the document was issued under, copied onto the invoice at
+    // issue time. A printed tax invoice keeps saying what it said when it was
+    // issued, so these win over the live workspace identity.
+    issuer_name?: string | null;
+    issuer_gstin?: string | null;
+    issuer_state_code?: string | null;
+    issuer_address?: string | null;
     delivery_state_code?: string | null;
     delivery_address?: string | null;
     cancelled_at?: string | null;
