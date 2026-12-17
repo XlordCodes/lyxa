@@ -10,6 +10,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/companies/{company_id}/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}` | admin, member |
+| DELETE | `/v1/api/finance/invoices/{invoice_id}` | admin, member |
 | DELETE | `/v1/api/finance/payments-provider` | admin, member |
 | DELETE | `/v1/api/finance/recurring-invoices/{schedule_id}` | admin, member |
 | DELETE | `/v1/api/ingest-keys/{key_id}` | admin |
