@@ -39,6 +39,17 @@ trap cleanup EXIT
 
 fail() { echo "HARNESS FAILED: $*" >&2; exit 1; }
 
+# The four settings alembic reads before any test runs. Checked here, by name,
+# so a missing one is a sentence rather than a traceback from inside a migration.
+MISSING=""
+for name in ENCRYPTION_KEY JWT_SECRET_KEY WHATSAPP_APP_SECRET WHATSAPP_VERIFY_TOKEN; do
+  [ -n "${!name:-}" ] || MISSING="$MISSING $name"
+done
+[ -z "$MISSING" ] || fail "missing environment:$MISSING"
+
+# Every screen, passing or failing, leaves a picture with the run.
+export SHOT_DIR="${SHOT_DIR:-$LOG_DIR/shots}"
+
 echo "== database"
 psql "postgresql://postgres@/postgres?host=$PGHOST" -q -c "CREATE DATABASE $DB" || fail "could not create $DB"
 ( cd "$BACKEND" && DATABASE_URL="postgresql://postgres@/$DB?host=$PGHOST" "$PYTHON" -m alembic upgrade head ) >"$LOG_DIR/migrate.log" 2>&1 \

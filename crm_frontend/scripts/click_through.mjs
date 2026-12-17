@@ -20,23 +20,57 @@ const EMAIL = process.env.ADMIN_EMAIL || 'admin@example.com';
 const PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SHOTS = process.env.SHOT_DIR || '';
 
-//: The screens a person lands on, and what has to be on each one. The marker is
-//: the heading or label that only renders when the screen's data arrived.
+//: The screens a person lands on, and what has to be on each one.
+//:
+//: The marker is checked against the main region only, never the body: the
+//: sidebar and the search placeholder contain most of these words, so a body
+//: match passes on a 404. /leads did exactly that for weeks.
+//:
+//: The list is cross-checked against the routes App.tsx declares, in both
+//: directions: a screen here with no route fails as a missing screen, and a
+//: declared route with no screen here fails as an unchecked screen.
 const SCREENS = [
   { path: '/', name: 'Dashboard', marker: /pipeline|revenue|dashboard/i },
+  { path: '/pipeline', name: 'Pipeline', marker: /pipeline|stage|deal/i },
+  { path: '/deals', name: 'Deals', marker: /deal/i },
   { path: '/contacts', name: 'Contacts', marker: /contact/i },
   { path: '/companies', name: 'Companies', marker: /compan/i },
-  { path: '/deals', name: 'Pipeline', marker: /deal|stage|pipeline/i },
-  { path: '/leads', name: 'Leads', marker: /lead/i },
   { path: '/tasks', name: 'Tasks', marker: /task/i },
   { path: '/inbox', name: 'Inbox', marker: /inbox|conversation|message/i },
   { path: '/finance', name: 'Finance', marker: /invoice|receivable|finance/i },
   { path: '/quotes', name: 'Quotes', marker: /quote/i },
   { path: '/inventory', name: 'Inventory', marker: /product|inventory|stock/i },
   { path: '/campaigns', name: 'Campaigns', marker: /campaign/i },
+  { path: '/templates', name: 'Templates', marker: /template/i },
   { path: '/reports', name: 'Reports', marker: /report|sales|invoiced/i },
+  { path: '/import', name: 'Import', marker: /import|csv|upload/i },
   { path: '/settings', name: 'Settings', marker: /settings|profile/i },
+  { path: '/audit', name: 'Audit', marker: /audit|action|entity/i },
 ];
+
+//: Routes that are deliberately not screens in this list: the signed-out pages,
+//: the print view, and the catch-all.
+const NOT_SCREENS = new Set([
+  '/login', '/register', '/forgot-password', '/reset-password', '/verify-email',
+  '/accept-invite', '/terms', '/privacy', '/finance/invoices/:invoiceId/print', '*',
+]);
+
+//: Every route the app declares, read from App.tsx so a screen cannot be
+//: invented here and a new route cannot go unchecked.
+function declaredRoutes() {
+  const source = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const routes = new Set();
+  for (const match of source.matchAll(/<Route\s+path="([^"]+)"/g)) {
+    const path = match[1];
+    if (path === '*') continue;  // the catch-all, not a screen
+    routes.add(path.startsWith('/') ? path : `/${path}`);
+  }
+  routes.add('/');  // the index route renders at /
+  return routes;
+}
+
+//: Copy the not-found page renders. A screen showing this is a missing screen.
+const NOT_FOUND = /This page does not exist|\b404\b/i;
 
 //: Copy the shell shows when a request failed. If this is on the screen, the
 //: screen is not working whatever else rendered.
@@ -85,23 +119,52 @@ if (await page.evaluate(() => document.body.innerText.includes('Six-digit code')
   failures.push('sign-in: the workspace asks for a second factor and the harness has no code');
 }
 
+const routes = declaredRoutes();
+const covered = new Set(SCREENS.map((screen) => screen.path));
+
+// A screen listed here with no route behind it is a missing screen, not a page.
+for (const screen of SCREENS) {
+  if (!routes.has(screen.path)) {
+    failures.push(`${screen.name}: the app declares no route at ${screen.path}, so this is a missing screen, not a rendered one`);
+  }
+}
+// And a route with no screen here is unchecked, which is how a screen goes
+// missing without anyone noticing.
+for (const route of [...routes].sort()) {
+  if (NOT_SCREENS.has(route) || covered.has(route)) continue;
+  if (route.includes(':')) continue;
+  failures.push(`route ${route} is declared by the app and not checked by any screen here`);
+}
+
 for (const screen of SCREENS) {
   currentScreen = screen.name;
   const before = failures.length;
   await page.goto(`${WEB}${screen.path}`, { waitUntil: 'networkidle2' });
   await new Promise((resolve) => setTimeout(resolve, 1800));
 
-  const text = await page.evaluate(() => document.body.innerText);
-  if (!screen.marker.test(text)) {
-    failures.push(`${screen.name}: nothing that belongs to this screen rendered (${text.slice(0, 160).replace(/\s+/g, ' ')})`);
+  // The main region, not the body: the sidebar carries most of these words.
+  const text = await page.evaluate(() => {
+    const main = document.querySelector('main#main') || document.querySelector('main');
+    return main ? main.innerText : '';
+  });
+  if (!text.trim()) {
+    failures.push(`${screen.name}: the main region rendered nothing at all`);
+  } else if (NOT_FOUND.test(text)) {
+    failures.push(`${screen.name}: the app answered ${screen.path} with the not-found page`);
+  } else if (!screen.marker.test(text)) {
+    failures.push(`${screen.name}: the main region does not show what belongs to this screen (${text.slice(0, 160).replace(/\s+/g, ' ')})`);
   }
   if (ERROR_COPY.test(text)) {
     failures.push(`${screen.name}: the screen is showing a load failure`);
   }
-  if (SHOTS) {
-    fs.mkdirSync(SHOTS, { recursive: true });
-    await page.screenshot({ path: `${SHOTS}/${screen.name.toLowerCase()}.png`, fullPage: false });
-  }
+
+  // Every screen, passing or failing: a run that leaves no picture cannot be
+  // inspected afterwards.
+  fs.mkdirSync(SHOTS || 'harness-shots', { recursive: true });
+  await page.screenshot({
+    path: `${SHOTS || 'harness-shots'}/${screen.name.toLowerCase()}${failures.length === before ? '' : '-FAILED'}.png`,
+    fullPage: false,
+  });
   console.log(`${failures.length === before ? 'ok  ' : 'FAIL'} ${screen.name}`);
 }
 
