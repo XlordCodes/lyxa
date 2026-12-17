@@ -7,6 +7,13 @@ policy when it serves the API over the product's role, which is what
 the file also reads its own workspace's data as a control - otherwise an empty
 database passes every isolation check.
 
+Two things a file learns the moment it starts committing for real, both of which
+a shared transaction hides: a fixed id in a mock will collide on the next test
+(the document-send mock returned one "wamid.DOC1" for every test), and any real
+I/O the fixtures were quietly reaching for becomes a live call (saving an
+incoming message queued an AI task to a real broker). Expect both in every file
+below that moves.
+
 This list is the state of that conversion, and a test keeps it honest: a file
 that starts using the fixture without appearing here fails, and a file listed
 here that stops using it fails too. The next run starts from this list instead of
@@ -79,11 +86,24 @@ CONVERTED = {
     ),
 }
 
+#: Files whose tests call a service directly instead of going through the API.
+#: There is no request to serve as the app role, so there is nothing here to
+#: convert: the service runs on whatever session the test hands it. Moving one of
+#: these would mean running the service under an app-role session with a tenant
+#: set, which is a different and smaller claim than "the API is confined to the
+#: caller's workspace", so they are named rather than counted as covered.
+SERVICE_LEVEL = {
+    "test_invoice_email.py": (
+        "calls invoice_email.send(db, ...) directly; there is no HTTP path in the "
+        "file, so the policy is not what stops another workspace's invoice here - "
+        "the service's own tenant argument is"
+    ),
+}
+
 #: The money-and-trust files still on the owner connection, in the order they
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
 NOT_CONVERTED = [
-    "test_invoice_email.py",
     "test_contacts.py",
     "test_contact_delete_keeps_the_work.py",
     "test_deals.py",

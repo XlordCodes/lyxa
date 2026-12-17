@@ -79,3 +79,30 @@ def test_the_not_converted_list_names_files_that_exist():
         name for name in coverage.NOT_CONVERTED if not (HERE / name).exists()
     ]
     assert not missing, f"app_role_coverage.NOT_CONVERTED names files that do not exist: {missing}"
+
+
+def test_a_file_is_in_at_most_one_bucket():
+    """Converted, not converted, or service-level: never two of them."""
+    buckets = {
+        "CONVERTED": set(coverage.CONVERTED),
+        "NOT_CONVERTED": set(coverage.NOT_CONVERTED),
+        "SERVICE_LEVEL": set(coverage.SERVICE_LEVEL),
+    }
+    seen = {}
+    for name, files in buckets.items():
+        for file in files:
+            seen.setdefault(file, []).append(name)
+    doubled = {file: where for file, where in seen.items() if len(where) > 1}
+    assert not doubled, f"these files are listed in more than one bucket: {doubled}"
+
+
+def test_every_service_level_entry_says_why_it_cannot_be_converted():
+    thin = [
+        name
+        for name, reason in coverage.SERVICE_LEVEL.items()
+        if len(reason.split()) < 8
+    ]
+    assert not thin, (
+        "a service-level entry with no real reason is a file quietly excused: "
+        f"{thin}"
+    )
