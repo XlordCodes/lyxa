@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Plus, ArrowRight, History } from 'lucide-react';
 
-import { useLeads, useConvertLead, useLeadTimeline } from '@/hooks/useLeads';
+import { useLeads, useConvertLead, useLeadTimeline, type LeadTimelineRow } from '@/hooks/useLeads';
 import type { LeadOut } from '@/types/crm';
 import { useCreateLead } from '@/hooks/useCreateLead';
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
@@ -336,9 +336,7 @@ export function Leads() {
                         ) : null}
                         {(trail.data ?? []).map((row) => (
                             <div key={row.id} className="rounded-sm border border-line p-2.5">
-                                <p className="text-body text-ink">
-                                    {row.entity} · {row.action}
-                                </p>
+                                <p className="text-body text-ink">{describe(row)}</p>
                                 <p className="text-caption text-ink-4">{new Date(row.created_at).toLocaleString()}</p>
                             </div>
                         ))}
@@ -347,6 +345,37 @@ export function Leads() {
             </Sheet>
         </div>
     );
+}
+
+/*
+  What happened, in words a person reads rather than a table.
+
+  The trail used to print "Deal · delete", which is a row an engineer can read
+  and a person cannot: it says nothing about why the conversion's deal is no
+  longer there. The fallback keeps an unmapped action visible rather than blank.
+*/
+function describe(row: LeadTimelineRow): string {
+  const deleted = (row.changes as { deleted?: { converted_from_lead?: boolean } } | null | undefined)?.deleted;
+  switch (`${row.entity}:${row.action}`) {
+    case 'Lead:create':
+      return 'Lead added';
+    case 'Lead:convert':
+      return 'Converted to a deal';
+    case 'Lead:converted_with_extra_deals':
+      return 'More than one deal is linked to this lead';
+    case 'Deal:create':
+      return 'Deal opened';
+    case 'Deal:update':
+      return 'Deal changed';
+    case 'Deal:reopen':
+      return 'Deal reopened';
+    case 'Deal:delete':
+      return deleted?.converted_from_lead
+        ? 'The deal this lead converted into was deleted'
+        : 'A deal on this lead was deleted';
+    default:
+      return `${row.entity} ${row.action}`;
+  }
 }
 
 export default Leads;

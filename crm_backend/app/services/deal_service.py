@@ -181,7 +181,7 @@ class DealService:
         self.db.commit()
         return self._with_lead_names([updated])[0]
 
-    def _audit(self, tenant_id, deal, actor_id, action, before, after) -> None:
+    def _audit(self, tenant_id, deal, actor_id, action, before, after, changes=None) -> None:
         """
         Write the deal's own row in the trail.
 
@@ -189,11 +189,13 @@ class DealService:
         the lead that produced it, so a deal created by hand had none and a deal
         that changed had no record of what it changed from.
         """
-        changed = {
-            field: {"old": before.get(field), "new": after.get(field)}
-            for field in after
-            if before.get(field) != after.get(field)
-        }
+        changed = changes
+        if changed is None:
+            changed = {
+                field: {"old": before.get(field), "new": (after or {}).get(field)}
+                for field in (after or {})
+                if before.get(field) != (after or {}).get(field)
+            }
         if action == "update" and not changed:
             return
         from app.services.audit_service import AuditService
@@ -204,13 +206,37 @@ class DealService:
             entity_id=deal.id,
             action=action,
             changes=changed or {"stage": {"old": before.get("stage"), "new": after.get("stage")}},
+            # The lead this deal belongs to, on the row itself. The trail is
+            # read through the lead, and a deleted deal's rows have to stay
+            # findable after the deal they name is gone.
+            meta={"lead_id": deal.lead_id},
             tenant_id=tenant_id,
         )
 
-    def delete_deal(self, tenant_id: int, deal_id: int) -> bool:
-        """True when it was there and is now gone; False when it was never here."""
+    def delete_deal(self, tenant_id: int, deal_id: int, actor_id: int | None = None) -> bool:
+        """
+        True when it was there and is now gone; False when it was never here.
+
+        Two things this used to do wrong. It wrote no row at all, so a deal could
+        disappear leaving nothing behind but the lead's convert row pointing at
+        an id that no longer existed. And it never committed: the repo flushes
+        and the caller is the service, so the delete was rolled back when the
+        request's session closed. A deal that comes back after a reload is the
+        same class of bug as an audit row that was never written.
+        """
         deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
         if not deal:
             return False
+        was = {
+            "lead_id": deal.lead_id,
+            "value_cents": deal.value_cents,
+            "stage": deal.stage,
+            "converted_from_lead": deal.converted_from_lead,
+        }
+        # The row is written before the delete, in the same transaction: the
+        # trail says what was there and that it is gone, rather than the lead's
+        # conversion pointing at nothing.
+        self._audit(tenant_id, deal, actor_id, "delete", was, None, changes={"deleted": was})
         self.repo.delete(deal)
+        self.db.commit()
         return True

@@ -147,6 +147,6 @@ def delete_deal(
     A deal is not recoverable once deleted, so the caller proves it is them.
     """
     require_password(current_user, confirm_password)
-    if not service.delete_deal(current_user.tenant_id, deal_id):
+    if not service.delete_deal(current_user.tenant_id, deal_id, current_user.id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
