@@ -11,6 +11,7 @@ import { ContactsTable } from '@/components/contacts/ContactsTable';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ExportButton } from '@/components/export/ExportButton';
+import { contactExportFilters } from '@/lib/exportFilters';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -96,7 +97,7 @@ export function Contacts() {
                     <p className="text-sm text-ink-3 mt-1">Manage all your external customers and partners.</p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <ExportButton kind="contacts" filters={{ q: debouncedSearch }} />
+                    <ExportButton kind="contacts" filters={contactExportFilters(debouncedSearch)} />
                 <RoleGuard allowedRoles={['admin', 'manager', 'staff']}>
                     <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                         <SheetTrigger asChild>
