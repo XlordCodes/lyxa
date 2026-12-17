@@ -45,11 +45,22 @@ fail() { echo "HARNESS FAILED: $*" >&2; exit 1; }
 # runner script overwrote the caller's rebuild flag, so the phase that believed
 # it was rebuilding reused a bundle that predated the copy it greps for.
 frontend_source_hash() {
+  # Every input that feeds the bundle, not a list of the ones somebody
+  # remembered. index.html is the vite entry, public/ ships as-is, and the env
+  # files vite reads bake VITE_* values into the code - any of them can change
+  # while src stays still, and a hash over src alone would keep the harness
+  # green on a bundle that does not contain the change.
   (
     cd "$FRONTEND" || exit 1
     {
-      find src -type f -print0 | sort -z | xargs -0 sha256sum
-      sha256sum package.json package-lock.json vite.config.ts tsconfig.app.json 2>/dev/null
+      find src public -type f -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum
+      sha256sum index.html package.json package-lock.json \
+        vite.config.ts vitest.config.ts tsconfig.json tsconfig.app.json \
+        tsconfig.node.json 2>/dev/null
+      for env_file in .env .env.local .env.development .env.development.local \
+        .env.production .env.production.local; do
+        [ -f "$env_file" ] && sha256sum "$env_file"
+      done
     } | sha256sum | cut -d" " -f1
   )
 }
@@ -117,7 +128,15 @@ if [ "${HARNESS_REUSE_BUILD:-0}" = "1" ] && [ -f "$FRONTEND/dist/index.html" ]; 
   BUILT_SHA="$(stamp_field "$STAMP" sha)"
   BUILT_AT="$(stamp_field "$STAMP" built_at)"
   echo "   reusing the build from $BUILT_SHA built at $BUILT_AT (this checkout is $HEAD_SHA)"
-  [ "$BUILT_HASH" = "$NOW_HASH" ] || fail "the bundle predates this sha: dist was built from $BUILT_SHA at $BUILT_AT and the frontend source in this checkout has changed since. Rebuild with HARNESS_REUSE_BUILD=0."
+  if [ "$BUILT_HASH" != "$NOW_HASH" ]; then
+    # Say which fact moved. Two shas in a line that claims a sha is the problem
+    # invites the wrong reading when only a file changed.
+    if [ -n "$BUILT_SHA" ] && [ "$BUILT_SHA" != "$HEAD_SHA" ]; then
+      fail "the bundle predates this sha: dist was built from $BUILT_SHA at $BUILT_AT and this checkout is $HEAD_SHA. Rebuild with HARNESS_REUSE_BUILD=0."
+    else
+      fail "the bundle predates this source change: dist was built from $BUILT_SHA at $BUILT_AT, the sha is the same, and the frontend inputs have changed since. Rebuild with HARNESS_REUSE_BUILD=0."
+    fi
+  fi
 else
   ( cd "$FRONTEND" && VITE_API_URL="http://127.0.0.1:$API_PORT/v1/api" npm run build ) >"$LOG_DIR/build.log" 2>&1 \
     || { tail -20 "$LOG_DIR/build.log"; fail "vite build"; }

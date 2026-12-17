@@ -54,6 +54,11 @@ def served_routes(routes=None, prefix: str = "", seen=None):
 
         # FastAPI wraps an included router rather than flattening it, so the
         # sub-routes and the prefix it was included under live on the wrapper.
+        # A Mount carries its own path instead of an include_context, and that
+        # path is part of the URL: a POST inside a sub-app mounted at /mounted
+        # is served at /mounted/hidden-in-sub, so dropping the mount prefix
+        # would list a URL nobody can call - the same class of fact-about-a-
+        # reading that this file exists to avoid.
         context = getattr(route, "include_context", None)
         child = (
             getattr(route, "original_router", None)
@@ -63,7 +68,11 @@ def served_routes(routes=None, prefix: str = "", seen=None):
         children = getattr(child, "routes", None) if child is not None else None
         if children:
             yield from served_routes(
-                children, prefix + (getattr(context, "prefix", "") or ""), seen
+                children,
+                prefix
+                + (getattr(route, "path", "") or "")
+                + (getattr(context, "prefix", "") or ""),
+                seen,
             )
 
 
