@@ -17,6 +17,7 @@ import asyncio
 
 import pytest
 
+from app.core.config import settings
 from app.core.event_bus import EventBus, event_bus
 from app.events.crm_events import DealCreated
 from app.tasks.event_tasks import process_domain_event
@@ -38,6 +39,18 @@ class Broker:
             results.append(process_domain_event.run(name, payload))
         self.messages.clear()
         return results
+
+
+@pytest.fixture(autouse=True)
+def broker_enabled(monkeypatch):
+    """
+    These tests cover the broker path.
+
+    The bus delivers in this process unless a broker is configured, so without
+    the flag the queue is never used and every assertion here would be about the
+    inline path instead.
+    """
+    monkeypatch.setattr(settings, "EVENT_BUS_BROKER_ENABLED", True)
 
 
 @pytest.fixture
@@ -132,8 +145,13 @@ def test_a_broker_failure_does_not_raise(monkeypatch, bus):
 
     monkeypatch.setattr("app.tasks.event_tasks.process_domain_event.delay", boom)
 
-    # A side effect must never roll back the transaction that produced it.
-    assert bus.publish(DealCreated(tenant_id=1, deal_id=2, lead_id=3, value_cents=500)) is None
+    # A side effect must never roll back the transaction that produced it, and a
+    # broker that refuses is not a reason to lose the event: it is delivered in
+    # this process instead, which is why publish reports the event it delivered.
+    assert (
+        bus.publish(DealCreated(tenant_id=1, deal_id=2, lead_id=3, value_cents=500))
+        == "DealCreated"
+    )
 
 
 def test_build_event_reconstructs_the_model(bus):

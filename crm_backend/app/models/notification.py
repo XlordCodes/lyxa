@@ -16,7 +16,6 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    UniqueConstraint,
     func,
     text,
 )
@@ -50,8 +49,16 @@ class Notification(Base):
     )
 
     __table_args__ = (
-        UniqueConstraint(
-            "tenant_id", "dedupe_key", name="uq_notifications_tenant_dedupe"
+        # One row per person per event, not one row per workspace: a bell that
+        # goes to every admin shares the key, and a workspace-wide key meant the
+        # second recipient collided with the first and the whole batch rolled back.
+        Index(
+            "uq_notifications_tenant_user_dedupe",
+            "tenant_id",
+            "user_id",
+            "dedupe_key",
+            unique=True,
+            postgresql_where=dedupe_key.isnot(None),
         ),
         # The list a person opens, and the unread count the bell polls.
         Index(

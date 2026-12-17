@@ -3,27 +3,45 @@
 Module: Event Bus
 Context: Pod B - Module 7 (Async Workflows).
 
-Domain events are dispatched through Celery, not through asyncio tasks in the
-API process.
+A domain event is a fact that already happened. Publishing it runs the code that
+reacts to it, and that code has to run somewhere that actually exists.
 
-Why: the previous implementation scheduled each handler with
-``asyncio.create_task`` on the main loop, so a deploy, a worker restart or a
-crash between the response and the task silently dropped the work. Celery puts
-the event in Redis first, so it survives a restart and is retried when a worker
-is unavailable.
+Why this is in-process by default: it used to publish everything through Celery,
+and a deployment without a broker - which is every single-instance install and
+was this product's own droplet - retried until it gave up, logged a line nobody
+reads, dropped the event, and made the request wait nineteen seconds for the
+privilege. A lead conversion returned 200 with no audit row and no activity row
+behind it. The work is a few inserts; it does not need a queue, it needs to
+happen.
 
-The bus keeps a registry from event name to event class and handler, which is
-how the Celery task rebuilds the event on the other side. Publishing is now a
-plain synchronous call, so services running in a thread pool no longer need the
-main-loop bridge.
+So:
+
+- No broker configured (``EVENT_BUS_BROKER_ENABLED`` off, the default): the
+  handlers run here, synchronously, before the caller returns. The rows exist by
+  the time the response does.
+- A broker configured: the event is queued as before, for scale. If the queue
+  cannot be reached, the event is delivered inline rather than dropped, so a
+  broker outage costs latency, not records.
+- A handler that raises is never swallowed. The caller sees
+  ``EventDispatchError`` naming the event and the handler, because a subscriber
+  that failed silently is the bug this module exists to end.
 """
 
+import asyncio
 import logging
+import threading
 from typing import Awaitable, Callable, Dict, List, Optional, Type, TypeVar
 
 from pydantic import BaseModel
 
+from app.core.config import settings
+
 logger = logging.getLogger("EventBus")
+
+
+class EventDispatchError(RuntimeError):
+    """An event was published and could not be delivered to a handler."""
+
 
 # --- 1. Base Event Definition ---
 
@@ -41,9 +59,7 @@ EventType = TypeVar("EventType", bound=BaseEvent)
 
 class EventBus:
     """
-    Registry of domain events and their handlers, plus the Celery dispatch.
-
-    Handlers stay plain async functions; the Celery task calls them.
+    Registry of domain events and their handlers, plus the dispatch.
     """
 
     def __init__(self):
@@ -62,10 +78,11 @@ class EventBus:
 
     def publish(self, event: BaseEvent) -> Optional[str]:
         """
-        Queues the event for a Celery worker and returns immediately.
+        Deliver the event to its handlers and return its name.
 
-        Failure to reach the broker is logged, never raised: an event is a side
-        effect and must not roll back the transaction that produced it.
+        Synchronous by default and synchronous in the broker path too: the caller
+        returns knowing the event was delivered, or with an exception saying it
+        was not. There is no path here that drops an event and logs about it.
         """
         name = type(event).__name__
 
@@ -73,16 +90,83 @@ class EventBus:
             logger.debug(f"Event '{name}' published but no subscribers found.")
             return None
 
+        if settings.EVENT_BUS_BROKER_ENABLED:
+            if self._queue_for_worker(name, event):
+                return name
+            logger.warning(
+                "The broker did not accept '%s', so it is being delivered in this "
+                "process instead. Nothing is lost; the request is slower.",
+                name,
+            )
+
+        self._run_handlers(name, event)
+        return name
+
+    # --- dispatch ---
+
+    def _queue_for_worker(self, name: str, event: BaseEvent) -> bool:
+        """Hand the event to Celery. True when it was accepted."""
         from app.tasks.event_tasks import process_domain_event
 
         try:
             process_domain_event.delay(name, event.model_dump(mode="json"))
-        except Exception as exc:
-            logger.error(f"❌ Could not queue event '{name}': {exc}")
-            return None
-
+        except Exception as exc:  # noqa: BLE001 - the caller decides what to do
+            logger.error("Could not queue event '%s': %s", name, exc)
+            return False
         logger.info(f"📢 Queued event: {name}")
-        return name
+        return True
+
+    def _run_handlers(self, name: str, event: BaseEvent) -> None:
+        """
+        Run every handler for this event, here, and wait for it.
+
+        A failure is raised rather than logged: the caller is a request that
+        either wrote the record or did not, and it needs to know which.
+        """
+        for handler in list(self._subscribers.get(name, [])):
+            handler_name = getattr(handler, "__name__", repr(handler))
+            try:
+                self._run(handler, event)
+            except Exception as exc:  # noqa: BLE001 - re-raised with the event named
+                logger.error(
+                    "Handler '%s' failed for '%s': %s", handler_name, name, exc, exc_info=True
+                )
+                raise EventDispatchError(
+                    f"The event '{name}' could not be delivered: its handler "
+                    f"'{handler_name}' failed ({exc}). Nothing was left half-done silently."
+                ) from exc
+
+    @staticmethod
+    def _run(handler: Callable[[BaseEvent], Awaitable[None]], event: BaseEvent) -> None:
+        """
+        Run one async handler to completion.
+
+        Handlers are coroutines and publish() is called from sync service code,
+        which may or may not already be inside a running loop (a route that calls
+        a sync service runs it in a worker thread, with no loop of its own). So:
+        no loop here, run it directly; a loop here, run it on a fresh loop in a
+        thread and wait, because returning before the handler finished is exactly
+        the fire-and-forget that dropped records.
+        """
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            asyncio.run(handler(event))
+            return
+
+        failure: list[BaseException] = []
+
+        def target():
+            try:
+                asyncio.run(handler(event))
+            except BaseException as exc:  # noqa: BLE001 - re-raised in the caller
+                failure.append(exc)
+
+        thread = threading.Thread(target=target, name="event-dispatch", daemon=False)
+        thread.start()
+        thread.join()
+        if failure:
+            raise failure[0]
 
     # --- Lookups used by the worker task ---
 

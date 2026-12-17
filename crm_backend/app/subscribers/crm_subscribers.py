@@ -63,9 +63,13 @@ async def handle_deal_created(event: DealCreated) -> None:
             f"(value: {event.value_cents} {event.currency})"
         )
 
-    except Exception as e:
+    except Exception:
+        # The bus raises this to the caller. Swallowing it here is what made a
+        # conversion succeed with no record behind it: the handler knew it had
+        # failed, and told nobody.
         db.rollback()
-        logger.error(f"❌ Failed to write audit log for DealCreated: {e}", exc_info=True)
+        logger.error("Failed to write the audit log for DealCreated", exc_info=True)
+        raise
     finally:
         db.close()
 

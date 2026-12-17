@@ -56,8 +56,9 @@ def notify(
     session: Optional[Session] = None,
 ) -> bool:
     """
-    Tell these people that this happened. Returns False if it could not, and
-    never raises.
+    Tell these people that this happened. Returns whether anything new was
+    written, and never raises: False means every recipient already had this key
+    or the write failed.
 
     ``dedupe_key`` makes the event idempotent per workspace: a second write with
     the same key is dropped by the unique index rather than raising, so a retried
@@ -70,25 +71,32 @@ def notify(
     own_session = session is None
     db = session if session is not None else _session_for(tenant_id)
     try:
+        written = 0
         for user_id in recipients:
-            db.add(
-                Notification(
-                    tenant_id=tenant_id,
-                    user_id=user_id,
-                    kind=kind,
-                    title=title,
-                    body=body,
-                    link=link,
-                    dedupe_key=dedupe_key,
+            # One savepoint per person: a dedupe key that has already been used
+            # for this recipient drops that one row, not the whole batch. A
+            # workspace-wide alert shares one key, and rolling the batch back
+            # over it wrote nothing for anybody.
+            savepoint = db.begin_nested()
+            try:
+                db.add(
+                    Notification(
+                        tenant_id=tenant_id,
+                        user_id=user_id,
+                        kind=kind,
+                        title=title,
+                        body=body,
+                        link=link,
+                        dedupe_key=dedupe_key,
+                    )
                 )
-            )
+                savepoint.commit()
+                written += 1
+            except IntegrityError:
+                # Already on this person's bell: the point of the key.
+                savepoint.rollback()
         db.commit()
-        return True
-    except IntegrityError:
-        # The dedupe key has already been used: this event is already on the
-        # bell, which is the point of the key.
-        db.rollback()
-        return False
+        return written > 0
     except Exception as exc:  # noqa: BLE001 - never fail the caller's work
         db.rollback()
         logger.error(
@@ -270,4 +278,18 @@ def bulk_import_failed(db: Session, *, tenant_id: int, user_id: int, received: i
         title="The lead import failed",
         body=f"None of the {received} rows were imported. Nothing was applied.",
         link="/leads",
+    )
+
+
+def bell_has(session: Session, tenant_id: int, dedupe_key: str) -> int:
+    """How many people already have this exact alert. 0 means nothing landed."""
+    return int(
+        session.execute(
+            text(
+                "SELECT count(*) FROM notifications "
+                "WHERE tenant_id = :tenant AND dedupe_key = :key"
+            ),
+            {"tenant": tenant_id, "key": dedupe_key},
+        ).scalar()
+        or 0
     )
