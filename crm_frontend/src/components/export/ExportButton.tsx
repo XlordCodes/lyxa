@@ -20,7 +20,15 @@ export type ExportKind = 'contacts' | 'leads' | 'deals' | 'invoices';
 
 type ExportButtonProps = {
     kind: ExportKind;
-    filters?: Record<string, string | number | undefined | null>;
+    /*
+      Required, not optional: the file holds the rows the screen is showing, so
+      every screen has to say which filters those are. A contacts list exported
+      with the search left out downloaded the whole directory while the table
+      showed one row, and an export that quietly holds more than the screen is
+      how somebody sends a customer list they did not mean to send. A screen
+      with no filters passes {} and says so.
+    */
+    filters: Record<string, string | number | undefined | null>;
     label?: string;
     className?: string;
 };
