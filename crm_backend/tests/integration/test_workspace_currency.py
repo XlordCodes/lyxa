@@ -5,8 +5,9 @@ The workspace has a currency of its own.
 Deals and inventory prices carry no code, so they are shown in the workspace
 currency. An invoice carries its own code and keeps it: an invoice is a
 document a customer holds, and its currency is part of the document. A
-workspace that was never configured reads USD, which is what its amounts were
-already being displayed in.
+workspace that was never configured reads INR: this product issues rupee
+invoices, so a workspace that starts anywhere else cannot issue one until
+somebody changes it.
 """
 
 import pytest
@@ -25,7 +26,7 @@ async def test_a_new_workspace_starts_in_the_default_currency(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     me = make_workspace_user()
-    assert _tenant(db_session, me).currency == "USD"
+    assert _tenant(db_session, me).currency == "INR"
 
 
 @pytest.mark.asyncio
@@ -58,7 +59,7 @@ async def test_a_code_that_is_not_three_letters_is_refused(
         f"/v1/api/tenants/{me.tenant_id}", json={"currency": "rupees"}, headers=headers_for(me)
     )
     assert res.status_code == 422, res.text
-    assert _tenant(db_session, me).currency == "USD", "a refused code changes nothing"
+    assert _tenant(db_session, me).currency == "INR", "a refused code changes nothing"
 
 
 @pytest.mark.asyncio
@@ -73,7 +74,7 @@ async def test_another_workspace_answers_404(
     )
     # 404, not 403: a 403 confirms the id belongs to somebody.
     assert res.status_code == 404, res.text
-    assert _tenant(db_session, other).currency == "USD"
+    assert _tenant(db_session, other).currency == "INR"
 
 
 @pytest.mark.asyncio
