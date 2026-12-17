@@ -101,7 +101,15 @@ class QuoteService:
         q = self.db.query(Quote).filter(Quote.tenant_id == tenant_id)
         if status_filter:
             q = q.filter(Quote.status == status_filter)
-        return q.order_by(Quote.created_at.desc()).all()
+        # Newest first, and the id breaks ties: a batch written in one
+        # transaction shares a created_at, and without the tiebreak the order
+        # inside it is whatever the database happens to return. NULLS LAST
+        # because a row written before the column had a default sorts first
+        # under DESC, which is where an old quote would sit at the top of a
+        # newest-first list.
+        return q.order_by(
+            Quote.created_at.desc(), Quote.id.desc()
+        ).all()
 
     # --- writes --------------------------------------------------------
 

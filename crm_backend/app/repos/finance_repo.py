@@ -135,7 +135,7 @@ class FinanceRepo:
         return (
             self.db.query(Invoice)
             .filter(Invoice.tenant_id == tenant_id)
-            .order_by(desc(Invoice.created_at), Invoice.id.asc())
+            .order_by(Invoice.created_at.desc(), Invoice.id.desc())
             .offset(skip)
             .limit(limit)
             .all()

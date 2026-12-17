@@ -136,7 +136,7 @@ class InventoryRepo:
         return (
             self.db.query(Product)
             .filter(Product.tenant_id == tenant_id)
-            .order_by(Product.name)
+            .order_by(Product.name, Product.id)
             .offset(skip)
             .limit(limit)
             .all()
