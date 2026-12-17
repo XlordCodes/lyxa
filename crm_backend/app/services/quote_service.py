@@ -359,6 +359,27 @@ class QuoteService:
                 "Attach the person who accepted it first.",
             )
 
+        # The conversion copies what the quote holds into an invoice, and the
+        # two used to disagree about how short a description may be: a quote
+        # line of "Q1" was legal, the invoice schema demanded three characters,
+        # and the invoice it produced then failed to serialize - which took the
+        # whole Finance list down for that workspace. The rules now match, and
+        # this re-check means a row written before they matched cannot mint an
+        # invoice the rest of the product cannot read.
+        for line in self.lines(tenant_id, quote.id):
+            if not (line.description or "").strip():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Quote {quote.number} has a line with no description. "
+                    "Give it one before converting it into an invoice.",
+                )
+            if len(line.description) > 500:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Quote {quote.number} has a line description longer than the "
+                    "500 characters an invoice line can hold. Shorten it before converting.",
+                )
+
         lines = [
             invoice_issue.IssueLine(
                 description=line.description,

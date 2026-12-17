@@ -38,6 +38,15 @@ class QuoteLineIn(BaseModel):
 
 
 class QuoteLineOut(QuoteLineIn):
+    """
+    A line as it is read back.
+
+    ``description`` is redeclared without a minimum for the same reason the
+    invoice response model drops it: this is what the database can hold, and a
+    stored line must serialize however short it is.
+    """
+
+    description: str = Field(..., max_length=500)
     id: int
     taxable_value: Optional[Decimal] = None
 

@@ -208,7 +208,37 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
-async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+def _cors_headers(request: Request) -> dict:
+    """
+    The CORS headers a 500 would otherwise lose.
+
+    This handler is registered for ``Exception``, so Starlette runs it in the
+    outermost error middleware - outside the CORS middleware that puts the
+    headers on every other response. A browser therefore sees a 500 with no
+    ``Access-Control-Allow-Origin``, calls it a network failure, and the screen
+    says "check your connection" when the connection was fine and the server
+    failed. That sentence is a lie the person cannot check, so the header is
+    added here, for the same origins the middleware allows and no others.
+    """
+    origin = request.headers.get("origin")
+    if not origin:
+        return {}
+    try:
+        from app.main import cors_origins
+
+        allowed = cors_origins()
+    except Exception:  # a settings problem must not hide the original failure
+        return {}
+    if origin not in allowed:
+        return {}
+    return {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Vary": "Origin",
+    }
+
+
+def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """
     The last resort: a bug, not a decision. The caller gets a 500 with the
     request id and nothing else; the traceback goes to the log under that id.
@@ -224,7 +254,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     return JSONResponse(
         status_code=500,
         content=error_body(500, INTERNAL_MESSAGE),
-        headers=_headers(),
+        headers={**_headers(), **_cors_headers(request)},
     )
 
 

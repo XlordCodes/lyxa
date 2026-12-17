@@ -215,7 +215,12 @@ app.add_middleware(
     # Exports carry their filename and their truncation flag the same way, and
     # this list is what the browser is allowed to read: a header set by the
     # endpoint alone is replaced by this middleware.
-    expose_headers=["X-Total-Count", "Content-Disposition", "X-Export-Truncated"],
+    expose_headers=[
+        "X-Total-Count",
+        "X-Unreadable-Count",
+        "Content-Disposition",
+        "X-Export-Truncated",
+    ],
 )
 @app.middleware("http")
 async def security_headers(request, call_next):
