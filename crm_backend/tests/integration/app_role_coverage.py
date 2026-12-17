@@ -25,6 +25,14 @@ CONVERTED = {
         "workspace's contact is required to be absent, plus a direct app-role "
         "select of the other row"
     ),
+    "test_export_needs_member.py": (
+        "a member's own contact must appear in their export before another "
+        "workspace's contact is required to be absent from it, and "
+        "test_the_policy_is_on_while_the_export_is_served reads the other "
+        "workspace's contacts directly as the app role and requires zero - the "
+        "export assertion alone passes with the policy off, because the export "
+        "query filters by tenant too"
+    ),
     "test_invoices_page_without_gaps.py": (
         "the paging tests read the invoice list as the app role and must see "
         "their own rows; test_the_policy_is_on_while_these_pages_are_read "
@@ -36,7 +44,6 @@ CONVERTED = {
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
 NOT_CONVERTED = [
-    "test_export_needs_member.py",
     "test_pay_provider.py",
     "test_unissued_invoice_payment.py",
     "test_discard_draft_invoice.py",
