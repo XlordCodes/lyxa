@@ -184,6 +184,21 @@ BODY_FOR = {
     # Issuing a draft: the sweep is about which workspace the invoice belongs to,
     # so an item id that does not exist is answered by the handler's own refusal
     # (400 naming the line) rather than by the request model.
+    # Correcting a quote: a real body, so the handler is reached and answers 404
+    # for another workspace's quote rather than 422 for a missing field.
+    ("PUT", "/v1/api/quotes/{quote_id}"): {
+        "revision": 1,
+        "items": [
+            {
+                "description": "Sweep line",
+                "quantity": "1",
+                "unit_price": "1.00",
+                "hsn_sac": "998311",
+                "unit": "NOS",
+                "tax_rate_bp": 0,
+            }
+        ],
+    },
     ("POST", "/v1/api/finance/invoices/{invoice_id}/issue"): {
         "items": [{"item_id": 0, "hsn_sac": "998311", "unit": "HRS", "tax_rate_bp": 1800}]
     },

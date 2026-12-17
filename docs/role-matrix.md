@@ -178,3 +178,4 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PUT | `/v1/api/finance/payments-provider` | admin, member |
 | PUT | `/v1/api/ingest-keys/{key_id}/feed` | admin |
 | PUT | `/v1/api/leads/{lead_id}` | admin, member |
+| PUT | `/v1/api/quotes/{quote_id}` | admin, member |

@@ -1879,6 +1879,9 @@ CREATE TABLE public.quotes (
     created_by integer,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone,
+    revision integer DEFAULT 1 NOT NULL,
+    last_sent_at timestamp with time zone,
+    sent_revision integer,
     CONSTRAINT ck_quotes_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'sent'::character varying, 'accepted'::character varying, 'declined'::character varying, 'expired'::character varying])::text[])))
 );
 

@@ -69,6 +69,16 @@ class Quote(Base):
     notes = Column(Text, nullable=True)
     #: The invoice this quote became. Set once, on conversion.
     invoice_id = Column(Integer, ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True)
+    #: How many times the offer has been changed. Starts at 1, and a client
+    #: sends the number it read back with an edit so two people cannot
+    #: silently overwrite each other.
+    revision = Column(Integer, nullable=False, default=1, server_default=text("1"))
+    #: When somebody told the product they had sent it. With updated_at beside
+    #: it, "edited after it was sent" is a fact on the row rather than a guess.
+    last_sent_at = Column(DateTime(timezone=True), nullable=True)
+    #: The revision that was last marked sent. Comparing revisions is what makes
+    #: "edited after it was sent" a fact rather than a comparison of two clocks.
+    sent_revision = Column(Integer, nullable=True)
     accepted_at = Column(DateTime(timezone=True), nullable=True)
     declined_at = Column(DateTime(timezone=True), nullable=True)
 
