@@ -7,12 +7,25 @@ policy when it serves the API over the product's role, which is what
 the file also reads its own workspace's data as a control - otherwise an empty
 database passes every isolation check.
 
-Two things a file learns the moment it starts committing for real, both of which
-a shared transaction hides: a fixed id in a mock will collide on the next test
-(the document-send mock returned one "wamid.DOC1" for every test), and any real
-I/O the fixtures were quietly reaching for becomes a live call (saving an
-incoming message queued an AI task to a real broker). Expect both in every file
-below that moves.
+Three things a file learns the moment it starts committing for real, all hidden
+while every test shared one transaction and rolled back:
+
+1. a fixed value in a mock or a test collides on the next run, or makes a .one()
+   read find two rows (the document-send mock returned one "wamid.DOC1" for every
+   test; a contacts test posted a fixed address and read it back with .one()).
+   tests/unit/test_no_fixed_value_lands_in_a_unique_column.py now guards the
+   globally unique columns in every converted file.
+2. any real I/O the fixtures were quietly reaching for becomes a live call
+   (saving an incoming message queued an AI task to a real broker, so the
+   fixture has to request mock_celery_tasks by name).
+3. reading a row back through the test session's identity map after the app
+   changed or deleted it on its own connection raises rather than answering -
+   ObjectDeletedError from .get(), DetachedInstanceError after expunge_all().
+   Keep the id before the request, expunge, and ask a fresh SELECT. This is the
+   same mistake as trusting a flushed-but-uncommitted row, seen from the other
+   side, and it will keep appearing wherever a test reads back what the app did.
+
+Expect all three in every file below that moves.
 
 This list is the state of that conversion, and a test keeps it honest: a file
 that starts using the fixture without appearing here fails, and a file listed
@@ -96,6 +109,14 @@ CONVERTED = {
         "their own rows; test_the_policy_is_on_while_these_pages_are_read "
         "requires the same row to be invisible to another workspace"
     ),
+    "test_deals.py": (
+        "all fourteen tests run as the app role, from lead conversion through "
+        "stage changes to the cross-workspace delete refusal; seeding is on the "
+        "owner connection. test_the_policy_hides_another_workspaces_deal reads "
+        "another workspace's deal on an ordinary app-role session with a tenant "
+        "set and requires zero, and the same test on the owner connection reads "
+        "one, which is how it was proved red"
+    ),
 }
 
 #: Files whose tests call a service directly instead of going through the API.
@@ -116,7 +137,6 @@ SERVICE_LEVEL = {
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
 NOT_CONVERTED = [
-    "test_deals.py",
     "test_a_closed_deal_is_finished.py",
     "test_a_deleted_deal_leaves_a_row.py",
     "test_an_audit_row_survives_its_request.py",

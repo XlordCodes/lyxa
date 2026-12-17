@@ -10,8 +10,17 @@ Tests the Deals module's core flows and security controls:
 - Deal value validation
 - Pagination
 
-All tests use the shared conftest.py fixtures (client, auth_headers, test_user, db_session).
+All tests use fixtures named as in conftest.py (client, auth_headers, test_user, db_session);
+here they are redefined at the bottom of this file to serve the app role.
 """
+# The API answers as the product's role here: client, db_session, test_user and
+# auth_headers are shadowed below with app-role versions, so every deal request
+# runs under the row level security policy rather than around it. Seeding stays on
+# the owner connection, because creating a workspace is cross-tenant work by
+# nature. Rows are read back with a fresh query after expunge, never through this
+# session's identity map, because the app changes them on its own connection. The
+# last test asks the database directly, which the API assertions cannot do.
+
 
 import pytest
 from tests.conftest import confirmed
@@ -28,6 +37,64 @@ pytestmark = pytest.mark.asyncio
 # =============================================================================
 # TEST 1: Lead-to-Deal Conversion (Happy Path)
 # =============================================================================
+
+# ---------------------------------------------------------------------------
+# The app role, for this file only.
+# ---------------------------------------------------------------------------
+
+
+def _seeded_workspace(owner_session):
+    import uuid
+
+    from app.authentication.hashing import hash_password
+    from app.core.roles import ROLE_ADMIN, seed_workspace_roles
+    from app.models.auth import User
+    from app.models.tenant import Tenant
+
+    tenant = Tenant(name=f"Deals {uuid.uuid4().hex[:6]}", currency="INR")
+    owner_session.add(tenant)
+    owner_session.commit()
+    owner_session.refresh(tenant)
+    roles = seed_workspace_roles(owner_session, tenant.id)
+    user = User(
+        email=f"deals_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password=hash_password("SecurePass123!"),
+        name="Deals Admin",
+        tenant_id=tenant.id,
+        role_id=roles[ROLE_ADMIN].id,
+    )
+    owner_session.add(user)
+    owner_session.commit()
+    owner_session.refresh(user)
+    return tenant, user
+
+
+@pytest.fixture
+def workspace(app_role_client, mock_celery_tasks):
+    client, owner_session = app_role_client
+    tenant, user = _seeded_workspace(owner_session)
+    return client, owner_session, tenant, user
+
+
+@pytest.fixture
+def client(workspace):
+    return workspace[0]
+
+
+@pytest.fixture
+def db_session(workspace):
+    return workspace[1]
+
+
+@pytest.fixture
+def test_user(workspace):
+    return workspace[3]
+
+
+@pytest.fixture
+def auth_headers(workspace, headers_for):
+    return headers_for(workspace[3])
+
 
 async def test_lead_to_deal_conversion(client: AsyncClient, auth_headers, test_user):
     """
@@ -510,3 +577,61 @@ async def test_another_workspace_cannot_move_or_delete_a_deal(
     db_session.expire_all()
     stored = db_session.query(Deal).filter(Deal.id == deal_id).one()
     assert stored.stage == "new", "their attempt changed nothing"
+
+
+async def test_the_policy_hides_another_workspaces_deal(
+    workspace, client: AsyncClient, auth_headers
+):
+    """The policy, not the route's own scoping.
+
+    The tests above prove the deal routes are confined to the caller's workspace.
+    This asks the database: an ordinary app-role session with a tenant set sees its
+    own deal and not another workspace's.
+    """
+    from sqlalchemy import text
+
+    from app.models.crm import Deal, Lead
+    from tests.conftest import app_role_sessionmaker
+
+    _, owner_session, mine, _ = workspace
+    other_tenant, other_user = _seeded_workspace(owner_session)
+
+    # the row under test is one the product wrote, through its own route
+    my_deal = await client.post(
+        "/v1/api/deals/",
+        json={"lead_id": await _make_lead(client, auth_headers), "value_cents": 1234},
+        headers=auth_headers,
+    )
+    assert my_deal.status_code == 201, my_deal.text
+    my_deal_id = my_deal.json()["id"]
+
+    their_lead = Lead(tenant_id=other_tenant.id, name="Their lead", owner_id=other_user.id)
+    owner_session.add(their_lead)
+    owner_session.commit()
+    owner_session.refresh(their_lead)
+    their_deal = Deal(tenant_id=other_tenant.id, lead_id=their_lead.id, value_cents=999)
+    owner_session.add(their_deal)
+    owner_session.commit()
+    owner_session.refresh(their_deal)
+
+    engine, Session = app_role_sessionmaker()
+    try:
+        with Session() as db:
+            db.execute(
+                text("SELECT set_config('app.current_tenant', :tenant, true)"),
+                {"tenant": str(mine.id)},
+            )
+            seen = db.execute(
+                text("SELECT count(*) FROM deals WHERE id = :id"), {"id": my_deal_id}
+            ).scalar()
+            hidden = db.execute(
+                text("SELECT count(*) FROM deals WHERE id = :id"), {"id": their_deal.id}
+            ).scalar()
+    finally:
+        engine.dispose()
+
+    assert seen == 1, "the app role cannot see this workspace's own deal"
+    assert hidden == 0, (
+        "the app role read another workspace's deal with its own tenant set: "
+        f"{hidden}. Row level security is not enforcing the policy."
+    )
