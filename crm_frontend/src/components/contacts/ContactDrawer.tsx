@@ -216,10 +216,9 @@ function DeleteCustomer({ contact, onDeleted }: { contact: ContactDetail; onDele
     return (
         <div className="mt-6 border-t border-line pt-4">
             <h4 className="text-micro font-medium text-ink-3">Delete this customer</h4>
-            <p className="mt-2 text-micro text-ink-2">
-                Their tasks and quotes stay in the workspace with nobody attached, and their consent history is
-                kept. This cannot be undone.
-            </p>
+            {/* One line here, the whole decision in the dialog: the short
+                sentence is the one somebody reads before deciding to click. */}
+            <p className="mt-2 text-micro text-ink-2">This cannot be undone.</p>
             <Button
                 type="button"
                 variant="outline"
@@ -239,16 +238,21 @@ function DeleteCustomer({ contact, onDeleted }: { contact: ContactDetail; onDele
                         <DialogTitle>Delete {contact.name}?</DialogTitle>
                         <DialogDescription>This cannot be undone.</DialogDescription>
                     </DialogHeader>
-                    {/* The panel above says what survives and what will stop
-                        the delete; repeating it word for word here made the
-                        same screen say the same thing twice. The dialog asks,
-                        says it cannot be undone, and shows the server's refusal
-                        when one comes back. */}
-                    {error ? (
-                        <p role="alert" className="my-3 rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
-                            {error}
+                    {/* The dialog is where the decision happens, so it carries
+                        the whole of it: what survives, and what would stop the
+                        delete. The panel above keeps one line. */}
+                    <div className="space-y-2 py-3 text-body text-ink-2">
+                        <p>What stays: their tasks and quotes, with nobody attached, and their consent history.</p>
+                        <p>
+                            What stops you: an invoice in their name, or an active invoice schedule. Void or reassign
+                            those first.
                         </p>
-                    ) : null}
+                        {error ? (
+                            <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                {error}
+                            </p>
+                        ) : null}
+                    </div>
                     <DialogFooter className="gap-2">
                         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                             Keep the customer
