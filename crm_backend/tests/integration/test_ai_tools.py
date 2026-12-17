@@ -482,19 +482,16 @@ def test_the_record_keeps_the_question_not_the_data():
 # --- row level security, the second line -----------------------------------
 
 @pytest.fixture
-def rls_role(db_session):
-    """Run the queries as a role that cannot step past the policies."""
-    from app.core.rls import apply_tenant_rls
-    from app.database import Base
+def rls_role(db_session, probe_role):
+    """
+    Run the queries as a role that cannot step past the policies.
 
-    apply_tenant_rls(db_session.connection(), Base.metadata)
-    db_session.execute(text("CREATE ROLE rls_test_role NOLOGIN"))
-    db_session.execute(text("GRANT USAGE ON SCHEMA public TO rls_test_role"))
-    db_session.execute(
-        text("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rls_test_role")
-    )
-    db_session.execute(text("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rls_test_role"))
-    db_session.execute(text("SET ROLE rls_test_role"))
+    The role comes from the shared ``probe_role`` fixture: a Postgres role is a
+    cluster object, not a database one, so two runs that both created
+    "rls_test_role" collided with "role already exists" and one of them failed for
+    a reason that had nothing to do with its code.
+    """
+    db_session.execute(text(f'SET ROLE "{probe_role}"'))
     yield
     try:
         db_session.rollback()

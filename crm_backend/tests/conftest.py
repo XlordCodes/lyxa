@@ -89,21 +89,54 @@ def _provision_own_database() -> None:
     if script.exists():
         import subprocess
 
-        subprocess.run(
-            ["bash", str(script)],
-            env={
-                **os.environ,
-                "DATABASE_URL": own_url,
-                "APP_DB_USER": app_user,
-                "APP_DB_PASSWORD": app_pass,
-                "POSTGRES_DB": name,
-            },
-            check=False,
-            capture_output=True,
+        env = {
+            **os.environ,
+            "DATABASE_URL": own_url,
+            "APP_DB_USER": app_user,
+            "APP_DB_PASSWORD": app_pass,
+            "POSTGRES_DB": name,
+            # psql reads these, not DATABASE_URL, and without them the script
+            # connected somewhere else and its grants silently did nothing.
+            "PGUSER": os.environ.get("POSTGRES_USER", "postgres"),
+            "PGDATABASE": name,
+            "PGHOST": _socket_dir(parts),
+        }
+        if parts.port:
+            env["PGPORT"] = str(parts.port)
+        if parts.password:
+            env["PGPASSWORD"] = parts.password
+        done = subprocess.run(
+            ["bash", str(script)], env=env, check=False, capture_output=True, text=True
         )
+        if done.returncode != 0:
+            print(
+                "\n[test setup] the application role could not be created in "
+                f"{name}, so the row-level-security tests cannot run:\n{done.stderr[-800:]}"
+            )
     rls = urlunsplit(parts._replace(netloc=_with_credentials(parts.netloc, app_user, app_pass), path="/" + name))
-    os.environ.setdefault("RLS_APP_DATABASE_URL", rls)
+    # Set, not setdefault: the app-role tests must connect to the database this
+    # run owns. Leaving the base URL in place pointed them at another database,
+    # where the rows they had just seeded did not exist, and the failure read as
+    # "permission denied" when it was "wrong database".
+    os.environ["RLS_APP_DATABASE_URL"] = rls
     print(f"\n[test setup] this run owns {name}")
+
+
+def _socket_dir(parts) -> str:
+    """
+    Where psql should connect.
+
+    A URL like postgresql://postgres@/crm_test?host=/tmp puts the socket
+    directory in the query string, not in the netloc - and the netloc there is
+    "postgres@", which as a host name is nonsense. Reading the query first is what
+    makes the role script run against the database the suite is using.
+    """
+    from urllib.parse import parse_qs
+
+    query = parse_qs(parts.query or "")
+    if "host" in query:
+        return query["host"][0]
+    return parts.hostname or "/tmp"
 
 
 def _with_credentials(netloc: str, user: str, password: str) -> str:
@@ -171,6 +204,41 @@ else:
 # per test and replaces a dead connection instead of reusing it.
 engine = create_engine(settings.DATABASE_URL, pool_size=1, max_overflow=0, pool_pre_ping=True)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+@pytest.fixture(scope="session")
+def probe_role():
+    """
+    A throwaway role the row-level-security tests can SET ROLE to.
+
+    Roles are cluster objects, so a fixed name collides between two runs on the
+    same cluster: "role rls_test_role already exists", and the run that lost
+    failed for a reason that had nothing to do with its code. The name carries
+    this process id, and the role is dropped when the session ends.
+    """
+    from sqlalchemy import create_engine as _create_engine, text as _text
+
+    name = f"rls_probe_{os.getpid()}"
+    url = os.environ["DATABASE_URL"]
+    engine = _create_engine(url, isolation_level="AUTOCOMMIT")
+    with engine.connect() as conn:
+        conn.execute(_text(f'DROP ROLE IF EXISTS "{name}"'))
+        conn.execute(_text(f'CREATE ROLE "{name}" NOLOGIN'))
+        conn.execute(_text(f'GRANT USAGE ON SCHEMA public TO "{name}"'))
+        conn.execute(
+            _text(f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "{name}"')
+        )
+        conn.execute(_text(f'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "{name}"'))
+    try:
+        yield name
+    finally:
+        try:
+            with engine.connect() as conn:
+                conn.execute(_text(f'DROP OWNED BY "{name}"'))
+                conn.execute(_text(f'DROP ROLE IF EXISTS "{name}"'))
+        except Exception:  # noqa: BLE001 - a leftover role must not fail the run
+            pass
+        engine.dispose()
+
 
 @pytest.fixture(scope="session", autouse=True)
 def override_redis_config():
