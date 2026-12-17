@@ -52,7 +52,10 @@ const LABEL: Record<QuoteStatus, string> = {
 }
 
 function formatDay(value: string | null): string {
-  if (!value) return 'no expiry'
+  // "valid until no expiry" read as a contradiction. A quote with no date is a
+  // real state, and it says so in words that do not argue with the sentence
+  // they sit in.
+  if (!value) return 'no expiry date set'
   const date = new Date(`${value}T00:00:00`)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
