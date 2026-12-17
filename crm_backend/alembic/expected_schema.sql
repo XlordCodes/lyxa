@@ -729,6 +729,7 @@ CREATE TABLE public.deals (
     seller_id integer,
     created_at timestamp with time zone DEFAULT now(),
     stage character varying(20) DEFAULT 'new'::character varying NOT NULL,
+    converted_from_lead boolean DEFAULT false NOT NULL,
     CONSTRAINT ck_deals_stage CHECK (((stage)::text = ANY ((ARRAY['new'::character varying, 'qualified'::character varying, 'proposal'::character varying, 'negotiation'::character varying, 'won'::character varying, 'lost'::character varying])::text[])))
 );
 
@@ -3314,14 +3315,6 @@ ALTER TABLE ONLY public.contacts
 
 
 --
--- Name: deals uq_deals_lead_id; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.deals
-    ADD CONSTRAINT uq_deals_lead_id UNIQUE (lead_id);
-
-
---
 -- Name: embeddings uq_embeddings_source; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4630,6 +4623,13 @@ CREATE INDEX ix_workspace_modules_tenant_id ON public.workspace_modules USING bt
 --
 
 CREATE UNIQUE INDEX uq_companies_tenant_domain ON public.companies USING btree (tenant_id, domain) WHERE (domain IS NOT NULL);
+
+
+--
+-- Name: uq_deals_converted_lead; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_deals_converted_lead ON public.deals USING btree (lead_id) WHERE converted_from_lead;
 
 
 --

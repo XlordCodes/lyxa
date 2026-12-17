@@ -17,6 +17,7 @@ Security Note:
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
@@ -210,6 +211,11 @@ class Deal(Base):
     #: Bigint, because a 32-bit cent value tops out around 2.1 crore and one
     #: enterprise quote went over it with a 500.
     value_cents = Column(BigInteger, nullable=False, default=0)
+
+    #: True on the one deal a lead's conversion created. A lead may have other
+    #: deals; it may only be converted once, and migration 0065 enforces that
+    #: with a partial unique index on this flag rather than on lead_id.
+    converted_from_lead = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     # Where the deal is in the pipeline. The migration adds a CHECK constraint
     # with the same set, so a stage the board cannot show cannot be stored.

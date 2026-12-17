@@ -29,7 +29,7 @@ class DealRepo:
         """
         self.db = db
 
-    def create(self, tenant_id: int, lead_id: int, value_cents: int, seller_id: Optional[int] = None, stage: str = "new") -> Deal:
+    def create(self, tenant_id: int, lead_id: int, value_cents: int, seller_id: Optional[int] = None, stage: str = "new", converted_from_lead: bool = False) -> Deal:
         """
         Creates a new Deal record linked to a specific Lead.
         Validates that the seller belongs to the correct tenant.
@@ -55,6 +55,7 @@ class DealRepo:
             tenant_id=tenant_id,
             lead_id=lead_id,
             value_cents=value_cents,
+            converted_from_lead=converted_from_lead,
             stage=stage,
             seller_id=seller_id
         )

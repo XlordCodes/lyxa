@@ -131,15 +131,41 @@ def test_the_refusal_is_the_sentence_not_a_database_error(convertible_lead):
     assert not [outcome for outcome in outcomes if outcome[0] == "error"], outcomes
 
 
-async def test_the_database_refuses_a_second_deal_for_one_lead(db_session):
-    """The constraint is the guarantee, so it has to exist in the schema."""
+async def test_the_database_refuses_a_second_conversion_deal(db_session):
+    """
+    The guarantee is a partial unique index: one conversion deal per lead. It is
+    deliberately not a constraint on lead_id, because a lead may have other deals.
+    """
     row = db_session.execute(
         text(
-            "select conname from pg_constraint where conname = 'uq_deals_lead_id' "
-            "and contype = 'u'"
+            "select indexdef from pg_indexes where tablename = 'deals' "
+            "and indexname = 'uq_deals_converted_lead'"
         )
     ).first()
-    assert row is not None, "deals.lead_id has no unique constraint: the race is back"
+    assert row is not None, "deals has no partial unique index on the conversion deal: the race is back"
+    assert "UNIQUE" in row[0].upper()
+    assert "converted_from_lead" in row[0], row[0]
+
+
+async def test_a_lead_may_still_have_other_deals(client, auth_headers):
+    """
+    The product rule is one conversion per lead, not one deal per lead: the
+    pipeline opens deals on a lead that already has one, and a constraint on
+    lead_id would have forbidden that.
+    """
+    lead = (await client.post("/v1/api/leads/", json={"name": "Two Deals"}, headers=auth_headers)).json()
+    converted = await client.post(
+        f"/v1/api/leads/{lead['id']}/convert", params={"value_cents": 500}, headers=auth_headers
+    )
+    assert converted.status_code == 200, converted.text
+
+    second = await client.post(
+        "/v1/api/deals/",
+        json={"lead_id": lead["id"], "value_cents": 900, "stage": "new"},
+        headers=auth_headers,
+    )
+    assert second.status_code in (200, 201), f"{second.status_code} {second.text}"
+    assert second.json()["id"] != converted.json()["id"]
 
 
 async def test_a_value_too_large_for_the_column_is_a_refusal_not_a_500(client, auth_headers):

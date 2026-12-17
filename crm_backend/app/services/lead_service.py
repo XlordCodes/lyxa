@@ -592,7 +592,8 @@ class LeadService:
                 tenant_id=tenant_id,
                 lead_id=lead.id,
                 value_cents=value_cents,
-                seller_id=seller_id
+                seller_id=seller_id,
+                converted_from_lead=True,
             )
 
             # 4. Update Lead Status (Write 2)
