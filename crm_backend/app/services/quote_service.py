@@ -35,6 +35,17 @@ from app.services.audit_service import AuditService
 logger = logging.getLogger(__name__)
 
 
+def _label(quote) -> str:
+    """
+    How a quote is named in a sentence.
+
+    A draft that predates numbering has no number, and "Quote None is draft" is a
+    sentence nobody should have to read. The id is the thing the product uses to
+    find the row, so it is what the sentence falls back to.
+    """
+    return quote.number or f"draft #{quote.id}"
+
+
 def _money(value: Decimal) -> Decimal:
     """Paise, rounded the way the invoice issuer rounds."""
     return Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -218,7 +229,7 @@ class QuoteService:
         if quote.invoice_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} is already invoice {quote.invoice_id}. "
+                detail=f"Quote {_label(quote)} is already invoice {quote.invoice_id}. "
                 "A quote that became an invoice does not change status afterwards.",
             )
         # An accepted quote is what the customer agreed to. Walking it back to
@@ -229,14 +240,14 @@ class QuoteService:
         if quote.status == ACCEPTED and new_status != ACCEPTED:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} was accepted, so it is what the customer "
+                detail=f"Quote {_label(quote)} was accepted, so it is what the customer "
                 "agreed to and it does not change. Create a revision to offer different "
                 "terms; this one stays readable as what was agreed.",
             )
         if new_status == ACCEPTED and quote.valid_until and quote.valid_until < date.today():
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} expired on {quote.valid_until}. "
+                detail=f"Quote {_label(quote)} expired on {quote.valid_until}. "
                 "Re-issue it at today's prices rather than accepting a lapsed one.",
             )
 
@@ -288,19 +299,19 @@ class QuoteService:
         if quote.invoice_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} is already invoice {quote.invoice_id}. "
+                detail=f"Quote {_label(quote)} is already invoice {quote.invoice_id}. "
                 "A quote that became an invoice does not change afterwards.",
             )
         if quote.status not in self.EDITABLE:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} is {quote.status}. Only a draft or a sent "
+                detail=f"Quote {_label(quote)} is {quote.status}. Only a draft or a sent "
                 "quote can be edited; write a new quote instead.",
             )
         if payload.revision != quote.revision:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} has changed since you opened it "
+                detail=f"Quote {_label(quote)} has changed since you opened it "
                 f"(revision {quote.revision}, you were editing {payload.revision}). "
                 "Reload it and make the change again.",
             )
@@ -360,13 +371,13 @@ class QuoteService:
         if quote.contact_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} already names a customer. Changing who it is "
+                detail=f"Quote {_label(quote)} already names a customer. Changing who it is "
                 "for is a new revision, not an edit to this one.",
             )
         if quote.status != ACCEPTED:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} is {quote.status}. A quote that has not been "
+                detail=f"Quote {_label(quote)} is {quote.status}. A quote that has not been "
                 "accepted can simply be edited.",
             )
         contact = (
@@ -408,10 +419,27 @@ class QuoteService:
         any other quote.
         """
         original = self.get(tenant_id, quote_id)
+
+        # Two drafts both claiming to supersede one agreement is two competing
+        # versions of what the customer agreed to, either of which could be
+        # accepted. One chain has one live revision.
+        existing = (
+            self.db.query(Quote)
+            .filter(Quote.tenant_id == tenant_id, Quote.supersedes_id == original.id)
+            .order_by(Quote.id.desc())
+            .first()
+        )
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {_label(original)} was already superseded by {existing.number}. "
+                "Revise that one instead.",
+            )
+
         if original.supersedes_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {original.number} is already a revision of another quote. "
+                detail=f"Quote {_label(original)} is already a revision of another quote. "
                 "Revise the newest version instead of a revision.",
             )
 
@@ -465,13 +493,13 @@ class QuoteService:
         if quote.status != DRAFT:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} is {quote.status}, so it is a record of something "
+                detail=f"Quote {_label(quote)} is {quote.status}, so it is a record of something "
                 "that happened. Only a draft can be discarded.",
             )
         if quote.invoice_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} is already invoice {quote.invoice_id}.",
+                detail=f"Quote {_label(quote)} is already invoice {quote.invoice_id}.",
             )
 
         AuditService(self.db).log_event(
@@ -502,15 +530,33 @@ class QuoteService:
         one.
         """
         quote = self.get(tenant_id, quote_id)
+
+        # A quote that was replaced is history. Invoicing it bills the terms the
+        # customer no longer agreed to, and the replacement is usually sitting
+        # right beside it as a draft - so this is refused here as well as on the
+        # screen, because the endpoint does it with no screen involved.
+        replacement = (
+            self.db.query(Quote)
+            .filter(Quote.tenant_id == tenant_id, Quote.supersedes_id == quote.id)
+            .order_by(Quote.id.desc())
+            .first()
+        )
+        if replacement is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {_label(quote)} was replaced by {replacement.number}. "
+                "Invoice that one instead - this one is what was agreed before the change.",
+            )
+
         if quote.invoice_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} already became invoice {quote.invoice_id}.",
+                detail=f"Quote {_label(quote)} already became invoice {quote.invoice_id}.",
             )
         if quote.status != ACCEPTED:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {quote.number} is {quote.status}. Only an accepted quote "
+                detail=f"Quote {_label(quote)} is {quote.status}. Only an accepted quote "
                 "becomes an invoice.",
             )
         if quote.contact_id is None:
@@ -531,13 +577,13 @@ class QuoteService:
             if not (line.description or "").strip():
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Quote {quote.number} has a line with no description. "
+                    detail=f"Quote {_label(quote)} has a line with no description. "
                     "Give it one before converting it into an invoice.",
                 )
             if len(line.description) > 500:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Quote {quote.number} has a line description longer than the "
+                    detail=f"Quote {_label(quote)} has a line description longer than the "
                     "500 characters an invoice line can hold. Shorten it before converting.",
                 )
 

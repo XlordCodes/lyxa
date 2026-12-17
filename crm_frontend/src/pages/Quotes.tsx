@@ -255,7 +255,7 @@ function QuoteSheet({
   return (
     <div className="space-y-4">
       <SheetHeader>
-        <SheetTitle>{quote?.number ?? 'Quote'}</SheetTitle>
+        <SheetTitle>{quote?.number ?? 'This quote'}</SheetTitle>
         <SheetDescription>
           {quote
             ? `${LABEL[quote.status]} · ${
@@ -285,7 +285,8 @@ function QuoteSheet({
 
       {quote && quote.supersedes_id ? (
         <p className="text-micro text-ink-3">
-          This is a revision of an earlier quote. The earlier one stays as it was agreed.
+          This is a revision of {quote.supersedes_number ?? `quote #${quote.supersedes_id}`}, which stays as
+          it was agreed.
         </p>
       ) : null}
 

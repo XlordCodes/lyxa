@@ -226,3 +226,48 @@ async def test_the_discard_needs_the_password(
     assert response.status_code == 403
     db_session.expire_all()
     assert db_session.get(Quote, quote["id"]) is not None
+
+
+# ---------------------------------------------------------------------------
+# 5. One chain, one live revision, and no invoicing from history
+# ---------------------------------------------------------------------------
+
+
+async def test_a_superseded_quote_cannot_be_converted(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """Invoicing the replaced version bills terms the customer no longer agreed to."""
+    buyer = _contact(db_session, test_user.tenant_id, test_user.id)
+    quote = await _quote(client, auth_headers, buyer.id)
+    await _accept(client, auth_headers, quote["id"])
+    revised = (await client.post(f"/v1/api/quotes/{quote['id']}/revise", headers=auth_headers)).json()
+
+    response = await client.post(f"/v1/api/quotes/{quote['id']}/convert", headers=auth_headers)
+
+    assert response.status_code == 409, response.text
+    assert "was replaced by" in response.text
+    assert revised["number"] in response.text
+
+    # And the replacement can still become the invoice, so the refusal points at
+    # something that works.
+    accepted = await _accept(client, auth_headers, revised["id"])
+    assert accepted["status"] == "accepted"
+
+
+async def test_a_second_revision_of_the_same_quote_is_refused(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """
+    Two drafts both claiming to supersede one agreement is two competing versions
+    of what the customer agreed to, either of which could be accepted.
+    """
+    buyer = _contact(db_session, test_user.tenant_id, test_user.id)
+    quote = await _quote(client, auth_headers, buyer.id)
+    await _accept(client, auth_headers, quote["id"])
+    first = (await client.post(f"/v1/api/quotes/{quote['id']}/revise", headers=auth_headers)).json()
+
+    second = await client.post(f"/v1/api/quotes/{quote['id']}/revise", headers=auth_headers)
+
+    assert second.status_code == 409, second.text
+    assert first["number"] in second.text
+    assert "Revise that one instead" in second.text
