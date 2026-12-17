@@ -53,6 +53,12 @@ CONVERTED = {
         "reads another workspace's invoice on an ordinary session with a tenant "
         "set and requires zero"
     ),
+    "test_unissued_invoice_payment.py": (
+        "the draft refusal and the issued payment both run through the API as the "
+        "app role, and test_the_policy_hides_another_workspaces_invoice reads "
+        "another workspace's invoice on an ordinary app-role session with a tenant "
+        "set and requires zero"
+    ),
     "test_invoices_page_without_gaps.py": (
         "the paging tests read the invoice list as the app role and must see "
         "their own rows; test_the_policy_is_on_while_these_pages_are_read "
@@ -64,7 +70,6 @@ CONVERTED = {
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
 NOT_CONVERTED = [
-    "test_unissued_invoice_payment.py",
     "test_discard_draft_invoice.py",
     "test_invoice_document_send.py",
     "test_invoice_email.py",
