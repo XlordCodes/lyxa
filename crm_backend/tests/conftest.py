@@ -702,9 +702,11 @@ def handlers_write_in_the_test_transaction(request, monkeypatch):
         session.info[database.CROSS_TENANT_SESSION] = True
         return session
 
-    monkeypatch.setattr(database, "worker_session", session_on_the_test_connection)
-    # crm_subscribers imported the name at module level, so patch it where it is
-    # used as well as where it is defined.
-    monkeypatch.setattr(
-        "app.subscribers.crm_subscribers.worker_session", session_on_the_test_connection
-    )
+    # Only the subscribers are redirected. app.database.worker_session stays as it
+    # is, because other callers - the restore_admin script among them - use it to
+    # open the real cross-tenant session and would be given the test's instead.
+    for module in (
+        "app.subscribers.crm_subscribers",
+        "app.subscribers.inventory_subscribers",
+    ):
+        monkeypatch.setattr(f"{module}.worker_session", session_on_the_test_connection)
