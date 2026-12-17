@@ -7,6 +7,18 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { askAbout } from '@/components/ai/ask';
 import { Sparkles } from 'lucide-react'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { askForPassword, passwordHeaders } from '@/lib/confirm-password'
+import { errorMessage } from '@/lib/pagination'
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog'
 import { useDeals } from '@/hooks/useDeals'
 import { formatMoneyFromCents } from '@/lib/money'
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency'
@@ -157,10 +169,98 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                                 </ul>
                             )}
                         </div>
+                        {contact ? <DeleteCustomer contact={contact} onDeleted={onClose} /> : null}
                     </ListState>
                     )}
                 </div>
             </SheetContent>
         </Sheet>
+    )
+}
+
+
+/**
+ * Deleting a customer, with what survives said out loud.
+ *
+ * The behaviour is decided rather than accidental: their tasks and quotes stay
+ * in the workspace with nobody attached, and their consent history is kept,
+ * because neither belongs to the contact record. Somebody clicking delete should
+ * read that in the same place they read that it cannot be undone, not discover a
+ * quote with no customer a week later.
+ */
+function DeleteCustomer({ contact, onDeleted }: { contact: ContactDetail; onDeleted: () => void }) {
+    const [open, setOpen] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    const [pending, setPending] = useState(false)
+
+    const remove = async () => {
+        setError(null)
+        const password = await askForPassword(`Delete ${contact.name}`)
+        if (!password) return
+        setPending(true)
+        try {
+            await api.delete(`/contacts/${contact.id}`, { headers: passwordHeaders(password) })
+            toast.success(`${contact.name} deleted.`)
+            setOpen(false)
+            onDeleted()
+        } catch (caught) {
+            // The server's refusal is the sentence worth showing: it names the
+            // invoices in the customer's name, or the invoice schedule still
+            // running for them.
+            setError(errorMessage(caught) || 'Could not delete this customer.')
+        } finally {
+            setPending(false)
+        }
+    }
+
+    return (
+        <div className="mt-6 border-t border-line pt-4">
+            <h4 className="text-micro font-medium text-ink-3">Delete this customer</h4>
+            <p className="mt-2 text-micro text-ink-2">
+                Their tasks and quotes stay in the workspace with nobody attached, and their consent history is
+                kept. This cannot be undone.
+            </p>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => {
+                    setError(null)
+                    setOpen(true)
+                }}
+            >
+                Delete customer
+            </Button>
+
+            <Dialog open={open} onOpenChange={(isOpen) => (isOpen ? undefined : setOpen(false))}>
+                <DialogContent className="sm:max-w-[460px]">
+                    <DialogHeader>
+                        <DialogTitle>Delete {contact.name}?</DialogTitle>
+                        <DialogDescription>This cannot be undone.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2 py-3 text-body text-ink-2">
+                        <p>What stays: their tasks and quotes, with nobody attached, and their consent history.</p>
+                        <p>
+                            What stops you: an invoice in their name, or an active invoice schedule. Void or reassign
+                            those first.
+                        </p>
+                        {error ? (
+                            <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                {error}
+                            </p>
+                        ) : null}
+                    </div>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                            Keep the customer
+                        </Button>
+                        <Button type="button" onClick={remove} disabled={pending}>
+                            {pending ? 'Deleting…' : 'Delete customer'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </div>
     )
 }
