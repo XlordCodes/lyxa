@@ -30,7 +30,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import HTTPException, status
 
-from app.core.cache import decrement_counter_sync, increment_counter_sync
+from app.core.cache import get_counter_sync, increment_counter_sync
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -55,25 +55,29 @@ def seconds_until_reset(now: Optional[datetime] = None) -> int:
     return int((next_hour - current).total_seconds()) + 60
 
 
-def consume(tenant_id: int) -> int:
+def check(tenant_id: int) -> int:
     """
-    Count one export against the workspace, or raise a 429.
+    Refuse an export the workspace has no allowance for, counting nothing.
 
-    Called before the rows are read: a workspace over its limit should not make
-    the database assemble a file it is not going to receive.
+    Read before the rows are read, so a workspace over its limit does not make
+    the database assemble a file it will not receive. The counting happens in
+    ``consume`` once the export has actually happened: a refused or failed
+    export is not an export, and it used to cost one of the hour's worth.
     """
     limit = hourly_limit()
     if limit <= 0:
         return 0
 
-    used = increment_counter_sync(quota_key(tenant_id), seconds_until_reset())
+    used = get_counter_sync(quota_key(tenant_id))
     if used is None:
+        # Fail open, deliberately: refusing to let someone export their own data
+        # because a cache is down is worse than the abuse this prevents.
         logger.warning(
             "Export counter unavailable; allowing the export for tenant %s.", tenant_id
         )
         return 0
 
-    if used > limit:
+    if used >= limit:
         resets_in = seconds_until_reset()
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -83,6 +87,22 @@ def consume(tenant_id: int) -> int:
             ),
             headers={"Retry-After": str(max(1, resets_in))},
         )
+    return used
+
+
+def consume(tenant_id: int) -> int:
+    """Count one export that actually happened."""
+    limit = hourly_limit()
+    if limit <= 0:
+        return 0
+
+    used = increment_counter_sync(quota_key(tenant_id), seconds_until_reset())
+    if used is None:
+        logger.warning(
+            "Export counter unavailable; not counting the export for tenant %s.",
+            tenant_id,
+        )
+        return 0
     return used
 
 
@@ -124,14 +144,3 @@ def record(
         db.rollback()
 
 
-def refund(tenant_id: int) -> None:
-    """
-    Give back one export that was counted but never built.
-
-    A job that could not be handed to a worker is not an export the workspace
-    received, so it must not cost them one of their hour's worth. Best effort:
-    if the counter is unavailable the number is already forgiving.
-    """
-    if hourly_limit() <= 0:
-        return
-    decrement_counter_sync(quota_key(tenant_id))
