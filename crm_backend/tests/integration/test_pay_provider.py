@@ -113,7 +113,8 @@ def _sign(body: bytes, secret: str = WEBHOOK_SECRET) -> str:
     return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 
-async def test_a_workspace_with_no_provider_is_told_so(client: AsyncClient, db_session: Session):
+async def test_a_workspace_with_no_provider_is_told_so(app_role_client):
+    client, db_session = app_role_client
     tenant = _tenant(db_session, configured=False)
     invoice = _invoice(db_session, tenant)
     token = pay_link.make_token(tenant.id, invoice.id)
@@ -124,7 +125,8 @@ async def test_a_workspace_with_no_provider_is_told_so(client: AsyncClient, db_s
     assert "Pay INR" not in body
 
 
-async def test_a_configured_workspace_offers_the_amount_still_due(client: AsyncClient, db_session: Session):
+async def test_a_configured_workspace_offers_the_amount_still_due(app_role_client):
+    client, db_session = app_role_client
     tenant = _tenant(db_session)
     invoice = _invoice(db_session, tenant)
     db_session.add(
@@ -146,8 +148,9 @@ async def test_a_configured_workspace_offers_the_amount_still_due(client: AsyncC
 
 
 async def test_starting_a_payment_orders_the_amount_due_in_paise(
-    client: AsyncClient, db_session: Session, monkeypatch
+    app_role_client, monkeypatch
 ):
+    client, db_session = app_role_client
     tenant = _tenant(db_session)
     invoice = _invoice(db_session, tenant, total="11800.00")
     token = pay_link.make_token(tenant.id, invoice.id)
@@ -173,7 +176,8 @@ async def test_starting_a_payment_orders_the_amount_due_in_paise(
     assert invoice.status == "issued"
 
 
-async def test_a_webhook_with_a_bad_signature_records_nothing(client: AsyncClient, db_session: Session):
+async def test_a_webhook_with_a_bad_signature_records_nothing(app_role_client):
+    client, db_session = app_role_client
     tenant = _tenant(db_session)
     invoice = _invoice(db_session, tenant)
     token = pay_link.make_token(tenant.id, invoice.id)
@@ -191,7 +195,8 @@ async def test_a_webhook_with_a_bad_signature_records_nothing(client: AsyncClien
     assert invoice.status == "issued"
 
 
-async def test_a_signed_capture_marks_the_invoice_paid(client: AsyncClient, db_session: Session):
+async def test_a_signed_capture_marks_the_invoice_paid(app_role_client):
+    client, db_session = app_role_client
     tenant = _tenant(db_session)
     invoice = _invoice(db_session, tenant)
     token = pay_link.make_token(tenant.id, invoice.id)
@@ -212,7 +217,8 @@ async def test_a_signed_capture_marks_the_invoice_paid(client: AsyncClient, db_s
     assert Decimal(str(payments[0].amount)) == Decimal("11800.00")
 
 
-async def test_a_replayed_capture_is_a_no_op(client: AsyncClient, db_session: Session):
+async def test_a_replayed_capture_is_a_no_op(app_role_client):
+    client, db_session = app_role_client
     tenant = _tenant(db_session)
     invoice = _invoice(db_session, tenant)
     token = pay_link.make_token(tenant.id, invoice.id)
@@ -226,7 +232,8 @@ async def test_a_replayed_capture_is_a_no_op(client: AsyncClient, db_session: Se
     assert db_session.query(Payment).filter(Payment.invoice_id == invoice.id).count() == 1
 
 
-async def test_an_authorised_payment_is_not_money(client: AsyncClient, db_session: Session):
+async def test_an_authorised_payment_is_not_money(app_role_client):
+    client, db_session = app_role_client
     tenant = _tenant(db_session)
     invoice = _invoice(db_session, tenant)
     token = pay_link.make_token(tenant.id, invoice.id)
@@ -247,6 +254,7 @@ async def test_an_authorised_payment_is_not_money(client: AsyncClient, db_sessio
 async def test_a_capture_over_the_balance_records_the_balance_and_names_the_excess(
     committing_client, fresh_session
 ):
+    client, session = committing_client
     """
     An order is for what was owed when it was created. If another payment lands
     first, the invoice takes what it can and the excess is named in the audit
@@ -294,3 +302,47 @@ async def test_a_capture_over_the_balance_records_the_balance_and_names_the_exce
     ).scalars().all()
     assert len(changes) == 1, f"no committed row naming the excess: {changes}"
     assert "pay_TEST5" in str(changes[0])
+
+
+async def test_the_policy_hides_another_workspaces_invoice_from_the_app_role(app_role_client):
+    """The policy itself, not the pay route's own scoping.
+
+    The pay page reads an invoice from a token alone, so it uses the identity
+    session with the cross-tenant bypass the product declares - which is why the
+    tests above pass under the app role. That says nothing about the ordinary
+    session: with a tenant set, another workspace's invoice must be invisible to
+    it, and its own must not be.
+    """
+    from sqlalchemy import text
+
+    from tests.conftest import app_role_sessionmaker
+
+    _, owner_session = app_role_client
+    mine = _tenant(owner_session)
+    theirs = _tenant(owner_session)
+    my_invoice = _invoice(owner_session, mine)
+    their_invoice = _invoice(owner_session, theirs)
+
+    engine, Session = app_role_sessionmaker()
+    try:
+        with Session() as db:
+            db.execute(
+                text("SELECT set_config('app.current_tenant', :tenant, true)"),
+                {"tenant": str(mine.id)},
+            )
+            seen = db.execute(
+                text("SELECT count(*) FROM invoices WHERE id = :id"),
+                {"id": my_invoice.id},
+            ).scalar()
+            hidden = db.execute(
+                text("SELECT count(*) FROM invoices WHERE id = :id"),
+                {"id": their_invoice.id},
+            ).scalar()
+    finally:
+        engine.dispose()
+
+    assert seen == 1, "the app role cannot see this workspace's own invoice"
+    assert hidden == 0, (
+        "the app role read another workspace's invoice with its own tenant set: "
+        f"{hidden}. Row level security is not enforcing the policy."
+    )

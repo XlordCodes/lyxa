@@ -181,7 +181,7 @@ from sqlalchemy.orm import sessionmaker, Session
 
 # Rename to avoid collision with 'app' module
 from app.main import app as fastapi_app
-from app.database import Base, get_db, get_identity_db
+from app.database import Base, CROSS_TENANT_SESSION, get_db, get_identity_db
 from app.core.config import settings
 
 # Import Authentication Utils for fixtures
@@ -852,8 +852,23 @@ async def app_role_client():
         finally:
             session.close()
 
+    def override_get_identity_db():
+        # Production's get_identity_db hands out worker_session(), which declares
+        # the cross-tenant bypass: login has to find a user before any tenant is
+        # known, and a public pay link has to read an invoice from a token alone.
+        # Overriding it with the tenant-scoped session made every public route
+        # answer "this payment link is not valid", because the policy hid the row
+        # from a session that had no tenant and no bypass - a fixture that did not
+        # match the code it was standing in for.
+        session = Session()
+        session.info[CROSS_TENANT_SESSION] = True
+        try:
+            yield session
+        finally:
+            session.close()
+
     fastapi_app.dependency_overrides[get_db] = override_get_db
-    fastapi_app.dependency_overrides[get_identity_db] = override_get_db
+    fastapi_app.dependency_overrides[get_identity_db] = override_get_identity_db
     try:
         async with AsyncClient(
             transport=ASGITransport(app=fastapi_app), base_url="http://test", timeout=10.0
