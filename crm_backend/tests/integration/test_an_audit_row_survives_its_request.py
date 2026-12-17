@@ -16,11 +16,19 @@ These read the audit table back through a second connection, because a test that
 shares a transaction with the code under test cannot tell a committed row from a
 flushed one - it passed with the commit removed.
 """
+# The API answers as the product's role here: committing_client is shadowed below
+# with the app-role client, whose requests get a session per request on the
+# product's connection and commit there, so every audited write below is one the
+# policy allowed. Seeding stays on the owner connection, and the rows are read
+# back through a second connection, which is the point of the file. The last test
+# asks the database directly.
+
 
 import uuid
 from typing import Any, Awaitable, Callable
 
 import pytest
+import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -30,6 +38,17 @@ from app.models.crm import Lead
 from app.authentication.hashing import hash_password
 
 pytestmark = pytest.mark.asyncio
+
+
+@pytest_asyncio.fixture
+async def committing_client(app_role_client, mock_celery_tasks):
+    """The app role, committing per request.
+
+    app_role_client already gives every request its own session on the product's
+    connection, which commits - so it is the committing client this file needs,
+    with the policy on. (client, owner_session): the owner session seeds.
+    """
+    return app_role_client
 
 
 def _workspace_and_admin(session: Session, tenant_id: int) -> User:
@@ -414,3 +433,54 @@ async def test_the_write_is_committed_and_readable_by_another_connection(
         ).scalar()
         assert changes["revision"] == {"old": 1, "new": 2}, changes
         assert changes["total_amount"]["new"] != changes["total_amount"]["old"], changes
+
+
+async def test_the_policy_hides_another_workspaces_audit_row(committing_client):
+    """The policy, not the route's own scoping.
+
+    The cases above prove each audited write leaves a committed row. This asks the
+    database: an ordinary app-role session with a tenant set sees the row its own
+    write left, and no row belonging to another workspace.
+    """
+    from tests.conftest import app_role_sessionmaker
+
+    client, owner_session = committing_client
+    mine = _workspace_and_admin(owner_session, 9200)
+    their = _workspace_and_admin(owner_session, 9201)
+
+    # a real write in each workspace, through the product, so the rows are real
+    for user, name in ((mine, "Policy mine"), (their, "Policy theirs")):
+        headers = await _headers(client, user)
+        created = await client.post(
+            "/v1/api/leads/", json={"name": f"{name} {uuid.uuid4().hex[:6]}"}, headers=headers
+        )
+        assert created.status_code in (200, 201), created.text
+
+    engine, Session = app_role_sessionmaker()
+    try:
+        with Session() as db:
+            db.execute(
+                text("SELECT set_config('app.current_tenant', :tenant, true)"),
+                {"tenant": str(mine.tenant_id)},
+            )
+            seen = db.execute(
+                text(
+                    "SELECT count(*) FROM audit_logs WHERE tenant_id = :tenant "
+                    "AND entity = 'Lead' AND action = 'create'"
+                ),
+                {"tenant": mine.tenant_id},
+            ).scalar()
+            hidden = db.execute(
+                text("SELECT count(*) FROM audit_logs WHERE tenant_id <> :tenant"),
+                {"tenant": mine.tenant_id},
+            ).scalar()
+    finally:
+        engine.dispose()
+
+    assert seen >= 1, (
+        "the app role cannot see the audit row its own workspace's write left"
+    )
+    assert hidden == 0, (
+        f"the app role read {hidden} audit rows belonging to other workspaces with "
+        "its own tenant set. Row level security is not enforcing the policy."
+    )

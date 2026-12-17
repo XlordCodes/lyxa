@@ -137,6 +137,17 @@ CONVERTED = {
         "owner connection read the other workspace's row, which is how it was "
         "proved red"
     ),
+    "test_an_audit_row_survives_its_request.py": (
+        "every case in CASES runs as the app role through a committing client, so "
+        "each audited write is one the policy allowed, and the row it left is read "
+        "back through a second connection. test_the_policy_hides_another_workspaces_"
+        "audit_row writes a lead in two workspaces through the API, then reads "
+        "audit_logs on an ordinary app-role session with one tenant set: its own "
+        "row is there and no row belonging to another workspace is. Proved red on "
+        "the owner connection, which read 361 rows from other workspaces. The file's "
+        "own CASES / NOT_MEASURED / WRITE_PATHS tables are what it claims and does "
+        "not claim, and they are unchanged by the conversion"
+    ),
 }
 
 #: Files whose tests call a service directly instead of going through the API.
@@ -156,6 +167,4 @@ SERVICE_LEVEL = {
 #: The money-and-trust files still on the owner connection, in the order they
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
-NOT_CONVERTED = [
-    "test_an_audit_row_survives_its_request.py",
-]
+NOT_CONVERTED = []
