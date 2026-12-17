@@ -157,7 +157,10 @@ class ContactService:
             contacts_query
             # id breaks ties so a page boundary cannot show one row twice and
             # skip another, which a sort on a repeated value otherwise allows.
-            .order_by(column.desc() if descending else column.asc(), Contact.id.asc())
+            .order_by(
+                column.desc() if descending else column.asc(),
+                Contact.id.desc() if descending else Contact.id.asc(),
+            )
             .offset(skip)
             .limit(limit)
             .all()

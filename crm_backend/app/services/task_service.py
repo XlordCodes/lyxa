@@ -80,8 +80,12 @@ class TaskService:
         return (
             query.order_by(
                 Task.status.asc(),
-                Task.due_at.asc().nullslast(),
+                Task.due_at.asc(),
                 Task.created_at.desc(),
+                # Two tasks written in the same second would otherwise come back
+                # in whatever order the database chose, which changes between
+                # runs of the same query.
+                Task.id.desc(),
             )
             .all()
         )
