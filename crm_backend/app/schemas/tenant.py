@@ -45,6 +45,10 @@ class TenantUpdate(BaseModel):
     Partial-update schema for a Tenant workspace.
     All fields are optional — only supplied fields are patched.
     """
+    # A field this schema does not model is refused rather than dropped:
+    # PATCH {"status": "done"} used to answer 200 and change nothing.
+    model_config = ConfigDict(extra="forbid")
+
     name: Optional[str] = Field(None, min_length=1)
     email_from_address: Optional[str] = Field(
         None,
@@ -126,6 +130,10 @@ class TenantCredentialsUpdate(BaseModel):
     Kept separate from TenantUpdate so that a privileged 'settings' endpoint
     can accept credentials without mixing them into general workspace updates.
     """
+    # A field this schema does not model is refused rather than dropped:
+    # PATCH {"status": "done"} used to answer 200 and change nothing.
+    model_config = ConfigDict(extra="forbid")
+
     resend_api_key: Optional[str] = Field(None, description="Resend API key for email delivery")
     wa_access_token: Optional[str] = Field(None, description="Meta WhatsApp Cloud API access token")
     wa_phone_number_id: Optional[str] = Field(None, description="Meta phone number ID (used for webhook routing)")

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import HTTPException, status
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.models.auth import User
@@ -30,6 +31,16 @@ RECORD_MODELS = {
     "lead": (Lead, "lead_id"),
     "conversation": (Conversation, "conversation_id"),
 }
+
+
+#: The order a task list is read in, as an explicit rank. The status column is a
+#: word, so ordering by it sorts "cancelled" and "done" ahead of "open" - the
+#: finished work sits on top of the work that is left.
+STATUS_RANK = case(
+    {"open": 0, "done": 1, "cancelled": 2},
+    value=Task.status,
+    else_=3,
+)
 
 
 class TaskService:
@@ -58,6 +69,8 @@ class TaskService:
         record: Optional[str] = None,
         record_id: Optional[int] = None,
         due_before: Optional[datetime] = None,
+        skip: int = 0,
+        limit: int = 100,
     ) -> list[Task]:
         query = self._scoped().filter(Task.tenant_id == tenant_id)
         if owner_id is not None:
@@ -74,17 +87,42 @@ class TaskService:
             query = query.filter(column == record_id)
         if due_before is not None:
             query = query.filter(Task.due_at.isnot(None), Task.due_at <= due_before)
-        # Open work first, then by when it is due, then the undated ones by when
-        # they were written. A list that puts yesterday's finished task on top is
-        # a list nobody scans.
+        # Open work first, then done, then cancelled, then by when it is due and
+        # finally by when it was written. The rank is explicit because the status
+        # is a word: sorted alphabetically, "cancelled" comes before "done" and
+        # both come before "open", so finished work led the list.
         return (
             query.order_by(
-                Task.status.asc(),
+                STATUS_RANK,
                 Task.due_at.asc().nullslast(),
                 Task.created_at.desc(),
             )
+            .offset(skip)
+            .limit(limit)
             .all()
         )
+
+    def count(
+        self,
+        tenant_id: int,
+        *,
+        owner_id: Optional[int] = None,
+        status_filter: Optional[str] = None,
+        record: Optional[str] = None,
+        record_id: Optional[int] = None,
+        due_before: Optional[datetime] = None,
+    ) -> int:
+        """How many tasks the same filters would return, for the list's total."""
+        query = self.db.query(func.count(Task.id)).filter(Task.tenant_id == tenant_id)
+        if owner_id is not None:
+            query = query.filter(Task.owner_id == owner_id)
+        if status_filter is not None:
+            query = query.filter(Task.status == status_filter)
+        if record is not None and record in RECORD_MODELS:
+            query = query.filter(getattr(Task, RECORD_MODELS[record][1]) == record_id)
+        if due_before is not None:
+            query = query.filter(Task.due_at.isnot(None), Task.due_at <= due_before)
+        return query.scalar() or 0
 
     # --- writes ----------------------------------------------------------
 

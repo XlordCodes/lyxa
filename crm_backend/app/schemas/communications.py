@@ -36,6 +36,10 @@ class TemplateCreate(TemplateBase):
 
 class TemplateUpdate(BaseModel):
     """Partial-update schema for EmailTemplate — all fields optional."""
+    # A field this schema does not model is refused rather than dropped:
+    # PATCH {"status": "done"} used to answer 200 and change nothing.
+    model_config = ConfigDict(extra="forbid")
+
     name: Optional[str] = Field(None, min_length=1, max_length=128)
     subject: Optional[str] = Field(None, min_length=1)
     body_html: Optional[str] = Field(None, min_length=1)
