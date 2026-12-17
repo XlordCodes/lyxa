@@ -258,7 +258,11 @@ function QuoteSheet({
         <SheetTitle>{quote?.number ?? 'Quote'}</SheetTitle>
         <SheetDescription>
           {quote
-            ? `${LABEL[quote.status]} · revision ${quote.revision} · valid until ${formatDay(quote.valid_until)}`
+            ? `${LABEL[quote.status]} · ${
+                quote.supersedes_id
+                  ? `revision of ${quote.supersedes_number ?? `quote #${quote.supersedes_id}`}`
+                  : `revision ${quote.revision}`
+              } · valid until ${formatDay(quote.valid_until)}`
             : 'Reading this quote'}
         </SheetDescription>
       </SheetHeader>
@@ -455,10 +459,26 @@ function QuoteSheet({
                   </Button>
                 </>
               ) : null}
-              {quote.status === 'accepted' ? (
+              {quote.status === 'accepted' && !quote.superseded_by_id ? (
                 <Button type="button" size="sm" onClick={makeInvoice} disabled={convert.isPending}>
                   {convert.isPending ? 'Creating the invoice…' : 'Make the invoice'}
                 </Button>
+              ) : null}
+              {quote.status === 'accepted' && quote.superseded_by_id ? (
+                // A superseded quote is history. Invoicing it would bill the
+                // terms that were replaced, and the button sitting next to New
+                // revision gives nobody a reason to know that.
+                <p className="w-full text-body text-ink-2">
+                  This quote was replaced, so it is not invoiced. Invoice{' '}
+                  <button
+                    type="button"
+                    className="underline hover:text-ink"
+                    onClick={() => onOpen(quote.superseded_by_id as number)}
+                  >
+                    {quote.superseded_by_number ?? `quote #${quote.superseded_by_id}`}
+                  </button>{' '}
+                  instead.
+                </p>
               ) : null}
               {quote.status === 'accepted' || quote.status === 'declined' ? (
                 // A change to an agreed quote is a new revision, not an edit:
