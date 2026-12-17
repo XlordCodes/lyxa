@@ -235,9 +235,17 @@ def test_the_database_refuses_a_duplicate_number(issuing_workspace):
         db.rollback()
 
     with SessionLocal() as db:
+        # Scoped to this test's own workspace. Counting every row with this
+        # number counted whatever an earlier run of this file left behind in a
+        # shared database, and reported it as this run's duplicate: the suite
+        # then failed on the second run against one database, looking exactly
+        # like the code had broken.
         count = db.execute(
-            text("select count(*) from invoices where invoice_number = :number"),
-            {"number": first_number},
+            text(
+                "select count(*) from invoices where invoice_number = :number "
+                "and tenant_id = :tenant"
+            ),
+            {"number": first_number, "tenant": tenant_id},
         ).scalar_one()
     assert count == 1
 
