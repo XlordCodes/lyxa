@@ -117,6 +117,16 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # money; it writes an audit row and no amount. The books are asserted after a
     # discard in test_discard_draft_invoice.py.
     ("DELETE", "/v1/api/finance/invoices/{invoice_id}"),
+    # Discards a draft quote. A draft has never been sent or accepted, so it is
+    # not money: it writes an audit row and deletes a form nobody sent.
+    ("DELETE", "/v1/api/quotes/{quote_id}"),
+    # Names the customer on an accepted quote that has none. It writes one
+    # contact id and an audit row; every amount on the quote is untouched, which
+    # the test in test_quote_freeze_and_discard.py asserts.
+    ("POST", "/v1/api/quotes/{quote_id}/contact"),
+    # Starts a draft revision of a quote. It copies the lines and writes a new
+    # row in draft: nothing is issued, no serial is taken, no ledger entry.
+    ("POST", "/v1/api/quotes/{quote_id}/revise"),
 }
 
 

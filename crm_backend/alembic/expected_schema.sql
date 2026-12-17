@@ -1882,6 +1882,7 @@ CREATE TABLE public.quotes (
     revision integer DEFAULT 1 NOT NULL,
     last_sent_at timestamp with time zone,
     sent_revision integer,
+    supersedes_id integer,
     CONSTRAINT ck_quotes_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'sent'::character varying, 'accepted'::character varying, 'declined'::character varying, 'expired'::character varying])::text[])))
 );
 
@@ -4372,6 +4373,13 @@ CREATE INDEX ix_quote_items_tenant_id ON public.quote_items USING btree (tenant_
 
 
 --
+-- Name: ix_quotes_supersedes_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_quotes_supersedes_id ON public.quotes USING btree (supersedes_id);
+
+
+--
 -- Name: ix_quotes_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4812,6 +4820,14 @@ ALTER TABLE ONLY public.invoices
 
 ALTER TABLE ONLY public.leads
     ADD CONSTRAINT fk_leads_contact_same_tenant FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id);
+
+
+--
+-- Name: quotes fk_quotes_supersedes_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT fk_quotes_supersedes_id FOREIGN KEY (supersedes_id) REFERENCES public.quotes(id) ON DELETE SET NULL;
 
 
 --

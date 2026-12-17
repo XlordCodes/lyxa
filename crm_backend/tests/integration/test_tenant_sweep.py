@@ -188,6 +188,7 @@ BODY_FOR = {
     # for another workspace's quote rather than 422 for a missing field.
     ("PUT", "/v1/api/quotes/{quote_id}"): {
         "revision": 1,
+        "contact_id": 0,
         "items": [
             {
                 "description": "Sweep line",
