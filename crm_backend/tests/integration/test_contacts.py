@@ -1,4 +1,14 @@
 # tests/integration/test_contacts.py
+"""
+Contacts through the API, as the product's role.
+
+The suite runs the app on the owner connection, where row level security is
+bypassed. This file shadows `client`, `db_session`, `test_user` and `auth_headers`
+with app-role versions, so every test below runs under the policy without a line
+of its body changing; seeding stays on the owner connection, because creating a
+workspace is cross-tenant work by nature. The last test asks the database
+directly, which is the part the API assertions cannot prove on their own.
+"""
 import pytest
 from tests.conftest import confirmed
 import uuid
@@ -6,6 +16,64 @@ from httpx import AsyncClient
 
 # Mark all tests in this module as asyncio
 pytestmark = pytest.mark.asyncio
+
+
+
+# ---------------------------------------------------------------------------
+# The app role, for this file only.
+# ---------------------------------------------------------------------------
+
+
+def _seeded_workspace(owner_session):
+    from app.authentication.hashing import hash_password
+    from app.core.roles import ROLE_ADMIN, seed_workspace_roles
+    from app.models.auth import User
+    from app.models.tenant import Tenant
+
+    tenant = Tenant(name=f"Contacts {uuid.uuid4().hex[:6]}", currency="INR")
+    owner_session.add(tenant)
+    owner_session.commit()
+    owner_session.refresh(tenant)
+    roles = seed_workspace_roles(owner_session, tenant.id)
+    user = User(
+        email=f"contacts_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password=hash_password("SecurePass123!"),
+        name="Contacts Admin",
+        tenant_id=tenant.id,
+        role_id=roles[ROLE_ADMIN].id,
+    )
+    owner_session.add(user)
+    owner_session.commit()
+    owner_session.refresh(user)
+    return tenant, user
+
+
+@pytest.fixture
+def workspace(app_role_client, mock_celery_tasks):
+    client, owner_session = app_role_client
+    tenant, user = _seeded_workspace(owner_session)
+    return client, owner_session, tenant, user
+
+
+@pytest.fixture
+def client(workspace):
+    return workspace[0]
+
+
+@pytest.fixture
+def db_session(workspace):
+    return workspace[1]
+
+
+@pytest.fixture
+def test_user(workspace):
+    return workspace[3]
+
+
+@pytest.fixture
+def auth_headers(workspace, headers_for):
+    return headers_for(workspace[3])
+
 
 # -----------------------------------------------------------------------------
 # TESTS
@@ -242,19 +310,71 @@ async def test_a_new_contact_records_where_it_came_from(client: AsyncClient, db_
     """
     from app.models.crm import Contact
 
+    # A unique address: this row really commits now, so a fixed one collides
+    # with the previous run's row and the query below matches more than one.
+    email = f"provenance_{uuid.uuid4().hex[:8]}@example.com"
+
     res = await client.post(
         "/v1/api/contacts",
-        json={"name": "Provenance Check", "email": "provenance@example.com"},
+        json={"name": "Provenance Check", "email": email},
         headers=auth_headers,
     )
     assert res.status_code == 201, res.text
 
-    row = (
-        db_session.query(Contact)
-        .filter(Contact.email == "provenance@example.com")
-        .one()
-    )
+    row = db_session.query(Contact).filter(Contact.email == email).one()
     assert row.source == "manual", (
         f"a contact created through the form recorded source={row.source!r}; "
         "nothing can backfill this later"
+    )
+
+
+async def test_the_policy_hides_another_workspaces_contact(workspace):
+    """The policy, not the contacts route's own scoping.
+
+    Every test above proves the API is confined to the caller's workspace. This
+    asks the database directly: an ordinary app-role session with a tenant set
+    sees its own contacts and none of another workspace's. Pointed at the owner
+    connection it fails, which is what makes it a policy check.
+    """
+    from sqlalchemy import text
+
+    from tests.conftest import app_role_sessionmaker
+
+    _, owner_session, mine, _ = workspace
+    theirs, _ = _seeded_workspace(owner_session)
+
+    owner_session.execute(
+        text(
+            "INSERT INTO contacts (tenant_id, name, email) VALUES "
+            "(:mine, 'Mine', :mine_email), (:theirs, 'Theirs', :theirs_email)"
+        ),
+        {
+            "mine": mine.id,
+            "theirs": theirs.id,
+            "mine_email": f"mine-{uuid.uuid4().hex[:8]}@example.com",
+            "theirs_email": f"theirs-{uuid.uuid4().hex[:8]}@example.com",
+        },
+    )
+    owner_session.commit()
+
+    engine, Session = app_role_sessionmaker()
+    try:
+        with Session() as db:
+            db.execute(
+                text("SELECT set_config('app.current_tenant', :tenant, true)"),
+                {"tenant": str(mine.id)},
+            )
+            seen = db.execute(
+                text("SELECT count(*) FROM contacts WHERE tenant_id = :t"), {"t": mine.id}
+            ).scalar()
+            hidden = db.execute(
+                text("SELECT count(*) FROM contacts WHERE tenant_id = :t"), {"t": theirs.id}
+            ).scalar()
+    finally:
+        engine.dispose()
+
+    assert seen >= 1, "the app role cannot see this workspace's own contacts"
+    assert hidden == 0, (
+        "the app role read another workspace's contacts with its own tenant set: "
+        f"{hidden}. Row level security is not enforcing the policy."
     )

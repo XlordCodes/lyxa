@@ -60,6 +60,12 @@ CONVERTED = {
         "reads another workspace's invoice on an ordinary session with a tenant "
         "set and requires zero"
     ),
+    "test_contacts.py": (
+        "the file shadows client, db_session, test_user and auth_headers with "
+        "app-role versions, so all ten contacts tests run under the policy, and "
+        "test_the_policy_hides_another_workspaces_contact reads another "
+        "workspace's contacts on an ordinary app-role session and requires zero"
+    ),
     "test_invoice_document_send.py": (
         "all nine send-document tests run as the app role (the file shadows client "
         "and db_session so the bodies are unchanged), and "
@@ -104,7 +110,6 @@ SERVICE_LEVEL = {
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
 NOT_CONVERTED = [
-    "test_contacts.py",
     "test_contact_delete_keeps_the_work.py",
     "test_deals.py",
     "test_a_closed_deal_is_finished.py",
