@@ -53,11 +53,12 @@ async def handle_low_stock(event: LowStockEvent):
             # lands on the same level is the same fact, not a new one.
             dedupe_key=f"low_stock:{event.tenant_id}:{event.sku}:{event.current_stock}",
         )
-        if not written:
-            # notify() never raises, so a False here is the only signal that the
-            # alert did not land. Say so out loud rather than log it: the caller
-            # fails the adjustment, and a person sees the stock change refused
-            # instead of a warning in a file.
+        if not written and not notifications.bell_has(
+            db, event.tenant_id, f"low_stock:{event.tenant_id}:{event.sku}:{event.current_stock}"
+        ):
+            # notify() never raises. False means nothing new was written, which
+            # is either "this person was already told" or "the write failed" -
+            # so ask the bell which one before failing the adjustment.
             raise RuntimeError(
                 f"Low stock on {event.sku} could not be written to the bell for "
                 f"tenant {event.tenant_id}."

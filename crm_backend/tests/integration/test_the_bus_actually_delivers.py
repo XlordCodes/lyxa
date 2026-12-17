@@ -235,8 +235,9 @@ def test_a_workspace_alert_reaches_every_admin(test_user, db_session: Session):
         f"{[r.user_id for r in rows]} of {admins}"
     )
 
-    # The same event again is one alert per person, not a second bell.
-    assert notifications.notify(
+    # The same event again is one alert per person, not a second bell - and the
+    # False says "nothing new", not "nothing landed".
+    assert not notifications.notify(
         session=db_session,
         tenant_id=test_user.tenant_id,
         user_ids=admins,
@@ -244,6 +245,7 @@ def test_a_workspace_alert_reaches_every_admin(test_user, db_session: Session):
         title="Two admins, one alert",
         dedupe_key=key,
     )
+    assert notifications.bell_has(db_session, test_user.tenant_id, key) == len(rows)
     again = (
         db_session.query(Notification)
         .filter(
