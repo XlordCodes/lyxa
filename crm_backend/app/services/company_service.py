@@ -127,8 +127,9 @@ class CompanyService:
             notes=payload.notes,
         )
         self.db.add(company)
-        self.db.commit()
-        self.db.refresh(company)
+        # Flush for the id, write the row, then commit: the row has to be inside
+        # the transaction that creates the company, not after it.
+        self.db.flush()
         AuditService(self.db).log_event(
             actor_id=actor.id,
             entity="Company",
@@ -137,6 +138,8 @@ class CompanyService:
             changes={"name": {"old": None, "new": company.name}},
             tenant_id=tenant_id,
         )
+        self.db.commit()
+        self.db.refresh(company)
         return company
 
     def update(self, tenant_id: int, actor, company_id: int, payload) -> Company:
@@ -220,7 +223,6 @@ class CompanyService:
                 ContactCompany.contact_id == contact.id,
                 ContactCompany.company_id != company.id,
             ).update({"is_primary": False})
-        self.db.commit()
         AuditService(self.db).log_event(
             actor_id=actor.id,
             entity="Company",
@@ -229,6 +231,7 @@ class CompanyService:
             changes={"contact_id": {"old": None, "new": contact.id}},
             tenant_id=tenant_id,
         )
+        self.db.commit()
         return link
 
     def unlink(self, tenant_id: int, actor, company_id: int, contact_id: int) -> None:

@@ -226,8 +226,6 @@ class QuoteService:
         self.db.flush()
 
         self._replace_lines(tenant_id, quote, prepared)
-        self.db.commit()
-        self.db.refresh(quote)
         AuditService(self.db).log_event(
             actor_id=actor.id,
             entity="Quote",
@@ -236,6 +234,8 @@ class QuoteService:
             changes={"number": {"old": None, "new": quote.number}},
             tenant_id=tenant_id,
         )
+        self.db.commit()
+        self.db.refresh(quote)
         return quote
 
     def set_status(self, tenant_id: int, actor, quote_id: int, new_status: str) -> Quote:
@@ -492,8 +492,6 @@ class QuoteService:
         self.db.add(revised)
         self.db.flush()
         self._replace_lines(tenant_id, revised, prepared)
-        self.db.commit()
-        self.db.refresh(revised)
 
         AuditService(self.db).log_event(
             actor_id=actor.id,
@@ -507,6 +505,8 @@ class QuoteService:
             },
             tenant_id=tenant_id,
         )
+        self.db.commit()
+        self.db.refresh(revised)
         return revised
 
     def discard_draft(self, tenant_id: int, actor, quote_id: int) -> None:
