@@ -30,6 +30,7 @@ export type Quote = {
   edited_since_sent: boolean
   /** The quote this one replaces, when it is a revision. */
   supersedes_id: number | null
+  supersedes_number: string | null
   /** The revision that replaced this quote, so a screen can say so and link it. */
   superseded_by_id: number | null
   superseded_by_number: string | null

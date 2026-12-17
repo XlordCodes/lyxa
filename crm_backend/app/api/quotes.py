@@ -108,6 +108,7 @@ class QuoteOut(BaseModel):
     #: the second as "superseded by" with a link, so nobody reads an old
     #: agreement as the current one.
     supersedes_id: Optional[int] = None
+    supersedes_number: Optional[str] = None
     superseded_by_id: Optional[int] = None
     superseded_by_number: Optional[str] = None
     is_expired: bool = False
@@ -159,7 +160,18 @@ def _replacement(db: Session, tenant_id: int, quote_id: int):
     )
 
 
-def _out(quote, replacement=None) -> QuoteOut:
+def _original(db: Session, tenant_id: int, quote):
+    """The quote this one is a revision of, when it is one."""
+    if quote.supersedes_id is None:
+        return None
+    return (
+        db.query(Quote)
+        .filter(Quote.tenant_id == tenant_id, Quote.id == quote.supersedes_id)
+        .first()
+    )
+
+
+def _out(quote, replacement=None, original=None) -> QuoteOut:
     expired = bool(
         quote.valid_until
         and quote.valid_until < date.today()
@@ -179,6 +191,7 @@ def _out(quote, replacement=None) -> QuoteOut:
         notes=quote.notes,
         invoice_id=quote.invoice_id,
         supersedes_id=quote.supersedes_id,
+        supersedes_number=original.number if original else None,
         superseded_by_id=replacement.id if replacement else None,
         superseded_by_number=replacement.number if replacement else None,
         is_expired=expired,
@@ -190,7 +203,11 @@ def _out(quote, replacement=None) -> QuoteOut:
 
 def _detail(service: QuoteService, tenant_id: int, quote) -> QuoteDetailOut:
     return QuoteDetailOut(
-        **_out(quote, _replacement(service.db, tenant_id, quote.id)).model_dump(),
+        **_out(
+            quote,
+            _replacement(service.db, tenant_id, quote.id),
+            _original(service.db, tenant_id, quote),
+        ).model_dump(),
         items=[
             QuoteLineOut(
                 id=line.id,

@@ -77,7 +77,14 @@ describe('an accepted quote that was replaced', () => {
 
     const banner = await screen.findByText(/superseded by/i);
     expect(banner).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Q/26/0003' })).toBeInTheDocument();
+    // Both the banner and the line where the invoice button used to be name the
+    // revision, and both open it.
+    expect(screen.getAllByRole('button', { name: 'Q/26/0003' }).length).toBe(2);
+
+    // And a superseded quote is history: it does not offer conversion, because
+    // invoicing it would bill the terms that were replaced.
+    expect(screen.queryByRole('button', { name: /Make the invoice/i })).toBeNull();
+    expect(screen.getByText(/it is not invoiced/i)).toBeInTheDocument();
   });
 });
 
