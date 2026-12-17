@@ -166,7 +166,9 @@ for ((i = 0; i < CHUNKS; i++)); do
     continue
   fi
 
-  ids=$(grep -E '^FAILED ' "$LOG" | sed -e 's/^FAILED //' -e 's/ - .*//')
+  # pytest -q prints a bare "FAILED" progress marker on its own line when a
+  # long id wraps; counting those as failures reported two where there was one.
+  ids=$(grep -E '^FAILED (tests/|/|[a-zA-Z0-9_]+/)' "$LOG" | sed -e 's/^FAILED //' -e 's/ - .*//')
   count=$(echo "$ids" | grep -c . )
   if [ "$count" -eq 0 ]; then
     # A collection or setup error leaves no FAILED line: name the slice, not a count.

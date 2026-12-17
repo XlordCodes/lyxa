@@ -231,6 +231,15 @@ class Deal(Base):
     __table_args__ = (
         # The board groups by stage within one workspace.
         Index("ix_deals_tenant_stage", "tenant_id", "stage"),
+        # One conversion per lead, enforced where it cannot be raced. Partial on
+        # purpose: a lead may have other deals, and a constraint on lead_id would
+        # forbid the product its own rule.
+        Index(
+            "uq_deals_converted_lead",
+            "lead_id",
+            unique=True,
+            postgresql_where=text("converted_from_lead"),
+        ),
     )
 
     # Relationships
