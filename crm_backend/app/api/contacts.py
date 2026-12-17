@@ -133,7 +133,9 @@ async def update_contact(
     cleared for the whole workspace.
     """
     try:
-        return await service.update_contact(contact_id, current_user.tenant_id, contact_update)
+        return await service.update_contact(
+            contact_id, current_user.tenant_id, contact_update, actor_id=current_user.id
+        )
     except ValueError as e:
         # Check if error message implies 'Not Found' or 'Conflict'
         if "not found" in str(e).lower():
@@ -155,7 +157,9 @@ async def delete_contact(
     """
     require_password(current_user, confirm_password)
     try:
-        await service.delete_contact(contact_id, current_user.tenant_id)
+        await service.delete_contact(
+            contact_id, current_user.tenant_id, actor_id=current_user.id
+        )
         return {"status": "deleted"}
     except ValueError as e:
         message = str(e)

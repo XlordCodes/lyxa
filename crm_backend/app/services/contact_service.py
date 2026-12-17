@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.models.crm import Contact
+from app.services.audit_service import AuditService
 from app.models.auth import User
 from app.schemas.crm import ContactCreate, ContactUpdate, ContactOut
 from app.core.cache import get_cache, set_cache, invalidate_cache
@@ -56,6 +57,23 @@ class ContactService:
         
         try:
             self.db.add(db_contact)
+            # The trail covers what happened to the record, in the same
+            # transaction that writes it: leads, tasks, invoices and inventory
+            # all log here, and contacts did not, so the one table a sales
+            # workspace lives in was the one an auditor could not read.
+            self.db.flush()
+            AuditService(self.db).log_event(
+                actor_id=owner_id,
+                entity="Contact",
+                entity_id=db_contact.id,
+                action="create",
+                changes={
+                    "name": db_contact.name,
+                    "email": db_contact.email,
+                    "phone": db_contact.phone,
+                },
+                tenant_id=tenant_id,
+            )
             self.db.commit()
             self.db.refresh(db_contact)
             
@@ -174,19 +192,35 @@ class ContactService:
             
         return contact
 
-    async def update_contact(self, contact_id: int, tenant_id: int, data: ContactUpdate) -> Contact:
+    async def update_contact(
+        self, contact_id: int, tenant_id: int, data: ContactUpdate, actor_id: Optional[int] = None
+    ) -> Contact:
         """
         Updates a contact and invalidates the workspace's cached list.
         """
         # Fetch first so a contact from another workspace is a 404
         contact = await self.get_contact(contact_id, tenant_id)
         
-        # Update fields dynamically
+        # Update fields dynamically. What changed is recorded before the write,
+        # because afterwards there is nothing left to compare against.
         update_data = data.model_dump(exclude_unset=True)
+        changes = {}
         for key, value in update_data.items():
+            before = getattr(contact, key, None)
+            if before != value:
+                changes[key] = {"before": before, "after": value}
             setattr(contact, key, value)
-            
+
         try:
+            if changes:
+                AuditService(self.db).log_event(
+                    actor_id=actor_id,
+                    entity="Contact",
+                    entity_id=contact.id,
+                    action="update",
+                    changes=changes,
+                    tenant_id=tenant_id,
+                )
             self.db.commit()
             self.db.refresh(contact)
             
@@ -197,7 +231,7 @@ class ContactService:
             self.db.rollback()
             raise ValueError("Update conflict: Email/Phone already in use.")
 
-    async def delete_contact(self, contact_id: int, tenant_id: int):
+    async def delete_contact(self, contact_id: int, tenant_id: int, actor_id: Optional[int] = None):
         """
         Deletes a contact and invalidates the workspace's cached list.
         """
@@ -231,6 +265,15 @@ class ContactService:
                 "Void or reassign them before deleting the customer."
             )
 
+        # The row goes; the trail keeps that it existed and what it was.
+        AuditService(self.db).log_event(
+            actor_id=actor_id,
+            entity="Contact",
+            entity_id=contact.id,
+            action="delete",
+            changes={"name": contact.name, "email": contact.email, "phone": contact.phone},
+            tenant_id=tenant_id,
+        )
         self.db.delete(contact)
         self.db.commit()
         

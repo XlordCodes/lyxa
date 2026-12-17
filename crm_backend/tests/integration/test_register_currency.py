@@ -78,3 +78,20 @@ async def test_a_currency_that_is_not_three_letters_is_refused(
     assert response.status_code == 422, response.text
     db_session.expire_all()
     assert db_session.query(User).filter(User.email == email).first() is None
+
+
+async def test_the_register_response_says_which_currency_the_workspace_keeps(
+    client: AsyncClient, db_session: Session
+):
+    """
+    The response carries the workspace currency, the same way /auth/users/me
+    does. It reported null while the workspace was on INR, so a client reading
+    the field decided there was no currency and fell back to dollars.
+    """
+    email = f"signup_{uuid.uuid4().hex[:8]}@example.com"
+    response = await client.post(
+        "/v1/api/auth/register",
+        json={"email": email, "password": "SecurePass123!", "name": "New Owner"},
+    )
+    assert response.status_code in (200, 201), response.text
+    assert response.json()["workspace_currency"] == "INR"
