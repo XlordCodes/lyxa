@@ -7,11 +7,15 @@ the normal case rather than a corner. The order was created_at desc, id asc: the
 tiebreak ran the other way from the primary sort, and a tie is exactly where a
 page boundary lands.
 
-There is no create route for an invoice in this build, so these rows are written
-through the service's own path and given the same created_at on purpose. What is
-measured is the list: the same sequence on a second pass, no row on two pages,
-no row on none, and the boundary between page one and page two carrying the
-order through.
+The rows are written directly because the test needs seven invoices at one
+identical created_at, which the create route cannot produce - not because the
+route is missing. What is measured is the list: the same sequence on a second
+pass, no row on two pages, no row on none, and the boundary between page one and
+page two carrying the order through.
+
+The list is read as the product's role, with app.current_tenant set, so the
+paging runs under the policy rather than around it. Seeding stays on the owner
+connection: creating a workspace is cross-tenant work by nature.
 """
 
 import uuid
@@ -75,10 +79,42 @@ def invoice_batch():
 
 
 def _page(tenant_id, skip, limit):
+    """The list, read as the product's role with its tenant set."""
     from app.repos.finance_repo import FinanceRepo
 
-    with SessionLocal() as db:
-        return [invoice.id for invoice in FinanceRepo(db).list_invoices(tenant_id, skip, limit)]
+    from tests.conftest import app_role_sessionmaker
+
+    engine, Session = app_role_sessionmaker()
+    try:
+        with Session() as db:
+            db.execute(
+                text("SELECT set_config('app.current_tenant', :tenant, true)"),
+                {"tenant": str(tenant_id)},
+            )
+            return [
+                invoice.id
+                for invoice in FinanceRepo(db).list_invoices(tenant_id, skip, limit)
+            ]
+    finally:
+        engine.dispose()
+
+
+def _rows_visible_to(tenant_id: int, invoice_id: int) -> int:
+    """How many rows of that invoice the app role can see with a tenant set."""
+    from tests.conftest import app_role_sessionmaker
+
+    engine, Session = app_role_sessionmaker()
+    try:
+        with Session() as db:
+            db.execute(
+                text("SELECT set_config('app.current_tenant', :tenant, true)"),
+                {"tenant": str(tenant_id)},
+            )
+            return db.execute(
+                text("select count(*) from invoices where id = :id"), {"id": invoice_id}
+            ).scalar()
+    finally:
+        engine.dispose()
 
 
 def test_paging_through_one_timestamp_returns_every_row_once(invoice_batch):
@@ -118,3 +154,16 @@ def test_the_boundary_carries_the_order_across_it(invoice_batch):
 
     assert max(first) > min(second), (first, second)
     assert first[-1] - 1 == second[0], (first, second)
+
+
+def test_the_policy_is_on_while_these_pages_are_read(invoice_batch):
+    """Without this, every assertion above could be reading a superuser view.
+
+    The same row, asked for by a workspace it does not belong to, comes back
+    zero. If that ever stops being true the paging tests above are still green
+    and they no longer mean anything, which is the failure this file is here to
+    prevent.
+    """
+    tenant_id, ids = invoice_batch
+    assert _rows_visible_to(tenant_id, ids[0]) == 1
+    assert _rows_visible_to(tenant_id + 1, ids[0]) == 0

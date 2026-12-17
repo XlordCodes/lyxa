@@ -791,6 +791,15 @@ def handlers_write_in_the_test_transaction(request, monkeypatch):
 # The app-role engine is built here, once, with the same after_begin listener the
 # app uses, so a file that converts to this fixture gets the policy for free and
 # nobody has to remember the listener.
+#
+# Why the split and not "run everything as crm_app": pointed at crm_app alone the
+# suite fails 504 and errors 544, and 302 of the 303 error lines in the first 35
+# files are row-level security violations on tenants, because the fixtures create
+# a workspace and its first rows directly. That is cross-tenant work the policy
+# refuses from the app role, and it is the owner's job. Those numbers are a fact
+# about the fixtures, not 504 broken features, and reverting this split to make
+# them go away would put every request back on a superuser connection where the
+# policies are bypassed and the suite cannot see a cross-workspace read at all.
 # ---------------------------------------------------------------------------
 
 
