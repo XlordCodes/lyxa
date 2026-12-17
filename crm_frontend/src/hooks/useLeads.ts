@@ -104,7 +104,12 @@ export function useConvertLead() {
         onSuccess: (deal) => {
             queryClient.invalidateQueries({ queryKey: ['leads'] });
             queryClient.invalidateQueries({ queryKey: ['deals'] });
-            toast.success(`Converted to deal${deal?.id ? ` #${deal.id}` : ''}`);
+            // Bottom-right, not the app's top-right default: the conversion
+            // opens the trail panel on the right, and the toast was landing on
+            // the panel's own header - the one line that says what the panel is.
+            toast.success(`Converted to deal${deal?.id ? ` #${deal.id}` : ''}`, {
+                position: 'bottom-right',
+            });
         },
         onError: () => {
             toast.error('The lead could not be converted');

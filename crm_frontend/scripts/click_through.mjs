@@ -34,6 +34,7 @@ const SCREENS = [
   { path: '/pipeline', name: 'Pipeline', marker: /pipeline|stage|deal/i },
   { path: '/deals', name: 'Deals', marker: /deal/i },
   { path: '/contacts', name: 'Contacts', marker: /contact/i },
+  { path: '/leads', name: 'Leads', marker: /lead/i },
   { path: '/companies', name: 'Companies', marker: /compan/i },
   { path: '/tasks', name: 'Tasks', marker: /task/i },
   { path: '/inbox', name: 'Inbox', marker: /inbox|conversation|message/i },

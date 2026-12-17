@@ -113,6 +113,12 @@ echo "== flows"
 echo "== screens"
 ( cd "$FRONTEND" && node scripts/click_through.mjs ) || status=1
 
+# The flows a screen alone cannot prove: a form that saves, an action that asks
+# before it fires, and a search result that lands on the record it named. Driven
+# as a person, with its own screenshots, so a broken flow fails the run.
+echo "== the leads flow"
+( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/leads" node scripts/leads_drive.mjs ) || status=1
+
 if [ "$status" -ne 0 ]; then
   echo "HARNESS FAILED: see the lines above; logs in $LOG_DIR" >&2
   exit 1
