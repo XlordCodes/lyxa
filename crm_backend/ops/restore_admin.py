@@ -23,9 +23,15 @@ It is deliberately narrow:
 
 Usage, on the host that holds the database:
 
-    python ops/restore_admin.py --workspace 12 --email owner@example.com --yes
+    OPS_DATABASE_URL=postgresql://... python ops/restore_admin.py \
+        --workspace 12 --email owner@example.com --yes
 
-Reads DATABASE_URL like the rest of the application.
+The connection must be able to read across workspaces. tenants, users, roles and
+audit_logs are row-level secured and forced, so a plain application connection
+sees no rows at all and this script would report a workspace that exists as
+missing - which is what it used to do. The app's own cross-tenant session is used
+by default (the same one the background workers use), and ``--database-url`` or
+``OPS_DATABASE_URL`` overrides it when the operator has a different credential.
 """
 
 import argparse
@@ -34,7 +40,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core.roles import ROLE_ADMIN
@@ -51,9 +57,52 @@ def _fail(message: str) -> int:
     return 1
 
 
+def _session(url: str | None):
+    """
+    A session that may read across workspaces.
+
+    With no URL, this is the application's own cross-tenant session - the one the
+    Celery workers and the seeders use - so the app's configured credentials are
+    enough. With a URL, the same thing is built by hand: the marker in
+    ``session.info`` is what makes the connection write
+    ``app.current_tenant = 'bypass'`` on the first statement of every
+    transaction, which is the only way past FORCE row level security.
+    """
+    if not url:
+        from app.database import worker_session
+
+        return worker_session(), True
+
+    from app.database import CROSS_TENANT_SESSION
+
+    engine = create_engine(url)
+    session = sessionmaker(bind=engine)()
+    session.info[CROSS_TENANT_SESSION] = True
+    return session, True
+
+
+def _can_see_across_workspaces(session) -> bool:
+    """Whether this connection can read the tenants table at all."""
+    try:
+        return session.execute(text("SELECT count(*) FROM tenants")).scalar() > 0
+    except Exception:
+        return False
+
+
 def restore(session, workspace_id: int, email: str, confirmed: bool) -> int:
     tenant = session.query(Tenant).filter(Tenant.id == workspace_id).one_or_none()
     if tenant is None:
+        if not _can_see_across_workspaces(session):
+            # The sentence this replaces said "there is no workspace with id N",
+            # which sent the operator looking for a missing workspace when the
+            # real problem was the connection.
+            return _fail(
+                f"this connection can see no workspaces at all, so it cannot tell whether "
+                f"{workspace_id} exists. tenants is row-level secured: a plain application "
+                "connection sees nothing. Pass a connection that can read across workspaces "
+                "with --database-url or OPS_DATABASE_URL, or run with the application's own "
+                "cross-tenant session."
+            )
         return _fail(f"there is no workspace with id {workspace_id}")
 
     user = (
@@ -127,17 +176,24 @@ def main(argv=None) -> int:
     parser.add_argument("--workspace", type=int, required=True, help="the workspace id")
     parser.add_argument("--email", required=True, help="the member to make admin")
     parser.add_argument(
+        "--database-url",
+        default=None,
+        help="a connection that can read across workspaces; OPS_DATABASE_URL is used "
+        "when this is not given, and the application's own cross-tenant session "
+        "when neither is set",
+    )
+    parser.add_argument(
         "--yes",
         action="store_true",
         help="actually write the change; without it the script only reports",
     )
     args = parser.parse_args(argv)
 
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        return _fail("DATABASE_URL is not set")
-    engine = create_engine(url)
-    session = sessionmaker(bind=engine)()
+    url = args.database_url or os.environ.get("OPS_DATABASE_URL") or None
+    try:
+        session, _ = _session(url)
+    except Exception as exc:
+        return _fail(f"could not open a database session: {exc}")
     try:
         return restore(session, args.workspace, args.email, args.yes)
     finally:

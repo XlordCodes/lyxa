@@ -97,6 +97,39 @@ DATABASE_URL=postgresql://... FILE_STORAGE_DIR=/data \
   python crm_backend/scripts/verify_documents.py
 ```
 
+## When a workspace has no admin
+
+A workspace with no admin cannot be repaired from inside the product: there is no
+admin session to call an endpoint with, no invite to send, no role to change.
+`ops/restore_admin.py` is the way back, and it is deliberately narrow - it
+refuses when the workspace already has an admin, so it can never be used to hand
+out a second one, and it writes nothing without `--yes`.
+
+The connection has to be able to read across workspaces. `tenants`, `users`,
+`roles` and `audit_logs` are `ENABLE` + `FORCE` row level security, so a plain
+application connection sees no rows and the script would report a workspace that
+exists as missing. With no URL it uses the application's own cross-tenant session
+(the one the workers use), which is the connection an operator has on the host.
+Point it at a different credential when you have one:
+
+```bash
+# on the host that holds the database, using the app's own credentials
+python crm_backend/ops/restore_admin.py --workspace 12 --email owner@example.com --yes
+
+# or with an explicit connection that can read across workspaces
+OPS_DATABASE_URL=postgresql://... python crm_backend/ops/restore_admin.py \
+    --workspace 12 --email owner@example.com --yes
+```
+
+It prints the workspace, the user and the role before and after, and the audit row
+it wrote. The audit row names `ops/restore_admin.py` as the actor with no user id,
+because a server-side change should not look like a person's click, and it records
+the old role, the new one and the reason. It also bumps the user's token version,
+so any session still running on the old role is asked to sign in again.
+
+Run it without `--yes` first if you want to see what it would do; it reports the
+change and writes nothing.
+
 ## Runbook
 
 **Once, when the project is created**
