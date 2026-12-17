@@ -387,7 +387,7 @@ async def test_the_write_is_committed_and_readable_by_another_connection(
     reader = fresh_session()
     rows = reader.execute(
         text(
-            "SELECT action FROM audit_logs WHERE entity = :entity AND tenant_id = :tenant"
+            "SELECT action, actor_email FROM audit_logs WHERE entity = :entity AND tenant_id = :tenant"
             + (" AND entity_id = :id" if entity != "Export" else "")
             + " ORDER BY id"
         ),
@@ -395,6 +395,15 @@ async def test_the_write_is_committed_and_readable_by_another_connection(
     ).all()
     actions = [row[0] for row in rows]
     assert action in actions, f"no committed {entity} {action} row: {actions}"
+
+    # The row says who acted, in words, not only by an id that a departed
+    # member nulls. A blank column here is the same problem as a reason that
+    # reads like a decision: it looks like data and says nothing.
+    emails = [row[1] for row in rows if row[0] == action]
+    assert all(emails), f"the {entity} {action} row has no actor_email: {emails}"
+    assert user.email in emails, (
+        f"the {entity} {action} row names {emails}, not {user.email}"
+    )
     if action == "edit":
         changes = reader.execute(
             text(
