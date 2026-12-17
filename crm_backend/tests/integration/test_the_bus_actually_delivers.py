@@ -183,3 +183,73 @@ def test_a_handler_that_raises_is_not_swallowed(test_user, db_session: Session):
     finally:
         event_bus._subscribers.clear()
         event_bus._subscribers.update(saved)
+
+
+def test_a_workspace_alert_reaches_every_admin(test_user, db_session: Session):
+    """
+    A notification that goes to every admin shares one dedupe key.
+
+    The unique key was on (tenant_id, dedupe_key), so the first recipient took it
+    and the second collided, the batch rolled back, and the workspace-wide alert
+    wrote nothing for anybody - with notify() returning False that no caller
+    checked. The key means "this person has been told", so it is per person.
+    """
+    from app.core.roles import ROLE_ADMIN
+    from app.models.user import User
+    from app.services import notifications
+
+    second = User(
+        email=f"second_admin_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password="x",
+        name="Second Admin",
+        tenant_id=test_user.tenant_id,
+        role_id=test_user.role_id,
+    )
+    db_session.add(second)
+    db_session.commit()
+    db_session.refresh(second)
+
+    admins = notifications.workspace_admins(db_session, test_user.tenant_id)
+    assert {test_user.id, second.id} <= set(admins), admins
+
+    key = f"bus-alert-{uuid.uuid4().hex[:8]}"
+    assert notifications.notify(
+        session=db_session,
+        tenant_id=test_user.tenant_id,
+        user_ids=admins,
+        kind="low_stock",
+        title="Two admins, one alert",
+        dedupe_key=key,
+    ), "a workspace-wide alert with a dedupe key wrote nothing"
+
+    rows = (
+        db_session.query(Notification)
+        .filter(
+            Notification.tenant_id == test_user.tenant_id,
+            Notification.dedupe_key == key,
+        )
+        .all()
+    )
+    assert sorted(r.user_id for r in rows) == sorted(admins), (
+        "the alert did not reach every admin: "
+        f"{[r.user_id for r in rows]} of {admins}"
+    )
+
+    # The same event again is one alert per person, not a second bell.
+    assert notifications.notify(
+        session=db_session,
+        tenant_id=test_user.tenant_id,
+        user_ids=admins,
+        kind="low_stock",
+        title="Two admins, one alert",
+        dedupe_key=key,
+    )
+    again = (
+        db_session.query(Notification)
+        .filter(
+            Notification.tenant_id == test_user.tenant_id,
+            Notification.dedupe_key == key,
+        )
+        .count()
+    )
+    assert again == len(rows), f"the dedupe key rang the bell twice: {again} rows"

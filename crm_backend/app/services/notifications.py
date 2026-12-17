@@ -71,24 +71,29 @@ def notify(
     db = session if session is not None else _session_for(tenant_id)
     try:
         for user_id in recipients:
-            db.add(
-                Notification(
-                    tenant_id=tenant_id,
-                    user_id=user_id,
-                    kind=kind,
-                    title=title,
-                    body=body,
-                    link=link,
-                    dedupe_key=dedupe_key,
+            # One savepoint per person: a dedupe key that has already been used
+            # for this recipient drops that one row, not the whole batch. A
+            # workspace-wide alert shares one key, and rolling the batch back
+            # over it wrote nothing for anybody.
+            savepoint = db.begin_nested()
+            try:
+                db.add(
+                    Notification(
+                        tenant_id=tenant_id,
+                        user_id=user_id,
+                        kind=kind,
+                        title=title,
+                        body=body,
+                        link=link,
+                        dedupe_key=dedupe_key,
+                    )
                 )
-            )
+                savepoint.commit()
+            except IntegrityError:
+                # Already on this person's bell: the point of the key.
+                savepoint.rollback()
         db.commit()
         return True
-    except IntegrityError:
-        # The dedupe key has already been used: this event is already on the
-        # bell, which is the point of the key.
-        db.rollback()
-        return False
     except Exception as exc:  # noqa: BLE001 - never fail the caller's work
         db.rollback()
         logger.error(

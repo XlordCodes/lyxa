@@ -3305,14 +3305,6 @@ ALTER TABLE ONLY public.invoice_schedule_runs
 
 
 --
--- Name: notifications uq_notifications_tenant_dedupe; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.notifications
-    ADD CONSTRAINT uq_notifications_tenant_dedupe UNIQUE (tenant_id, dedupe_key);
-
-
---
 -- Name: products uq_product_tenant_sku; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4580,6 +4572,13 @@ CREATE UNIQUE INDEX uq_companies_tenant_domain ON public.companies USING btree (
 --
 
 CREATE UNIQUE INDEX uq_invoice_tenant_fy_number ON public.invoices USING btree (tenant_id, financial_year, invoice_number) WHERE (invoice_number IS NOT NULL);
+
+
+--
+-- Name: uq_notifications_tenant_user_dedupe; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_notifications_tenant_user_dedupe ON public.notifications USING btree (tenant_id, user_id, dedupe_key) WHERE (dedupe_key IS NOT NULL);
 
 
 --

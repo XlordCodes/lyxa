@@ -38,7 +38,7 @@ async def handle_low_stock(event: LowStockEvent):
                 event.sku,
             )
             return
-        notifications.notify(
+        written = notifications.notify(
             session=db,
             tenant_id=event.tenant_id,
             user_ids=admins,
@@ -53,6 +53,15 @@ async def handle_low_stock(event: LowStockEvent):
             # lands on the same level is the same fact, not a new one.
             dedupe_key=f"low_stock:{event.tenant_id}:{event.sku}:{event.current_stock}",
         )
+        if not written:
+            # notify() never raises, so a False here is the only signal that the
+            # alert did not land. Say so out loud rather than log it: the caller
+            # fails the adjustment, and a person sees the stock change refused
+            # instead of a warning in a file.
+            raise RuntimeError(
+                f"Low stock on {event.sku} could not be written to the bell for "
+                f"tenant {event.tenant_id}."
+            )
         logger.warning(
             "LOW STOCK: '%s' (SKU: %s) has dropped to %s, reorder point %s.",
             event.product_name,
