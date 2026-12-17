@@ -15,11 +15,14 @@ export function useLeads(
     pageSize = DEFAULT_PAGE_SIZE,
     statuses?: string[],
     ownerId?: number,
-    createdAfter?: string
+    createdAfter?: string,
+    // Added last so every existing caller keeps working: the search box on the
+    // Leads screen asks the server, the same way contacts does.
+    search?: string
 ) {
     const skip = (page - 1) * pageSize;
     return useQuery({
-        queryKey: ['leads', page, pageSize, statuses, ownerId, createdAfter],
+        queryKey: ['leads', page, pageSize, statuses, ownerId, createdAfter, search],
         queryFn: async (): Promise<PagedLeads> => {
             const params = new URLSearchParams({ skip: skip.toString(), limit: pageSize.toString() });
             if (statuses && statuses.length > 0) {
@@ -30,6 +33,9 @@ export function useLeads(
             }
             if (createdAfter) {
                 params.append('created_after', createdAfter);
+            }
+            if (search) {
+                params.append('q', search);
             }
             const response = await api.get<LeadOut[]>(`/leads/?${params.toString()}`);
             const items = response.data || [];
@@ -76,5 +82,56 @@ export function useBulkUpdateLeads() {
         onError: () => {
             toast.error('Failed to update leads');
         }
+    });
+}
+
+/*
+  Converting a lead opens a deal and writes two audit rows - the lead's own and
+  the deal's creation. The trail query below is how the person who clicked can
+  see that, instead of it living only in a table.
+*/
+export function useConvertLead() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ leadId, valueCents }: { leadId: number; valueCents: number }) => {
+            // The endpoint asks what the deal is worth: a deal with no value is
+            // not a pipeline entry anyone can report on.
+            const response = await api.post(`/leads/${leadId}/convert`, null, {
+                params: { value_cents: valueCents },
+            });
+            return response.data as { id: number; name?: string };
+        },
+        onSuccess: (deal) => {
+            queryClient.invalidateQueries({ queryKey: ['leads'] });
+            queryClient.invalidateQueries({ queryKey: ['deals'] });
+            // Bottom-right, not the app's top-right default: the conversion
+            // opens the trail panel on the right, and the toast was landing on
+            // the panel's own header - the one line that says what the panel is.
+            toast.success(`Converted to deal${deal?.id ? ` #${deal.id}` : ''}`, {
+                position: 'bottom-right',
+            });
+        },
+        onError: () => {
+            toast.error('The lead could not be converted');
+        },
+    });
+}
+
+export interface LeadTimelineRow {
+    id: number;
+    action: string;
+    entity: string;
+    created_at: string;
+    changes?: Record<string, unknown> | null;
+}
+
+export function useLeadTimeline(leadId: number | null) {
+    return useQuery({
+        queryKey: ['lead-timeline', leadId],
+        enabled: leadId !== null,
+        queryFn: async (): Promise<LeadTimelineRow[]> => {
+            const response = await api.get<LeadTimelineRow[]>(`/leads/${leadId}/timeline`);
+            return response.data;
+        },
     });
 }

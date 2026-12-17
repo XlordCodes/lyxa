@@ -1,4 +1,4 @@
-import { BarChart3, Upload, LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare, Building2, FileText } from "lucide-react"
+import { UserPlus, BarChart3, Upload, LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare, Building2, FileText } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import {
   DropdownMenu,
@@ -50,6 +50,7 @@ export function Sidebar() {
     // disabled row would be an invitation to a 404.
     const inbox = useModuleEnabled('inbox');
     const deals = useModuleEnabled('deals');
+    const leadsModule = useModuleEnabled('leads');
     const finance = useModuleEnabled('finance');
     const inventory = useModuleEnabled('inventory');
     const campaigns = useModuleEnabled('campaigns');
@@ -85,6 +86,12 @@ export function Sidebar() {
                     <Users className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
                     <span>Contacts</span>
                 </NavLink>
+                {leadsModule ? (
+                    <NavLink to="/leads" className={({ isActive }) => navRowClass(isActive)}>
+                        <UserPlus className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                        <span>Leads</span>
+                    </NavLink>
+                ) : null}
                 {deals ? (
                     <>
                         <NavLink to="/pipeline" className={({ isActive }) => navRowClass(isActive)}>

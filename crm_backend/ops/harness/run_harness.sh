@@ -88,8 +88,12 @@ done
 curl -sf "http://127.0.0.1:$API_PORT/ops/health" >/dev/null || { tail -20 "$LOG_DIR/api.log"; fail "the API did not come up"; }
 
 echo "== build the frontend"
-( cd "$FRONTEND" && VITE_API_URL="http://127.0.0.1:$API_PORT/v1/api" npm run build ) >"$LOG_DIR/build.log" 2>&1 \
-  || { tail -20 "$LOG_DIR/build.log"; fail "vite build"; }
+if [ "${HARNESS_REUSE_BUILD:-0}" = "1" ] && [ -f "$FRONTEND/dist/index.html" ]; then
+  echo "   reusing the build from the previous phase"
+else
+  ( cd "$FRONTEND" && VITE_API_URL="http://127.0.0.1:$API_PORT/v1/api" npm run build ) >"$LOG_DIR/build.log" 2>&1 \
+    || { tail -20 "$LOG_DIR/build.log"; fail "vite build"; }
+fi
 
 echo "== serve the frontend on :$WEB_PORT"
 ( cd "$FRONTEND" && npx vite preview --port "$WEB_PORT" --strictPort ) >"$LOG_DIR/web.log" 2>&1 &
@@ -105,16 +109,45 @@ export ADMIN_PASSWORD="${ADMIN_PASSWORD:-harness_local_password_1}"
 export WEB_BASE="http://127.0.0.1:$WEB_PORT"
 export MINT_CMD="DATABASE_URL=postgresql://postgres@/$DB?host=$PGHOST $PYTHON $BACKEND/ops/harness/mint_verify_token.py $ADMIN_EMAIL"
 
+# The four checks, one phase each. A phase can be run on its own because the
+# whole job outgrew a single two-minute slot in this sandbox: the stack takes
+# about thirty-five seconds to build and the phases are twenty each, so four
+# separate calls finish what one call cannot. `all` runs them in order.
 status=0
-echo "== sweep"
-"$PYTHON" "$BACKEND/scripts/smoke_sweep.py" sweep || status=1
-echo "== flows"
-"$PYTHON" "$BACKEND/scripts/smoke_sweep.py" flows || status=1
-echo "== screens"
-( cd "$FRONTEND" && node scripts/click_through.mjs ) || status=1
+PHASE="${HARNESS_PHASE:-all}"
+run_phase() {
+  case "$1" in
+    sweep)
+      echo "== sweep"
+      "$PYTHON" "$BACKEND/scripts/smoke_sweep.py" sweep || status=1
+      ;;
+    flows)
+      echo "== flows"
+      "$PYTHON" "$BACKEND/scripts/smoke_sweep.py" flows || status=1
+      ;;
+    screens)
+      echo "== screens"
+      ( cd "$FRONTEND" && node scripts/click_through.mjs ) || status=1
+      ;;
+    leads)
+      # The flows a screen alone cannot prove: a form that saves, an action that
+      # asks before it fires, and a search result that lands on the record it
+      # named. Driven as a person, with its own screenshots.
+      echo "== the leads flow"
+      ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/leads" node scripts/leads_drive.mjs ) || status=1
+      ;;
+    *) fail "unknown HARNESS_PHASE $1 (sweep, flows, screens, leads, all)" ;;
+  esac
+}
+
+if [ "$PHASE" = "all" ]; then
+  for one in sweep flows screens leads; do run_phase "$one"; done
+else
+  run_phase "$PHASE"
+fi
 
 if [ "$status" -ne 0 ]; then
   echo "HARNESS FAILED: see the lines above; logs in $LOG_DIR" >&2
   exit 1
 fi
-echo "HARNESS PASSED"
+echo "HARNESS PASSED${PHASE:+ ($PHASE)}"
