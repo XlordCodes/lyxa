@@ -17,6 +17,16 @@ export type Quote = {
   notes: string | null
   invoice_id: number | null
   is_expired: boolean
+  /** How many times this offer has been changed. */
+  revision: number
+  /** When somebody told the product they had sent it. Null means nobody said. */
+  last_sent_at: string | null
+  /**
+   * The quote changed after it was marked sent, so the copy the customer holds
+   * may be out of date. The list row, the quote screen and anything that prints
+   * the quote say so.
+   */
+  edited_since_sent: boolean
 }
 
 export type QuoteLine = {
@@ -69,6 +79,22 @@ export function useCreateQuote() {
     mutationFn: async (payload: QuoteInput): Promise<QuoteDetail> => {
       const { data } = await api.post('/quotes', payload)
       return data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quotes'] })
+    },
+  })
+}
+
+export function useUpdateQuote() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ id, revision, ...rest }: QuoteInput & { id: number; revision: number }) => {
+      // The revision the screen read goes back with the change: a quote that has
+      // moved on answers 409 instead of taking an edit that would overwrite it.
+      const response = await api.put<QuoteDetail>(`/quotes/${id}`, { ...rest, revision })
+      return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quotes'] })

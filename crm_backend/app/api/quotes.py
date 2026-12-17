@@ -50,6 +50,18 @@ class QuoteIn(BaseModel):
     items: List[QuoteLineIn] = Field(default_factory=list)
 
 
+class QuoteUpdateIn(QuoteIn):
+    """
+    A quote as it should be now.
+
+    ``revision`` is the number the caller read. Sending it back is what stops
+    two people editing the same quote from silently overwriting each other: a
+    quote that has moved on answers 409 instead of taking the second edit.
+    """
+
+    revision: int = Field(..., ge=1)
+
+
 class QuoteConvertIn(BaseModel):
     """What an accepted quote becomes an invoice with. The due date is the one
     thing an invoice needs that a quote does not carry."""
@@ -71,6 +83,14 @@ class QuoteOut(BaseModel):
     notes: Optional[str] = None
     invoice_id: Optional[int] = None
     is_expired: bool = False
+    #: How many times this offer has been changed.
+    revision: int = 1
+    #: When somebody told the product they had sent it. Null means nobody said.
+    last_sent_at: Optional[datetime] = None
+    #: True when the quote was changed after it was marked sent: the copy a
+    #: customer holds may be out of date, and every screen that shows the quote
+    #: says so rather than letting the two disagree quietly.
+    edited_since_sent: bool = False
 
 
 class QuoteDetailOut(QuoteOut):
@@ -79,6 +99,20 @@ class QuoteDetailOut(QuoteOut):
 
 class StatusIn(BaseModel):
     status: str = Field(..., max_length=16)
+
+
+def _edited_since_sent(quote) -> bool:
+    """
+    Whether the quote changed after somebody said they had sent it.
+
+    Compared by revision, not by clock: the revision that was sent is recorded
+    when the status becomes sent, and any edit after that leaves it behind. Two
+    timestamps from the same transaction, or a database whose now() is fixed,
+    would hide an edit; a number cannot.
+    """
+    if quote.sent_revision is None:
+        return False
+    return (quote.revision or 1) > quote.sent_revision
 
 
 def _out(quote) -> QuoteOut:
@@ -101,6 +135,9 @@ def _out(quote) -> QuoteOut:
         notes=quote.notes,
         invoice_id=quote.invoice_id,
         is_expired=expired,
+        revision=quote.revision or 1,
+        last_sent_at=quote.last_sent_at,
+        edited_since_sent=_edited_since_sent(quote),
     )
 
 
@@ -162,6 +199,27 @@ def set_quote_status(
     current_user: User = Depends(require_member()),
 ):
     return _out(service.set_status(current_user.tenant_id, current_user, quote_id, payload.status))
+
+
+@router.put("/quotes/{quote_id}", response_model=QuoteDetailOut)
+def edit_quote(
+    quote_id: int,
+    payload: QuoteUpdateIn,
+    service: QuoteService = Depends(get_service),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Change a draft or a sent quote.
+
+    The totals are the server's: the body carries lines, never amounts. Editing
+    a sent quote is recorded rather than refused, and the response says the
+    quote was edited after it was sent so every screen can say so too.
+    """
+    try:
+        quote = service.update(current_user.tenant_id, current_user, quote_id, payload)
+    except QuoteRefused as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return _detail(service, current_user.tenant_id, quote)
 
 
 @router.post("/quotes/{quote_id}/convert", response_model=QuoteOut)

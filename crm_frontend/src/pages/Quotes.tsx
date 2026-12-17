@@ -16,6 +16,7 @@ import {
   useQuotes,
   useQuote,
   useSetQuoteStatus,
+  useUpdateQuote,
   type Quote,
   type QuoteDetail,
   type QuoteLine,
@@ -125,6 +126,12 @@ export function Quotes() {
                   <span className="text-micro text-ink-3">became invoice #{quote.invoice_id}</span>
                 ) : null}
                 <span className="text-micro text-ink-3">valid until {formatDay(quote.valid_until)}</span>
+                {quote.edited_since_sent ? (
+                  // The marker travels with the quote: a list of numbers that
+                  // disagree with the copies customers hold is the failure this
+                  // is here to prevent.
+                  <span className="text-micro text-risk">edited after it was sent</span>
+                ) : null}
                 <span className="ml-auto text-body text-ink">
                   {formatMoney(quote.total_amount, quote.currency)}
                 </span>
@@ -147,7 +154,10 @@ function QuoteSheet({ quoteId }: { quoteId: number }) {
   const detail = useQuote(quoteId)
   const setStatus = useSetQuoteStatus()
   const convert = useConvertQuote()
+  const update = useUpdateQuote()
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
 
   const quote: QuoteDetail | undefined = detail.data
 
@@ -161,6 +171,37 @@ function QuoteSheet({ quoteId }: { quoteId: number }) {
       // The server's refusal is the sentence worth showing: it names the date
       // the quote expired, or the invoice it already became.
       setRefusal(errorMessage(caught) || 'Could not change that quote.')
+    }
+  }
+
+  const saveEdit = async (draft: QuoteDraft) => {
+    if (!quote) return
+    const prepared = linesFromDraft(draft)
+    if (prepared.length === 0) {
+      setEditError('Add at least one line with a description and a price.')
+      return
+    }
+    setEditError(null)
+    try {
+      const updated = await update.mutateAsync({
+        id: quote.id,
+        revision: quote.revision,
+        contact_id: draft.contactId ? Number(draft.contactId) : null,
+        company_id: draft.companyId ? Number(draft.companyId) : null,
+        valid_until: draft.validUntil || null,
+        notes: draft.notes.trim() || null,
+        items: prepared,
+      })
+      setEditing(false)
+      toast.success(
+        updated.edited_since_sent
+          ? `Saved as revision ${updated.revision}. Your customer's copy may be out of date.`
+          : `Saved as revision ${updated.revision}.`,
+      )
+    } catch (caught) {
+      // A quote somebody else changed, or one already agreed: the server's
+      // sentence says which, and both are things this person can act on.
+      setEditError(errorMessage(caught) || 'Could not save that change.')
     }
   }
 
@@ -181,7 +222,7 @@ function QuoteSheet({ quoteId }: { quoteId: number }) {
         <SheetTitle>{quote?.number ?? 'Quote'}</SheetTitle>
         <SheetDescription>
           {quote
-            ? `${LABEL[quote.status]} · valid until ${formatDay(quote.valid_until)}`
+            ? `${LABEL[quote.status]} · revision ${quote.revision} · valid until ${formatDay(quote.valid_until)}`
             : 'Reading this quote'}
         </SheetDescription>
       </SheetHeader>
@@ -190,7 +231,18 @@ function QuoteSheet({ quoteId }: { quoteId: number }) {
         <p className="text-micro text-ink-2">Could not read this quote. {errorMessage(detail.error)}</p>
       ) : null}
 
-      {quote ? (
+      {quote && editing ? (
+        <QuoteForm
+          initial={draftFromQuote(quote)}
+          submitLabel="Save the change"
+          pending={update.isPending}
+          error={editError}
+          onSubmit={saveEdit}
+          onCancel={() => setEditing(false)}
+        />
+      ) : null}
+
+      {quote && !editing ? (
         <>
           <section aria-label="Lines">
             <h3 className="text-micro font-semibold uppercase tracking-wide text-ink-3">Lines</h3>
@@ -240,6 +292,35 @@ function QuoteSheet({ quoteId }: { quoteId: number }) {
             </p>
           ) : (
             <section aria-label="What happens next" className="flex flex-wrap gap-2">
+              {/* A quote edited after it was marked sent: the product says so,
+                  and offers the step that clears it once the corrected copy has
+                  actually gone out. There is no send route, so "sent" is a
+                  person telling the product what they did outside it. */}
+              {quote.edited_since_sent ? (
+                <p role="status" className="w-full rounded-sm border border-risk/25 bg-risk-quiet px-3 py-2 text-micro text-ink">
+                  This quote was edited after it was marked sent, so the copy your customer holds may be out of
+                  date. Re-send it, then mark it sent again.
+                </p>
+              ) : null}
+              {quote.status === 'draft' || quote.status === 'sent' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setEditError(null)
+                    setEditing(true)
+                  }}
+                  disabled={editing}
+                >
+                  Edit
+                </Button>
+              ) : null}
+              {quote.edited_since_sent && quote.status === 'sent' ? (
+                <Button type="button" size="sm" onClick={() => move('sent')} disabled={setStatus.isPending}>
+                  {setStatus.isPending ? 'Saving…' : 'Mark sent again'}
+                </Button>
+              ) : null}
               {quote.status === 'draft' ? (
                 <Button type="button" size="sm" onClick={() => move('sent')} disabled={setStatus.isPending}>
                   Mark sent
@@ -287,17 +368,37 @@ type DraftLine = { description: string; quantity: string; unit_price: string; ta
 // reads as if somebody had typed it. An empty quantity saves as 1.
 const EMPTY_LINE: DraftLine = { description: '', quantity: '', unit_price: '', tax_percent: '' }
 
-function NewQuote() {
-  const create = useCreateQuote()
+type QuoteDraft = {
+  contactId: string
+  companyId: string
+  validUntil: string
+  notes: string
+  lines: DraftLine[]
+}
+
+/** A quote's own fields, filled in from nothing or from a quote being corrected. */
+function QuoteForm({
+  initial,
+  submitLabel,
+  pending,
+  error,
+  onSubmit,
+  onCancel,
+}: {
+  initial: QuoteDraft
+  submitLabel: string
+  pending: boolean
+  error: string | null
+  onSubmit: (draft: QuoteDraft) => void
+  onCancel: () => void
+}) {
   const companies = useCompanies()
   const contacts = useContacts(1, 50, '')
-  const [open, setOpen] = useState(false)
-  const [contactId, setContactId] = useState('')
-  const [companyId, setCompanyId] = useState('')
-  const [validUntil, setValidUntil] = useState('')
-  const [notes, setNotes] = useState('')
-  const [lines, setLines] = useState<DraftLine[]>([{ ...EMPTY_LINE }])
-  const [error, setError] = useState<string | null>(null)
+  const [contactId, setContactId] = useState(initial.contactId)
+  const [companyId, setCompanyId] = useState(initial.companyId)
+  const [validUntil, setValidUntil] = useState(initial.validUntil)
+  const [notes, setNotes] = useState(initial.notes)
+  const [lines, setLines] = useState<DraftLine[]>(initial.lines)
 
   const contactOptions = useMemo(() => contacts.data?.items ?? [], [contacts.data])
 
@@ -305,54 +406,12 @@ function NewQuote() {
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)))
   }
 
-  const submit = async () => {
-    const prepared: QuoteLine[] = lines
-      .filter((line) => line.description.trim() !== '' && line.unit_price.trim() !== '')
-      .map((line) => ({
-        description: line.description.trim(),
-        quantity: line.quantity.trim() || '1',
-        unit_price: line.unit_price.trim(),
-        tax_rate_bp: Math.round(Number(line.tax_percent || '0') * 100),
-      }))
-
-    if (prepared.length === 0) {
-      setError('Add at least one line with a description and a price.')
-      return
-    }
-
-    try {
-      const created = await create.mutateAsync({
-        contact_id: contactId ? Number(contactId) : null,
-        company_id: companyId ? Number(companyId) : null,
-        valid_until: validUntil || null,
-        notes: notes.trim() || null,
-        items: prepared,
-      })
-      toast.success(`${created.number ?? 'Quote'} saved.`)
-      setLines([{ ...EMPTY_LINE }])
-      setNotes('')
-      setValidUntil('')
-      setError(null)
-      setOpen(false)
-    } catch (caught) {
-      setError(errorMessage(caught) || 'Could not save that quote.')
-    }
-  }
-
-  if (!open) {
-    return (
-      <Button type="button" size="sm" onClick={() => setOpen(true)}>
-        New quote
-      </Button>
-    )
-  }
-
   return (
     <form
       className="w-full max-w-xl space-y-3 rounded-sm border border-line bg-panel p-3"
       onSubmit={(event) => {
         event.preventDefault()
-        submit()
+        onSubmit({ contactId, companyId, validUntil, notes, lines })
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
@@ -504,14 +563,91 @@ function NewQuote() {
       ) : null}
 
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={create.isPending}>
-          {create.isPending ? 'Saving…' : 'Save quote'}
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? 'Saving…' : submitLabel}
         </Button>
       </div>
     </form>
+  )
+}
+
+/** The lines and prices a saved quote carries, as the form holds them. */
+function draftFromQuote(quote: QuoteDetail): QuoteDraft {
+  return {
+    contactId: quote.contact_id ? String(quote.contact_id) : '',
+    companyId: quote.company_id ? String(quote.company_id) : '',
+    validUntil: quote.valid_until ?? '',
+    notes: quote.notes ?? '',
+    lines:
+      quote.items.length > 0
+        ? quote.items.map((line) => ({
+            description: line.description,
+            quantity: String(line.quantity),
+            unit_price: String(line.unit_price),
+            tax_percent: line.tax_rate_bp ? String(line.tax_rate_bp / 100) : '',
+          }))
+        : [{ ...EMPTY_LINE }],
+  }
+}
+
+function linesFromDraft(draft: QuoteDraft): QuoteLine[] {
+  return draft.lines
+    .filter((line) => line.description.trim() !== '' && line.unit_price.trim() !== '')
+    .map((line) => ({
+      description: line.description.trim(),
+      quantity: line.quantity.trim() || '1',
+      unit_price: line.unit_price.trim(),
+      tax_rate_bp: Math.round(Number(line.tax_percent || '0') * 100),
+    }))
+}
+
+function NewQuote() {
+  const create = useCreateQuote()
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (draft: QuoteDraft) => {
+    const prepared = linesFromDraft(draft)
+    if (prepared.length === 0) {
+      setError('Add at least one line with a description and a price.')
+      return
+    }
+    try {
+      const created = await create.mutateAsync({
+        contact_id: draft.contactId ? Number(draft.contactId) : null,
+        company_id: draft.companyId ? Number(draft.companyId) : null,
+        valid_until: draft.validUntil || null,
+        notes: draft.notes.trim() || null,
+        items: prepared,
+      })
+      toast.success(`${created.number ?? 'Quote'} saved.`)
+      setError(null)
+      setOpen(false)
+    } catch (caught) {
+      setError(errorMessage(caught) || 'Could not save that quote.')
+    }
+  }
+
+  if (!open) {
+    return (
+      <Button type="button" size="sm" onClick={() => setOpen(true)}>
+        New quote
+      </Button>
+    )
+  }
+
+  return (
+    <QuoteForm
+      initial={{ contactId: '', companyId: '', validUntil: '', notes: '', lines: [{ ...EMPTY_LINE }] }}
+      submitLabel="Save quote"
+      pending={create.isPending}
+      error={error}
+      onSubmit={submit}
+      onCancel={() => setOpen(false)}
+    />
   )
 }
 

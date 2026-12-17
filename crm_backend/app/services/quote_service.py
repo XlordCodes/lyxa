@@ -89,54 +89,22 @@ class QuoteService:
         year = datetime.now(timezone.utc).strftime("%y")
         return f"Q/{year}/{count + 1:04d}"
 
-    def create(self, tenant_id: int, actor, payload) -> Quote:
-        tenant = self.db.query(Tenant).filter(Tenant.id == tenant_id).first()
-        if tenant is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
+    def _replace_lines(self, tenant_id: int, quote: Quote, lines: Iterable) -> None:
+        """
+        Write the quote's lines and recompute its totals from them.
 
-        if payload.company_id is not None:
-            company = (
-                self.db.query(Company)
-                .filter(Company.id == payload.company_id, Company.tenant_id == tenant_id)
-                .first()
-            )
-            if company is None:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company not found")
-        if payload.contact_id is not None:
-            contact = (
-                self.db.query(Contact)
-                .filter(Contact.id == payload.contact_id, Contact.tenant_id == tenant_id)
-                .first()
-            )
-            if contact is None:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
-
-        prepared = list(payload.items)
-        if not prepared:
-            raise QuoteRefused("A quote needs at least one line.")
-        for line in prepared:
-            if line.quantity is None or Decimal(str(line.quantity)) <= 0:
-                raise QuoteRefused("A line needs a quantity above zero.")
-            if line.unit_price is None or Decimal(str(line.unit_price)) < 0:
-                raise QuoteRefused("A line cannot have a negative price.")
-
-        quote = Quote(
-            tenant_id=tenant_id,
-            number=self._next_number(tenant_id),
-            company_id=payload.company_id,
-            contact_id=payload.contact_id,
-            status=DRAFT,
-            valid_until=payload.valid_until,
-            currency=(tenant.currency or "INR").upper(),
-            notes=payload.notes,
-            created_by=actor.id,
+        One place for the arithmetic, used by creating and by editing, so an
+        edited quote cannot carry a total that disagrees with its own lines. The
+        old lines are deleted first: a line somebody removed must not survive as
+        an orphan still holding a price.
+        """
+        self.db.query(QuoteItem).filter(QuoteItem.quote_id == quote.id).delete(
+            synchronize_session=False
         )
-        self.db.add(quote)
-        self.db.flush()
 
         subtotal = Decimal("0")
         tax_total = Decimal("0")
-        for line in prepared:
+        for line in lines:
             quantity = Decimal(str(line.quantity))
             unit_price = Decimal(str(line.unit_price))
             taxable = _money(quantity * unit_price)
@@ -163,6 +131,60 @@ class QuoteService:
         quote.subtotal = _money(subtotal)
         quote.tax_total = _money(tax_total)
         quote.total_amount = _money(subtotal + tax_total)
+
+    def _check_customer(self, tenant_id: int, payload) -> None:
+        """A company or contact from another workspace is a 404, not a guess."""
+        if payload.company_id is not None:
+            company = (
+                self.db.query(Company)
+                .filter(Company.id == payload.company_id, Company.tenant_id == tenant_id)
+                .first()
+            )
+            if company is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company not found")
+        if payload.contact_id is not None:
+            contact = (
+                self.db.query(Contact)
+                .filter(Contact.id == payload.contact_id, Contact.tenant_id == tenant_id)
+                .first()
+            )
+            if contact is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+
+    def _check_lines(self, prepared: List) -> None:
+        if not prepared:
+            raise QuoteRefused("A quote needs at least one line.")
+        for line in prepared:
+            if line.quantity is None or Decimal(str(line.quantity)) <= 0:
+                raise QuoteRefused("A line needs a quantity above zero.")
+            if line.unit_price is None or Decimal(str(line.unit_price)) < 0:
+                raise QuoteRefused("A line cannot have a negative price.")
+
+    def create(self, tenant_id: int, actor, payload) -> Quote:
+        tenant = self.db.query(Tenant).filter(Tenant.id == tenant_id).first()
+        if tenant is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
+
+        self._check_customer(tenant_id, payload)
+
+        prepared = list(payload.items)
+        self._check_lines(prepared)
+
+        quote = Quote(
+            tenant_id=tenant_id,
+            number=self._next_number(tenant_id),
+            company_id=payload.company_id,
+            contact_id=payload.contact_id,
+            status=DRAFT,
+            valid_until=payload.valid_until,
+            currency=(tenant.currency or "INR").upper(),
+            notes=payload.notes,
+            created_by=actor.id,
+        )
+        self.db.add(quote)
+        self.db.flush()
+
+        self._replace_lines(tenant_id, quote, prepared)
         self.db.commit()
         self.db.refresh(quote)
         AuditService(self.db).log_event(
@@ -184,6 +206,14 @@ class QuoteService:
                 detail=f"'{new_status}' is not a quote status.",
             )
         if quote.status == new_status:
+            if new_status == SENT:
+                # Marking a sent quote sent again is how somebody records that
+                # they re-sent the corrected copy. It is the same status and a
+                # new timestamp, so it is not a no-op.
+                quote.last_sent_at = datetime.now(timezone.utc)
+                quote.sent_revision = quote.revision or 1
+                self.db.commit()
+                self.db.refresh(quote)
             return quote
         if quote.invoice_id is not None:
             raise HTTPException(
@@ -200,6 +230,12 @@ class QuoteService:
 
         before = quote.status
         quote.status = new_status
+        if new_status == SENT:
+            # "Mark sent" is a person telling the product what they did outside
+            # it, and they may do it again after editing: the timestamp is the
+            # line the "edited after it was sent" marker is drawn against.
+            quote.last_sent_at = datetime.now(timezone.utc)
+            quote.sent_revision = quote.revision or 1
         if new_status == ACCEPTED:
             quote.accepted_at = datetime.now(timezone.utc)
         if new_status == DECLINED:
@@ -210,6 +246,85 @@ class QuoteService:
             entity_id=quote.id,
             action=f"status_{new_status}",
             changes={"status": {"old": before, "new": new_status}},
+            tenant_id=tenant_id,
+        )
+        self.db.commit()
+        self.db.refresh(quote)
+        return quote
+
+    #: The states a quote may be changed in. An accepted quote is what the
+    #: customer agreed to and a converted one is already an invoice; editing
+    #: either would rewrite an agreement after the fact.
+    EDITABLE = (DRAFT, SENT)
+
+    def update(self, tenant_id: int, actor, quote_id: int, payload) -> Quote:
+        """
+        Change a quote that has not been agreed yet.
+
+        A draft or a sent quote may be edited in place. Editing a sent quote is
+        allowed on purpose: the change people need is the typo they spotted after
+        sending, and refusing it only moves the correction off the record. The
+        revision goes up, the edit is written to the trail with its diff, and the
+        row then says it was edited after it was sent - so the product admits
+        that the copy a customer holds may be out of date.
+
+        The revision the caller read comes back with the request. A quote that
+        has moved on is refused rather than overwritten.
+        """
+        quote = self.get(tenant_id, quote_id)
+
+        if quote.invoice_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {quote.number} is already invoice {quote.invoice_id}. "
+                "A quote that became an invoice does not change afterwards.",
+            )
+        if quote.status not in self.EDITABLE:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {quote.number} is {quote.status}. Only a draft or a sent "
+                "quote can be edited; write a new quote instead.",
+            )
+        if payload.revision != quote.revision:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {quote.number} has changed since you opened it "
+                f"(revision {quote.revision}, you were editing {payload.revision}). "
+                "Reload it and make the change again.",
+            )
+
+        self._check_customer(tenant_id, payload)
+        prepared = list(payload.items)
+        self._check_lines(prepared)
+
+        before = {
+            "contact_id": quote.contact_id,
+            "company_id": quote.company_id,
+            "valid_until": str(quote.valid_until) if quote.valid_until else None,
+            "total_amount": str(quote.total_amount),
+            "lines": len(self.lines(tenant_id, quote.id)),
+        }
+
+        quote.contact_id = payload.contact_id
+        quote.company_id = payload.company_id
+        quote.valid_until = payload.valid_until
+        quote.notes = payload.notes
+        self._replace_lines(tenant_id, quote, prepared)
+        quote.revision = (quote.revision or 1) + 1
+
+        AuditService(self.db).log_event(
+            actor_id=actor.id,
+            entity="Quote",
+            entity_id=quote.id,
+            action="edit",
+            changes={
+                "revision": {"old": quote.revision - 1, "new": quote.revision},
+                "contact_id": {"old": before["contact_id"], "new": quote.contact_id},
+                "company_id": {"old": before["company_id"], "new": quote.company_id},
+                "valid_until": {"old": before["valid_until"], "new": str(quote.valid_until) if quote.valid_until else None},
+                "total_amount": {"old": before["total_amount"], "new": str(quote.total_amount)},
+                "lines": {"old": before["lines"], "new": len(prepared)},
+            },
             tenant_id=tenant_id,
         )
         self.db.commit()
