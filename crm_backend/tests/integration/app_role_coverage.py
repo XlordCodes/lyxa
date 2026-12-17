@@ -33,6 +33,13 @@ CONVERTED = {
         "export assertion alone passes with the policy off, because the export "
         "query filters by tenant too"
     ),
+    "test_pay_provider.py": (
+        "the pay page and the signed webhook run as the app role, with the "
+        "identity session carrying the cross-tenant bypass the product declares, "
+        "and test_the_policy_hides_another_workspaces_invoice_from_the_app_role "
+        "reads another workspace's invoice on an ordinary session with a tenant "
+        "set and requires zero"
+    ),
     "test_invoices_page_without_gaps.py": (
         "the paging tests read the invoice list as the app role and must see "
         "their own rows; test_the_policy_is_on_while_these_pages_are_read "
@@ -44,7 +51,6 @@ CONVERTED = {
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
 NOT_CONVERTED = [
-    "test_pay_provider.py",
     "test_unissued_invoice_payment.py",
     "test_discard_draft_invoice.py",
     "test_invoice_document_send.py",
