@@ -127,6 +127,16 @@ CONVERTED = {
         "and the same test on the owner connection reads one, which is how it was "
         "proved red"
     ),
+    "test_a_deleted_deal_leaves_a_row.py": (
+        "both tests run as the app role through a committing client, so the delete "
+        "is one the policy allowed, and its commit and its audit row are read back "
+        "through a second connection. test_the_policy_hides_another_workspaces_"
+        "deleted_deal reads the audit row of the deal it deleted on an ordinary "
+        "app-role session with a tenant set and requires one, and another "
+        "workspace's audit row and deal and requires zero; the same test on the "
+        "owner connection read the other workspace's row, which is how it was "
+        "proved red"
+    ),
 }
 
 #: Files whose tests call a service directly instead of going through the API.
@@ -147,6 +157,5 @@ SERVICE_LEVEL = {
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
 NOT_CONVERTED = [
-    "test_a_deleted_deal_leaves_a_row.py",
     "test_an_audit_row_survives_its_request.py",
 ]
