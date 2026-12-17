@@ -47,9 +47,16 @@ cleanup() {
   done
   # Freeing the ports is part of the result, so it is said rather than assumed:
   # a green served by a process this run did not start is not a green.
+  # A killed child needs a moment to exit and release its socket, so the check
+  # waits for it rather than reporting a race as a leak.
   held=""
-  for port in "$API_PORT" "$WEB_PORT"; do
-    port_held "$port" && held="$held $port"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    held=""
+    for port in "$API_PORT" "$WEB_PORT"; do
+      port_held "$port" && held="$held $port"
+    done
+    [ -z "$held" ] && break
+    sleep 0.5
   done
   if [ -n "$held" ]; then
     echo "HARNESS FAILED: port(s)$held still held after this run exited" >&2
