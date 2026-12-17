@@ -8,7 +8,7 @@ Correctly maps 'actor_id' (User ID) to the AuditLog model.
 """
 
 from app.core.errors import Refusal
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 from typing import Dict, Any, Optional
 
@@ -179,7 +179,16 @@ class AuditService:
                 AuditLog.tenant_id == tenant_id,
                 or_(
                     and_(AuditLog.entity == "Lead", AuditLog.entity_id == lead_id),
-                    and_(AuditLog.entity == "Deal", AuditLog.entity_id.in_(deal_ids)),
+                    and_(
+                        AuditLog.entity == "Deal",
+                        or_(
+                            AuditLog.entity_id.in_(deal_ids),
+                            # Rows written before the meta existed, and rows
+                            # whose deal has since been deleted, are found by
+                            # the lead id the row carries.
+                            func.json_extract_path_text(AuditLog.meta, "lead_id") == str(lead_id),
+                        ),
+                    ),
                 ),
             )
             .order_by(AuditLog.id.desc())

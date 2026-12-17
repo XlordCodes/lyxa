@@ -98,7 +98,8 @@ if (!/convert/i.test(trailText)) problems.push('the trail does not show the conv
 
 // One lead, one deal - counted in the trail the page is showing, and again in
 // the API, so a second deal written behind the UI is caught either way.
-const dealRows = (trailText.match(/Deal\s*·\s*create/g) || []).length;
+// The trail reads in sentences now, so the count follows the copy.
+const dealRows = (trailText.match(/Deal opened/g) || []).length;
 if (dealRows !== 1) problems.push(`the trail shows ${dealRows} deals for one lead, not 1`);
 const leadId = await page.evaluate(() => {
   const entry = Object.entries(localStorage).find(([key]) => /token/i.test(key));

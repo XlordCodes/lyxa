@@ -56,6 +56,9 @@ async def handle_deal_created(event: DealCreated) -> None:
                 "value_cents": {"old": None, "new": event.value_cents},
                 "currency": {"old": None, "new": event.currency},
             },
+            # The lead on the row itself, so this deal's history stays findable
+            # in the lead's trail after the deal is deleted.
+            meta={"lead_id": event.lead_id},
             tenant_id=event.tenant_id,
         )
 
