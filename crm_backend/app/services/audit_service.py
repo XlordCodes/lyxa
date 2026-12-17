@@ -103,9 +103,20 @@ class AuditService:
 
         # --- CRITICAL MAPPING ---
         # The Model expects 'actor_id', NOT 'user_id'.
+        # The email beside the actor is written now, at the time of the act. It
+        # used to be copied across only when a member was removed, so every
+        # live row carried an empty column that looked like data: a blank where
+        # the trail is supposed to say who acted.
+        actor_email = None
+        if actor_id is not None:
+            actor_email = (
+                self.db.query(User.email).filter(User.id == actor_id).scalar()
+            )
+
         log = AuditLog(
             tenant_id=tenant_id or 1,
             actor_id=actor_id,
+            actor_email=actor_email,
             entity=entity,
             entity_id=entity_id,
             action=action,

@@ -1,8 +1,12 @@
-# Every mutating route this app serves, generated from the OpenAPI spec.
-# A route lands here by existing. Regenerate with:
-#   python -m ops.gen_mutating_routes > ops/mutating_routes.txt
-# The test beside this file fails when the app and this list disagree, so a
-# new write route has to appear in a diff before it can be forgotten.
+# Every route this app serves with a write method, generated from app.routes -
+# what is actually mounted, not from the OpenAPI schema, because a route can be
+# served with include_in_schema=False and never appear in the schema.
+# Regenerate with:
+#   python -m ops.gen_write_routes > ops/write_routes.txt
+# The test beside this file fails when the app and this list disagree, so a new
+# route has to appear in a diff before it can be forgotten.
+# Note: three of these are POSTs that only read (ai/ask, imports/preview,
+# segments/preview). This is a list of routes with a write method.
 DELETE /v1/api/auth/sessions/{session_id}
 DELETE /v1/api/auth/users/{user_id}
 DELETE /v1/api/companies/{company_id}/contacts/{contact_id}
