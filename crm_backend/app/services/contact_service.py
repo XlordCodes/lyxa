@@ -9,6 +9,7 @@ Handles business logic for Contact management, including:
 3. Caching (Read-through / Write-invalidate)
 """
 
+from app.core.errors import Refusal
 import json
 from typing import List, Optional, Any
 from sqlalchemy import func, or_
@@ -33,9 +34,9 @@ class ContactService:
         # Validate owner belongs to the correct tenant
         owner = self.db.query(User).filter(User.id == owner_id).first()
         if not owner:
-            raise ValueError("Invalid owner_id: User not found.")
+            raise Refusal("Invalid owner_id: User not found.")
         if owner.tenant_id != tenant_id:
-            raise ValueError("Invalid owner_id: User belongs to another tenant.")
+            raise Refusal("Invalid owner_id: User belongs to another tenant.")
 
         db_contact = Contact(
             tenant_id=tenant_id,
@@ -83,7 +84,7 @@ class ContactService:
             
         except IntegrityError:
             self.db.rollback()
-            raise ValueError("Contact with this phone or email already exists.")
+            raise Refusal("Contact with this phone or email already exists.")
 
     @staticmethod
     def _search_filter(q: Optional[str]):
@@ -188,7 +189,7 @@ class ContactService:
         ).first()
         
         if not contact:
-            raise ValueError("Contact not found")
+            raise Refusal("Contact not found")
             
         return contact
 
@@ -229,7 +230,7 @@ class ContactService:
             return contact
         except IntegrityError:
             self.db.rollback()
-            raise ValueError("Update conflict: Email/Phone already in use.")
+            raise Refusal("Update conflict: Email/Phone already in use.")
 
     async def delete_contact(self, contact_id: int, tenant_id: int, actor_id: Optional[int] = None):
         """
@@ -260,7 +261,7 @@ class ContactService:
         )
         if invoices:
             self.db.rollback()
-            raise ValueError(
+            raise Refusal(
                 f"This customer has {invoices} invoice{'s' if invoices != 1 else ''} in their name. "
                 "Void or reassign them before deleting the customer."
             )
@@ -290,7 +291,7 @@ class ContactService:
         )
         if schedules:
             self.db.rollback()
-            raise ValueError(
+            raise Refusal(
                 f"This customer has {schedules} active invoice schedule"
                 f"{'s' if schedules != 1 else ''}. End it before deleting the customer."
             )

@@ -7,6 +7,7 @@ Responsible for the persistence and retrieval of Deal entities.
 Enforces tenant isolation on all database queries to prevent data leakage.
 """
 
+from app.core.errors import Refusal
 from typing import List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, or_
@@ -46,9 +47,9 @@ class DealRepo:
         if seller_id is not None:
             seller = self.db.query(User).filter(User.id == seller_id).first()
             if not seller:
-                raise ValueError("Invalid seller_id: User not found.")
+                raise Refusal("Invalid seller_id: User not found.")
             if seller.tenant_id != tenant_id:
-                raise ValueError("Invalid seller_id: User belongs to another tenant.")
+                raise Refusal("Invalid seller_id: User belongs to another tenant.")
 
         deal = Deal(
             tenant_id=tenant_id,

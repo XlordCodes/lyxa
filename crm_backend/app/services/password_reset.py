@@ -22,6 +22,7 @@ What it deliberately does not do: it does not reveal, log or store the token, an
 it does not tell the caller whether the address it was given belongs to anybody.
 """
 
+from app.core.errors import Refusal
 import hashlib
 import logging
 import secrets
@@ -125,11 +126,11 @@ def consume(db: Session, token: str, new_password: str) -> User:
 
     row = find(db, token)
     if row is None or is_expired(row):
-        raise ValueError(BAD_TOKEN)
+        raise Refusal(BAD_TOKEN)
 
     user = db.query(User).filter(User.id == row.user_id).first()
     if user is None:
-        raise ValueError(BAD_TOKEN)
+        raise Refusal(BAD_TOKEN)
 
     now = datetime.now(timezone.utc)
     # Mark it used in the same transaction as the password change, so a replay

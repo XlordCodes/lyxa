@@ -11,6 +11,7 @@ row carries them, and accepting has to check that the address is still free -
 somebody may have been added directly in the meantime.
 """
 
+from app.core.errors import Refusal
 import hashlib
 import hmac
 import logging
@@ -100,11 +101,11 @@ def accept(db: Session, token: str, *, name: str, password: str):
 
     row = find(db, token)
     if row is None or is_expired(row):
-        raise ValueError("That invitation is no longer usable. Ask for a new one.")
+        raise Refusal("That invitation is no longer usable. Ask for a new one.")
 
     existing = db.query(User).filter(User.email == row.email).first()
     if existing is not None:
-        raise ValueError(
+        raise Refusal(
             "An account with that address already exists. Sign in, or reset its password."
         )
 

@@ -35,6 +35,30 @@ from app.core.context import get_request_id
 
 logger = logging.getLogger(__name__)
 
+class Refusal(ValueError):
+    """
+    A refusal with a sentence a person can act on.
+
+    Every one of these used to be a bare ``ValueError``, and a bare ValueError
+    that reached the edge of the request became a 500: the person got "something
+    went wrong on our side" for a rule the product had already written a sentence
+    about. Attaching a document to an invoice this workspace issued was the case
+    that surfaced it - the refusal existed, it just never arrived.
+
+    It subclasses ValueError on purpose. Every route that already catches
+    ValueError to choose its own status keeps working unchanged, and anything
+    that escapes is answered with its own sentence instead of a 500.
+
+    ``status_code`` defaults to 400; a refusal that means "not here" passes 404
+    and one that means "not in this state" passes 409.
+    """
+
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
 # A stable code per status, so a client can branch on something that does not
 # change when a message is reworded.
 CODE_FOR_STATUS = {
@@ -274,10 +298,33 @@ async def body_too_large_handler(request: Request, exc: Exception) -> JSONRespon
     )
 
 
+async def refusal_handler(request: Request, exc: Refusal) -> JSONResponse:
+    """
+    A refusal is a decision, not a bug: it keeps its own sentence and its status.
+
+    Logged at warning without a traceback, because there is nothing to trace - a
+    rule was applied. A refusal that was never meant to reach a person (a bug
+    raising one) is still visible in the log with the path it came from.
+    """
+    logger.warning(
+        "refused %s %s: %s",
+        request.method,
+        request.url.path,
+        exc.message,
+        extra={"request_id": get_request_id(), "path": request.url.path},
+    )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=error_body(exc.status_code, exc.message),
+        headers=_headers(),
+    )
+
+
 def install_error_handlers(app: FastAPI) -> None:
     """Register the handlers. Called once, from main."""
     from app.core.body_limit import BodyTooLarge
 
+    app.add_exception_handler(Refusal, refusal_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(BodyTooLarge, body_too_large_handler)

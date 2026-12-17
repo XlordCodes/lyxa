@@ -29,7 +29,10 @@ class SecurityException(Exception):
 
 try:
     if not settings.ENCRYPTION_KEY:
-        raise ValueError("ENCRYPTION_KEY is missing from configuration.")
+        # A startup failure, not a refusal: nothing is serving yet and nobody is
+        # waiting for a sentence. RuntimeError keeps it out of the class of
+        # errors a person can reach, which is what the guard test checks.
+        raise RuntimeError("ENCRYPTION_KEY is missing from configuration.")
         
     # Fernet requires a 32-byte url-safe base64-encoded key.
     # If the key format is invalid, this will raise a ValueError/TypeError.

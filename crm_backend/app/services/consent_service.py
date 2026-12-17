@@ -16,6 +16,7 @@ person at all:
 events, never from a boolean on the contact.
 """
 
+from app.core.errors import Refusal
 import logging
 from typing import Dict, Iterable, Optional
 
@@ -313,17 +314,17 @@ class ConsentService:
     ) -> ConsentEvent:
         """Append one grant or revocation."""
         if channel not in CHANNELS:
-            raise ValueError(f"unknown channel {channel!r}")
+            raise Refusal(f"unknown channel {channel!r}")
         if purpose not in PURPOSES:
-            raise ValueError(f"unknown purpose {purpose!r}")
+            raise Refusal(f"unknown purpose {purpose!r}")
         if action not in (GRANTED, REVOKED):
-            raise ValueError(f"unknown action {action!r}")
+            raise Refusal(f"unknown action {action!r}")
         if source is not None and source not in SOURCES:
-            raise ValueError(f"unknown consent source {source!r}")
+            raise Refusal(f"unknown consent source {source!r}")
         if action == GRANTED and purpose == MARKETING and not source:
             # A yes is evidence only if it says where it came from. The date is
             # the row's own timestamp, so source plus date is the whole record.
-            raise ValueError("a marketing grant must record where the yes came from")
+            raise Refusal("a marketing grant must record where the yes came from")
 
         event = ConsentEvent(
             tenant_id=tenant_id,

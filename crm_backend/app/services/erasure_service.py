@@ -26,6 +26,7 @@ erasure happened. A second call finds nothing and says so, which is the
 behaviour an operator retrying a failed request needs.
 """
 
+from app.core.errors import Refusal
 from dataclasses import asdict, dataclass
 from typing import Optional
 
@@ -91,7 +92,7 @@ class ErasureService:
             .first()
         )
         if contact is None:
-            raise ValueError("Contact not found")
+            raise Refusal("Contact not found")
 
         number = normalise_phone(contact.phone) if contact.phone else None
         numbers = [number] if number else []
