@@ -7,6 +7,7 @@ Handles business logic for Deal management.
 Wraps the DealRepo to provide a proper service layer for the API router.
 """
 
+from app.core.errors import Refusal
 from typing import List, Optional
 from sqlalchemy.orm import Session
 from app.models.crm import Lead
@@ -87,7 +88,7 @@ class DealService:
             .first()
         )
         if not lead:
-            raise ValueError(f"No lead with id {schema.lead_id} in this workspace.")
+            raise Refusal(f"No lead with id {schema.lead_id} in this workspace.")
 
         deal = self.repo.create(
             tenant_id=tenant_id,

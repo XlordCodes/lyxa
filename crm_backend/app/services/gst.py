@@ -19,6 +19,7 @@ Validation is a refusal with a sentence, because the alternative is a tax
 invoice that a buyer's accountant rejects a month later.
 """
 
+from app.core.errors import Refusal
 import re
 from typing import Optional
 
@@ -50,20 +51,20 @@ def validate_gstin(value: Optional[str], state_code: Optional[str] = None) -> Op
         return None
 
     if len(cleaned) != 15:
-        raise ValueError(f"A GSTIN is 15 characters; '{value}' is {len(cleaned)}.")
+        raise Refusal(f"A GSTIN is 15 characters; '{value}' is {len(cleaned)}.")
 
     if not GSTIN_PATTERN.match(cleaned):
-        raise ValueError(
+        raise Refusal(
             f"'{value}' is not shaped like a GSTIN. It is two state digits, five letters, "
             "four digits, a letter, a digit or letter, a Z, and a check character."
         )
 
     prefix = cleaned[:2]
     if prefix not in STATE_CODES:
-        raise ValueError(f"'{prefix}' is not a GST state code, so '{value}' cannot be a GSTIN.")
+        raise Refusal(f"'{prefix}' is not a GST state code, so '{value}' cannot be a GSTIN.")
 
     if state_code and prefix != str(state_code).strip():
-        raise ValueError(
+        raise Refusal(
             f"This GSTIN starts with state code {prefix}, but the address is in state "
             f"{state_code}. One of the two is wrong."
         )

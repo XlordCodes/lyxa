@@ -10,6 +10,7 @@ The central nervous system that orchestrates:
 4. Generic Message CRUD (for API Routers)
 """
 
+from app.core.errors import Refusal
 import logging
 from typing import List, Optional
 from datetime import datetime, timezone
@@ -109,7 +110,7 @@ class ChatService:
             .first()
         )
         if convo is None:
-            raise ValueError("Conversation not found")
+            raise Refusal("Conversation not found")
         return convo
 
     def last_inbound_at(self, tenant_id: int, customer_number: str) -> Optional[datetime]:
@@ -228,7 +229,7 @@ class ChatService:
             ChatMessage.tenant_id == tenant_id
         ).first()
         if not msg:
-            raise ValueError("Message not found")
+            raise Refusal("Message not found")
         return msg
 
     def list_messages(self, tenant_id: int, from_number: Optional[str] = None, message_type: Optional[str] = None, limit: int = 50) -> List[ChatMessage]:

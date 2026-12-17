@@ -19,6 +19,7 @@ Which one produced a vector is stored on the row, so vectors from two models are
 never compared: retrieval filters on the model it embedded the query with.
 """
 
+from app.core.errors import Refusal
 import requests
 import logging
 from typing import List, Optional
@@ -130,7 +131,7 @@ class EmbeddingService:
             data = response.json()
             
             if "data" not in data or not data["data"]:
-                raise ValueError("Invalid response from OpenAI API")
+                raise Refusal("Invalid response from OpenAI API")
             
             return data["data"][0]["embedding"]
             

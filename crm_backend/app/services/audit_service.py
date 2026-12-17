@@ -7,6 +7,7 @@ Central service for recording system events.
 Correctly maps 'actor_id' (User ID) to the AuditLog model.
 """
 
+from app.core.errors import Refusal
 from sqlalchemy.orm import Session
 from typing import Dict, Any, Optional
 
@@ -128,7 +129,7 @@ class AuditService:
         if tenant_id is None:
             tenant_id = get_tenant_id()
         if tenant_id is None:
-            raise ValueError(
+            raise Refusal(
                 f"Cannot post activity for user {user_id}: no workspace on the user "
                 f"and none in the request context, so the row would belong to nobody."
             )

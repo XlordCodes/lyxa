@@ -13,6 +13,7 @@ SECURITY CONTROLS:
 - State lock on converted leads (prevents editing immutable leads)
 """
 
+from app.core.errors import Refusal
 import logging
 from typing import List, Optional
 from fastapi import HTTPException, status
@@ -557,7 +558,7 @@ class LeadService:
 
             # 2. Check Business Rule: Idempotency
             if lead.status == "converted":
-                raise ValueError("Lead has already been converted")
+                raise Refusal("Lead has already been converted")
 
             # 3. Create Deal (Write 1)
             # Note: Repo methods use 'flush' so we stay in the same transaction

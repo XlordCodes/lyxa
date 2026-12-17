@@ -17,6 +17,8 @@ to try again or to ask someone.
 
 from __future__ import annotations
 
+from app.core.errors import Refusal
+
 import asyncio
 import csv
 import logging
@@ -74,7 +76,7 @@ def create(
 ) -> ExportJob:
     """The row, before any work has been done for it."""
     if kind not in KINDS:
-        raise ValueError(f"kind must be one of {', '.join(KINDS)}")
+        raise Refusal(f"kind must be one of {', '.join(KINDS)}")
     job = ExportJob(
         tenant_id=tenant_id,
         kind=kind,

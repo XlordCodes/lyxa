@@ -14,6 +14,7 @@ date is more useful than a rejected paste. A malformed ICS line is skipped
 rather than failing the whole export.
 """
 
+from app.core.errors import Refusal
 import hashlib
 import re
 from datetime import datetime, timezone
@@ -82,7 +83,7 @@ def parse_email(raw: str, now: Optional[datetime] = None) -> Dict:
     """A pasted RFC 822 message into capture fields."""
     now = now or datetime.now(timezone.utc)
     if not raw or not raw.strip():
-        raise ValueError("Nothing to read.")
+        raise Refusal("Nothing to read.")
     message = message_from_string(raw)
     subject = _clean(message.get("Subject"))
     sender = _clean(message.get("From"))
@@ -161,7 +162,7 @@ def parse_ics(raw: str, now: Optional[datetime] = None) -> List[Dict]:
     """A pasted calendar export into one capture per event."""
     now = now or datetime.now(timezone.utc)
     if not raw or "BEGIN:VCALENDAR" not in raw.upper() and "BEGIN:VEVENT" not in raw.upper():
-        raise ValueError("That does not look like a calendar export.")
+        raise Refusal("That does not look like a calendar export.")
     text = _UNFOLD.sub("", raw.replace("\r\n", "\n"))
     events = re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.DOTALL)
     out: List[Dict] = []
@@ -189,5 +190,5 @@ def parse_ics(raw: str, now: Optional[datetime] = None) -> List[Dict]:
             }
         )
     if not out:
-        raise ValueError("That calendar export has no events in it.")
+        raise Refusal("That calendar export has no events in it.")
     return out

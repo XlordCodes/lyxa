@@ -14,6 +14,7 @@ provider. Without one there is nothing to link to, and a link to a page that say
 the invoice PDF is attached - the same reasoning as "one invoice per message".
 """
 
+from app.core.errors import Refusal
 import base64
 import logging
 from decimal import Decimal, ROUND_HALF_UP
@@ -140,7 +141,7 @@ def send_reminder(db: Session, tenant_id: int, item) -> None:
     invoice: Invoice = item.invoice
     tenant: Optional[Tenant] = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if tenant is None:
-        raise ValueError("That workspace no longer exists.")
+        raise Refusal("That workspace no longer exists.")
 
     number = invoice.invoice_number or str(invoice.id)
     amount = format_money(item.outstanding, invoice.currency)
