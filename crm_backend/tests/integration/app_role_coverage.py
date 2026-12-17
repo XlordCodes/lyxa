@@ -117,6 +117,16 @@ CONVERTED = {
         "set and requires zero, and the same test on the owner connection reads "
         "one, which is how it was proved red"
     ),
+    "test_a_closed_deal_is_finished.py": (
+        "all six closed-deal tests run as the app role - the value and stage "
+        "refusals, the lost-to-won refusal, reopening as its own audited action, "
+        "reopening an open deal refused, and the conversion writing both the lead "
+        "and the deal audit rows. test_the_policy_hides_another_workspaces_closed_"
+        "deal_and_its_trail reads another workspace's closed deal and audit row on "
+        "an ordinary app-role session with a tenant set and requires zero for both, "
+        "and the same test on the owner connection reads one, which is how it was "
+        "proved red"
+    ),
 }
 
 #: Files whose tests call a service directly instead of going through the API.
@@ -137,7 +147,6 @@ SERVICE_LEVEL = {
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
 NOT_CONVERTED = [
-    "test_a_closed_deal_is_finished.py",
     "test_a_deleted_deal_leaves_a_row.py",
     "test_an_audit_row_survives_its_request.py",
 ]

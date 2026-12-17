@@ -10,6 +10,14 @@ The audit log had no Deal entity at all. A deal's history lived only on the lead
 that produced it, so a deal created by hand had none, and a conversion recorded
 the lead but not the deal it made.
 """
+# The API answers as the product's role here: client, db_session, test_user and
+# auth_headers are shadowed below with app-role versions, so closing, reopening
+# and the refusals all run under the row level security policy. Seeding stays on
+# the owner connection, because creating a workspace is cross-tenant work by
+# nature. The audit rows are read back on that owner connection, after
+# expire_all(), because the app writes them on its own connection. The last test
+# asks the database directly, which the API assertions cannot do for it.
+
 
 import uuid
 
@@ -58,6 +66,62 @@ async def _close(client: AsyncClient, headers: dict, deal_id: int, stage: str = 
 def _read(client: AsyncClient, headers: dict, deal_id: int):
     """There is no single-deal GET: the list is filtered by lead."""
     return client.get("/v1/api/deals/", params={"lead_id": None}, headers=headers)
+
+
+# ---------------------------------------------------------------------------
+# The app role, for this file only.
+# ---------------------------------------------------------------------------
+
+
+def _seeded_workspace(owner_session):
+    from app.authentication.hashing import hash_password
+    from app.core.roles import ROLE_ADMIN, seed_workspace_roles
+    from app.models.auth import User
+    from app.models.tenant import Tenant
+
+    tenant = Tenant(name=f"Closed {uuid.uuid4().hex[:6]}", currency="INR")
+    owner_session.add(tenant)
+    owner_session.commit()
+    owner_session.refresh(tenant)
+    roles = seed_workspace_roles(owner_session, tenant.id)
+    user = User(
+        email=f"closed_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password=hash_password("SecurePass123!"),
+        name="Closed Deal Admin",
+        tenant_id=tenant.id,
+        role_id=roles[ROLE_ADMIN].id,
+    )
+    owner_session.add(user)
+    owner_session.commit()
+    owner_session.refresh(user)
+    return tenant, user
+
+
+@pytest.fixture
+def workspace(app_role_client, mock_celery_tasks):
+    client, owner_session = app_role_client
+    tenant, user = _seeded_workspace(owner_session)
+    return client, owner_session, tenant, user
+
+
+@pytest.fixture
+def client(workspace):
+    return workspace[0]
+
+
+@pytest.fixture
+def db_session(workspace):
+    return workspace[1]
+
+
+@pytest.fixture
+def test_user(workspace):
+    return workspace[3]
+
+
+@pytest.fixture
+def auth_headers(workspace, headers_for):
+    return headers_for(workspace[3])
 
 
 async def test_a_won_deal_does_not_take_a_new_value(
@@ -187,3 +251,85 @@ async def test_a_conversion_writes_the_lead_and_the_deal(
     assert deal_rows[0].action == "create"
     assert deal_rows[0].changes["lead_id"]["new"] == lead.id
     assert deal_rows[0].changes["value_cents"]["new"] == 50000
+
+
+async def test_the_policy_hides_another_workspaces_closed_deal_and_its_trail(
+    workspace, client: AsyncClient, auth_headers: dict
+):
+    """The policy, not the route's own scoping.
+
+    The tests above prove a closed deal cannot be changed through the API. This
+    asks the database: an ordinary app-role session with a tenant set sees the
+    deal it closed and the audit rows that record it, and neither another
+    workspace's closed deal nor its trail.
+    """
+    from sqlalchemy import text
+
+    from tests.conftest import app_role_sessionmaker
+
+    _, owner_session, mine, my_user = workspace
+    other_tenant, other_user = _seeded_workspace(owner_session)
+
+    my_lead = _lead(owner_session, mine.id, my_user.id)
+    my_deal = await _deal(client, auth_headers, my_lead.id)
+    await _close(client, auth_headers, my_deal["id"])
+
+    their_lead = _lead(owner_session, other_tenant.id, other_user.id)
+    # their deal is written directly: the API would only ever serve it to them
+    from app.models.crm import Deal
+
+    their_deal = Deal(
+        tenant_id=other_tenant.id, lead_id=their_lead.id, value_cents=777, stage="won"
+    )
+    owner_session.add(their_deal)
+    owner_session.commit()
+    owner_session.refresh(their_deal)
+    their_audit = AuditLog(
+        tenant_id=other_tenant.id,
+        actor_id=other_user.id,
+        actor_email=other_user.email,
+        entity="Deal",
+        entity_id=their_deal.id,
+        action="create",
+        changes={},
+    )
+    owner_session.add(their_audit)
+    owner_session.commit()
+    owner_session.refresh(their_audit)
+
+    engine, Session = app_role_sessionmaker()
+    try:
+        with Session() as db:
+            db.execute(
+                text("SELECT set_config('app.current_tenant', :tenant, true)"),
+                {"tenant": str(mine.id)},
+            )
+            seen = db.execute(
+                text("SELECT count(*) FROM deals WHERE id = :id"), {"id": my_deal["id"]}
+            ).scalar()
+            trail = db.execute(
+                text(
+                    "SELECT count(*) FROM audit_logs "
+                    "WHERE entity = 'Deal' AND entity_id = :id"
+                ),
+                {"id": my_deal["id"]},
+            ).scalar()
+            hidden = db.execute(
+                text("SELECT count(*) FROM deals WHERE id = :id"), {"id": their_deal.id}
+            ).scalar()
+            hidden_trail = db.execute(
+                text("SELECT count(*) FROM audit_logs WHERE id = :id"), {"id": their_audit.id}
+            ).scalar()
+    finally:
+        engine.dispose()
+
+    assert seen == 1, "the app role cannot see the deal it closed"
+    assert trail >= 1, "the app role cannot see the audit trail of the deal it closed"
+    assert hidden == 0, (
+        "the app role read another workspace's closed deal with its own tenant set: "
+        f"{hidden}. Row level security is not enforcing the policy."
+    )
+    assert hidden_trail == 0, (
+        "the app role read another workspace's audit row with its own tenant set: "
+        f"{hidden_trail}. Row level security is not enforcing the policy."
+    )
