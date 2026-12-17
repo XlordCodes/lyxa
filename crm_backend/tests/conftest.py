@@ -776,3 +776,82 @@ def handlers_write_in_the_test_transaction(request, monkeypatch):
         "app.subscribers.inventory_subscribers",
     ):
         monkeypatch.setattr(f"{module}.worker_session", session_on_the_test_connection)
+
+
+# ---------------------------------------------------------------------------
+# The app served over the product's own role.
+#
+# Everything above runs the app on the owner connection, which is a superuser in
+# CI, so row level security is bypassed for every request the suite makes. A
+# route that returned another workspace's row would leave the suite green. This
+# fixture is the shape that closes that: the app answers over crm_app, and the
+# seeding happens on the owner connection, because creating a workspace and its
+# first rows is cross-tenant work by nature and the policy rightly refuses it.
+#
+# The app-role engine is built here, once, with the same after_begin listener the
+# app uses, so a file that converts to this fixture gets the policy for free and
+# nobody has to remember the listener.
+# ---------------------------------------------------------------------------
+
+
+def app_role_sessionmaker():
+    """
+    A sessionmaker for the product's role, with app.current_tenant wired up.
+
+    A bare sessionmaker does not inherit the listener app.database registers on
+    SessionLocal, so the tenant would never be set, every policy would match
+    nothing, and a cross-tenant test would pass because the database looks
+    empty. That failure is why this lives in one place.
+    """
+    from sqlalchemy import event
+
+    from app.database import set_tenant_context
+
+    url = os.environ.get("RLS_APP_DATABASE_URL")
+    if not url:
+        pytest.fail(
+            "RLS_APP_DATABASE_URL is not set, so the app-role fixture cannot serve "
+            "the API as the product's role. This fails rather than skips: a skip "
+            "reports success for a check that never ran. tests/conftest.py sets it "
+            "for the database the run owns."
+        )
+    engine = create_engine(url, pool_size=5, max_overflow=0)
+    Session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    event.listen(Session, "after_begin", set_tenant_context)
+    return engine, Session
+
+
+@pytest_asyncio.fixture(scope="function")
+async def app_role_client():
+    """
+    (client, owner_session): the API as crm_app, and a connection that seeds.
+
+    One session per request, the way the product works. A single shared session
+    keeps its first transaction open, so after_begin fires once and every later
+    request inherits the first caller's tenant - which is not the app under test.
+    The owner session commits, because the app-role connection is a different
+    connection and can only see committed rows.
+    """
+    engine, Session = app_role_sessionmaker()
+    owner_engine = create_engine(settings.DATABASE_URL, pool_size=2, max_overflow=0)
+    owner_session = sessionmaker(bind=owner_engine, autoflush=False, autocommit=False)()
+
+    def override_get_db():
+        session = Session()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    fastapi_app.dependency_overrides[get_db] = override_get_db
+    fastapi_app.dependency_overrides[get_identity_db] = override_get_db
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=fastapi_app), base_url="http://test", timeout=10.0
+        ) as client:
+            yield client, owner_session
+    finally:
+        fastapi_app.dependency_overrides.clear()
+        owner_session.close()
+        owner_engine.dispose()
+        engine.dispose()
