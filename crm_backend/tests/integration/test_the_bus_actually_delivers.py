@@ -195,7 +195,7 @@ def test_a_workspace_alert_reaches_every_admin(test_user, db_session: Session):
     checked. The key means "this person has been told", so it is per person.
     """
     from app.core.roles import ROLE_ADMIN
-    from app.models.user import User
+    from app.models import User
     from app.services import notifications
 
     second = User(
