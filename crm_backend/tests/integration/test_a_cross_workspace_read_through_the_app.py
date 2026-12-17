@@ -45,59 +45,6 @@ APP_ROLE_URL = os.environ.get("RLS_APP_DATABASE_URL")
 pytestmark = pytest.mark.asyncio
 
 
-def app_role_sessionmaker():
-    """
-    A sessionmaker that connects as the product's role, with the tenant set.
-
-    ``event.listen(SessionLocal, "after_begin", set_tenant_context)`` is what
-    makes every request carry app.current_tenant. A bare sessionmaker does not
-    inherit that listener, so the tenant is never set, the policies match
-    nothing, and a cross-tenant read "fails" because the table is empty rather
-    than because the row belongs to somebody else. One helper, used by every
-    test here, so the next test cannot forget it.
-    """
-    engine = create_engine(APP_ROLE_URL, pool_size=2, max_overflow=0)
-    Session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    event.listen(Session, "after_begin", set_tenant_context)
-    return engine, Session
-
-
-@pytest_asyncio.fixture(scope="function")
-async def app_role_client():
-    if not APP_ROLE_URL:
-        pytest.fail(
-            "RLS_APP_DATABASE_URL is not set, so the cross-workspace tests did not run. "
-            "This fails rather than skips because a skip reports success for a check that "
-            "never ran. ops/init-app-role.sh creates the role; tests/conftest.py sets this "
-            "variable for the database the run owns."
-        )
-
-    engine, Session = app_role_sessionmaker()
-
-    def override_get_db():
-        # One session per request, the way the product does it. A single shared
-        # session keeps its first transaction open, so after_begin fires once
-        # and every later request inherits the first caller's tenant - which
-        # made this fixture read a different workspace's rows and fail on its
-        # own control before the isolation check ever ran.
-        session = Session()
-        try:
-            yield session
-        finally:
-            session.close()
-
-    fastapi_app.dependency_overrides[get_db] = override_get_db
-    fastapi_app.dependency_overrides[get_identity_db] = override_get_db
-    try:
-        async with AsyncClient(
-            transport=ASGITransport(app=fastapi_app), base_url="http://test", timeout=10.0
-        ) as client:
-            yield client, Session
-    finally:
-        fastapi_app.dependency_overrides.clear()
-        engine.dispose()
-
-
 def _workspace_with_admin(session: Session, tenant_id: int) -> User:
     """A committed workspace and its admin, because this session really commits."""
     session.execute(
@@ -159,11 +106,8 @@ async def _headers(client, user: User) -> dict:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-async def test_another_workspaces_contact_is_invisible_through_the_api(
-    committing_client, app_role_client
-):
-    _, owner_session = committing_client
-    client, _ = app_role_client
+async def test_another_workspaces_contact_is_invisible_through_the_api(app_role_client):
+    client, owner_session = app_role_client
 
     # Wide and random: these rows commit, so a fixed id range collides with
     # rows a previous run left behind and the next assertion reads the wrong one.
@@ -201,7 +145,10 @@ async def test_another_workspaces_contact_is_invisible_through_the_api(
     # off, because the repository scopes by tenant too - proved by pointing this
     # fixture at the owner connection, where they still passed. This read is the
     # one that only the policy can answer.
-    app_role_session = app_role_client[1]()
+    from tests.conftest import app_role_sessionmaker
+
+    _, AppRoleSession = app_role_sessionmaker()
+    app_role_session = AppRoleSession()
     app_role_session.execute(
         text("SELECT set_config('app.current_tenant', :tenant, true)"),
         {"tenant": str(base)},
@@ -218,4 +165,31 @@ async def test_another_workspaces_contact_is_invisible_through_the_api(
     ).all()
     assert visible, (
         "the row is not in the database at all, so the check above proves nothing"
+    )
+
+
+async def test_the_shared_fixture_serves_the_api_as_the_products_role(app_role_client):
+    """The fixture is only worth converting to if it really is the other role.
+
+    A file converted to app_role_client is claiming to be under the policy. If
+    the fixture ever pointed back at the owner connection, every converted file
+    would silently go back to bypassing row level security while still looking
+    converted - the same shape as a flag that promises freshness.
+    """
+    from tests.conftest import app_role_sessionmaker
+
+    _, owner_session = app_role_client
+    _, AppRoleSession = app_role_sessionmaker()
+    app_role_session = AppRoleSession()
+
+    served = app_role_session.execute(text("SELECT current_user")).scalar()
+    seeds = owner_session.execute(text("SELECT current_user")).scalar()
+
+    assert served != "postgres", (
+        f"the app-role fixture is serving the API as {served}, which bypasses row "
+        "level security, so every test using it proves nothing about the policy"
+    )
+    assert served != seeds, (
+        f"the app and the seeding connection are both {served}; the fixture is not "
+        "two connections and the isolation it reports is not real"
     )
