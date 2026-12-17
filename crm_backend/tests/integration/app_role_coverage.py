@@ -53,6 +53,12 @@ CONVERTED = {
         "reads another workspace's invoice on an ordinary session with a tenant "
         "set and requires zero"
     ),
+    "test_invoice_document_send.py": (
+        "all nine send-document tests run as the app role (the file shadows client "
+        "and db_session so the bodies are unchanged), and "
+        "test_the_policy_hides_another_workspaces_invoice_document reads another "
+        "workspace's invoice on an ordinary app-role session and requires zero"
+    ),
     "test_discard_draft_invoice.py": (
         "the three HTTP tests (discard, password required, issued invoice refused) "
         "run as the app role, and test_the_policy_hides_another_workspaces_invoice "
@@ -77,7 +83,6 @@ CONVERTED = {
 #: should be converted. Each one needs its own control read before it moves off
 #: this list.
 NOT_CONVERTED = [
-    "test_invoice_document_send.py",
     "test_invoice_email.py",
     "test_contacts.py",
     "test_contact_delete_keeps_the_work.py",
