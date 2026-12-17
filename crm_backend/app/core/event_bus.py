@@ -93,11 +93,8 @@ class EventBus:
         if settings.EVENT_BUS_BROKER_ENABLED:
             if self._queue_for_worker(name, event):
                 return name
-            logger.warning(
-                "The broker did not accept '%s', so it is being delivered in this "
-                "process instead. Nothing is lost; the request is slower.",
-                name,
-            )
+            # _queue_for_worker already said which part refused and why. One line
+            # per event, not two saying the same thing.
 
         self._run_handlers(name, event)
         return name
@@ -111,7 +108,27 @@ class EventBus:
         try:
             process_domain_event.delay(name, event.model_dump(mode="json"))
         except Exception as exc:  # noqa: BLE001 - the caller decides what to do
-            logger.error("Could not queue event '%s': %s", name, exc)
+            # Name the part that failed. "Could not queue event" over a result
+            # store error sent us looking at the wrong component for an hour: the
+            # queue was fine and a second connection to the result store was not.
+            said = str(exc)
+            if "result" in said.lower():
+                logger.error(
+                    "The broker did not take event '%s' because the result store "
+                    "refused a connection (%s): %s. The event is delivered in this "
+                    "process instead.",
+                    name,
+                    type(exc).__name__,
+                    said,
+                )
+            else:
+                logger.error(
+                    "The broker did not take event '%s' (%s): %s. The event is "
+                    "delivered in this process instead.",
+                    name,
+                    type(exc).__name__,
+                    said,
+                )
             return False
         logger.info(f"📢 Queued event: {name}")
         return True

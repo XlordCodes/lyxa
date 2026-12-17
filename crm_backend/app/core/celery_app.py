@@ -23,17 +23,34 @@ def _redis_url() -> str:
 REDIS_URL = _redis_url()
 
 # 1. Initialize Celery
-celery_app = Celery(
-    "worker",
-    broker=REDIS_URL,
-    backend=REDIS_URL
-)
+#: No result backend. Nothing in this product reads a task result: the domain
+#: events are fire-and-forget, and a worker's retry does not need one either.
+#: It was configured anyway, and it cost every publish nineteen seconds when the
+#: store was unreachable - ``apply_async`` calls the result backend's
+#: ``on_task_call``, which opens a second Redis connection with its own retry
+#: policy that the broker settings never reach. A publish must not pay for a
+#: result nobody reads, so there is nothing here to pay for.
+celery_app = Celery("worker", broker=REDIS_URL)
 
 # 2. Configuration
 celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],
-    result_serializer="json",
+    # These tasks write no results, but a deployment can still point Celery at a
+    # result store through CELERY_RESULT_BACKEND, and then every publish pays for
+    # a second Redis connection to watch a result nobody reads. The broker
+    # settings never reach that connection, so its own retry policy is zeroed
+    # here: it either connects now or the publish does not wait for it. That was
+    # nineteen seconds of a request, for a result that is never read.
+    task_ignore_result=True,
+    result_backend_transport_options={
+        "retry_policy": {
+            "max_retries": 0,
+            "interval_start": 0,
+            "interval_step": 0,
+            "interval_max": 0,
+        }
+    },
     timezone="UTC",
     enable_utc=True,
     broker_connection_retry_on_startup=True,
