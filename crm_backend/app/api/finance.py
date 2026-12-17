@@ -80,7 +80,8 @@ def create_invoice(
     try:
         return service.create_invoice(
             tenant_id=current_user.tenant_id,
-            schema=invoice_in
+            schema=invoice_in,
+            actor_id=current_user.id,
         )
     except ValueError as e:
         # A contact id that is not ours is a request to fix, not a failure to

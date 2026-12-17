@@ -44,9 +44,15 @@ class FinanceService:
             is not None
         )
 
-    def create_invoice(self, tenant_id: int, schema: InvoiceCreate) -> Invoice:
+    def create_invoice(
+        self, tenant_id: int, schema: InvoiceCreate, actor_id: int | None = None
+    ) -> Invoice:
         """
-        Calculates totals and persists the invoice + ledger entry atomically.
+        Calculates totals and persists the draft atomically, and records it.
+
+        A draft is not money, but it is a document somebody typed into the
+        product, and until now it left no row in the trail at all. The write is
+        recorded like any other: who made it, for which contact, for how much.
         """
         # 0. An invoice with no code of its own is issued in the workspace's
         # currency. The invoice keeps that code from here on: once issued, its
@@ -87,7 +93,27 @@ class FinanceService:
             # app/services/invoice_issue.py, which is the only thing that turns a
             # draft into a document.
 
-            # 4. Atomic Commit
+            # 4. The row goes in before the commit. Written after it, the row
+            # would be rolled back with the request's session and the invoice
+            # would exist with no trace of who created it.
+            from app.services.audit_service import AuditService
+
+            AuditService(self.db).log_event(
+                actor_id=actor_id,
+                entity="Invoice",
+                entity_id=invoice.id,
+                action="create",
+                changes={
+                    "status": {"old": None, "new": invoice.status},
+                    "total_amount": {"old": None, "new": str(total)},
+                    "contact_id": {"old": None, "new": schema.contact_id},
+                    "currency": {"old": None, "new": invoice.currency},
+                },
+                meta={"contact_id": schema.contact_id},
+                tenant_id=tenant_id,
+            )
+
+            # 5. Atomic Commit
             self.db.commit()
             self.db.refresh(invoice)
             
