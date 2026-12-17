@@ -63,3 +63,47 @@ def test_every_audit_write_is_committed_by_the_function_that_writes_it():
         "these functions write an audit row and never commit, so the row is "
         "rolled back when the request ends: " + ", ".join(missing)
     )
+
+
+# ---------------------------------------------------------------------------
+# The same shape, mirrored: a commit that comes before the audit write.
+#
+# A function that commits and then logs leaves the row outside the transaction,
+# so the row is inserted and never committed. DealService.create_deal did
+# exactly that, and a deal created by hand wrote no Deal create row at all.
+# The rule is about order, not presence: the last audit write in a function has
+# to be followed by a commit.
+# ---------------------------------------------------------------------------
+
+#: Attribute calls that write an audit row.
+AUDIT_CALLS = {"log_event", "_audit"}
+
+
+def _functions_logging_after_the_last_commit():
+    wrong_order = []
+    for path in sorted(SERVICES.glob("*.py")):
+        if path.name in EXEMPT:
+            continue
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            calls = [
+                n for n in ast.walk(node)
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+            ]
+            commits = [c.lineno for c in calls if c.func.attr == "commit"]
+            audits = [c.lineno for c in calls if c.func.attr in AUDIT_CALLS]
+            if not commits or not audits:
+                continue
+            if max(audits) > max(commits):
+                wrong_order.append(f"{path.name}:{node.lineno} {node.name}")
+    return wrong_order
+
+
+def test_no_function_writes_an_audit_row_after_its_last_commit():
+    wrong_order = _functions_logging_after_the_last_commit()
+    assert not wrong_order, (
+        "these functions write an audit row after their last commit, so the row "
+        "is inserted and never committed: " + ", ".join(wrong_order)
+    )

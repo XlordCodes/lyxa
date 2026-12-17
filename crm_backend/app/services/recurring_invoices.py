@@ -222,7 +222,6 @@ def run_schedule(
         schedule.last_error = detail
         schedule.status = PAUSED
         schedule.last_run_at = datetime.now(timezone.utc)
-        db.commit()
         AuditService(db).log_event(
             actor_id=actor_id,
             entity="InvoiceSchedule",
@@ -231,6 +230,7 @@ def run_schedule(
             changes={"reason": {"old": None, "new": detail}},
             tenant_id=schedule.tenant_id,
         )
+        db.commit()
         return Outcome(schedule.id, run_on, FAILED, detail=detail)
 
     if schedule.due_in_days:
@@ -271,8 +271,9 @@ def run_schedule(
     schedule.last_error = None
     if schedule.end_on and next_run > schedule.end_on:
         schedule.status = ENDED
-    db.commit()
-
+    # The row goes in with the invoice it names, in one commit: written after
+    # the commit it was inserted and rolled back, so a schedule that issued an
+    # invoice left no record of having done it.
     AuditService(db).log_event(
         actor_id=actor_id,
         entity="InvoiceSchedule",
@@ -281,6 +282,7 @@ def run_schedule(
         changes={"invoice_id": {"old": None, "new": invoice.id}},
         tenant_id=schedule.tenant_id,
     )
+    db.commit()
     return Outcome(schedule.id, run_on, ISSUED, invoice_id=invoice.id, detail=email_error or "")
 
 

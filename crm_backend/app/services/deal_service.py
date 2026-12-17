@@ -106,8 +106,10 @@ class DealService:
             seller_id=schema.seller_id or seller_id,
             stage=schema.stage,
         )
-        self.db.commit()
-        self.db.refresh(deal)
+        # The row goes in before the commit. It used to come after it, so a deal
+        # created by hand wrote no Deal create row at all: the insert happened
+        # after the commit and the request session rolled it back. A hand-made
+        # deal was invisible in its lead's trail - the one place somebody looks.
         self._audit(
             tenant_id,
             deal,
@@ -121,6 +123,8 @@ class DealService:
                 "lead_id": deal.lead_id,
             },
         )
+        self.db.commit()
+        self.db.refresh(deal)
         return self._with_lead_names([deal])[0]
 
     def update_deal(self, tenant_id: int, deal_id: int, schema, actor_id=None):
