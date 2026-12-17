@@ -249,6 +249,37 @@ async def _quote_edited(client, headers, ctx):
     return {"id": quote["id"], "tenant": ctx["user"].tenant_id}
 
 
+async def _invoice_create(client, headers, ctx):
+    contact = await client.post(
+        "/v1/api/contacts",
+        json={"name": f"Buyer {uuid.uuid4().hex[:4]}", "email": f"{uuid.uuid4().hex[:8]}@t.com"},
+        headers=headers,
+    )
+    assert contact.status_code in (200, 201), contact.text
+    response = await client.post(
+        "/v1/api/finance/invoices",
+        json={
+            "contact_id": contact.json()["id"],
+            "items": [
+                {"description": "Work", "quantity": "1", "unit_price": "100.00", "tax_rate_bp": 0}
+            ],
+        },
+        headers=headers,
+    )
+    assert response.status_code in (200, 201), response.text
+    return {"id": response.json()["id"], "tenant": ctx["user"].tenant_id}
+
+
+async def _company_create(client, headers, ctx):
+    response = await client.post(
+        "/v1/api/companies",
+        json={"name": f"Trail Co {uuid.uuid4().hex[:4]}"},
+        headers=headers,
+    )
+    assert response.status_code in (200, 201), response.text
+    return {"id": response.json()["id"], "tenant": ctx["user"].tenant_id}
+
+
 #: (entity, action, write path). Adding an audited entity means adding its row
 #: here, so the gap is visible in the diff rather than in production.
 CASES = [
@@ -260,6 +291,7 @@ CASES = [
     ("Role", "create", _role_create),
     ("Task", "create", _task_create),
     ("Product", "create", _product_create),
+    ("Invoice", "create", _invoice_create),
     ("Quote", "converted", _quote_converted),
     ("Quote", "edit", _quote_edited),
 ]
@@ -271,15 +303,11 @@ NOT_MEASURED = {
     "User": "created by registration; the password-reset row is measured in "
     "test_password_reset.py::test_the_reset_is_written_to_the_workspace_trail, "
     "read through a second connection",
-    "Invoice": "no create route in this build; the over-balance payment row is "
-    "measured in test_pay_provider.py::"
-    "test_a_capture_over_the_balance_records_the_balance_and_names_the_excess, "
-    "read through a second connection",
-    "InvoiceSchedule": "no create path wired into this table yet",
-    "Company": "no create path wired into this table yet",
-    "Payment": "written on payment with action delete_draft; needs an issued invoice, "
-    "so it is not wired into this table yet",
-    "Conversation": "no write path wired into this table yet",
+    "InvoiceSchedule": "POST /finance/recurring-invoices exists and is not measured "
+    "here yet; nothing in this file claims it is",
+    "Payment": "POST /finance/payments exists and needs an issued invoice to be "
+    "meaningful; not measured here yet, and not claimed",
+    "Conversation": "not measured here yet; nothing in this file claims it",
     "user (lowercase)": "legal acceptance writes this entity string, which is a "
     "different entity from User; it is written at sign-up, before there is a session",
 }
@@ -315,11 +343,15 @@ WRITE_PATHS = {
         "outside": ["role change"],
     },
     "Invoice": {
-        "measured": ["over-balance provider payment (test_pay_provider.py, second connection)"],
-        "outside": ["issue", "void"],
+        "measured": [
+            "create (POST /finance/invoices, second connection)",
+            "over-balance provider payment (test_pay_provider.py, second connection)",
+        ],
+        "outside": ["issue", "void", "delete", "chase", "send-email", "document"],
     },
     "InvoiceSchedule": {"measured": [], "outside": ["every path"]},
-    "Company": {"measured": [], "outside": ["every path"]},
+    "Company": {"measured": ["create (POST /companies, second connection)"],
+                "outside": ["update", "link contact", "unlink contact"]},
     "Payment": {"measured": [], "outside": ["every path"]},
     "Conversation": {"measured": [], "outside": ["every path"]},
     "user (lowercase)": {"measured": [], "outside": ["every path"]},
