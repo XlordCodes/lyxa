@@ -79,6 +79,9 @@ celery_app.conf.imports = [
     "app.tasks.export_tasks",
     "app.tasks.dunning_tasks",
     "app.tasks.recurring_tasks",
+    # The worker must know the handlers before it can deliver an event. This
+    # module registers them on import, so the worker cannot start without them.
+    "app.subscribers.registry",
 ]
 
 # 4. Beat Schedule (Periodic Tasks)
