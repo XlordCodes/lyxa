@@ -16,6 +16,7 @@ from app.models.tenant import Tenant
 from app.core.config import settings
 from app.core.context import set_tenant_id
 from app.core.reauth import CONFIRM_HEADER, require_password
+from app.core.roles import ROLE_ADMIN
 import logging
 
 logger = logging.getLogger(__name__)
@@ -204,6 +205,26 @@ async def delete_tenant_user(
             detail="User not found in this workspace"
         )
     
+    # Deleting the only admin has the same effect as demoting them: nobody can
+    # invite, change a role or open the settings again. The self-delete guard
+    # above covers the common case; this covers the rest of them.
+    if user.role is not None and user.role.name == ROLE_ADMIN:
+        admins = (
+            db.query(models.User)
+            .join(models.Role, models.Role.id == models.User.role_id)
+            .filter(
+                models.User.tenant_id == current_user.tenant_id,
+                models.Role.name == ROLE_ADMIN,
+            )
+            .count()
+        )
+        if admins <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This is the only admin in the workspace. Make someone else an "
+                "admin before removing them.",
+            )
+
     # The audit trail keeps its history. What the member did stays on the row,
     # the actor is nulled by the foreign key, and the email is copied across
     # first because it is the only thing left that says who acted. A trail that

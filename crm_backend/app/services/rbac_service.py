@@ -14,6 +14,7 @@ from fastapi import HTTPException, status
 from app.repos.role_repo import RoleRepo
 from app.services.audit_service import AuditService
 from app.models.auth import User, Role
+from app.core.roles import ROLE_ADMIN
 
 class RBACService:
     """
@@ -71,6 +72,19 @@ class RBACService:
                 detail=f"Role '{role_name}' not found."
             )
 
+        # 1b. A workspace with no admin cannot be repaired from inside it: no
+        # admin means no invites, no role changes, no settings, and the person
+        # who did it loses their own access on the next request. So the change
+        # that would leave zero admins is refused here, in the service, rather
+        # than only in the screen - and the sentence says what to do instead.
+        if previous_role_name == ROLE_ADMIN and role_name != ROLE_ADMIN:
+            if self._admin_count(tenant_id) <= 1:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This is the only admin in the workspace. Make someone else "
+                    "an admin before you change your own role.",
+                )
+
         # 2. Assign Role. The repo resolves the user inside the same workspace,
         # so an id from another workspace reads as "not found" here.
         updated_user = self.role_repo.assign_role_to_user(user_id, role.id, tenant_id)
@@ -104,6 +118,15 @@ class RBACService:
         self.db.commit()
 
         return updated_user
+
+    def _admin_count(self, tenant_id: int) -> int:
+        """How many admins the workspace has, counted now rather than cached."""
+        return (
+            self.db.query(User)
+            .join(Role, Role.id == User.role_id)
+            .filter(User.tenant_id == tenant_id, Role.name == ROLE_ADMIN)
+            .count()
+        )
 
     def _role_name_of(self, user_id: int, tenant_id: int) -> Optional[str]:
         """
