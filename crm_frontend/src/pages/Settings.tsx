@@ -607,6 +607,12 @@ export default function Settings() {
                     </Table>
                   </ScrollArea>
                 </ListState>
+                {/* Two rules a person hits here and cannot see: their own row has
+                    no role control, and the last admin cannot be demoted. One
+                    line answers both before they are asked. */}
+                <p className="mt-3 text-micro text-ink-3">
+                  You cannot change your own role, and a workspace always keeps at least one admin.
+                </p>
                </CardContent>
              </Card>
 

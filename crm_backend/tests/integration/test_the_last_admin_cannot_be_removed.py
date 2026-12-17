@@ -178,3 +178,70 @@ def test_the_script_writes_nothing_without_yes(db_session: Session, test_user):
     assert exit_code == 1
     db_session.expire_all()
     assert db_session.get(User, target.id).role.name != ROLE_ADMIN
+
+
+# ---------------------------------------------------------------------------
+# The way back has to work with the credentials an operator actually has
+# ---------------------------------------------------------------------------
+
+
+def test_the_script_works_through_the_apps_own_cross_tenant_session(
+    db_session: Session, test_user, monkeypatch
+):
+    """
+    The default path: no URL given, the application's own session, which is
+    allowed to read across workspaces. This is the connection an operator has on
+    the host, and it used to be the one that failed.
+    """
+    target = _strip_admins(db_session, test_user.tenant_id)
+    db_session.commit()
+
+    session, cross_tenant = restore_admin._session(None)
+    try:
+        assert cross_tenant is True
+        assert session.info.get("cross_tenant_session") is True
+        assert restore_admin._can_see_across_workspaces(session) is True
+    finally:
+        session.close()
+
+
+def test_a_connection_that_cannot_see_across_workspaces_says_so(
+    test_user, make_workspace_user, db_session: Session, capsys
+):
+    """
+    The failure that shipped: with the plain application role, row level security
+    hides every row, and the script said "there is no workspace with id N" -
+    sending the operator to look for a workspace that exists. It must name the
+    connection instead.
+    """
+    import os
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    app_url = os.environ.get("RLS_APP_DATABASE_URL")
+    if not app_url:
+        pytest.skip("no application-role URL in this environment")
+
+    _strip_admins(db_session, test_user.tenant_id)
+    db_session.commit()
+
+    # Deliberately without the cross-tenant marker: exactly what a plain app
+    # connection is.
+    engine = create_engine(app_url)
+    plain = sessionmaker(bind=engine)()
+    try:
+        assert restore_admin._can_see_across_workspaces(plain) is False
+        exit_code = restore_admin.restore(
+            plain, test_user.tenant_id, test_user.email, confirmed=True
+        )
+    finally:
+        plain.close()
+
+    assert exit_code == 1
+    message = capsys.readouterr().err
+    assert "can see no workspaces at all" in message
+    assert "row-level secured" in message
+    assert "OPS_DATABASE_URL" in message
+    # And it does not claim the workspace is missing.
+    assert "there is no workspace with id" not in message
