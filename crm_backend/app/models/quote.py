@@ -114,3 +114,19 @@ class QuoteItem(Base):
     unit = Column(String(16), nullable=True)
     tax_rate_bp = Column(Integer, nullable=False, server_default=text("0"))
     taxable_value = Column(Numeric(12, 2), nullable=True)
+
+
+class QuoteCounter(Base):
+    """
+    The last quote number this workspace issued in a given year.
+
+    Numbering used to count the workspace's quotes and add one, so deleting a
+    draft handed the next quote a number that had already been used. This row is
+    incremented atomically instead, and a number is never issued twice.
+    """
+
+    __tablename__ = "quote_counters"
+
+    tenant_id = Column(Integer, primary_key=True)
+    year = Column(String(2), primary_key=True)
+    last_number = Column(Integer, nullable=False, server_default=text("0"))
