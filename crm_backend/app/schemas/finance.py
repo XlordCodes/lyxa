@@ -16,7 +16,13 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, fie
 # --- SHARED BASES ---
 
 class InvoiceItemBase(BaseModel):
-    description: str = Field(..., min_length=3, max_length=500, description="Line item description")
+    # No minimum length here, and that is deliberate. This base is also the
+    # response model, and a response schema must describe what the database is
+    # allowed to hold, not what the form prefers: a line stored as "Q1" is legal
+    # data, and a constraint here made GET /finance/invoices answer 500 for the
+    # whole workspace the moment one such line existed. The rule that a person
+    # must type something belongs on the input model below.
+    description: str = Field(..., max_length=500, description="Line item description")
     # A line can be 2.5 hours, so this is a decimal and not an integer. The
     # column changed with the GST work; this is the same fact in the schema.
     quantity: Decimal = Field(default=Decimal("1"), gt=0, description="Quantity, must be positive")
@@ -45,8 +51,16 @@ class PaymentBase(BaseModel):
 # --- INPUT MODELS (Create/Update) ---
 
 class InvoiceItemCreate(InvoiceItemBase):
-    """Schema for creating an item inside an invoice."""
-    pass
+    """
+    A line somebody types, on an invoice.
+
+    One character is enough: "A", "Q1" and "2x" are things people write on a
+    line, and invoice lines now obey the same rule quote lines always did. The
+    two disagreed, and the conversion between them copied a short description
+    into a row the invoice schema then refused to serialize.
+    """
+
+    description: str = Field(..., min_length=1, max_length=500, description="Line item description")
 
 class InvoiceCreate(BaseModel):
     """
