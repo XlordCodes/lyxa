@@ -108,27 +108,19 @@ class EventBus:
         try:
             process_domain_event.delay(name, event.model_dump(mode="json"))
         except Exception as exc:  # noqa: BLE001 - the caller decides what to do
-            # Name the part that failed. "Could not queue event" over a result
-            # store error sent us looking at the wrong component for an hour: the
-            # queue was fine and a second connection to the result store was not.
-            said = str(exc)
-            if "result" in said.lower():
-                logger.error(
-                    "The broker did not take event '%s' because the result store "
-                    "refused a connection (%s): %s. The event is delivered in this "
-                    "process instead.",
-                    name,
-                    type(exc).__name__,
-                    said,
-                )
-            else:
-                logger.error(
-                    "The broker did not take event '%s' (%s): %s. The event is "
-                    "delivered in this process instead.",
-                    name,
-                    type(exc).__name__,
-                    said,
-                )
+            # Name the part that failed, once. The result store no longer has a
+            # branch here: with its retry policy zeroed a publish does not wait
+            # for it and does not fail on it, so the only way this raises is the
+            # broker. The exception text already ends in a full stop often enough
+            # that adding another printed "refused..".
+            reason = str(exc).rstrip(". ")
+            logger.error(
+                "The broker did not take event '%s' (%s): %s. The event is "
+                "delivered in this process instead.",
+                name,
+                type(exc).__name__,
+                reason,
+            )
             return False
         logger.info(f"📢 Queued event: {name}")
         return True
