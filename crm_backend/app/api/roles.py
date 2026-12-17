@@ -72,11 +72,14 @@ def create_role(
             detail=f"This workspace already has the '{name}' role.",
         )
 
-    return service.role_repo.create_role(
+    role = service.role_repo.create_role(
         name=name,
         tenant_id=current_user.tenant_id,
         description=payload.description or ROLE_DESCRIPTIONS[name],
     )
+    # The repo flushes; the transaction is owned here.
+    service.db.commit()
+    return role
 
 @router.get("/", response_model=List[RoleOut])
 def list_roles(

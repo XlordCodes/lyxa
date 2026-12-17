@@ -130,8 +130,9 @@ def record(
             entity="Export",
             entity_id=0,
             action="export",
-            changes={},
-            meta={
+            # The facts belong in changes: a reader of the trail looks at what
+            # changed, and an empty object there says the export did nothing.
+            changes={
                 "dataset": dataset,
                 "rows": row_count,
                 "truncated": truncated,
