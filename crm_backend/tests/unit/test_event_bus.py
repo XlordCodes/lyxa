@@ -163,3 +163,42 @@ def test_build_event_reconstructs_the_model(bus):
     assert isinstance(event, DealCreated)
     assert event.deal_id == 2
     assert bus.build_event("Nope", {}) is None
+
+
+def test_a_broker_that_is_down_is_tried_once(bus, monkeypatch):
+    """
+    One attempt, then the event is delivered here.
+
+    The fallback used to cost nineteen seconds: kombu's connection policy retried
+    a hundred times at 0.2 s each before giving up, on every write, for every
+    event. A fallback that slow is not a fallback.
+    """
+    attempts = []
+
+    def refuse(*_args, **_kwargs):
+        attempts.append(1)
+        raise RuntimeError("connection refused")
+
+    monkeypatch.setattr("app.tasks.event_tasks.process_domain_event.delay", refuse)
+    seen = []
+
+    async def handler(event):
+        seen.append(event.deal_id)
+
+    _bus_with(bus, handler)
+
+    assert bus.publish(DealCreated(tenant_id=1, deal_id=7, lead_id=3, value_cents=500)) == "DealCreated"
+    assert len(attempts) == 1, f"the broker was tried {len(attempts)} times"
+    assert seen == [7], "the event was not delivered after the broker refused"
+
+
+def test_the_publish_policy_does_not_retry():
+    """The retry loop is a setting, not a habit: check the settings that decide it."""
+    from app.core.celery_app import celery_app
+
+    conf = celery_app.conf
+    assert conf.task_publish_retry is False
+    assert (conf.task_publish_retry_policy or {}).get("max_retries") == 0
+    assert conf.broker_connection_max_retries == 0
+    assert conf.broker_transport_options.get("socket_connect_timeout") == 1
+    assert conf.broker_transport_options.get("max_retries") == 0

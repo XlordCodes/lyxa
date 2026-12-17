@@ -49,6 +49,21 @@ celery_app.conf.update(
     # this one: a batch of slow sends cannot pile up behind a single slot.
     worker_prefetch_multiplier=1,
     worker_concurrency=4,
+    # A publish from a request must not spend nineteen seconds finding out that
+    # the broker is down. That was a hundred connection retries at 0.2 s each,
+    # paid on every write by a deployment whose worker had stopped: the caller
+    # delivers the event in this process instead (app/core/event_bus.py), and a
+    # fallback that takes nineteen seconds to decide it is needed is not one.
+    # One attempt, a short connect timeout, then the caller's own path.
+    task_publish_retry=False,
+    task_publish_retry_policy={"max_retries": 0},
+    broker_connection_max_retries=0,
+    broker_transport_options={
+        "max_retries": 0,
+        "socket_connect_timeout": 1,
+        "socket_timeout": 1,
+        "retry_on_timeout": False,
+    },
 )
 
 # 3. Auto-discover tasks
