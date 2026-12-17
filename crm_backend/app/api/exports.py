@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
+from app.core.config import settings
 from app.core.module_gate import require_module
 from app.core.permissions import require_member, require_viewer
 from app.schemas.export_jobs import ExportJobResponse, ExportJobStart
@@ -218,11 +219,16 @@ def start_export_job(
     db: Session = Depends(get_db),
 ):
     """
-    Start building an export in the background.
+    Build an export and answer with the job.
 
-    The hourly allowance is taken here, not when the file is finished: a
-    workspace that can ask for ten exports an hour can ask for ten, whether or
-    not the worker has got to them yet.
+    With a worker behind this deployment the row is queued and the screen polls
+    it. With no worker - which is what a single instance ships as - the file is
+    built here, in this request, and the answer comes back ready: a job row that
+    nothing will ever pick up is a promise to the person who asked for the file.
+
+    The hourly allowance is taken before the rows are read, so a workspace over
+    its limit does not make the database assemble a file it will not receive,
+    and it is given back when the job turns out to have nowhere to run.
     """
     module = MODULE_FOR_KIND.get(payload.kind)
     if module and not module_service.is_enabled(db, current_user.tenant_id, module):
@@ -239,14 +245,28 @@ def start_export_job(
         filters=payload.filters,
         requested_by=current_user.id,
     )
+
+    if not settings.EVENT_BUS_BROKER_ENABLED:
+        # No worker is running, so this request is the worker. It writes the
+        # file, the row ends up ready or failed with its sentence, and the
+        # screen downloads it without polling anything.
+        export_jobs.run(job.id, db=db)
+        db.refresh(job)
+        if job.status != "ready":
+            # Nothing was produced, so the attempt does not cost the workspace
+            # one of its exports for the hour.
+            export_guard.refund(current_user.tenant_id)
+        return job
+
     try:
         build_export_job.delay(job.id)
     except Exception:  # noqa: BLE001 - the row is the record, so it says so
-        # The row exists and the allowance is spent. Leaving it queued would
-        # promise a file nothing is building, so the failure goes on the row
-        # and the screen shows the sentence.
+        # The row exists. Leaving it queued would promise a file nothing is
+        # building, so the failure goes on the row, the screen shows the
+        # sentence, and the allowance is given back because no export happened.
         logger.exception(f"Export job {job.id} could not be queued")
         export_jobs.mark_failed(db, job, export_jobs.NOT_QUEUED_MESSAGE)
+        export_guard.refund(current_user.tenant_id)
     return job
 
 
