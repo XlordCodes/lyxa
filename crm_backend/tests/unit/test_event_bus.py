@@ -202,3 +202,20 @@ def test_the_publish_policy_does_not_retry():
     assert conf.broker_connection_max_retries == 0
     assert conf.broker_transport_options.get("socket_connect_timeout") == 1
     assert conf.broker_transport_options.get("max_retries") == 0
+
+
+def test_a_publish_does_not_pay_for_a_result_nobody_reads():
+    """
+    No result backend, so ``apply_async`` has nothing to watch.
+
+    A configured backend made every publish call ``on_task_call``, which opens a
+    second Redis connection with its own retry policy: nineteen seconds when the
+    store was unreachable, on a publish that could have failed in four
+    milliseconds. Nothing in this product reads a task result.
+    """
+    from app.core.celery_app import celery_app
+
+    assert celery_app.conf.task_ignore_result is True
+    policy = celery_app.conf.result_backend_transport_options["retry_policy"]
+    assert policy["max_retries"] == 0
+    assert policy["interval_start"] == policy["interval_step"] == policy["interval_max"] == 0
