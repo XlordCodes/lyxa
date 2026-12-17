@@ -12,13 +12,15 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.permissions import require_member, require_viewer
+from app.core.reauth import CONFIRM_HEADER, require_password
 from app.database import get_db
 from app.models.auth import User
+from app.models.quote import Quote
 from app.services.quote_service import QuoteRefused, QuoteService
 
 router = APIRouter()
@@ -53,13 +55,18 @@ class QuoteLineOut(QuoteLineIn):
 
 class QuoteIn(BaseModel):
     company_id: Optional[int] = None
-    contact_id: Optional[int] = None
+    #: Required. A quote is an offer to somebody, and a quote with nobody on it
+    #: could be accepted and then never become an invoice, because the conversion
+    #: needs a party to bill. The form used to offer "Nobody yet" and the refusal
+    #: then named an action the product did not offer, so the rule lives here.
+    contact_id: int = Field(..., description="The customer this quote is for")
     valid_until: Optional[date] = None
     notes: Optional[str] = None
     items: List[QuoteLineIn] = Field(default_factory=list)
 
 
 class QuoteUpdateIn(QuoteIn):
+    """An edit keeps the contact rule: a quote always names somebody."""
     """
     A quote as it should be now.
 
@@ -69,6 +76,12 @@ class QuoteUpdateIn(QuoteIn):
     """
 
     revision: int = Field(..., ge=1)
+
+
+class QuoteContactIn(BaseModel):
+    """Who the quote was for, for a quote accepted before the contact rule."""
+
+    contact_id: int
 
 
 class QuoteConvertIn(BaseModel):
@@ -91,6 +104,12 @@ class QuoteOut(BaseModel):
     total_amount: Decimal
     notes: Optional[str] = None
     invoice_id: Optional[int] = None
+    #: The quote this one replaces, and the one that replaced it. A screen shows
+    #: the second as "superseded by" with a link, so nobody reads an old
+    #: agreement as the current one.
+    supersedes_id: Optional[int] = None
+    superseded_by_id: Optional[int] = None
+    superseded_by_number: Optional[str] = None
     is_expired: bool = False
     #: How many times this offer has been changed.
     revision: int = 1
@@ -124,7 +143,23 @@ def _edited_since_sent(quote) -> bool:
     return (quote.revision or 1) > quote.sent_revision
 
 
-def _out(quote) -> QuoteOut:
+def _replacement(db: Session, tenant_id: int, quote_id: int):
+    """
+    The revision that replaced this quote, if one exists.
+
+    Read here rather than stored on the row: "superseded by" is a fact about
+    another row, and a column holding it would be a second copy that can drift
+    when a revision is itself revised.
+    """
+    return (
+        db.query(Quote)
+        .filter(Quote.tenant_id == tenant_id, Quote.supersedes_id == quote_id)
+        .order_by(Quote.id.desc())
+        .first()
+    )
+
+
+def _out(quote, replacement=None) -> QuoteOut:
     expired = bool(
         quote.valid_until
         and quote.valid_until < date.today()
@@ -143,6 +178,9 @@ def _out(quote) -> QuoteOut:
         total_amount=quote.total_amount,
         notes=quote.notes,
         invoice_id=quote.invoice_id,
+        supersedes_id=quote.supersedes_id,
+        superseded_by_id=replacement.id if replacement else None,
+        superseded_by_number=replacement.number if replacement else None,
         is_expired=expired,
         revision=quote.revision or 1,
         last_sent_at=quote.last_sent_at,
@@ -152,7 +190,7 @@ def _out(quote) -> QuoteOut:
 
 def _detail(service: QuoteService, tenant_id: int, quote) -> QuoteDetailOut:
     return QuoteDetailOut(
-        **_out(quote).model_dump(),
+        **_out(quote, _replacement(service.db, tenant_id, quote.id)).model_dump(),
         items=[
             QuoteLineOut(
                 id=line.id,
@@ -229,6 +267,56 @@ def edit_quote(
     except QuoteRefused as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     return _detail(service, current_user.tenant_id, quote)
+
+
+@router.post("/quotes/{quote_id}/contact", response_model=QuoteDetailOut)
+def attach_quote_contact(
+    quote_id: int,
+    payload: QuoteContactIn,
+    service: QuoteService = Depends(get_service),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Name the customer on an accepted quote that has nobody on it.
+
+    The one change an accepted quote allows: it identifies the party and cannot
+    touch an amount, and without it a quote accepted with nobody on it can never
+    become an invoice.
+    """
+    quote = service.attach_contact(current_user.tenant_id, current_user, quote_id, payload.contact_id)
+    return _detail(service, current_user.tenant_id, quote)
+
+
+@router.post("/quotes/{quote_id}/revise", response_model=QuoteDetailOut, status_code=status.HTTP_201_CREATED)
+def revise_quote(
+    quote_id: int,
+    service: QuoteService = Depends(get_service),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Start a new revision of a quote. The old one keeps its status and its lines.
+    """
+    quote = service.revise(current_user.tenant_id, current_user, quote_id)
+    return _detail(service, current_user.tenant_id, quote)
+
+
+@router.delete("/quotes/{quote_id}", status_code=status.HTTP_204_NO_CONTENT)
+def discard_quote(
+    quote_id: int,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
+    service: QuoteService = Depends(get_service),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Throw away a draft quote that was never sent.
+
+    Same shape as the draft invoice's discard: a draft is a form somebody
+    abandoned, and before this it could not be removed at all - "Declined" was
+    the only way to quieten it, which records a decision the customer never made.
+    A sent, accepted or declined quote is a record and stays.
+    """
+    require_password(current_user, confirm_password)
+    service.discard_draft(current_user.tenant_id, current_user, quote_id)
 
 
 @router.post("/quotes/{quote_id}/convert", response_model=QuoteOut)

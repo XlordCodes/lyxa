@@ -156,11 +156,29 @@ describe('quotes', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /Save quote/i })).not.toBeInTheDocument());
   });
 
+  it('refuses to save a quote with nobody to send it to, and says why', async () => {
+    // A quote is an offer to somebody. The form used to offer "Nobody yet", and
+    // a quote created that way could be accepted and then never become an
+    // invoice, because the conversion needs a party to bill.
+    mockGet();
+    renderScreen(<Quotes />, '/quotes');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New quote' }));
+    fireEvent.click(screen.getByRole('button', { name: /Save quote/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/choose the customer/i);
+  });
+
   it('refuses to save a quote with no priced line, and says why', async () => {
     mockGet();
     renderScreen(<Quotes />, '/quotes');
 
     fireEvent.click(await screen.findByRole('button', { name: 'New quote' }));
+    // The customer first, because that is the refusal the form meets first now.
+    // The options arrive with the contacts query, so wait for one to exist
+    // before choosing it.
+    await screen.findByRole('option', { name: 'Ananya Rao' });
+    fireEvent.change(screen.getByLabelText('Contact'), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: /Save quote/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/at least one line/i);

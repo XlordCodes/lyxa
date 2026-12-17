@@ -16,6 +16,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/ingest-keys/{key_id}` | admin |
 | DELETE | `/v1/api/messages/{message_id}` | admin, member |
 | DELETE | `/v1/api/privacy/customers/{contact_id}` | admin |
+| DELETE | `/v1/api/quotes/{quote_id}` | admin, member |
 | DELETE | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
 | DELETE | `/v1/api/segments/{segment_id}` | admin, member |
 | GET | `/v1/api/activities` | any authenticated role |
@@ -158,7 +159,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/notifications/read-all` | any authenticated role |
 | POST | `/v1/api/notifications/{notification_id}/read` | any authenticated role |
 | POST | `/v1/api/quotes` | admin, member |
+| POST | `/v1/api/quotes/{quote_id}/contact` | admin, member |
 | POST | `/v1/api/quotes/{quote_id}/convert` | admin, member |
+| POST | `/v1/api/quotes/{quote_id}/revise` | admin, member |
 | POST | `/v1/api/roles/` | admin |
 | POST | `/v1/api/roles/users/{user_id}/assign` | admin |
 | POST | `/v1/api/saved-replies` | admin, member |

@@ -243,6 +243,7 @@ BODY_FOR = {
         "items": [{"description": "Sweep line", "quantity": "1", "unit_price": "10.00"}]
     },
     ("PATCH", "/v1/api/quotes/{quote_id}/status"): {"status": "sent"},
+    ("POST", "/v1/api/quotes/{quote_id}/contact"): {"contact_id": 0},
     # A recurring schedule: one line is enough for the sweep to reach the handler,
     # and the workspace check answers before any price is looked at.
     ("POST", "/v1/api/finance/recurring-invoices"): {
