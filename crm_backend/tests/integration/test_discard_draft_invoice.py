@@ -17,6 +17,13 @@ The line the product draws:
 What this pins: a draft is discarded, an issued invoice is not, the password is
 required, a draft carrying somebody else's document or somebody's money is
 refused, and discarding a draft moves no customer, no report figure and no total.
+
+The HTTP tests serve the API as the product's role, so the discard runs under the
+row level security policy rather than around it, and the last test asks the
+database directly whether another workspace's invoice is visible to an ordinary
+app-role session. The service-level tests further down call FinanceService
+directly - they are about the service's refusals, not about the API - so they
+stay on the shared session and are not counted as policy coverage.
 """
 
 from datetime import datetime, timezone
@@ -26,6 +33,9 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.orm import Session
 
+from app.authentication.hashing import hash_password
+from app.core.roles import ROLE_ADMIN, seed_workspace_roles
+from app.models.auth import User
 from app.models.crm import Contact
 from app.models.finance import Invoice
 from app.reports.service_report import SalesSummaryService
@@ -91,14 +101,40 @@ def _issued(db: Session, user, contact: Contact) -> Invoice:
     )
 
 
+
+def _app_role_user(owner_session) -> User:
+    """A committed workspace and admin, for the tests that go through the API."""
+    import uuid
+
+    from app.models.tenant import Tenant
+
+    tenant = Tenant(name=f"Discard {uuid.uuid4().hex[:6]}", currency="INR")
+    owner_session.add(tenant)
+    owner_session.commit()
+    owner_session.refresh(tenant)
+    roles = seed_workspace_roles(owner_session, tenant.id)
+    user = User(
+        email=f"discard_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password=hash_password("SecurePass123!"),
+        name="Discard Admin",
+        tenant_id=tenant.id,
+        role_id=roles[ROLE_ADMIN].id,
+    )
+    owner_session.add(user)
+    owner_session.commit()
+    owner_session.refresh(user)
+    return user
+
+
 # ---------------------------------------------------------------------------
 # The discard itself
 # ---------------------------------------------------------------------------
 
 
-async def test_a_draft_can_be_discarded(
-    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
-):
+async def test_a_draft_can_be_discarded(app_role_client, headers_for):
+    client, db_session = app_role_client
+    test_user = _app_role_user(db_session)
+    auth_headers = headers_for(test_user)
     _workspace(db_session, test_user)
     contact = _contact(db_session, test_user)
     draft = _draft(db_session, test_user, contact)
@@ -302,3 +338,46 @@ async def test_discarding_a_draft_leaves_the_customer_the_reports_and_the_totals
 
     db_session.expire_all()
     assert db_session.get(Contact, contact.id) is not None, "the customer was taken with it"
+
+
+async def test_the_policy_hides_another_workspaces_invoice(app_role_client):
+    """The policy, not the discard route's own scoping.
+
+    The three HTTP tests above prove the discard is confined to the caller's
+    workspace. This asks the database: an ordinary app-role session with a tenant
+    set sees its own invoice and not another workspace's. Without it this file
+    would be app-scoping coverage wearing a policy label.
+    """
+    from sqlalchemy import text
+
+    from tests.conftest import app_role_sessionmaker
+
+    _, owner_session = app_role_client
+    mine = _app_role_user(owner_session)
+    theirs = _app_role_user(owner_session)
+    my_contact = _contact(owner_session, mine)
+    their_contact = _contact(owner_session, theirs)
+    my_draft = _draft(owner_session, mine, my_contact)
+    their_draft = _draft(owner_session, theirs, their_contact)
+
+    engine, Session = app_role_sessionmaker()
+    try:
+        with Session() as db:
+            db.execute(
+                text("SELECT set_config('app.current_tenant', :tenant, true)"),
+                {"tenant": str(mine.tenant_id)},
+            )
+            seen = db.execute(
+                text("SELECT count(*) FROM invoices WHERE id = :id"), {"id": my_draft.id}
+            ).scalar()
+            hidden = db.execute(
+                text("SELECT count(*) FROM invoices WHERE id = :id"), {"id": their_draft.id}
+            ).scalar()
+    finally:
+        engine.dispose()
+
+    assert seen == 1, "the app role cannot see this workspace's own draft"
+    assert hidden == 0, (
+        "the app role read another workspace's invoice with its own tenant set: "
+        f"{hidden}. Row level security is not enforcing the policy."
+    )
