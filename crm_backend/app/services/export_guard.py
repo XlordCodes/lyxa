@@ -30,7 +30,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import HTTPException, status
 
-from app.core.cache import increment_counter_sync
+from app.core.cache import decrement_counter_sync, increment_counter_sync
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -122,3 +122,16 @@ def record(
     except Exception:  # pragma: no cover - the file matters more than the record
         logger.exception("could not record an export of %s", dataset)
         db.rollback()
+
+
+def refund(tenant_id: int) -> None:
+    """
+    Give back one export that was counted but never built.
+
+    A job that could not be handed to a worker is not an export the workspace
+    received, so it must not cost them one of their hour's worth. Best effort:
+    if the counter is unavailable the number is already forgiving.
+    """
+    if hourly_limit() <= 0:
+        return
+    decrement_counter_sync(quota_key(tenant_id))

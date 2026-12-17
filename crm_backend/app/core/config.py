@@ -60,7 +60,7 @@ class Settings(BaseSettings):
     ENCRYPTION_KEY: str
 
     # --- Redis ---
-    #: Whether domain events go through the Celery broker.
+    #: Whether this deployment has a broker and a worker behind it.
     #:
     #: Off by default, because a broker is not needed for correctness: a
     #: single-instance product writes its audit row and its activity row in the
@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     #: This used to be implicit: every publish went to Celery, and with no broker
     #: it retried until it gave up, dropped the event, and left the request
     #: waiting nineteen seconds for the privilege.
+    #:
+    #: Export jobs read it for the same reason: a job row nothing picks up is a
+    #: promise to the person who asked for the file.
     EVENT_BUS_BROKER_ENABLED: bool = False
 
     REDIS_HOST: str = "redis"

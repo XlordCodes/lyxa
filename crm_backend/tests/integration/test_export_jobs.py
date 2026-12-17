@@ -25,6 +25,19 @@ from app.services import export_jobs
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture(autouse=True)
+def a_worker_exists(monkeypatch):
+    """
+    These tests are about the queued path, so they say there is a worker.
+
+    Without the flag the route builds the file in the request - which is what a
+    single instance does, and what test_an_export_needs_no_worker.py covers.
+    """
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "EVENT_BUS_BROKER_ENABLED", True)
+
+
 def _lead(db, tenant_id: int, owner_id: int, status: str = "new") -> Lead:
     row = Lead(
         tenant_id=tenant_id,

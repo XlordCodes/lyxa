@@ -140,3 +140,28 @@ def get_counter_sync(key: str) -> Optional[int]:
     except Exception as e:
         logger.error(f"Redis GET error (sync): {e}")
         return None
+
+
+def decrement_counter_sync(key: str, floor: int = 0) -> Optional[int]:
+    """
+    Give one count back, never below the floor.
+
+    Used when something was counted and then did not happen. Best effort like
+    the rest: None means Redis is unavailable and the caller carries on.
+    """
+    global _sync_client
+    try:
+        if _sync_client is None:
+            import redis as sync_redis
+            _sync_client = sync_redis.Redis(
+                **redis_kwargs(),
+                decode_responses=True,
+            )
+        value = _sync_client.decr(key)
+        if value < floor:
+            _sync_client.set(key, floor, keepttl=True)
+            return floor
+        return int(value)
+    except Exception as e:
+        logger.error(f"Redis DECR error (sync): {e}")
+        return None
