@@ -32,12 +32,63 @@ mkdir -p "$LOG_DIR"
 cleanup() {
   [ -n "${API_PID:-}" ] && kill "$API_PID" 2>/dev/null
   [ -n "${WEB_PID:-}" ] && kill "$WEB_PID" 2>/dev/null
+  # Killing the wrapper does not kill the listener it started: API_PID is a
+  # subshell and WEB_PID is npm, so uvicorn and vite outlive a plain kill and
+  # the next phase finds the port held. Free our own ports by PID, and only for
+  # a command line that names this harness's port, so a stack on another port is
+  # left alone.
+  for port in "$API_PORT" "$WEB_PORT"; do
+    for pid in $(ss -ltnp 2>/dev/null | grep ":$port " | grep -oP 'pid=\K[0-9]+' | sort -u); do
+      cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
+      case "$cmd" in
+        *"--port $port"*|*"--port=$port"*) kill -9 "$pid" 2>/dev/null ;;
+      esac
+    done
+  done
+  # Freeing the ports is part of the result, so it is said rather than assumed:
+  # a green served by a process this run did not start is not a green.
+  # A killed child needs a moment to exit and release its socket, so the check
+  # waits for it rather than reporting a race as a leak.
+  held=""
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    held=""
+    for port in "$API_PORT" "$WEB_PORT"; do
+      port_held "$port" && held="$held $port"
+    done
+    [ -z "$held" ] && break
+    sleep 0.5
+  done
+  if [ -n "$held" ]; then
+    echo "HARNESS FAILED: port(s)$held still held after this run exited" >&2
+    exit 1
+  fi
+  echo "ok  ports free $API_PORT $WEB_PORT"
   psql "postgresql://postgres@/$DB?host=$PGHOST" -q -c "SELECT 1" >/dev/null 2>&1 || true
   psql "postgresql://postgres@/postgres?host=$PGHOST" -q -c "DROP DATABASE IF EXISTS $DB" 2>/dev/null
 }
 trap cleanup EXIT
 
 fail() { echo "HARNESS FAILED: $*" >&2; exit 1; }
+
+# A port something else already holds is not ours to use.
+#
+# The harness builds its own database and its own processes so a run cannot
+# inherit another run's state. A killed run broke that promise: its preview
+# server outlived it, the next run's browser talked to the stale server, and the
+# leads phase reported a create that never landed - a result about a process
+# nobody started. Failing here says which port and whose problem it is, instead
+# of adopting it and producing a result.
+port_held() {
+  # A connect that succeeds means something is listening. Bounded, because a
+  # filtered port would otherwise hang the check.
+  timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" 2>/dev/null
+}
+
+for port in "$API_PORT" "$WEB_PORT"; do
+  if port_held "$port"; then
+    fail "a process from an earlier run still holds port $port; stop it and run again"
+  fi
+done
 
 # What the frontend bundle was built from. A flag that says "reuse the build"
 # is a promise somebody makes; this is a fact about the files. The leads phase
@@ -101,8 +152,6 @@ ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}" ADMIN_PASSWORD="${ADMIN_PASSWORD
 
 # A process left on the port from an earlier run would be tested instead of the
 # one this run starts, and its settings would be the old ones.
-pkill -f "uvicorn app.main:app --port $API_PORT" 2>/dev/null
-pkill -f "vite preview --port $WEB_PORT" 2>/dev/null
 sleep 1
 
 echo "== api on :$API_PORT as the app role"
