@@ -67,7 +67,7 @@ class RoleRepo:
         """
         role = Role(name=name, tenant_id=tenant_id, description=description)
         self.db.add(role)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(role)
         return role
 
@@ -96,7 +96,7 @@ class RoleRepo:
         if user:
             user.role_id = role_id
             self.db.add(user)
-            self.db.commit()
+            self.db.flush()
             self.db.refresh(user)
         return user
 

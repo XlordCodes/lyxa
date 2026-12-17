@@ -59,8 +59,10 @@ class DealRepo:
             seller_id=seller_id
         )
         self.db.add(deal)
-        self.db.commit()
-        self.db.refresh(deal)
+        # The service owns the transaction: it has an audit row to write beside
+        # this change, and a commit here would flush that row into a transaction
+        # nothing ever commits.
+        self.db.flush()
         return deal
 
     def get(self, deal_id: int, tenant_id: int) -> Optional[Deal]:
@@ -121,13 +123,16 @@ class DealRepo:
         for name, value in fields.items():
             if value is not None:
                 setattr(deal, name, value)
-        self.db.commit()
-        self.db.refresh(deal)
+        # The service owns the transaction: it has an audit row to write beside
+        # this change, and a commit here would flush that row into a transaction
+        # nothing ever commits.
+        self.db.flush()
         return deal
 
     def delete(self, deal: Deal) -> None:
+        """Removes the row. The caller commits."""
         self.db.delete(deal)
-        self.db.commit()
+        self.db.flush()
 
     def list_all(self, tenant_id: int, limit: int = 100, skip: int = 0, q=None,
                  lead_id=None, contact_id=None) -> List[Deal]:

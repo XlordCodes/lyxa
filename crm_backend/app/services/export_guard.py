@@ -130,8 +130,9 @@ def record(
             entity="Export",
             entity_id=0,
             action="export",
-            changes={},
-            meta={
+            # The facts belong in changes: a reader of the trail looks at what
+            # changed, and an empty object there says the export did nothing.
+            changes={
                 "dataset": dataset,
                 "rows": row_count,
                 "truncated": truncated,
@@ -139,6 +140,11 @@ def record(
             },
             tenant_id=tenant_id,
         )
+        # Committed here because nothing else will: the route that calls this
+        # streams the file and returns, and the request session is closed
+        # without a commit. The row was written and rolled back every time,
+        # which is why the audit log held no export at all.
+        db.commit()
     except Exception:  # pragma: no cover - the file matters more than the record
         logger.exception("could not record an export of %s", dataset)
         db.rollback()

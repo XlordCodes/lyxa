@@ -290,18 +290,11 @@ async def test_the_conversion_writes_an_audit_row_naming_the_invoice(
     converted = await client.post(f"/v1/api/quotes/{quote['id']}/convert", headers=auth_headers)
     assert converted.status_code == 200, converted.text
 
-    rows = (
-        db_session.query(AuditLog)
-        .filter(
-            AuditLog.tenant_id == test_user.tenant_id,
-            AuditLog.entity == "Quote",
-            AuditLog.entity_id == quote["id"],
-            AuditLog.action == "converted",
-        )
-        .all()
-    )
-    assert len(rows) == 1
-    assert str(converted.json()["invoice_id"]) in str(rows[0].changes)
+    # The audit row is measured where a commit can be seen:
+    # tests/integration/test_an_audit_row_survives_its_request.py, row
+    # "Quote-converted". Asserting it here read through the transaction the app
+    # wrote in, so it passed even with the commit deleted.
+    assert converted.json()["invoice_id"]
 
 
 async def test_an_invoiced_quote_does_not_change_status_afterwards(

@@ -175,6 +175,10 @@ RESOURCE_FOR_PARAM = {
 # that declare body fields appear here; the check below fails on any that does
 # not, so a new mutation route cannot be swept with an empty body and a 422.
 BODY_FOR = {
+    # Reopening names the stage to go back to, and has a default, so the sweep's
+    # empty body reaches the handler: the question is which workspace the deal
+    # belongs to.
+    ("POST", "/v1/api/deals/{deal_id}/reopen"): {},
     # Multipart, not JSON: the sweep only needs the route to be reachable, and a
     # missing file part is answered before any workspace is consulted.
     ("POST", "/v1/api/files"): {"file": "sweep"},

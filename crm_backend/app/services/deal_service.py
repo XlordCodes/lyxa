@@ -14,6 +14,15 @@ from app.models.crm import Lead
 from app.repos.deal_repo import DealRepo
 
 
+#: A deal in one of these is finished. Editing it is reopening it.
+CLOSED_STAGES = ("won", "lost")
+
+
+def _label(deal) -> str:
+    """How a deal is named in a sentence: its id, which is what the product uses."""
+    return f"#{deal.id}"
+
+
 class DealService:
     def __init__(self, db: Session):
         self.db = db
@@ -97,23 +106,106 @@ class DealService:
             seller_id=schema.seller_id or seller_id,
             stage=schema.stage,
         )
+        self.db.commit()
+        self.db.refresh(deal)
+        self._audit(
+            tenant_id,
+            deal,
+            seller_id,
+            "create",
+            {},
+            {
+                "value_cents": deal.value_cents,
+                "stage": deal.stage,
+                "seller_id": deal.seller_id,
+                "lead_id": deal.lead_id,
+            },
+        )
         return self._with_lead_names([deal])[0]
 
-    def update_deal(self, tenant_id: int, deal_id: int, schema):
+    def update_deal(self, tenant_id: int, deal_id: int, schema, actor_id=None):
         """
         Changes what was given and leaves the rest alone. Returns None when the
         deal is not in this workspace, so the route can say 404.
+
+        A won or lost deal is finished. Changing its value or walking it back
+        into the pipeline is not an edit, it is reopening a closed deal, and it
+        has to be the action that says so rather than a patch that happens to
+        change the stage. Both used to be accepted silently, which is how a won
+        deal could be worth 99,999.99 by lunchtime with nothing in the trail.
         """
         deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
         if not deal:
             return None
+
+        if deal.stage in CLOSED_STAGES:
+            raise Refusal(
+                f"Deal {_label(deal)} is {deal.stage}, so it no longer changes. "
+                "Reopen it first if the terms have to change."
+            )
+
+        before = {"value_cents": deal.value_cents, "stage": deal.stage, "seller_id": deal.seller_id}
         updated = self.repo.update(
             deal,
             value_cents=schema.value_cents,
             stage=schema.stage,
             seller_id=schema.seller_id,
         )
+        after = {"value_cents": updated.value_cents, "stage": updated.stage, "seller_id": updated.seller_id}
+        self._audit(tenant_id, updated, actor_id, "update", before, after)
+        self.db.commit()
         return self._with_lead_names([updated])[0]
+
+    def reopen(self, tenant_id: int, deal_id: int, actor_id=None, stage: str = "negotiation"):
+        """
+        Put a closed deal back in the pipeline, on purpose.
+
+        This is the only way a won or lost deal changes again, and it is audited
+        as its own action, so the trail says somebody reopened it rather than
+        showing a value that quietly moved.
+        """
+        deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
+        if not deal:
+            return None
+        if deal.stage not in CLOSED_STAGES:
+            raise Refusal(
+                f"Deal {_label(deal)} is {deal.stage}, so it is already open. "
+                "Edit it, or move it to a stage on the board."
+            )
+        if stage in CLOSED_STAGES:
+            raise Refusal(f"{stage} is a closed stage. Reopening means leaving one.")
+
+        before = {"stage": deal.stage}
+        updated = self.repo.update(deal, stage=stage)
+        self._audit(tenant_id, updated, actor_id, "reopen", before, {"stage": updated.stage})
+        self.db.commit()
+        return self._with_lead_names([updated])[0]
+
+    def _audit(self, tenant_id, deal, actor_id, action, before, after) -> None:
+        """
+        Write the deal's own row in the trail.
+
+        The audit log had no Deal entity at all: a deal's history lived only on
+        the lead that produced it, so a deal created by hand had none and a deal
+        that changed had no record of what it changed from.
+        """
+        changed = {
+            field: {"old": before.get(field), "new": after.get(field)}
+            for field in after
+            if before.get(field) != after.get(field)
+        }
+        if action == "update" and not changed:
+            return
+        from app.services.audit_service import AuditService
+
+        AuditService(self.db).log_event(
+            actor_id=actor_id,
+            entity="Deal",
+            entity_id=deal.id,
+            action=action,
+            changes=changed or {"stage": {"old": before.get("stage"), "new": after.get("stage")}},
+            tenant_id=tenant_id,
+        )
 
     def delete_deal(self, tenant_id: int, deal_id: int) -> bool:
         """True when it was there and is now gone; False when it was never here."""

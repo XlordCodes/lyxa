@@ -35,7 +35,10 @@ class LeadRepo:
             status="new"
         )
         self.db.add(lead)
-        self.db.commit()
+        # The service owns the transaction: it writes an audit row beside this
+        # change and commits once. A commit here ends the transaction and the
+        # row written after it is rolled back.
+        self.db.flush()
         self.db.refresh(lead)
         return lead
 
@@ -116,6 +119,9 @@ class LeadRepo:
         Note: The lead object must already be attached to the session.
         """
         lead.status = new_status
-        self.db.commit()
+        # The service owns the transaction: it writes an audit row beside this
+        # change and commits once. A commit here ends the transaction and the
+        # row written after it is rolled back.
+        self.db.flush()
         self.db.refresh(lead)
         return lead

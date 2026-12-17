@@ -413,6 +413,72 @@ async def client(db_session):
     
     fastapi_app.dependency_overrides.clear()
 
+@pytest_asyncio.fixture(scope="function")
+async def committing_client():
+    """
+    A client whose session really commits, so a commit can be observed.
+
+    Every other test shares one transaction with the app under test, which is
+    what makes them fast and isolated - and what makes them unable to tell a
+    committed row from a flushed one. With the commit removed from
+    export_guard.record the export test still passed, because the row was sitting
+    in the same transaction the assertion was reading from.
+
+    This one gives the app its own connection with ordinary commit semantics.
+    Read back through `fresh_session` afterwards: a second connection sees only
+    what was actually committed.
+    """
+    from sqlalchemy.orm import sessionmaker
+
+    # Its own pool: the suite's engine allows a single connection, which the
+    # test's own session holds for the whole test.
+    commit_engine = create_engine(settings.DATABASE_URL, pool_size=2, max_overflow=0)
+    Session = sessionmaker(bind=commit_engine, autoflush=False, autocommit=False)
+    session = Session()
+
+    def override_get_db():
+        yield session
+
+    fastapi_app.dependency_overrides[get_db] = override_get_db
+    fastapi_app.dependency_overrides[get_identity_db] = override_get_db
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=fastapi_app), base_url="http://test", timeout=10.0
+        ) as ac:
+            yield ac, session
+    finally:
+        fastapi_app.dependency_overrides.clear()
+        session.close()
+        commit_engine.dispose()
+
+
+@pytest.fixture
+def fresh_session():
+    """
+    A second connection to the same database, for reading back what was committed.
+
+    Handed out as a factory so a test can open one after the write has ended and
+    see exactly what another session would see.
+    """
+    from sqlalchemy.orm import sessionmaker
+
+    read_engine = create_engine(settings.DATABASE_URL, pool_size=2, max_overflow=0)
+    Session = sessionmaker(bind=read_engine, autoflush=False, autocommit=False)
+    opened = []
+
+    def _open():
+        session = Session()
+        opened.append(session)
+        return session
+
+    try:
+        yield _open
+    finally:
+        for session in opened:
+            session.close()
+        read_engine.dispose()
+
+
 @pytest.fixture
 def resend_stub(monkeypatch):
     """

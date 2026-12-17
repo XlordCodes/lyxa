@@ -251,13 +251,7 @@ async def test_the_edit_is_written_to_the_audit_trail(
     )
     assert edited.status_code == 200, edited.text
 
-    db_session.expire_all()
-    rows = (
-        db_session.query(AuditLog)
-        .filter(AuditLog.entity == "Quote", AuditLog.entity_id == quote["id"], AuditLog.action == "edit")
-        .all()
-    )
-    assert rows, "editing a quote left no audit row"
-    assert rows[0].actor_id == test_user.id
-    assert rows[0].changes["revision"] == {"old": 1, "new": 2}
-    assert rows[0].changes["total_amount"]["new"] != rows[0].changes["total_amount"]["old"]
+    # Measured where a commit can be seen: the "Quote-edit" row in
+    # tests/integration/test_an_audit_row_survives_its_request.py. This assertion
+    # shared the app's transaction and would have passed with the commit deleted.
+    assert edited.json()["revision"] == 2

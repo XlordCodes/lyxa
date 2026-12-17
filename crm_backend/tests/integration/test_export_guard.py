@@ -88,10 +88,11 @@ async def test_an_export_is_written_down_with_its_row_count(
     )
     assert row is not None, "the export left no record"
     assert row.actor_id == me.id
-    assert row.meta["dataset"] == "contacts"
+    assert row.changes["dataset"] == "contacts"
     # The header plus one line per contact.
-    assert row.meta["rows"] == len([l for l in res.text.splitlines() if l.strip()]) - 1
-    assert row.meta["truncated"] is False
+    # The facts live in changes, where a reader of the trail looks.
+    assert row.changes["rows"] == len([l for l in res.text.splitlines() if l.strip()]) - 1
+    assert row.changes["truncated"] is False
 
 
 async def test_a_workspace_over_its_hourly_limit_is_refused(
