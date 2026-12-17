@@ -2,11 +2,26 @@
 -- PostgreSQL database dump
 --
 
+-- Dumped from database version 16.2
+-- Dumped by pg_dump version 16.2
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
 --
 -- Name: pg_trgm; Type: EXTENSION; Schema: -; Owner: -
 --
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+
 
 --
 -- Name: EXTENSION pg_trgm; Type: COMMENT; Schema: -; Owner: -
@@ -14,17 +29,20 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
 
 COMMENT ON EXTENSION pg_trgm IS 'text similarity measurement and index searching based on trigrams';
 
+
 --
 -- Name: vector; Type: EXTENSION; Schema: -; Owner: -
 --
 
 CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
 
+
 --
 -- Name: EXTENSION vector; Type: COMMENT; Schema: -; Owner: -
 --
 
 COMMENT ON EXTENSION vector IS 'vector data type and ivfflat and hnsw access methods';
+
 
 --
 -- Name: invoice_history_capture(); Type: FUNCTION; Schema: public; Owner: -
@@ -108,6 +126,7 @@ CREATE FUNCTION public.invoice_history_capture() RETURNS trigger
         END;
         $$;
 
+
 --
 -- Name: invoice_history_is_append_only(); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -119,6 +138,7 @@ CREATE FUNCTION public.invoice_history_is_append_only() RETURNS trigger
             RAISE EXCEPTION 'invoice_history is append only: % refused', TG_OP;
         END;
         $$;
+
 
 --
 -- Name: lead_provenance_is_append_only(); Type: FUNCTION; Schema: public; Owner: -
@@ -132,6 +152,7 @@ CREATE FUNCTION public.lead_provenance_is_append_only() RETURNS trigger
         END;
         $$;
 
+
 --
 -- Name: legal_acceptances_is_append_only(); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -143,6 +164,7 @@ CREATE FUNCTION public.legal_acceptances_is_append_only() RETURNS trigger
             RAISE EXCEPTION 'legal_acceptances is append only: % refused', TG_OP;
         END;
         $$;
+
 
 SET default_tablespace = '';
 
@@ -170,6 +192,7 @@ CREATE TABLE public.activities (
 
 ALTER TABLE ONLY public.activities FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: activities_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -182,11 +205,13 @@ CREATE SEQUENCE public.activities_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: activities_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.activities_id_seq OWNED BY public.activities.id;
+
 
 --
 -- Name: activity_feed; Type: TABLE; Schema: public; Owner: -
@@ -203,6 +228,7 @@ CREATE TABLE public.activity_feed (
 
 ALTER TABLE ONLY public.activity_feed FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: activity_feed_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -215,11 +241,13 @@ CREATE SEQUENCE public.activity_feed_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: activity_feed_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.activity_feed_id_seq OWNED BY public.activity_feed.id;
+
 
 --
 -- Name: ai_calls; Type: TABLE; Schema: public; Owner: -
@@ -248,6 +276,7 @@ CREATE TABLE public.ai_calls (
 
 ALTER TABLE ONLY public.ai_calls FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: ai_calls_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -260,11 +289,13 @@ CREATE SEQUENCE public.ai_calls_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: ai_calls_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.ai_calls_id_seq OWNED BY public.ai_calls.id;
+
 
 --
 -- Name: alembic_version; Type: TABLE; Schema: public; Owner: -
@@ -273,6 +304,7 @@ ALTER SEQUENCE public.ai_calls_id_seq OWNED BY public.ai_calls.id;
 CREATE TABLE public.alembic_version (
     version_num character varying(32) NOT NULL
 );
+
 
 --
 -- Name: audit_logs; Type: TABLE; Schema: public; Owner: -
@@ -287,10 +319,12 @@ CREATE TABLE public.audit_logs (
     action character varying NOT NULL,
     changes json,
     meta json,
-    created_at timestamp with time zone DEFAULT now()
+    created_at timestamp with time zone DEFAULT now(),
+    actor_email character varying(320)
 );
 
 ALTER TABLE ONLY public.audit_logs FORCE ROW LEVEL SECURITY;
+
 
 --
 -- Name: audit_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -304,11 +338,13 @@ CREATE SEQUENCE public.audit_logs_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: audit_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.audit_logs_id_seq OWNED BY public.audit_logs.id;
+
 
 --
 -- Name: bulk_jobs; Type: TABLE; Schema: public; Owner: -
@@ -335,6 +371,7 @@ CREATE TABLE public.bulk_jobs (
 
 ALTER TABLE ONLY public.bulk_jobs FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: bulk_jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -347,11 +384,13 @@ CREATE SEQUENCE public.bulk_jobs_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: bulk_jobs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.bulk_jobs_id_seq OWNED BY public.bulk_jobs.id;
+
 
 --
 -- Name: bulk_messages; Type: TABLE; Schema: public; Owner: -
@@ -372,6 +411,7 @@ CREATE TABLE public.bulk_messages (
 
 ALTER TABLE ONLY public.bulk_messages FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: bulk_messages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -384,11 +424,13 @@ CREATE SEQUENCE public.bulk_messages_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: bulk_messages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.bulk_messages_id_seq OWNED BY public.bulk_messages.id;
+
 
 --
 -- Name: chat_messages; Type: TABLE; Schema: public; Owner: -
@@ -412,6 +454,7 @@ CREATE TABLE public.chat_messages (
 
 ALTER TABLE ONLY public.chat_messages FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: chat_messages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -424,11 +467,13 @@ CREATE SEQUENCE public.chat_messages_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: chat_messages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.chat_messages_id_seq OWNED BY public.chat_messages.id;
+
 
 --
 -- Name: companies; Type: TABLE; Schema: public; Owner: -
@@ -447,6 +492,7 @@ CREATE TABLE public.companies (
 
 ALTER TABLE ONLY public.companies FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: companies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -459,11 +505,13 @@ CREATE SEQUENCE public.companies_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: companies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.companies_id_seq OWNED BY public.companies.id;
+
 
 --
 -- Name: consent_events; Type: TABLE; Schema: public; Owner: -
@@ -490,6 +538,7 @@ CREATE TABLE public.consent_events (
 
 ALTER TABLE ONLY public.consent_events FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: consent_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -502,11 +551,13 @@ CREATE SEQUENCE public.consent_events_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: consent_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.consent_events_id_seq OWNED BY public.consent_events.id;
+
 
 --
 -- Name: contact_companies; Type: TABLE; Schema: public; Owner: -
@@ -524,6 +575,7 @@ CREATE TABLE public.contact_companies (
 
 ALTER TABLE ONLY public.contact_companies FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: contact_companies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -536,11 +588,13 @@ CREATE SEQUENCE public.contact_companies_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: contact_companies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.contact_companies_id_seq OWNED BY public.contact_companies.id;
+
 
 --
 -- Name: contacts; Type: TABLE; Schema: public; Owner: -
@@ -555,7 +609,7 @@ CREATE TABLE public.contacts (
     custom_fields json,
     national_id character varying,
     created_at timestamp with time zone DEFAULT now(),
-    owner_id integer NOT NULL,
+    owner_id integer,
     source character varying(32),
     gstin character varying(15),
     billing_state_code character varying(2),
@@ -565,6 +619,7 @@ CREATE TABLE public.contacts (
 );
 
 ALTER TABLE ONLY public.contacts FORCE ROW LEVEL SECURITY;
+
 
 --
 -- Name: contacts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -578,11 +633,13 @@ CREATE SEQUENCE public.contacts_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: contacts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.contacts_id_seq OWNED BY public.contacts.id;
+
 
 --
 -- Name: conversation_merges; Type: TABLE; Schema: public; Owner: -
@@ -603,6 +660,7 @@ CREATE TABLE public.conversation_merges (
 
 ALTER TABLE ONLY public.conversation_merges FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: conversation_merges_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -615,11 +673,13 @@ CREATE SEQUENCE public.conversation_merges_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: conversation_merges_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.conversation_merges_id_seq OWNED BY public.conversation_merges.id;
+
 
 --
 -- Name: conversations; Type: TABLE; Schema: public; Owner: -
@@ -636,6 +696,7 @@ CREATE TABLE public.conversations (
 
 ALTER TABLE ONLY public.conversations FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: conversations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -648,11 +709,13 @@ CREATE SEQUENCE public.conversations_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: conversations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.conversations_id_seq OWNED BY public.conversations.id;
+
 
 --
 -- Name: deals; Type: TABLE; Schema: public; Owner: -
@@ -671,6 +734,7 @@ CREATE TABLE public.deals (
 
 ALTER TABLE ONLY public.deals FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: deals_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -683,11 +747,13 @@ CREATE SEQUENCE public.deals_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: deals_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.deals_id_seq OWNED BY public.deals.id;
+
 
 --
 -- Name: email_queue; Type: TABLE; Schema: public; Owner: -
@@ -709,6 +775,7 @@ CREATE TABLE public.email_queue (
 
 ALTER TABLE ONLY public.email_queue FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: email_queue_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -721,11 +788,13 @@ CREATE SEQUENCE public.email_queue_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: email_queue_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.email_queue_id_seq OWNED BY public.email_queue.id;
+
 
 --
 -- Name: email_templates; Type: TABLE; Schema: public; Owner: -
@@ -742,6 +811,7 @@ CREATE TABLE public.email_templates (
 
 ALTER TABLE ONLY public.email_templates FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: email_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -754,11 +824,13 @@ CREATE SEQUENCE public.email_templates_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: email_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.email_templates_id_seq OWNED BY public.email_templates.id;
+
 
 --
 -- Name: embeddings; Type: TABLE; Schema: public; Owner: -
@@ -778,6 +850,7 @@ CREATE TABLE public.embeddings (
 
 ALTER TABLE ONLY public.embeddings FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: embeddings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -790,11 +863,13 @@ CREATE SEQUENCE public.embeddings_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: embeddings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.embeddings_id_seq OWNED BY public.embeddings.id;
+
 
 --
 -- Name: export_jobs; Type: TABLE; Schema: public; Owner: -
@@ -820,6 +895,7 @@ CREATE TABLE public.export_jobs (
 
 ALTER TABLE ONLY public.export_jobs FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: export_jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -832,11 +908,13 @@ CREATE SEQUENCE public.export_jobs_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: export_jobs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.export_jobs_id_seq OWNED BY public.export_jobs.id;
+
 
 --
 -- Name: followup_dismissals; Type: TABLE; Schema: public; Owner: -
@@ -854,6 +932,7 @@ CREATE TABLE public.followup_dismissals (
 
 ALTER TABLE ONLY public.followup_dismissals FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: followup_dismissals_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -866,11 +945,13 @@ CREATE SEQUENCE public.followup_dismissals_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: followup_dismissals_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.followup_dismissals_id_seq OWNED BY public.followup_dismissals.id;
+
 
 --
 -- Name: idempotency_keys; Type: TABLE; Schema: public; Owner: -
@@ -889,6 +970,7 @@ CREATE TABLE public.idempotency_keys (
 
 ALTER TABLE ONLY public.idempotency_keys FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: idempotency_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -901,11 +983,13 @@ CREATE SEQUENCE public.idempotency_keys_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: idempotency_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.idempotency_keys_id_seq OWNED BY public.idempotency_keys.id;
+
 
 --
 -- Name: ingest_keys; Type: TABLE; Schema: public; Owner: -
@@ -928,6 +1012,7 @@ CREATE TABLE public.ingest_keys (
 
 ALTER TABLE ONLY public.ingest_keys FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: ingest_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -940,11 +1025,13 @@ CREATE SEQUENCE public.ingest_keys_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: ingest_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.ingest_keys_id_seq OWNED BY public.ingest_keys.id;
+
 
 --
 -- Name: invites; Type: TABLE; Schema: public; Owner: -
@@ -964,6 +1051,7 @@ CREATE TABLE public.invites (
 
 ALTER TABLE ONLY public.invites FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: invites_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -976,11 +1064,13 @@ CREATE SEQUENCE public.invites_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: invites_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.invites_id_seq OWNED BY public.invites.id;
+
 
 --
 -- Name: invoice_history; Type: TABLE; Schema: public; Owner: -
@@ -1001,6 +1091,7 @@ CREATE TABLE public.invoice_history (
 
 ALTER TABLE ONLY public.invoice_history FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: invoice_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1012,11 +1103,13 @@ CREATE SEQUENCE public.invoice_history_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: invoice_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.invoice_history_id_seq OWNED BY public.invoice_history.id;
+
 
 --
 -- Name: invoice_items; Type: TABLE; Schema: public; Owner: -
@@ -1040,6 +1133,7 @@ CREATE TABLE public.invoice_items (
 
 ALTER TABLE ONLY public.invoice_items FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: invoice_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1052,11 +1146,13 @@ CREATE SEQUENCE public.invoice_items_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: invoice_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.invoice_items_id_seq OWNED BY public.invoice_items.id;
+
 
 --
 -- Name: invoice_reminders; Type: TABLE; Schema: public; Owner: -
@@ -1079,6 +1175,7 @@ CREATE TABLE public.invoice_reminders (
 
 ALTER TABLE ONLY public.invoice_reminders FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: invoice_reminders_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1091,11 +1188,13 @@ CREATE SEQUENCE public.invoice_reminders_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: invoice_reminders_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.invoice_reminders_id_seq OWNED BY public.invoice_reminders.id;
+
 
 --
 -- Name: invoice_schedule_items; Type: TABLE; Schema: public; Owner: -
@@ -1115,6 +1214,7 @@ CREATE TABLE public.invoice_schedule_items (
 
 ALTER TABLE ONLY public.invoice_schedule_items FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: invoice_schedule_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1127,11 +1227,13 @@ CREATE SEQUENCE public.invoice_schedule_items_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: invoice_schedule_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.invoice_schedule_items_id_seq OWNED BY public.invoice_schedule_items.id;
+
 
 --
 -- Name: invoice_schedule_runs; Type: TABLE; Schema: public; Owner: -
@@ -1151,6 +1253,7 @@ CREATE TABLE public.invoice_schedule_runs (
 
 ALTER TABLE ONLY public.invoice_schedule_runs FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: invoice_schedule_runs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1163,11 +1266,13 @@ CREATE SEQUENCE public.invoice_schedule_runs_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: invoice_schedule_runs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.invoice_schedule_runs_id_seq OWNED BY public.invoice_schedule_runs.id;
+
 
 --
 -- Name: invoice_schedules; Type: TABLE; Schema: public; Owner: -
@@ -1200,6 +1305,7 @@ CREATE TABLE public.invoice_schedules (
 
 ALTER TABLE ONLY public.invoice_schedules FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: invoice_schedules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1212,11 +1318,13 @@ CREATE SEQUENCE public.invoice_schedules_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: invoice_schedules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.invoice_schedules_id_seq OWNED BY public.invoice_schedules.id;
+
 
 --
 -- Name: invoices; Type: TABLE; Schema: public; Owner: -
@@ -1265,6 +1373,7 @@ CREATE TABLE public.invoices (
 
 ALTER TABLE ONLY public.invoices FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: invoices_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1277,11 +1386,13 @@ CREATE SEQUENCE public.invoices_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: invoices_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.invoices_id_seq OWNED BY public.invoices.id;
+
 
 --
 -- Name: lead_provenance; Type: TABLE; Schema: public; Owner: -
@@ -1303,6 +1414,7 @@ CREATE TABLE public.lead_provenance (
 
 ALTER TABLE ONLY public.lead_provenance FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: lead_provenance_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1314,11 +1426,13 @@ CREATE SEQUENCE public.lead_provenance_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: lead_provenance_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.lead_provenance_id_seq OWNED BY public.lead_provenance.id;
+
 
 --
 -- Name: leads; Type: TABLE; Schema: public; Owner: -
@@ -1332,11 +1446,12 @@ CREATE TABLE public.leads (
     phone character varying,
     status character varying,
     created_at timestamp with time zone DEFAULT now(),
-    owner_id integer NOT NULL,
+    owner_id integer,
     contact_id integer
 );
 
 ALTER TABLE ONLY public.leads FORCE ROW LEVEL SECURITY;
+
 
 --
 -- Name: leads_id_seq; Type: SEQUENCE; Schema: public; Owner: -
@@ -1350,11 +1465,13 @@ CREATE SEQUENCE public.leads_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: leads_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.leads_id_seq OWNED BY public.leads.id;
+
 
 --
 -- Name: ledger_entries; Type: TABLE; Schema: public; Owner: -
@@ -1374,6 +1491,7 @@ CREATE TABLE public.ledger_entries (
 
 ALTER TABLE ONLY public.ledger_entries FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: ledger_entries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1386,11 +1504,13 @@ CREATE SEQUENCE public.ledger_entries_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: ledger_entries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.ledger_entries_id_seq OWNED BY public.ledger_entries.id;
+
 
 --
 -- Name: legal_acceptances; Type: TABLE; Schema: public; Owner: -
@@ -1411,6 +1531,7 @@ CREATE TABLE public.legal_acceptances (
 
 ALTER TABLE ONLY public.legal_acceptances FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: legal_acceptances_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1422,11 +1543,13 @@ CREATE SEQUENCE public.legal_acceptances_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: legal_acceptances_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.legal_acceptances_id_seq OWNED BY public.legal_acceptances.id;
+
 
 --
 -- Name: message_status; Type: TABLE; Schema: public; Owner: -
@@ -1442,6 +1565,7 @@ CREATE TABLE public.message_status (
 
 ALTER TABLE ONLY public.message_status FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: message_status_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1454,11 +1578,13 @@ CREATE SEQUENCE public.message_status_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: message_status_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.message_status_id_seq OWNED BY public.message_status.id;
+
 
 --
 -- Name: messages; Type: TABLE; Schema: public; Owner: -
@@ -1479,6 +1605,7 @@ CREATE TABLE public.messages (
 
 ALTER TABLE ONLY public.messages FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: messages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1491,11 +1618,13 @@ CREATE SEQUENCE public.messages_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: messages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.messages_id_seq OWNED BY public.messages.id;
+
 
 --
 -- Name: mfa_recovery_codes; Type: TABLE; Schema: public; Owner: -
@@ -1512,6 +1641,7 @@ CREATE TABLE public.mfa_recovery_codes (
 
 ALTER TABLE ONLY public.mfa_recovery_codes FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: mfa_recovery_codes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1524,11 +1654,13 @@ CREATE SEQUENCE public.mfa_recovery_codes_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: mfa_recovery_codes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.mfa_recovery_codes_id_seq OWNED BY public.mfa_recovery_codes.id;
+
 
 --
 -- Name: notifications; Type: TABLE; Schema: public; Owner: -
@@ -1549,6 +1681,7 @@ CREATE TABLE public.notifications (
 
 ALTER TABLE ONLY public.notifications FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: notifications_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1561,11 +1694,13 @@ CREATE SEQUENCE public.notifications_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: notifications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
+
 
 --
 -- Name: password_resets; Type: TABLE; Schema: public; Owner: -
@@ -1584,6 +1719,7 @@ CREATE TABLE public.password_resets (
 
 ALTER TABLE ONLY public.password_resets FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: password_resets_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1596,11 +1732,13 @@ CREATE SEQUENCE public.password_resets_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: password_resets_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.password_resets_id_seq OWNED BY public.password_resets.id;
+
 
 --
 -- Name: payments; Type: TABLE; Schema: public; Owner: -
@@ -1618,6 +1756,7 @@ CREATE TABLE public.payments (
 
 ALTER TABLE ONLY public.payments FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: payments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1630,11 +1769,13 @@ CREATE SEQUENCE public.payments_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: payments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
+
 
 --
 -- Name: products; Type: TABLE; Schema: public; Owner: -
@@ -1654,6 +1795,7 @@ CREATE TABLE public.products (
 
 ALTER TABLE ONLY public.products FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: products_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1666,11 +1808,13 @@ CREATE SEQUENCE public.products_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: products_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.products_id_seq OWNED BY public.products.id;
+
 
 --
 -- Name: quote_items; Type: TABLE; Schema: public; Owner: -
@@ -1691,6 +1835,7 @@ CREATE TABLE public.quote_items (
 
 ALTER TABLE ONLY public.quote_items FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: quote_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1703,11 +1848,13 @@ CREATE SEQUENCE public.quote_items_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: quote_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.quote_items_id_seq OWNED BY public.quote_items.id;
+
 
 --
 -- Name: quotes; Type: TABLE; Schema: public; Owner: -
@@ -1737,6 +1884,7 @@ CREATE TABLE public.quotes (
 
 ALTER TABLE ONLY public.quotes FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: quotes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1749,11 +1897,13 @@ CREATE SEQUENCE public.quotes_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: quotes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.quotes_id_seq OWNED BY public.quotes.id;
+
 
 --
 -- Name: reply_suggestions; Type: TABLE; Schema: public; Owner: -
@@ -1770,6 +1920,7 @@ CREATE TABLE public.reply_suggestions (
 
 ALTER TABLE ONLY public.reply_suggestions FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: reply_suggestions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1782,11 +1933,13 @@ CREATE SEQUENCE public.reply_suggestions_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: reply_suggestions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.reply_suggestions_id_seq OWNED BY public.reply_suggestions.id;
+
 
 --
 -- Name: roles; Type: TABLE; Schema: public; Owner: -
@@ -1801,6 +1954,7 @@ CREATE TABLE public.roles (
 
 ALTER TABLE ONLY public.roles FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: roles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1813,11 +1967,13 @@ CREATE SEQUENCE public.roles_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: roles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.roles_id_seq OWNED BY public.roles.id;
+
 
 --
 -- Name: saved_replies; Type: TABLE; Schema: public; Owner: -
@@ -1835,6 +1991,7 @@ CREATE TABLE public.saved_replies (
 
 ALTER TABLE ONLY public.saved_replies FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: saved_replies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1847,11 +2004,13 @@ CREATE SEQUENCE public.saved_replies_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: saved_replies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.saved_replies_id_seq OWNED BY public.saved_replies.id;
+
 
 --
 -- Name: segments; Type: TABLE; Schema: public; Owner: -
@@ -1869,6 +2028,7 @@ CREATE TABLE public.segments (
 
 ALTER TABLE ONLY public.segments FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: segments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1881,11 +2041,13 @@ CREATE SEQUENCE public.segments_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: segments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.segments_id_seq OWNED BY public.segments.id;
+
 
 --
 -- Name: stock_transactions; Type: TABLE; Schema: public; Owner: -
@@ -1903,6 +2065,7 @@ CREATE TABLE public.stock_transactions (
 
 ALTER TABLE ONLY public.stock_transactions FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: stock_transactions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1915,11 +2078,13 @@ CREATE SEQUENCE public.stock_transactions_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: stock_transactions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.stock_transactions_id_seq OWNED BY public.stock_transactions.id;
+
 
 --
 -- Name: stored_files; Type: TABLE; Schema: public; Owner: -
@@ -1939,6 +2104,7 @@ CREATE TABLE public.stored_files (
 
 ALTER TABLE ONLY public.stored_files FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: stored_files_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1951,11 +2117,13 @@ CREATE SEQUENCE public.stored_files_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: stored_files_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.stored_files_id_seq OWNED BY public.stored_files.id;
+
 
 --
 -- Name: tasks; Type: TABLE; Schema: public; Owner: -
@@ -1964,7 +2132,7 @@ ALTER SEQUENCE public.stored_files_id_seq OWNED BY public.stored_files.id;
 CREATE TABLE public.tasks (
     id integer NOT NULL,
     tenant_id integer NOT NULL,
-    owner_id integer NOT NULL,
+    owner_id integer,
     created_by integer,
     title character varying(200) NOT NULL,
     notes text,
@@ -1983,6 +2151,7 @@ CREATE TABLE public.tasks (
 
 ALTER TABLE ONLY public.tasks FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: tasks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -1995,11 +2164,13 @@ CREATE SEQUENCE public.tasks_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: tasks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.tasks_id_seq OWNED BY public.tasks.id;
+
 
 --
 -- Name: tenants; Type: TABLE; Schema: public; Owner: -
@@ -2042,6 +2213,7 @@ CREATE TABLE public.tenants (
 
 ALTER TABLE ONLY public.tenants FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: tenants_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -2054,11 +2226,13 @@ CREATE SEQUENCE public.tenants_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: tenants_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.tenants_id_seq OWNED BY public.tenants.id;
+
 
 --
 -- Name: user_sessions; Type: TABLE; Schema: public; Owner: -
@@ -2079,6 +2253,7 @@ CREATE TABLE public.user_sessions (
 
 ALTER TABLE ONLY public.user_sessions FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: user_sessions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -2091,11 +2266,13 @@ CREATE SEQUENCE public.user_sessions_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: user_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.user_sessions_id_seq OWNED BY public.user_sessions.id;
+
 
 --
 -- Name: users; Type: TABLE; Schema: public; Owner: -
@@ -2119,6 +2296,7 @@ CREATE TABLE public.users (
 
 ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -2131,11 +2309,13 @@ CREATE SEQUENCE public.users_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
+
 
 --
 -- Name: v_avg_response; Type: VIEW; Schema: public; Owner: -
@@ -2146,6 +2326,7 @@ CREATE VIEW public.v_avg_response AS
     (EXTRACT(epoch FROM (max(created_at) - min(created_at))) / (GREATEST((count(*) - 1), (1)::bigint))::numeric) AS avg_response_seconds
    FROM public.chat_messages
   GROUP BY conversation_id;
+
 
 --
 -- Name: whatsapp_templates; Type: TABLE; Schema: public; Owner: -
@@ -2172,6 +2353,7 @@ CREATE TABLE public.whatsapp_templates (
 
 ALTER TABLE ONLY public.whatsapp_templates FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: whatsapp_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -2184,11 +2366,13 @@ CREATE SEQUENCE public.whatsapp_templates_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: whatsapp_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.whatsapp_templates_id_seq OWNED BY public.whatsapp_templates.id;
+
 
 --
 -- Name: workspace_modules; Type: TABLE; Schema: public; Owner: -
@@ -2205,6 +2389,7 @@ CREATE TABLE public.workspace_modules (
 
 ALTER TABLE ONLY public.workspace_modules FORCE ROW LEVEL SECURITY;
 
+
 --
 -- Name: workspace_modules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -2217,11 +2402,13 @@ CREATE SEQUENCE public.workspace_modules_id_seq
     NO MAXVALUE
     CACHE 1;
 
+
 --
 -- Name: workspace_modules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.workspace_modules_id_seq OWNED BY public.workspace_modules.id;
+
 
 --
 -- Name: activities id; Type: DEFAULT; Schema: public; Owner: -
@@ -2229,11 +2416,13 @@ ALTER SEQUENCE public.workspace_modules_id_seq OWNED BY public.workspace_modules
 
 ALTER TABLE ONLY public.activities ALTER COLUMN id SET DEFAULT nextval('public.activities_id_seq'::regclass);
 
+
 --
 -- Name: activity_feed id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.activity_feed ALTER COLUMN id SET DEFAULT nextval('public.activity_feed_id_seq'::regclass);
+
 
 --
 -- Name: ai_calls id; Type: DEFAULT; Schema: public; Owner: -
@@ -2241,11 +2430,13 @@ ALTER TABLE ONLY public.activity_feed ALTER COLUMN id SET DEFAULT nextval('publi
 
 ALTER TABLE ONLY public.ai_calls ALTER COLUMN id SET DEFAULT nextval('public.ai_calls_id_seq'::regclass);
 
+
 --
 -- Name: audit_logs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.audit_logs ALTER COLUMN id SET DEFAULT nextval('public.audit_logs_id_seq'::regclass);
+
 
 --
 -- Name: bulk_jobs id; Type: DEFAULT; Schema: public; Owner: -
@@ -2253,11 +2444,13 @@ ALTER TABLE ONLY public.audit_logs ALTER COLUMN id SET DEFAULT nextval('public.a
 
 ALTER TABLE ONLY public.bulk_jobs ALTER COLUMN id SET DEFAULT nextval('public.bulk_jobs_id_seq'::regclass);
 
+
 --
 -- Name: bulk_messages id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.bulk_messages ALTER COLUMN id SET DEFAULT nextval('public.bulk_messages_id_seq'::regclass);
+
 
 --
 -- Name: chat_messages id; Type: DEFAULT; Schema: public; Owner: -
@@ -2265,11 +2458,13 @@ ALTER TABLE ONLY public.bulk_messages ALTER COLUMN id SET DEFAULT nextval('publi
 
 ALTER TABLE ONLY public.chat_messages ALTER COLUMN id SET DEFAULT nextval('public.chat_messages_id_seq'::regclass);
 
+
 --
 -- Name: companies id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.companies ALTER COLUMN id SET DEFAULT nextval('public.companies_id_seq'::regclass);
+
 
 --
 -- Name: consent_events id; Type: DEFAULT; Schema: public; Owner: -
@@ -2277,11 +2472,13 @@ ALTER TABLE ONLY public.companies ALTER COLUMN id SET DEFAULT nextval('public.co
 
 ALTER TABLE ONLY public.consent_events ALTER COLUMN id SET DEFAULT nextval('public.consent_events_id_seq'::regclass);
 
+
 --
 -- Name: contact_companies id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.contact_companies ALTER COLUMN id SET DEFAULT nextval('public.contact_companies_id_seq'::regclass);
+
 
 --
 -- Name: contacts id; Type: DEFAULT; Schema: public; Owner: -
@@ -2289,11 +2486,13 @@ ALTER TABLE ONLY public.contact_companies ALTER COLUMN id SET DEFAULT nextval('p
 
 ALTER TABLE ONLY public.contacts ALTER COLUMN id SET DEFAULT nextval('public.contacts_id_seq'::regclass);
 
+
 --
 -- Name: conversation_merges id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.conversation_merges ALTER COLUMN id SET DEFAULT nextval('public.conversation_merges_id_seq'::regclass);
+
 
 --
 -- Name: conversations id; Type: DEFAULT; Schema: public; Owner: -
@@ -2301,11 +2500,13 @@ ALTER TABLE ONLY public.conversation_merges ALTER COLUMN id SET DEFAULT nextval(
 
 ALTER TABLE ONLY public.conversations ALTER COLUMN id SET DEFAULT nextval('public.conversations_id_seq'::regclass);
 
+
 --
 -- Name: deals id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.deals ALTER COLUMN id SET DEFAULT nextval('public.deals_id_seq'::regclass);
+
 
 --
 -- Name: email_queue id; Type: DEFAULT; Schema: public; Owner: -
@@ -2313,11 +2514,13 @@ ALTER TABLE ONLY public.deals ALTER COLUMN id SET DEFAULT nextval('public.deals_
 
 ALTER TABLE ONLY public.email_queue ALTER COLUMN id SET DEFAULT nextval('public.email_queue_id_seq'::regclass);
 
+
 --
 -- Name: email_templates id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.email_templates ALTER COLUMN id SET DEFAULT nextval('public.email_templates_id_seq'::regclass);
+
 
 --
 -- Name: embeddings id; Type: DEFAULT; Schema: public; Owner: -
@@ -2325,11 +2528,13 @@ ALTER TABLE ONLY public.email_templates ALTER COLUMN id SET DEFAULT nextval('pub
 
 ALTER TABLE ONLY public.embeddings ALTER COLUMN id SET DEFAULT nextval('public.embeddings_id_seq'::regclass);
 
+
 --
 -- Name: export_jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.export_jobs ALTER COLUMN id SET DEFAULT nextval('public.export_jobs_id_seq'::regclass);
+
 
 --
 -- Name: followup_dismissals id; Type: DEFAULT; Schema: public; Owner: -
@@ -2337,11 +2542,13 @@ ALTER TABLE ONLY public.export_jobs ALTER COLUMN id SET DEFAULT nextval('public.
 
 ALTER TABLE ONLY public.followup_dismissals ALTER COLUMN id SET DEFAULT nextval('public.followup_dismissals_id_seq'::regclass);
 
+
 --
 -- Name: idempotency_keys id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.idempotency_keys ALTER COLUMN id SET DEFAULT nextval('public.idempotency_keys_id_seq'::regclass);
+
 
 --
 -- Name: ingest_keys id; Type: DEFAULT; Schema: public; Owner: -
@@ -2349,11 +2556,13 @@ ALTER TABLE ONLY public.idempotency_keys ALTER COLUMN id SET DEFAULT nextval('pu
 
 ALTER TABLE ONLY public.ingest_keys ALTER COLUMN id SET DEFAULT nextval('public.ingest_keys_id_seq'::regclass);
 
+
 --
 -- Name: invites id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invites ALTER COLUMN id SET DEFAULT nextval('public.invites_id_seq'::regclass);
+
 
 --
 -- Name: invoice_history id; Type: DEFAULT; Schema: public; Owner: -
@@ -2361,11 +2570,13 @@ ALTER TABLE ONLY public.invites ALTER COLUMN id SET DEFAULT nextval('public.invi
 
 ALTER TABLE ONLY public.invoice_history ALTER COLUMN id SET DEFAULT nextval('public.invoice_history_id_seq'::regclass);
 
+
 --
 -- Name: invoice_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_items ALTER COLUMN id SET DEFAULT nextval('public.invoice_items_id_seq'::regclass);
+
 
 --
 -- Name: invoice_reminders id; Type: DEFAULT; Schema: public; Owner: -
@@ -2373,11 +2584,13 @@ ALTER TABLE ONLY public.invoice_items ALTER COLUMN id SET DEFAULT nextval('publi
 
 ALTER TABLE ONLY public.invoice_reminders ALTER COLUMN id SET DEFAULT nextval('public.invoice_reminders_id_seq'::regclass);
 
+
 --
 -- Name: invoice_schedule_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_schedule_items ALTER COLUMN id SET DEFAULT nextval('public.invoice_schedule_items_id_seq'::regclass);
+
 
 --
 -- Name: invoice_schedule_runs id; Type: DEFAULT; Schema: public; Owner: -
@@ -2385,11 +2598,13 @@ ALTER TABLE ONLY public.invoice_schedule_items ALTER COLUMN id SET DEFAULT nextv
 
 ALTER TABLE ONLY public.invoice_schedule_runs ALTER COLUMN id SET DEFAULT nextval('public.invoice_schedule_runs_id_seq'::regclass);
 
+
 --
 -- Name: invoice_schedules id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_schedules ALTER COLUMN id SET DEFAULT nextval('public.invoice_schedules_id_seq'::regclass);
+
 
 --
 -- Name: invoices id; Type: DEFAULT; Schema: public; Owner: -
@@ -2397,11 +2612,13 @@ ALTER TABLE ONLY public.invoice_schedules ALTER COLUMN id SET DEFAULT nextval('p
 
 ALTER TABLE ONLY public.invoices ALTER COLUMN id SET DEFAULT nextval('public.invoices_id_seq'::regclass);
 
+
 --
 -- Name: lead_provenance id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.lead_provenance ALTER COLUMN id SET DEFAULT nextval('public.lead_provenance_id_seq'::regclass);
+
 
 --
 -- Name: leads id; Type: DEFAULT; Schema: public; Owner: -
@@ -2409,11 +2626,13 @@ ALTER TABLE ONLY public.lead_provenance ALTER COLUMN id SET DEFAULT nextval('pub
 
 ALTER TABLE ONLY public.leads ALTER COLUMN id SET DEFAULT nextval('public.leads_id_seq'::regclass);
 
+
 --
 -- Name: ledger_entries id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ledger_entries ALTER COLUMN id SET DEFAULT nextval('public.ledger_entries_id_seq'::regclass);
+
 
 --
 -- Name: legal_acceptances id; Type: DEFAULT; Schema: public; Owner: -
@@ -2421,11 +2640,13 @@ ALTER TABLE ONLY public.ledger_entries ALTER COLUMN id SET DEFAULT nextval('publ
 
 ALTER TABLE ONLY public.legal_acceptances ALTER COLUMN id SET DEFAULT nextval('public.legal_acceptances_id_seq'::regclass);
 
+
 --
 -- Name: message_status id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.message_status ALTER COLUMN id SET DEFAULT nextval('public.message_status_id_seq'::regclass);
+
 
 --
 -- Name: messages id; Type: DEFAULT; Schema: public; Owner: -
@@ -2433,11 +2654,13 @@ ALTER TABLE ONLY public.message_status ALTER COLUMN id SET DEFAULT nextval('publ
 
 ALTER TABLE ONLY public.messages ALTER COLUMN id SET DEFAULT nextval('public.messages_id_seq'::regclass);
 
+
 --
 -- Name: mfa_recovery_codes id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.mfa_recovery_codes ALTER COLUMN id SET DEFAULT nextval('public.mfa_recovery_codes_id_seq'::regclass);
+
 
 --
 -- Name: notifications id; Type: DEFAULT; Schema: public; Owner: -
@@ -2445,11 +2668,13 @@ ALTER TABLE ONLY public.mfa_recovery_codes ALTER COLUMN id SET DEFAULT nextval('
 
 ALTER TABLE ONLY public.notifications ALTER COLUMN id SET DEFAULT nextval('public.notifications_id_seq'::regclass);
 
+
 --
 -- Name: password_resets id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.password_resets ALTER COLUMN id SET DEFAULT nextval('public.password_resets_id_seq'::regclass);
+
 
 --
 -- Name: payments id; Type: DEFAULT; Schema: public; Owner: -
@@ -2457,11 +2682,13 @@ ALTER TABLE ONLY public.password_resets ALTER COLUMN id SET DEFAULT nextval('pub
 
 ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.payments_id_seq'::regclass);
 
+
 --
 -- Name: products id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.products ALTER COLUMN id SET DEFAULT nextval('public.products_id_seq'::regclass);
+
 
 --
 -- Name: quote_items id; Type: DEFAULT; Schema: public; Owner: -
@@ -2469,11 +2696,13 @@ ALTER TABLE ONLY public.products ALTER COLUMN id SET DEFAULT nextval('public.pro
 
 ALTER TABLE ONLY public.quote_items ALTER COLUMN id SET DEFAULT nextval('public.quote_items_id_seq'::regclass);
 
+
 --
 -- Name: quotes id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.quotes ALTER COLUMN id SET DEFAULT nextval('public.quotes_id_seq'::regclass);
+
 
 --
 -- Name: reply_suggestions id; Type: DEFAULT; Schema: public; Owner: -
@@ -2481,11 +2710,13 @@ ALTER TABLE ONLY public.quotes ALTER COLUMN id SET DEFAULT nextval('public.quote
 
 ALTER TABLE ONLY public.reply_suggestions ALTER COLUMN id SET DEFAULT nextval('public.reply_suggestions_id_seq'::regclass);
 
+
 --
 -- Name: roles id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_id_seq'::regclass);
+
 
 --
 -- Name: saved_replies id; Type: DEFAULT; Schema: public; Owner: -
@@ -2493,11 +2724,13 @@ ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_
 
 ALTER TABLE ONLY public.saved_replies ALTER COLUMN id SET DEFAULT nextval('public.saved_replies_id_seq'::regclass);
 
+
 --
 -- Name: segments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.segments ALTER COLUMN id SET DEFAULT nextval('public.segments_id_seq'::regclass);
+
 
 --
 -- Name: stock_transactions id; Type: DEFAULT; Schema: public; Owner: -
@@ -2505,11 +2738,13 @@ ALTER TABLE ONLY public.segments ALTER COLUMN id SET DEFAULT nextval('public.seg
 
 ALTER TABLE ONLY public.stock_transactions ALTER COLUMN id SET DEFAULT nextval('public.stock_transactions_id_seq'::regclass);
 
+
 --
 -- Name: stored_files id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.stored_files ALTER COLUMN id SET DEFAULT nextval('public.stored_files_id_seq'::regclass);
+
 
 --
 -- Name: tasks id; Type: DEFAULT; Schema: public; Owner: -
@@ -2517,11 +2752,13 @@ ALTER TABLE ONLY public.stored_files ALTER COLUMN id SET DEFAULT nextval('public
 
 ALTER TABLE ONLY public.tasks ALTER COLUMN id SET DEFAULT nextval('public.tasks_id_seq'::regclass);
 
+
 --
 -- Name: tenants id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tenants ALTER COLUMN id SET DEFAULT nextval('public.tenants_id_seq'::regclass);
+
 
 --
 -- Name: user_sessions id; Type: DEFAULT; Schema: public; Owner: -
@@ -2529,11 +2766,13 @@ ALTER TABLE ONLY public.tenants ALTER COLUMN id SET DEFAULT nextval('public.tena
 
 ALTER TABLE ONLY public.user_sessions ALTER COLUMN id SET DEFAULT nextval('public.user_sessions_id_seq'::regclass);
 
+
 --
 -- Name: users id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
+
 
 --
 -- Name: whatsapp_templates id; Type: DEFAULT; Schema: public; Owner: -
@@ -2541,11 +2780,13 @@ ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_
 
 ALTER TABLE ONLY public.whatsapp_templates ALTER COLUMN id SET DEFAULT nextval('public.whatsapp_templates_id_seq'::regclass);
 
+
 --
 -- Name: workspace_modules id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.workspace_modules ALTER COLUMN id SET DEFAULT nextval('public.workspace_modules_id_seq'::regclass);
+
 
 --
 -- Name: activities activities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2554,12 +2795,14 @@ ALTER TABLE ONLY public.workspace_modules ALTER COLUMN id SET DEFAULT nextval('p
 ALTER TABLE ONLY public.activities
     ADD CONSTRAINT activities_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: activity_feed activity_feed_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.activity_feed
     ADD CONSTRAINT activity_feed_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: ai_calls ai_calls_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2568,12 +2811,14 @@ ALTER TABLE ONLY public.activity_feed
 ALTER TABLE ONLY public.ai_calls
     ADD CONSTRAINT ai_calls_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: alembic_version alembic_version_pkc; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.alembic_version
     ADD CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num);
+
 
 --
 -- Name: audit_logs audit_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2582,12 +2827,14 @@ ALTER TABLE ONLY public.alembic_version
 ALTER TABLE ONLY public.audit_logs
     ADD CONSTRAINT audit_logs_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: bulk_jobs bulk_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.bulk_jobs
     ADD CONSTRAINT bulk_jobs_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: bulk_messages bulk_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2596,12 +2843,14 @@ ALTER TABLE ONLY public.bulk_jobs
 ALTER TABLE ONLY public.bulk_messages
     ADD CONSTRAINT bulk_messages_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: chat_messages chat_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.chat_messages
     ADD CONSTRAINT chat_messages_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: companies companies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2610,12 +2859,14 @@ ALTER TABLE ONLY public.chat_messages
 ALTER TABLE ONLY public.companies
     ADD CONSTRAINT companies_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: consent_events consent_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.consent_events
     ADD CONSTRAINT consent_events_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: contact_companies contact_companies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2624,12 +2875,14 @@ ALTER TABLE ONLY public.consent_events
 ALTER TABLE ONLY public.contact_companies
     ADD CONSTRAINT contact_companies_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: contacts contacts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.contacts
     ADD CONSTRAINT contacts_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: conversation_merges conversation_merges_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2638,12 +2891,14 @@ ALTER TABLE ONLY public.contacts
 ALTER TABLE ONLY public.conversation_merges
     ADD CONSTRAINT conversation_merges_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: conversations conversations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: deals deals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2652,12 +2907,14 @@ ALTER TABLE ONLY public.conversations
 ALTER TABLE ONLY public.deals
     ADD CONSTRAINT deals_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: email_queue email_queue_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.email_queue
     ADD CONSTRAINT email_queue_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: email_templates email_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2666,12 +2923,14 @@ ALTER TABLE ONLY public.email_queue
 ALTER TABLE ONLY public.email_templates
     ADD CONSTRAINT email_templates_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: embeddings embeddings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.embeddings
     ADD CONSTRAINT embeddings_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: export_jobs export_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2680,12 +2939,14 @@ ALTER TABLE ONLY public.embeddings
 ALTER TABLE ONLY public.export_jobs
     ADD CONSTRAINT export_jobs_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: followup_dismissals followup_dismissals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.followup_dismissals
     ADD CONSTRAINT followup_dismissals_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: idempotency_keys idempotency_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2694,12 +2955,14 @@ ALTER TABLE ONLY public.followup_dismissals
 ALTER TABLE ONLY public.idempotency_keys
     ADD CONSTRAINT idempotency_keys_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: ingest_keys ingest_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ingest_keys
     ADD CONSTRAINT ingest_keys_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: invites invites_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2708,12 +2971,14 @@ ALTER TABLE ONLY public.ingest_keys
 ALTER TABLE ONLY public.invites
     ADD CONSTRAINT invites_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: invites invites_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invites
     ADD CONSTRAINT invites_token_hash_key UNIQUE (token_hash);
+
 
 --
 -- Name: invoice_history invoice_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2722,12 +2987,14 @@ ALTER TABLE ONLY public.invites
 ALTER TABLE ONLY public.invoice_history
     ADD CONSTRAINT invoice_history_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: invoice_items invoice_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_items
     ADD CONSTRAINT invoice_items_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: invoice_reminders invoice_reminders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2736,12 +3003,14 @@ ALTER TABLE ONLY public.invoice_items
 ALTER TABLE ONLY public.invoice_reminders
     ADD CONSTRAINT invoice_reminders_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: invoice_schedule_items invoice_schedule_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_schedule_items
     ADD CONSTRAINT invoice_schedule_items_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: invoice_schedule_runs invoice_schedule_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2750,12 +3019,14 @@ ALTER TABLE ONLY public.invoice_schedule_items
 ALTER TABLE ONLY public.invoice_schedule_runs
     ADD CONSTRAINT invoice_schedule_runs_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: invoice_schedules invoice_schedules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_schedules
     ADD CONSTRAINT invoice_schedules_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: invoices invoices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2764,12 +3035,14 @@ ALTER TABLE ONLY public.invoice_schedules
 ALTER TABLE ONLY public.invoices
     ADD CONSTRAINT invoices_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: lead_provenance lead_provenance_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.lead_provenance
     ADD CONSTRAINT lead_provenance_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: leads leads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2778,12 +3051,14 @@ ALTER TABLE ONLY public.lead_provenance
 ALTER TABLE ONLY public.leads
     ADD CONSTRAINT leads_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: ledger_entries ledger_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ledger_entries
     ADD CONSTRAINT ledger_entries_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: legal_acceptances legal_acceptances_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2792,12 +3067,14 @@ ALTER TABLE ONLY public.ledger_entries
 ALTER TABLE ONLY public.legal_acceptances
     ADD CONSTRAINT legal_acceptances_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: message_status message_status_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.message_status
     ADD CONSTRAINT message_status_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: messages messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2806,12 +3083,14 @@ ALTER TABLE ONLY public.message_status
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: mfa_recovery_codes mfa_recovery_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.mfa_recovery_codes
     ADD CONSTRAINT mfa_recovery_codes_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2820,12 +3099,14 @@ ALTER TABLE ONLY public.mfa_recovery_codes
 ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: password_resets password_resets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.password_resets
     ADD CONSTRAINT password_resets_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: password_resets password_resets_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2834,12 +3115,14 @@ ALTER TABLE ONLY public.password_resets
 ALTER TABLE ONLY public.password_resets
     ADD CONSTRAINT password_resets_token_hash_key UNIQUE (token_hash);
 
+
 --
 -- Name: payments payments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: products products_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2848,12 +3131,14 @@ ALTER TABLE ONLY public.payments
 ALTER TABLE ONLY public.products
     ADD CONSTRAINT products_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: quote_items quote_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.quote_items
     ADD CONSTRAINT quote_items_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: quotes quotes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2862,12 +3147,14 @@ ALTER TABLE ONLY public.quote_items
 ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: reply_suggestions reply_suggestions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.reply_suggestions
     ADD CONSTRAINT reply_suggestions_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: roles roles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2876,12 +3163,14 @@ ALTER TABLE ONLY public.reply_suggestions
 ALTER TABLE ONLY public.roles
     ADD CONSTRAINT roles_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: saved_replies saved_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.saved_replies
     ADD CONSTRAINT saved_replies_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: segments segments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2890,12 +3179,14 @@ ALTER TABLE ONLY public.saved_replies
 ALTER TABLE ONLY public.segments
     ADD CONSTRAINT segments_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: stock_transactions stock_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.stock_transactions
     ADD CONSTRAINT stock_transactions_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: stored_files stored_files_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2904,12 +3195,14 @@ ALTER TABLE ONLY public.stock_transactions
 ALTER TABLE ONLY public.stored_files
     ADD CONSTRAINT stored_files_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: stored_files stored_files_stored_name_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.stored_files
     ADD CONSTRAINT stored_files_stored_name_key UNIQUE (stored_name);
+
 
 --
 -- Name: tasks tasks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2918,12 +3211,14 @@ ALTER TABLE ONLY public.stored_files
 ALTER TABLE ONLY public.tasks
     ADD CONSTRAINT tasks_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: tenants tenants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tenants
     ADD CONSTRAINT tenants_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: activities uq_activities_tenant_external; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2932,12 +3227,14 @@ ALTER TABLE ONLY public.tenants
 ALTER TABLE ONLY public.activities
     ADD CONSTRAINT uq_activities_tenant_external UNIQUE (tenant_id, external_id);
 
+
 --
 -- Name: contact_companies uq_contact_companies_pair; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.contact_companies
     ADD CONSTRAINT uq_contact_companies_pair UNIQUE (contact_id, company_id);
+
 
 --
 -- Name: contacts uq_contact_tenant_email; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2946,12 +3243,14 @@ ALTER TABLE ONLY public.contact_companies
 ALTER TABLE ONLY public.contacts
     ADD CONSTRAINT uq_contact_tenant_email UNIQUE (tenant_id, email);
 
+
 --
 -- Name: contacts uq_contact_tenant_phone; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.contacts
     ADD CONSTRAINT uq_contact_tenant_phone UNIQUE (tenant_id, phone);
+
 
 --
 -- Name: contacts uq_contacts_tenant_id_id; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2960,12 +3259,14 @@ ALTER TABLE ONLY public.contacts
 ALTER TABLE ONLY public.contacts
     ADD CONSTRAINT uq_contacts_tenant_id_id UNIQUE (tenant_id, id);
 
+
 --
 -- Name: embeddings uq_embeddings_source; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.embeddings
     ADD CONSTRAINT uq_embeddings_source UNIQUE (tenant_id, source_type, source_id);
+
 
 --
 -- Name: followup_dismissals uq_followup_dismissal_row; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2974,12 +3275,14 @@ ALTER TABLE ONLY public.embeddings
 ALTER TABLE ONLY public.followup_dismissals
     ADD CONSTRAINT uq_followup_dismissal_row UNIQUE (tenant_id, kind, conversation_id);
 
+
 --
 -- Name: idempotency_keys uq_idempotency_keys_tenant_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.idempotency_keys
     ADD CONSTRAINT uq_idempotency_keys_tenant_key UNIQUE (tenant_id, key);
+
 
 --
 -- Name: invoice_reminders uq_invoice_reminders_invoice_step_due; Type: CONSTRAINT; Schema: public; Owner: -
@@ -2988,12 +3291,14 @@ ALTER TABLE ONLY public.idempotency_keys
 ALTER TABLE ONLY public.invoice_reminders
     ADD CONSTRAINT uq_invoice_reminders_invoice_step_due UNIQUE (invoice_id, step, due_on);
 
+
 --
 -- Name: invoice_schedule_runs uq_invoice_schedule_runs_schedule_date; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_schedule_runs
     ADD CONSTRAINT uq_invoice_schedule_runs_schedule_date UNIQUE (schedule_id, run_on);
+
 
 --
 -- Name: notifications uq_notifications_tenant_dedupe; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3002,12 +3307,14 @@ ALTER TABLE ONLY public.invoice_schedule_runs
 ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT uq_notifications_tenant_dedupe UNIQUE (tenant_id, dedupe_key);
 
+
 --
 -- Name: products uq_product_tenant_sku; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.products
     ADD CONSTRAINT uq_product_tenant_sku UNIQUE (tenant_id, sku);
+
 
 --
 -- Name: roles uq_role_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3016,12 +3323,14 @@ ALTER TABLE ONLY public.products
 ALTER TABLE ONLY public.roles
     ADD CONSTRAINT uq_role_tenant_name UNIQUE (tenant_id, name);
 
+
 --
 -- Name: segments uq_segments_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.segments
     ADD CONSTRAINT uq_segments_tenant_name UNIQUE (tenant_id, name);
+
 
 --
 -- Name: whatsapp_templates uq_whatsapp_templates_name_language; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3030,12 +3339,14 @@ ALTER TABLE ONLY public.segments
 ALTER TABLE ONLY public.whatsapp_templates
     ADD CONSTRAINT uq_whatsapp_templates_name_language UNIQUE (tenant_id, name, language);
 
+
 --
 -- Name: workspace_modules uq_workspace_modules_tenant_module; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.workspace_modules
     ADD CONSTRAINT uq_workspace_modules_tenant_module UNIQUE (tenant_id, module);
+
 
 --
 -- Name: user_sessions user_sessions_jti_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3044,12 +3355,14 @@ ALTER TABLE ONLY public.workspace_modules
 ALTER TABLE ONLY public.user_sessions
     ADD CONSTRAINT user_sessions_jti_key UNIQUE (jti);
 
+
 --
 -- Name: user_sessions user_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.user_sessions
     ADD CONSTRAINT user_sessions_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3058,12 +3371,14 @@ ALTER TABLE ONLY public.user_sessions
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: whatsapp_templates whatsapp_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.whatsapp_templates
     ADD CONSTRAINT whatsapp_templates_pkey PRIMARY KEY (id);
+
 
 --
 -- Name: workspace_modules workspace_modules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3072,11 +3387,13 @@ ALTER TABLE ONLY public.whatsapp_templates
 ALTER TABLE ONLY public.workspace_modules
     ADD CONSTRAINT workspace_modules_pkey PRIMARY KEY (id);
 
+
 --
 -- Name: ix_activities_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_activities_id ON public.activities USING btree (id);
+
 
 --
 -- Name: ix_activities_tenant_channel; Type: INDEX; Schema: public; Owner: -
@@ -3084,11 +3401,13 @@ CREATE INDEX ix_activities_id ON public.activities USING btree (id);
 
 CREATE INDEX ix_activities_tenant_channel ON public.activities USING btree (tenant_id, channel);
 
+
 --
 -- Name: ix_activities_tenant_contact; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_activities_tenant_contact ON public.activities USING btree (tenant_id, contact_id);
+
 
 --
 -- Name: ix_activities_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3096,11 +3415,13 @@ CREATE INDEX ix_activities_tenant_contact ON public.activities USING btree (tena
 
 CREATE INDEX ix_activities_tenant_id ON public.activities USING btree (tenant_id);
 
+
 --
 -- Name: ix_activities_tenant_lead; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_activities_tenant_lead ON public.activities USING btree (tenant_id, lead_id);
+
 
 --
 -- Name: ix_activities_tenant_occurred; Type: INDEX; Schema: public; Owner: -
@@ -3108,11 +3429,13 @@ CREATE INDEX ix_activities_tenant_lead ON public.activities USING btree (tenant_
 
 CREATE INDEX ix_activities_tenant_occurred ON public.activities USING btree (tenant_id, occurred_at DESC);
 
+
 --
 -- Name: ix_activity_feed_category; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_activity_feed_category ON public.activity_feed USING btree (category);
+
 
 --
 -- Name: ix_activity_feed_id; Type: INDEX; Schema: public; Owner: -
@@ -3120,11 +3443,13 @@ CREATE INDEX ix_activity_feed_category ON public.activity_feed USING btree (cate
 
 CREATE INDEX ix_activity_feed_id ON public.activity_feed USING btree (id);
 
+
 --
 -- Name: ix_activity_feed_tenant_created; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_activity_feed_tenant_created ON public.activity_feed USING btree (tenant_id, created_at);
+
 
 --
 -- Name: ix_activity_feed_user_created; Type: INDEX; Schema: public; Owner: -
@@ -3132,11 +3457,13 @@ CREATE INDEX ix_activity_feed_tenant_created ON public.activity_feed USING btree
 
 CREATE INDEX ix_activity_feed_user_created ON public.activity_feed USING btree (user_id, created_at);
 
+
 --
 -- Name: ix_activity_feed_user_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_activity_feed_user_id ON public.activity_feed USING btree (user_id);
+
 
 --
 -- Name: ix_ai_calls_expires_at; Type: INDEX; Schema: public; Owner: -
@@ -3144,11 +3471,13 @@ CREATE INDEX ix_activity_feed_user_id ON public.activity_feed USING btree (user_
 
 CREATE INDEX ix_ai_calls_expires_at ON public.ai_calls USING btree (expires_at);
 
+
 --
 -- Name: ix_ai_calls_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_ai_calls_id ON public.ai_calls USING btree (id);
+
 
 --
 -- Name: ix_ai_calls_tenant_conversation; Type: INDEX; Schema: public; Owner: -
@@ -3156,11 +3485,13 @@ CREATE INDEX ix_ai_calls_id ON public.ai_calls USING btree (id);
 
 CREATE INDEX ix_ai_calls_tenant_conversation ON public.ai_calls USING btree (tenant_id, conversation_id, created_at);
 
+
 --
 -- Name: ix_ai_calls_tenant_created; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_ai_calls_tenant_created ON public.ai_calls USING btree (tenant_id, created_at);
+
 
 --
 -- Name: ix_ai_calls_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3168,11 +3499,13 @@ CREATE INDEX ix_ai_calls_tenant_created ON public.ai_calls USING btree (tenant_i
 
 CREATE INDEX ix_ai_calls_tenant_id ON public.ai_calls USING btree (tenant_id);
 
+
 --
 -- Name: ix_ai_calls_user_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_ai_calls_user_id ON public.ai_calls USING btree (user_id);
+
 
 --
 -- Name: ix_audit_logs_action; Type: INDEX; Schema: public; Owner: -
@@ -3180,11 +3513,13 @@ CREATE INDEX ix_ai_calls_user_id ON public.ai_calls USING btree (user_id);
 
 CREATE INDEX ix_audit_logs_action ON public.audit_logs USING btree (action);
 
+
 --
 -- Name: ix_audit_logs_actor_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_audit_logs_actor_id ON public.audit_logs USING btree (actor_id);
+
 
 --
 -- Name: ix_audit_logs_created_at; Type: INDEX; Schema: public; Owner: -
@@ -3192,11 +3527,13 @@ CREATE INDEX ix_audit_logs_actor_id ON public.audit_logs USING btree (actor_id);
 
 CREATE INDEX ix_audit_logs_created_at ON public.audit_logs USING btree (created_at);
 
+
 --
 -- Name: ix_audit_logs_entity; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_audit_logs_entity ON public.audit_logs USING btree (entity);
+
 
 --
 -- Name: ix_audit_logs_entity_id; Type: INDEX; Schema: public; Owner: -
@@ -3204,11 +3541,13 @@ CREATE INDEX ix_audit_logs_entity ON public.audit_logs USING btree (entity);
 
 CREATE INDEX ix_audit_logs_entity_id ON public.audit_logs USING btree (entity_id);
 
+
 --
 -- Name: ix_audit_logs_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_audit_logs_id ON public.audit_logs USING btree (id);
+
 
 --
 -- Name: ix_audit_logs_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3216,11 +3555,13 @@ CREATE INDEX ix_audit_logs_id ON public.audit_logs USING btree (id);
 
 CREATE INDEX ix_audit_logs_tenant_id ON public.audit_logs USING btree (tenant_id);
 
+
 --
 -- Name: ix_bulk_jobs_channel; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_bulk_jobs_channel ON public.bulk_jobs USING btree (channel);
+
 
 --
 -- Name: ix_bulk_jobs_id; Type: INDEX; Schema: public; Owner: -
@@ -3228,11 +3569,13 @@ CREATE INDEX ix_bulk_jobs_channel ON public.bulk_jobs USING btree (channel);
 
 CREATE INDEX ix_bulk_jobs_id ON public.bulk_jobs USING btree (id);
 
+
 --
 -- Name: ix_bulk_jobs_status; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_bulk_jobs_status ON public.bulk_jobs USING btree (status);
+
 
 --
 -- Name: ix_bulk_jobs_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3240,11 +3583,13 @@ CREATE INDEX ix_bulk_jobs_status ON public.bulk_jobs USING btree (status);
 
 CREATE INDEX ix_bulk_jobs_tenant_id ON public.bulk_jobs USING btree (tenant_id);
 
+
 --
 -- Name: ix_bulk_messages_contact_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_bulk_messages_contact_id ON public.bulk_messages USING btree (contact_id);
+
 
 --
 -- Name: ix_bulk_messages_id; Type: INDEX; Schema: public; Owner: -
@@ -3252,11 +3597,13 @@ CREATE INDEX ix_bulk_messages_contact_id ON public.bulk_messages USING btree (co
 
 CREATE INDEX ix_bulk_messages_id ON public.bulk_messages USING btree (id);
 
+
 --
 -- Name: ix_bulk_messages_job_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_bulk_messages_job_id ON public.bulk_messages USING btree (job_id);
+
 
 --
 -- Name: ix_bulk_messages_status; Type: INDEX; Schema: public; Owner: -
@@ -3264,11 +3611,13 @@ CREATE INDEX ix_bulk_messages_job_id ON public.bulk_messages USING btree (job_id
 
 CREATE INDEX ix_bulk_messages_status ON public.bulk_messages USING btree (status);
 
+
 --
 -- Name: ix_bulk_messages_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_bulk_messages_tenant_id ON public.bulk_messages USING btree (tenant_id);
+
 
 --
 -- Name: ix_bulk_messages_to_number; Type: INDEX; Schema: public; Owner: -
@@ -3276,11 +3625,13 @@ CREATE INDEX ix_bulk_messages_tenant_id ON public.bulk_messages USING btree (ten
 
 CREATE INDEX ix_bulk_messages_to_number ON public.bulk_messages USING btree (to_number);
 
+
 --
 -- Name: ix_bulk_messages_whatsapp_message_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_bulk_messages_whatsapp_message_id ON public.bulk_messages USING btree (whatsapp_message_id);
+
 
 --
 -- Name: ix_chat_messages_conversation_id; Type: INDEX; Schema: public; Owner: -
@@ -3288,11 +3639,13 @@ CREATE INDEX ix_bulk_messages_whatsapp_message_id ON public.bulk_messages USING 
 
 CREATE INDEX ix_chat_messages_conversation_id ON public.chat_messages USING btree (conversation_id);
 
+
 --
 -- Name: ix_chat_messages_message_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX ix_chat_messages_message_id ON public.chat_messages USING btree (message_id);
+
 
 --
 -- Name: ix_chat_messages_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3300,11 +3653,13 @@ CREATE UNIQUE INDEX ix_chat_messages_message_id ON public.chat_messages USING bt
 
 CREATE INDEX ix_chat_messages_tenant_id ON public.chat_messages USING btree (tenant_id);
 
+
 --
 -- Name: ix_chat_messages_text_fts; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_chat_messages_text_fts ON public.chat_messages USING gin (to_tsvector('simple'::regconfig, text));
+
 
 --
 -- Name: ix_companies_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3312,11 +3667,13 @@ CREATE INDEX ix_chat_messages_text_fts ON public.chat_messages USING gin (to_tsv
 
 CREATE INDEX ix_companies_tenant_id ON public.companies USING btree (tenant_id);
 
+
 --
 -- Name: ix_companies_tenant_name; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_companies_tenant_name ON public.companies USING btree (tenant_id, name);
+
 
 --
 -- Name: ix_consent_events_lookup; Type: INDEX; Schema: public; Owner: -
@@ -3324,11 +3681,13 @@ CREATE INDEX ix_companies_tenant_name ON public.companies USING btree (tenant_id
 
 CREATE INDEX ix_consent_events_lookup ON public.consent_events USING btree (tenant_id, contact_id, channel, purpose, created_at);
 
+
 --
 -- Name: ix_consent_events_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_consent_events_tenant_id ON public.consent_events USING btree (tenant_id);
+
 
 --
 -- Name: ix_contact_companies_company; Type: INDEX; Schema: public; Owner: -
@@ -3336,11 +3695,13 @@ CREATE INDEX ix_consent_events_tenant_id ON public.consent_events USING btree (t
 
 CREATE INDEX ix_contact_companies_company ON public.contact_companies USING btree (tenant_id, company_id);
 
+
 --
 -- Name: ix_contact_companies_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_contact_companies_tenant_id ON public.contact_companies USING btree (tenant_id);
+
 
 --
 -- Name: ix_contacts_company_trgm; Type: INDEX; Schema: public; Owner: -
@@ -3348,11 +3709,13 @@ CREATE INDEX ix_contact_companies_tenant_id ON public.contact_companies USING bt
 
 CREATE INDEX ix_contacts_company_trgm ON public.contacts USING gin (((custom_fields ->> 'company'::text)) public.gin_trgm_ops);
 
+
 --
 -- Name: ix_contacts_email; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_contacts_email ON public.contacts USING btree (email);
+
 
 --
 -- Name: ix_contacts_email_trgm; Type: INDEX; Schema: public; Owner: -
@@ -3360,11 +3723,13 @@ CREATE INDEX ix_contacts_email ON public.contacts USING btree (email);
 
 CREATE INDEX ix_contacts_email_trgm ON public.contacts USING gin (email public.gin_trgm_ops);
 
+
 --
 -- Name: ix_contacts_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_contacts_id ON public.contacts USING btree (id);
+
 
 --
 -- Name: ix_contacts_name_trgm; Type: INDEX; Schema: public; Owner: -
@@ -3372,11 +3737,13 @@ CREATE INDEX ix_contacts_id ON public.contacts USING btree (id);
 
 CREATE INDEX ix_contacts_name_trgm ON public.contacts USING gin (name public.gin_trgm_ops);
 
+
 --
 -- Name: ix_contacts_owner_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_contacts_owner_id ON public.contacts USING btree (owner_id);
+
 
 --
 -- Name: ix_contacts_phone; Type: INDEX; Schema: public; Owner: -
@@ -3384,11 +3751,13 @@ CREATE INDEX ix_contacts_owner_id ON public.contacts USING btree (owner_id);
 
 CREATE INDEX ix_contacts_phone ON public.contacts USING btree (phone);
 
+
 --
 -- Name: ix_contacts_phone_trgm; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_contacts_phone_trgm ON public.contacts USING gin (phone public.gin_trgm_ops);
+
 
 --
 -- Name: ix_contacts_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3396,11 +3765,13 @@ CREATE INDEX ix_contacts_phone_trgm ON public.contacts USING gin (phone public.g
 
 CREATE INDEX ix_contacts_tenant_id ON public.contacts USING btree (tenant_id);
 
+
 --
 -- Name: ix_conversation_merges_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_conversation_merges_tenant_id ON public.conversation_merges USING btree (tenant_id);
+
 
 --
 -- Name: ix_conversations_assigned_user_id; Type: INDEX; Schema: public; Owner: -
@@ -3408,11 +3779,13 @@ CREATE INDEX ix_conversation_merges_tenant_id ON public.conversation_merges USIN
 
 CREATE INDEX ix_conversations_assigned_user_id ON public.conversations USING btree (assigned_user_id);
 
+
 --
 -- Name: ix_conversations_customer_number; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_conversations_customer_number ON public.conversations USING btree (customer_number);
+
 
 --
 -- Name: ix_conversations_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3420,11 +3793,13 @@ CREATE INDEX ix_conversations_customer_number ON public.conversations USING btre
 
 CREATE INDEX ix_conversations_tenant_id ON public.conversations USING btree (tenant_id);
 
+
 --
 -- Name: ix_deals_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_deals_id ON public.deals USING btree (id);
+
 
 --
 -- Name: ix_deals_lead_id; Type: INDEX; Schema: public; Owner: -
@@ -3432,11 +3807,13 @@ CREATE INDEX ix_deals_id ON public.deals USING btree (id);
 
 CREATE INDEX ix_deals_lead_id ON public.deals USING btree (lead_id);
 
+
 --
 -- Name: ix_deals_seller_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_deals_seller_id ON public.deals USING btree (seller_id);
+
 
 --
 -- Name: ix_deals_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3444,11 +3821,13 @@ CREATE INDEX ix_deals_seller_id ON public.deals USING btree (seller_id);
 
 CREATE INDEX ix_deals_tenant_id ON public.deals USING btree (tenant_id);
 
+
 --
 -- Name: ix_deals_tenant_stage; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_deals_tenant_stage ON public.deals USING btree (tenant_id, stage);
+
 
 --
 -- Name: ix_email_queue_id; Type: INDEX; Schema: public; Owner: -
@@ -3456,11 +3835,13 @@ CREATE INDEX ix_deals_tenant_stage ON public.deals USING btree (tenant_id, stage
 
 CREATE INDEX ix_email_queue_id ON public.email_queue USING btree (id);
 
+
 --
 -- Name: ix_email_queue_status; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_email_queue_status ON public.email_queue USING btree (status);
+
 
 --
 -- Name: ix_email_queue_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3468,11 +3849,13 @@ CREATE INDEX ix_email_queue_status ON public.email_queue USING btree (status);
 
 CREATE INDEX ix_email_queue_tenant_id ON public.email_queue USING btree (tenant_id);
 
+
 --
 -- Name: ix_email_templates_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_email_templates_id ON public.email_templates USING btree (id);
+
 
 --
 -- Name: ix_email_templates_name; Type: INDEX; Schema: public; Owner: -
@@ -3480,11 +3863,13 @@ CREATE INDEX ix_email_templates_id ON public.email_templates USING btree (id);
 
 CREATE INDEX ix_email_templates_name ON public.email_templates USING btree (name);
 
+
 --
 -- Name: ix_email_templates_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_email_templates_tenant_id ON public.email_templates USING btree (tenant_id);
+
 
 --
 -- Name: ix_embeddings_id; Type: INDEX; Schema: public; Owner: -
@@ -3492,11 +3877,13 @@ CREATE INDEX ix_email_templates_tenant_id ON public.email_templates USING btree 
 
 CREATE INDEX ix_embeddings_id ON public.embeddings USING btree (id);
 
+
 --
 -- Name: ix_embeddings_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_embeddings_tenant_id ON public.embeddings USING btree (tenant_id);
+
 
 --
 -- Name: ix_embeddings_tenant_source; Type: INDEX; Schema: public; Owner: -
@@ -3504,11 +3891,13 @@ CREATE INDEX ix_embeddings_tenant_id ON public.embeddings USING btree (tenant_id
 
 CREATE INDEX ix_embeddings_tenant_source ON public.embeddings USING btree (tenant_id, source_type);
 
+
 --
 -- Name: ix_export_jobs_expiry; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_export_jobs_expiry ON public.export_jobs USING btree (expires_at) WHERE (stored_name IS NOT NULL);
+
 
 --
 -- Name: ix_export_jobs_status; Type: INDEX; Schema: public; Owner: -
@@ -3516,11 +3905,13 @@ CREATE INDEX ix_export_jobs_expiry ON public.export_jobs USING btree (expires_at
 
 CREATE INDEX ix_export_jobs_status ON public.export_jobs USING btree (status);
 
+
 --
 -- Name: ix_export_jobs_tenant_created; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_export_jobs_tenant_created ON public.export_jobs USING btree (tenant_id, created_at);
+
 
 --
 -- Name: ix_followup_dismissals_conversation_id; Type: INDEX; Schema: public; Owner: -
@@ -3528,11 +3919,13 @@ CREATE INDEX ix_export_jobs_tenant_created ON public.export_jobs USING btree (te
 
 CREATE INDEX ix_followup_dismissals_conversation_id ON public.followup_dismissals USING btree (conversation_id);
 
+
 --
 -- Name: ix_followup_dismissals_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_followup_dismissals_tenant_id ON public.followup_dismissals USING btree (tenant_id);
+
 
 --
 -- Name: ix_idempotency_keys_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3540,11 +3933,13 @@ CREATE INDEX ix_followup_dismissals_tenant_id ON public.followup_dismissals USIN
 
 CREATE INDEX ix_idempotency_keys_tenant_id ON public.idempotency_keys USING btree (tenant_id);
 
+
 --
 -- Name: ix_ingest_keys_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_ingest_keys_id ON public.ingest_keys USING btree (id);
+
 
 --
 -- Name: ix_ingest_keys_prefix; Type: INDEX; Schema: public; Owner: -
@@ -3552,11 +3947,13 @@ CREATE INDEX ix_ingest_keys_id ON public.ingest_keys USING btree (id);
 
 CREATE INDEX ix_ingest_keys_prefix ON public.ingest_keys USING btree (prefix);
 
+
 --
 -- Name: ix_ingest_keys_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_ingest_keys_tenant_id ON public.ingest_keys USING btree (tenant_id);
+
 
 --
 -- Name: ix_ingest_keys_tenant_prefix; Type: INDEX; Schema: public; Owner: -
@@ -3564,11 +3961,13 @@ CREATE INDEX ix_ingest_keys_tenant_id ON public.ingest_keys USING btree (tenant_
 
 CREATE INDEX ix_ingest_keys_tenant_prefix ON public.ingest_keys USING btree (tenant_id, prefix);
 
+
 --
 -- Name: ix_invites_email; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invites_email ON public.invites USING btree (email);
+
 
 --
 -- Name: ix_invites_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3576,11 +3975,13 @@ CREATE INDEX ix_invites_email ON public.invites USING btree (email);
 
 CREATE INDEX ix_invites_tenant_id ON public.invites USING btree (tenant_id);
 
+
 --
 -- Name: ix_invoice_history_invoice; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoice_history_invoice ON public.invoice_history USING btree (tenant_id, invoice_id, changed_at DESC);
+
 
 --
 -- Name: ix_invoice_items_id; Type: INDEX; Schema: public; Owner: -
@@ -3588,11 +3989,13 @@ CREATE INDEX ix_invoice_history_invoice ON public.invoice_history USING btree (t
 
 CREATE INDEX ix_invoice_items_id ON public.invoice_items USING btree (id);
 
+
 --
 -- Name: ix_invoice_items_invoice_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoice_items_invoice_id ON public.invoice_items USING btree (invoice_id);
+
 
 --
 -- Name: ix_invoice_items_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3600,11 +4003,13 @@ CREATE INDEX ix_invoice_items_invoice_id ON public.invoice_items USING btree (in
 
 CREATE INDEX ix_invoice_items_tenant_id ON public.invoice_items USING btree (tenant_id);
 
+
 --
 -- Name: ix_invoice_reminders_tenant_created; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoice_reminders_tenant_created ON public.invoice_reminders USING btree (tenant_id, created_at);
+
 
 --
 -- Name: ix_invoice_reminders_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3612,11 +4017,13 @@ CREATE INDEX ix_invoice_reminders_tenant_created ON public.invoice_reminders USI
 
 CREATE INDEX ix_invoice_reminders_tenant_id ON public.invoice_reminders USING btree (tenant_id);
 
+
 --
 -- Name: ix_invoice_schedule_items_schedule_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoice_schedule_items_schedule_id ON public.invoice_schedule_items USING btree (schedule_id);
+
 
 --
 -- Name: ix_invoice_schedule_items_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3624,11 +4031,13 @@ CREATE INDEX ix_invoice_schedule_items_schedule_id ON public.invoice_schedule_it
 
 CREATE INDEX ix_invoice_schedule_items_tenant_id ON public.invoice_schedule_items USING btree (tenant_id);
 
+
 --
 -- Name: ix_invoice_schedule_runs_schedule_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoice_schedule_runs_schedule_id ON public.invoice_schedule_runs USING btree (schedule_id);
+
 
 --
 -- Name: ix_invoice_schedule_runs_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3636,11 +4045,13 @@ CREATE INDEX ix_invoice_schedule_runs_schedule_id ON public.invoice_schedule_run
 
 CREATE INDEX ix_invoice_schedule_runs_tenant_id ON public.invoice_schedule_runs USING btree (tenant_id);
 
+
 --
 -- Name: ix_invoice_schedules_contact_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoice_schedules_contact_id ON public.invoice_schedules USING btree (contact_id);
+
 
 --
 -- Name: ix_invoice_schedules_due; Type: INDEX; Schema: public; Owner: -
@@ -3648,11 +4059,13 @@ CREATE INDEX ix_invoice_schedules_contact_id ON public.invoice_schedules USING b
 
 CREATE INDEX ix_invoice_schedules_due ON public.invoice_schedules USING btree (status, next_run_on);
 
+
 --
 -- Name: ix_invoice_schedules_next_run_on; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoice_schedules_next_run_on ON public.invoice_schedules USING btree (next_run_on);
+
 
 --
 -- Name: ix_invoice_schedules_status; Type: INDEX; Schema: public; Owner: -
@@ -3660,11 +4073,13 @@ CREATE INDEX ix_invoice_schedules_next_run_on ON public.invoice_schedules USING 
 
 CREATE INDEX ix_invoice_schedules_status ON public.invoice_schedules USING btree (status);
 
+
 --
 -- Name: ix_invoice_schedules_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoice_schedules_tenant_id ON public.invoice_schedules USING btree (tenant_id);
+
 
 --
 -- Name: ix_invoices_contact_id; Type: INDEX; Schema: public; Owner: -
@@ -3672,11 +4087,13 @@ CREATE INDEX ix_invoice_schedules_tenant_id ON public.invoice_schedules USING bt
 
 CREATE INDEX ix_invoices_contact_id ON public.invoices USING btree (contact_id);
 
+
 --
 -- Name: ix_invoices_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoices_id ON public.invoices USING btree (id);
+
 
 --
 -- Name: ix_invoices_status; Type: INDEX; Schema: public; Owner: -
@@ -3684,11 +4101,13 @@ CREATE INDEX ix_invoices_id ON public.invoices USING btree (id);
 
 CREATE INDEX ix_invoices_status ON public.invoices USING btree (status);
 
+
 --
 -- Name: ix_invoices_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_invoices_tenant_id ON public.invoices USING btree (tenant_id);
+
 
 --
 -- Name: ix_lead_provenance_lead; Type: INDEX; Schema: public; Owner: -
@@ -3696,11 +4115,13 @@ CREATE INDEX ix_invoices_tenant_id ON public.invoices USING btree (tenant_id);
 
 CREATE INDEX ix_lead_provenance_lead ON public.lead_provenance USING btree (tenant_id, lead_id);
 
+
 --
 -- Name: ix_lead_provenance_recent; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_lead_provenance_recent ON public.lead_provenance USING btree (tenant_id, imported_at DESC);
+
 
 --
 -- Name: ix_leads_contact_id; Type: INDEX; Schema: public; Owner: -
@@ -3708,11 +4129,13 @@ CREATE INDEX ix_lead_provenance_recent ON public.lead_provenance USING btree (te
 
 CREATE INDEX ix_leads_contact_id ON public.leads USING btree (contact_id);
 
+
 --
 -- Name: ix_leads_email; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_leads_email ON public.leads USING btree (email);
+
 
 --
 -- Name: ix_leads_id; Type: INDEX; Schema: public; Owner: -
@@ -3720,11 +4143,13 @@ CREATE INDEX ix_leads_email ON public.leads USING btree (email);
 
 CREATE INDEX ix_leads_id ON public.leads USING btree (id);
 
+
 --
 -- Name: ix_leads_owner_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_leads_owner_id ON public.leads USING btree (owner_id);
+
 
 --
 -- Name: ix_leads_phone; Type: INDEX; Schema: public; Owner: -
@@ -3732,11 +4157,13 @@ CREATE INDEX ix_leads_owner_id ON public.leads USING btree (owner_id);
 
 CREATE INDEX ix_leads_phone ON public.leads USING btree (phone);
 
+
 --
 -- Name: ix_leads_status; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_leads_status ON public.leads USING btree (status);
+
 
 --
 -- Name: ix_leads_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3744,11 +4171,13 @@ CREATE INDEX ix_leads_status ON public.leads USING btree (status);
 
 CREATE INDEX ix_leads_tenant_id ON public.leads USING btree (tenant_id);
 
+
 --
 -- Name: ix_ledger_entries_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_ledger_entries_id ON public.ledger_entries USING btree (id);
+
 
 --
 -- Name: ix_ledger_entries_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3756,11 +4185,13 @@ CREATE INDEX ix_ledger_entries_id ON public.ledger_entries USING btree (id);
 
 CREATE INDEX ix_ledger_entries_tenant_id ON public.ledger_entries USING btree (tenant_id);
 
+
 --
 -- Name: ix_ledger_tenant_account_created; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_ledger_tenant_account_created ON public.ledger_entries USING btree (tenant_id, account, created_at);
+
 
 --
 -- Name: ix_legal_acceptances_user; Type: INDEX; Schema: public; Owner: -
@@ -3768,11 +4199,13 @@ CREATE INDEX ix_ledger_tenant_account_created ON public.ledger_entries USING btr
 
 CREATE INDEX ix_legal_acceptances_user ON public.legal_acceptances USING btree (tenant_id, user_id, accepted_at DESC);
 
+
 --
 -- Name: ix_message_status_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_message_status_id ON public.message_status USING btree (id);
+
 
 --
 -- Name: ix_message_status_message_id; Type: INDEX; Schema: public; Owner: -
@@ -3780,11 +4213,13 @@ CREATE INDEX ix_message_status_id ON public.message_status USING btree (id);
 
 CREATE INDEX ix_message_status_message_id ON public.message_status USING btree (message_id);
 
+
 --
 -- Name: ix_message_status_wa_status; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_message_status_wa_status ON public.message_status USING btree (wa_status);
+
 
 --
 -- Name: ix_messages_from_number; Type: INDEX; Schema: public; Owner: -
@@ -3792,11 +4227,13 @@ CREATE INDEX ix_message_status_wa_status ON public.message_status USING btree (w
 
 CREATE INDEX ix_messages_from_number ON public.messages USING btree (from_number);
 
+
 --
 -- Name: ix_messages_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_messages_id ON public.messages USING btree (id);
+
 
 --
 -- Name: ix_messages_message_id; Type: INDEX; Schema: public; Owner: -
@@ -3804,11 +4241,13 @@ CREATE INDEX ix_messages_id ON public.messages USING btree (id);
 
 CREATE UNIQUE INDEX ix_messages_message_id ON public.messages USING btree (message_id);
 
+
 --
 -- Name: ix_messages_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_messages_tenant_id ON public.messages USING btree (tenant_id);
+
 
 --
 -- Name: ix_messages_to_number; Type: INDEX; Schema: public; Owner: -
@@ -3816,11 +4255,13 @@ CREATE INDEX ix_messages_tenant_id ON public.messages USING btree (tenant_id);
 
 CREATE INDEX ix_messages_to_number ON public.messages USING btree (to_number);
 
+
 --
 -- Name: ix_mfa_recovery_codes_code_hash; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_mfa_recovery_codes_code_hash ON public.mfa_recovery_codes USING btree (code_hash);
+
 
 --
 -- Name: ix_mfa_recovery_codes_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3828,11 +4269,13 @@ CREATE INDEX ix_mfa_recovery_codes_code_hash ON public.mfa_recovery_codes USING 
 
 CREATE INDEX ix_mfa_recovery_codes_tenant_id ON public.mfa_recovery_codes USING btree (tenant_id);
 
+
 --
 -- Name: ix_mfa_recovery_codes_user_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_mfa_recovery_codes_user_id ON public.mfa_recovery_codes USING btree (user_id);
+
 
 --
 -- Name: ix_mfa_recovery_codes_user_unused; Type: INDEX; Schema: public; Owner: -
@@ -3840,11 +4283,13 @@ CREATE INDEX ix_mfa_recovery_codes_user_id ON public.mfa_recovery_codes USING bt
 
 CREATE INDEX ix_mfa_recovery_codes_user_unused ON public.mfa_recovery_codes USING btree (user_id, used_at);
 
+
 --
 -- Name: ix_notifications_recipient; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_notifications_recipient ON public.notifications USING btree (tenant_id, user_id, created_at);
+
 
 --
 -- Name: ix_notifications_unread; Type: INDEX; Schema: public; Owner: -
@@ -3852,11 +4297,13 @@ CREATE INDEX ix_notifications_recipient ON public.notifications USING btree (ten
 
 CREATE INDEX ix_notifications_unread ON public.notifications USING btree (tenant_id, user_id) WHERE (read_at IS NULL);
 
+
 --
 -- Name: ix_password_resets_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_password_resets_tenant_id ON public.password_resets USING btree (tenant_id);
+
 
 --
 -- Name: ix_password_resets_user_id; Type: INDEX; Schema: public; Owner: -
@@ -3864,11 +4311,13 @@ CREATE INDEX ix_password_resets_tenant_id ON public.password_resets USING btree 
 
 CREATE INDEX ix_password_resets_user_id ON public.password_resets USING btree (user_id);
 
+
 --
 -- Name: ix_payments_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_payments_id ON public.payments USING btree (id);
+
 
 --
 -- Name: ix_payments_invoice_id; Type: INDEX; Schema: public; Owner: -
@@ -3876,11 +4325,13 @@ CREATE INDEX ix_payments_id ON public.payments USING btree (id);
 
 CREATE INDEX ix_payments_invoice_id ON public.payments USING btree (invoice_id);
 
+
 --
 -- Name: ix_payments_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_payments_tenant_id ON public.payments USING btree (tenant_id);
+
 
 --
 -- Name: ix_products_id; Type: INDEX; Schema: public; Owner: -
@@ -3888,11 +4339,13 @@ CREATE INDEX ix_payments_tenant_id ON public.payments USING btree (tenant_id);
 
 CREATE INDEX ix_products_id ON public.products USING btree (id);
 
+
 --
 -- Name: ix_products_sku; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_products_sku ON public.products USING btree (sku);
+
 
 --
 -- Name: ix_products_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3900,11 +4353,13 @@ CREATE INDEX ix_products_sku ON public.products USING btree (sku);
 
 CREATE INDEX ix_products_tenant_id ON public.products USING btree (tenant_id);
 
+
 --
 -- Name: ix_quote_items_quote_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_quote_items_quote_id ON public.quote_items USING btree (quote_id);
+
 
 --
 -- Name: ix_quote_items_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3912,11 +4367,13 @@ CREATE INDEX ix_quote_items_quote_id ON public.quote_items USING btree (quote_id
 
 CREATE INDEX ix_quote_items_tenant_id ON public.quote_items USING btree (tenant_id);
 
+
 --
 -- Name: ix_quotes_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_quotes_tenant_id ON public.quotes USING btree (tenant_id);
+
 
 --
 -- Name: ix_quotes_tenant_status; Type: INDEX; Schema: public; Owner: -
@@ -3924,11 +4381,13 @@ CREATE INDEX ix_quotes_tenant_id ON public.quotes USING btree (tenant_id);
 
 CREATE INDEX ix_quotes_tenant_status ON public.quotes USING btree (tenant_id, status);
 
+
 --
 -- Name: ix_reply_suggestions_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_reply_suggestions_id ON public.reply_suggestions USING btree (id);
+
 
 --
 -- Name: ix_reply_suggestions_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3936,11 +4395,13 @@ CREATE INDEX ix_reply_suggestions_id ON public.reply_suggestions USING btree (id
 
 CREATE INDEX ix_reply_suggestions_tenant_id ON public.reply_suggestions USING btree (tenant_id);
 
+
 --
 -- Name: ix_roles_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_roles_id ON public.roles USING btree (id);
+
 
 --
 -- Name: ix_roles_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3948,11 +4409,13 @@ CREATE INDEX ix_roles_id ON public.roles USING btree (id);
 
 CREATE INDEX ix_roles_tenant_id ON public.roles USING btree (tenant_id);
 
+
 --
 -- Name: ix_saved_replies_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_saved_replies_tenant_id ON public.saved_replies USING btree (tenant_id);
+
 
 --
 -- Name: ix_segments_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3960,11 +4423,13 @@ CREATE INDEX ix_saved_replies_tenant_id ON public.saved_replies USING btree (ten
 
 CREATE INDEX ix_segments_tenant_id ON public.segments USING btree (tenant_id);
 
+
 --
 -- Name: ix_stock_transactions_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_stock_transactions_id ON public.stock_transactions USING btree (id);
+
 
 --
 -- Name: ix_stock_transactions_product_id; Type: INDEX; Schema: public; Owner: -
@@ -3972,11 +4437,13 @@ CREATE INDEX ix_stock_transactions_id ON public.stock_transactions USING btree (
 
 CREATE INDEX ix_stock_transactions_product_id ON public.stock_transactions USING btree (product_id);
 
+
 --
 -- Name: ix_stock_transactions_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_stock_transactions_tenant_id ON public.stock_transactions USING btree (tenant_id);
+
 
 --
 -- Name: ix_stored_files_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3984,11 +4451,13 @@ CREATE INDEX ix_stock_transactions_tenant_id ON public.stock_transactions USING 
 
 CREATE INDEX ix_stored_files_tenant_id ON public.stored_files USING btree (tenant_id);
 
+
 --
 -- Name: ix_tasks_contact; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_tasks_contact ON public.tasks USING btree (tenant_id, contact_id);
+
 
 --
 -- Name: ix_tasks_conversation; Type: INDEX; Schema: public; Owner: -
@@ -3996,11 +4465,13 @@ CREATE INDEX ix_tasks_contact ON public.tasks USING btree (tenant_id, contact_id
 
 CREATE INDEX ix_tasks_conversation ON public.tasks USING btree (tenant_id, conversation_id);
 
+
 --
 -- Name: ix_tasks_deal; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_tasks_deal ON public.tasks USING btree (tenant_id, deal_id);
+
 
 --
 -- Name: ix_tasks_lead; Type: INDEX; Schema: public; Owner: -
@@ -4008,11 +4479,13 @@ CREATE INDEX ix_tasks_deal ON public.tasks USING btree (tenant_id, deal_id);
 
 CREATE INDEX ix_tasks_lead ON public.tasks USING btree (tenant_id, lead_id);
 
+
 --
 -- Name: ix_tasks_owner_due; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_tasks_owner_due ON public.tasks USING btree (tenant_id, owner_id, status, due_at);
+
 
 --
 -- Name: ix_tenants_id; Type: INDEX; Schema: public; Owner: -
@@ -4020,11 +4493,13 @@ CREATE INDEX ix_tasks_owner_due ON public.tasks USING btree (tenant_id, owner_id
 
 CREATE INDEX ix_tenants_id ON public.tenants USING btree (id);
 
+
 --
 -- Name: ix_tenants_wa_phone_number_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_tenants_wa_phone_number_id ON public.tenants USING btree (wa_phone_number_id);
+
 
 --
 -- Name: ix_user_sessions_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -4032,11 +4507,13 @@ CREATE INDEX ix_tenants_wa_phone_number_id ON public.tenants USING btree (wa_pho
 
 CREATE INDEX ix_user_sessions_tenant_id ON public.user_sessions USING btree (tenant_id);
 
+
 --
 -- Name: ix_user_sessions_user_active; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_user_sessions_user_active ON public.user_sessions USING btree (user_id, revoked_at);
+
 
 --
 -- Name: ix_user_sessions_user_id; Type: INDEX; Schema: public; Owner: -
@@ -4044,11 +4521,13 @@ CREATE INDEX ix_user_sessions_user_active ON public.user_sessions USING btree (u
 
 CREATE INDEX ix_user_sessions_user_id ON public.user_sessions USING btree (user_id);
 
+
 --
 -- Name: ix_users_email; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX ix_users_email ON public.users USING btree (email);
+
 
 --
 -- Name: ix_users_id; Type: INDEX; Schema: public; Owner: -
@@ -4056,11 +4535,13 @@ CREATE UNIQUE INDEX ix_users_email ON public.users USING btree (email);
 
 CREATE INDEX ix_users_id ON public.users USING btree (id);
 
+
 --
 -- Name: ix_users_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_users_tenant_id ON public.users USING btree (tenant_id);
+
 
 --
 -- Name: ix_whatsapp_templates_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -4068,11 +4549,13 @@ CREATE INDEX ix_users_tenant_id ON public.users USING btree (tenant_id);
 
 CREATE INDEX ix_whatsapp_templates_tenant_id ON public.whatsapp_templates USING btree (tenant_id);
 
+
 --
 -- Name: ix_workspace_modules_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ix_workspace_modules_tenant_id ON public.workspace_modules USING btree (tenant_id);
+
 
 --
 -- Name: uq_companies_tenant_domain; Type: INDEX; Schema: public; Owner: -
@@ -4080,11 +4563,13 @@ CREATE INDEX ix_workspace_modules_tenant_id ON public.workspace_modules USING bt
 
 CREATE UNIQUE INDEX uq_companies_tenant_domain ON public.companies USING btree (tenant_id, domain) WHERE (domain IS NOT NULL);
 
+
 --
 -- Name: uq_invoice_tenant_fy_number; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX uq_invoice_tenant_fy_number ON public.invoices USING btree (tenant_id, financial_year, invoice_number) WHERE (invoice_number IS NOT NULL);
+
 
 --
 -- Name: uq_payment_tenant_reference; Type: INDEX; Schema: public; Owner: -
@@ -4092,11 +4577,13 @@ CREATE UNIQUE INDEX uq_invoice_tenant_fy_number ON public.invoices USING btree (
 
 CREATE UNIQUE INDEX uq_payment_tenant_reference ON public.payments USING btree (tenant_id, reference_id) WHERE (reference_id IS NOT NULL);
 
+
 --
 -- Name: uq_quotes_tenant_number; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX uq_quotes_tenant_number ON public.quotes USING btree (tenant_id, number) WHERE (number IS NOT NULL);
+
 
 --
 -- Name: invoice_history trg_invoice_history_append_only; Type: TRIGGER; Schema: public; Owner: -
@@ -4104,11 +4591,13 @@ CREATE UNIQUE INDEX uq_quotes_tenant_number ON public.quotes USING btree (tenant
 
 CREATE TRIGGER trg_invoice_history_append_only BEFORE DELETE OR UPDATE ON public.invoice_history FOR EACH ROW EXECUTE FUNCTION public.invoice_history_is_append_only();
 
+
 --
 -- Name: invoices trg_invoice_history_invoices; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER trg_invoice_history_invoices AFTER INSERT OR UPDATE ON public.invoices FOR EACH ROW EXECUTE FUNCTION public.invoice_history_capture();
+
 
 --
 -- Name: invoice_items trg_invoice_history_items; Type: TRIGGER; Schema: public; Owner: -
@@ -4116,11 +4605,13 @@ CREATE TRIGGER trg_invoice_history_invoices AFTER INSERT OR UPDATE ON public.inv
 
 CREATE TRIGGER trg_invoice_history_items AFTER INSERT OR DELETE OR UPDATE ON public.invoice_items FOR EACH ROW EXECUTE FUNCTION public.invoice_history_capture();
 
+
 --
 -- Name: payments trg_invoice_history_payments; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER trg_invoice_history_payments AFTER INSERT OR DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.invoice_history_capture();
+
 
 --
 -- Name: lead_provenance trg_lead_provenance_append_only; Type: TRIGGER; Schema: public; Owner: -
@@ -4128,11 +4619,13 @@ CREATE TRIGGER trg_invoice_history_payments AFTER INSERT OR DELETE OR UPDATE ON 
 
 CREATE TRIGGER trg_lead_provenance_append_only BEFORE DELETE OR UPDATE ON public.lead_provenance FOR EACH ROW EXECUTE FUNCTION public.lead_provenance_is_append_only();
 
+
 --
 -- Name: legal_acceptances trg_legal_acceptances_append_only; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER trg_legal_acceptances_append_only BEFORE DELETE OR UPDATE ON public.legal_acceptances FOR EACH ROW EXECUTE FUNCTION public.legal_acceptances_is_append_only();
+
 
 --
 -- Name: activities activities_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4141,6 +4634,7 @@ CREATE TRIGGER trg_legal_acceptances_append_only BEFORE DELETE OR UPDATE ON publ
 ALTER TABLE ONLY public.activities
     ADD CONSTRAINT activities_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
 
+
 --
 -- Name: activities activities_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
@@ -4148,26 +4642,30 @@ ALTER TABLE ONLY public.activities
 ALTER TABLE ONLY public.activities
     ADD CONSTRAINT activities_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE SET NULL;
 
+
 --
 -- Name: activity_feed activity_feed_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.activity_feed
-    ADD CONSTRAINT activity_feed_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+    ADD CONSTRAINT activity_feed_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: ai_calls ai_calls_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ai_calls
-    ADD CONSTRAINT ai_calls_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+    ADD CONSTRAINT ai_calls_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: audit_logs audit_logs_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.audit_logs
-    ADD CONSTRAINT audit_logs_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id);
+    ADD CONSTRAINT audit_logs_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: bulk_messages bulk_messages_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4176,12 +4674,14 @@ ALTER TABLE ONLY public.audit_logs
 ALTER TABLE ONLY public.bulk_messages
     ADD CONSTRAINT bulk_messages_job_id_fkey FOREIGN KEY (job_id) REFERENCES public.bulk_jobs(id) ON DELETE CASCADE;
 
+
 --
 -- Name: chat_messages chat_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.chat_messages
     ADD CONSTRAINT chat_messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id);
+
 
 --
 -- Name: consent_events consent_events_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4190,12 +4690,14 @@ ALTER TABLE ONLY public.chat_messages
 ALTER TABLE ONLY public.consent_events
     ADD CONSTRAINT consent_events_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
+
 --
 -- Name: consent_events consent_events_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.consent_events
     ADD CONSTRAINT consent_events_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+
 
 --
 -- Name: contact_companies contact_companies_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4204,6 +4706,7 @@ ALTER TABLE ONLY public.consent_events
 ALTER TABLE ONLY public.contact_companies
     ADD CONSTRAINT contact_companies_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
 
+
 --
 -- Name: contact_companies contact_companies_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
@@ -4211,12 +4714,14 @@ ALTER TABLE ONLY public.contact_companies
 ALTER TABLE ONLY public.contact_companies
     ADD CONSTRAINT contact_companies_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
 
+
 --
 -- Name: contacts contacts_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.contacts
-    ADD CONSTRAINT contacts_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE CASCADE;
+    ADD CONSTRAINT contacts_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: conversations conversations_assigned_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4225,6 +4730,7 @@ ALTER TABLE ONLY public.contacts
 ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_assigned_user_id_fkey FOREIGN KEY (assigned_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
+
 --
 -- Name: deals deals_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
@@ -4232,12 +4738,14 @@ ALTER TABLE ONLY public.conversations
 ALTER TABLE ONLY public.deals
     ADD CONSTRAINT deals_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id);
 
+
 --
 -- Name: deals deals_seller_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.deals
-    ADD CONSTRAINT deals_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.users(id);
+    ADD CONSTRAINT deals_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: email_templates email_templates_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4246,12 +4754,14 @@ ALTER TABLE ONLY public.deals
 ALTER TABLE ONLY public.email_templates
     ADD CONSTRAINT email_templates_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
+
 --
 -- Name: export_jobs export_jobs_requested_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.export_jobs
     ADD CONSTRAINT export_jobs_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: activity_feed fk_activity_feed_tenant_id_tenants; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4260,12 +4770,14 @@ ALTER TABLE ONLY public.export_jobs
 ALTER TABLE ONLY public.activity_feed
     ADD CONSTRAINT fk_activity_feed_tenant_id_tenants FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
+
 --
 -- Name: bulk_jobs fk_bulk_jobs_created_by; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.bulk_jobs
     ADD CONSTRAINT fk_bulk_jobs_created_by FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: bulk_jobs fk_bulk_jobs_segment_id; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4274,12 +4786,14 @@ ALTER TABLE ONLY public.bulk_jobs
 ALTER TABLE ONLY public.bulk_jobs
     ADD CONSTRAINT fk_bulk_jobs_segment_id FOREIGN KEY (segment_id) REFERENCES public.segments(id) ON DELETE SET NULL;
 
+
 --
 -- Name: bulk_messages fk_bulk_messages_contact_id; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.bulk_messages
     ADD CONSTRAINT fk_bulk_messages_contact_id FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
 
 --
 -- Name: invoices fk_invoices_document_file_id; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4288,12 +4802,14 @@ ALTER TABLE ONLY public.bulk_messages
 ALTER TABLE ONLY public.invoices
     ADD CONSTRAINT fk_invoices_document_file_id FOREIGN KEY (document_file_id) REFERENCES public.stored_files(id) ON DELETE SET NULL;
 
+
 --
 -- Name: leads fk_leads_contact_same_tenant; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.leads
     ADD CONSTRAINT fk_leads_contact_same_tenant FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id);
+
 
 --
 -- Name: followup_dismissals followup_dismissals_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4302,12 +4818,14 @@ ALTER TABLE ONLY public.leads
 ALTER TABLE ONLY public.followup_dismissals
     ADD CONSTRAINT followup_dismissals_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE CASCADE;
 
+
 --
 -- Name: followup_dismissals followup_dismissals_dismissed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.followup_dismissals
     ADD CONSTRAINT followup_dismissals_dismissed_by_fkey FOREIGN KEY (dismissed_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: followup_dismissals followup_dismissals_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4316,12 +4834,14 @@ ALTER TABLE ONLY public.followup_dismissals
 ALTER TABLE ONLY public.followup_dismissals
     ADD CONSTRAINT followup_dismissals_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
+
 --
 -- Name: ingest_keys ingest_keys_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ingest_keys
-    ADD CONSTRAINT ingest_keys_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+    ADD CONSTRAINT ingest_keys_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: invites invites_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4330,12 +4850,14 @@ ALTER TABLE ONLY public.ingest_keys
 ALTER TABLE ONLY public.invites
     ADD CONSTRAINT invites_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
+
 --
 -- Name: invites invites_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invites
     ADD CONSTRAINT invites_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
+
 
 --
 -- Name: invoice_items invoice_items_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4344,12 +4866,14 @@ ALTER TABLE ONLY public.invites
 ALTER TABLE ONLY public.invoice_items
     ADD CONSTRAINT invoice_items_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
 
+
 --
 -- Name: invoice_reminders invoice_reminders_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_reminders
     ADD CONSTRAINT invoice_reminders_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+
 
 --
 -- Name: invoice_reminders invoice_reminders_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4358,12 +4882,14 @@ ALTER TABLE ONLY public.invoice_reminders
 ALTER TABLE ONLY public.invoice_reminders
     ADD CONSTRAINT invoice_reminders_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id) ON DELETE CASCADE;
 
+
 --
 -- Name: invoice_schedule_items invoice_schedule_items_schedule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_schedule_items
     ADD CONSTRAINT invoice_schedule_items_schedule_id_fkey FOREIGN KEY (schedule_id) REFERENCES public.invoice_schedules(id) ON DELETE CASCADE;
+
 
 --
 -- Name: invoice_schedule_runs invoice_schedule_runs_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4372,12 +4898,14 @@ ALTER TABLE ONLY public.invoice_schedule_items
 ALTER TABLE ONLY public.invoice_schedule_runs
     ADD CONSTRAINT invoice_schedule_runs_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id) ON DELETE SET NULL;
 
+
 --
 -- Name: invoice_schedule_runs invoice_schedule_runs_schedule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_schedule_runs
     ADD CONSTRAINT invoice_schedule_runs_schedule_id_fkey FOREIGN KEY (schedule_id) REFERENCES public.invoice_schedules(id) ON DELETE CASCADE;
+
 
 --
 -- Name: invoice_schedules invoice_schedules_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4386,12 +4914,14 @@ ALTER TABLE ONLY public.invoice_schedule_runs
 ALTER TABLE ONLY public.invoice_schedules
     ADD CONSTRAINT invoice_schedules_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
 
+
 --
 -- Name: invoice_schedules invoice_schedules_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoice_schedules
     ADD CONSTRAINT invoice_schedules_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: invoice_schedules invoice_schedules_last_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4400,12 +4930,14 @@ ALTER TABLE ONLY public.invoice_schedules
 ALTER TABLE ONLY public.invoice_schedules
     ADD CONSTRAINT invoice_schedules_last_invoice_id_fkey FOREIGN KEY (last_invoice_id) REFERENCES public.invoices(id) ON DELETE SET NULL;
 
+
 --
 -- Name: invoices invoices_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.invoices
     ADD CONSTRAINT invoices_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id);
+
 
 --
 -- Name: lead_provenance lead_provenance_imported_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4414,6 +4946,7 @@ ALTER TABLE ONLY public.invoices
 ALTER TABLE ONLY public.lead_provenance
     ADD CONSTRAINT lead_provenance_imported_by_fkey FOREIGN KEY (imported_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
+
 --
 -- Name: lead_provenance lead_provenance_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
@@ -4421,12 +4954,14 @@ ALTER TABLE ONLY public.lead_provenance
 ALTER TABLE ONLY public.lead_provenance
     ADD CONSTRAINT lead_provenance_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE CASCADE;
 
+
 --
 -- Name: leads leads_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.leads
-    ADD CONSTRAINT leads_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id);
+    ADD CONSTRAINT leads_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: legal_acceptances legal_acceptances_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4435,12 +4970,14 @@ ALTER TABLE ONLY public.leads
 ALTER TABLE ONLY public.legal_acceptances
     ADD CONSTRAINT legal_acceptances_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
+
 --
 -- Name: message_status message_status_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.message_status
     ADD CONSTRAINT message_status_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
+
 
 --
 -- Name: messages messages_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4449,12 +4986,14 @@ ALTER TABLE ONLY public.message_status
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
 
+
 --
 -- Name: mfa_recovery_codes mfa_recovery_codes_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.mfa_recovery_codes
     ADD CONSTRAINT mfa_recovery_codes_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
 
 --
 -- Name: notifications notifications_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4463,12 +5002,14 @@ ALTER TABLE ONLY public.mfa_recovery_codes
 ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
+
 --
 -- Name: password_resets password_resets_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.password_resets
     ADD CONSTRAINT password_resets_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
 
 --
 -- Name: payments payments_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4477,12 +5018,14 @@ ALTER TABLE ONLY public.password_resets
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
 
+
 --
 -- Name: quote_items quote_items_quote_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.quote_items
     ADD CONSTRAINT quote_items_quote_id_fkey FOREIGN KEY (quote_id) REFERENCES public.quotes(id) ON DELETE CASCADE;
+
 
 --
 -- Name: quotes quotes_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4491,12 +5034,14 @@ ALTER TABLE ONLY public.quote_items
 ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE SET NULL;
 
+
 --
 -- Name: quotes quotes_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
 
 --
 -- Name: quotes quotes_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4505,12 +5050,14 @@ ALTER TABLE ONLY public.quotes
 ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
+
 --
 -- Name: quotes quotes_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id) ON DELETE SET NULL;
+
 
 --
 -- Name: reply_suggestions reply_suggestions_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4519,12 +5066,14 @@ ALTER TABLE ONLY public.quotes
 ALTER TABLE ONLY public.reply_suggestions
     ADD CONSTRAINT reply_suggestions_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
 
+
 --
 -- Name: saved_replies saved_replies_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.saved_replies
     ADD CONSTRAINT saved_replies_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: saved_replies saved_replies_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4533,12 +5082,14 @@ ALTER TABLE ONLY public.saved_replies
 ALTER TABLE ONLY public.saved_replies
     ADD CONSTRAINT saved_replies_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
+
 --
 -- Name: segments segments_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.segments
     ADD CONSTRAINT segments_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: stock_transactions stock_transactions_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4547,12 +5098,14 @@ ALTER TABLE ONLY public.segments
 ALTER TABLE ONLY public.stock_transactions
     ADD CONSTRAINT stock_transactions_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
 
+
 --
 -- Name: stored_files stored_files_uploaded_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.stored_files
     ADD CONSTRAINT stored_files_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: tasks tasks_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4561,12 +5114,14 @@ ALTER TABLE ONLY public.stored_files
 ALTER TABLE ONLY public.tasks
     ADD CONSTRAINT tasks_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
 
+
 --
 -- Name: tasks tasks_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tasks
     ADD CONSTRAINT tasks_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE CASCADE;
+
 
 --
 -- Name: tasks tasks_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4575,12 +5130,14 @@ ALTER TABLE ONLY public.tasks
 ALTER TABLE ONLY public.tasks
     ADD CONSTRAINT tasks_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
+
 --
 -- Name: tasks tasks_deal_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tasks
     ADD CONSTRAINT tasks_deal_id_fkey FOREIGN KEY (deal_id) REFERENCES public.deals(id) ON DELETE CASCADE;
+
 
 --
 -- Name: tasks tasks_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4589,12 +5146,14 @@ ALTER TABLE ONLY public.tasks
 ALTER TABLE ONLY public.tasks
     ADD CONSTRAINT tasks_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE CASCADE;
 
+
 --
 -- Name: tasks tasks_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tasks
-    ADD CONSTRAINT tasks_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE CASCADE;
+    ADD CONSTRAINT tasks_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: user_sessions user_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4603,12 +5162,14 @@ ALTER TABLE ONLY public.tasks
 ALTER TABLE ONLY public.user_sessions
     ADD CONSTRAINT user_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
+
 --
 -- Name: users users_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id);
+
 
 --
 -- Name: whatsapp_templates whatsapp_templates_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4617,12 +5178,14 @@ ALTER TABLE ONLY public.users
 ALTER TABLE ONLY public.whatsapp_templates
     ADD CONSTRAINT whatsapp_templates_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
+
 --
 -- Name: workspace_modules workspace_modules_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.workspace_modules
     ADD CONSTRAINT workspace_modules_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: activities; Type: ROW SECURITY; Schema: public; Owner: -
@@ -4924,11 +5487,13 @@ ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON public.activities USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: activity_feed tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.activity_feed USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: ai_calls tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -4936,11 +5501,13 @@ CREATE POLICY tenant_isolation ON public.activity_feed USING (((NULLIF(current_s
 
 CREATE POLICY tenant_isolation ON public.ai_calls USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: audit_logs tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.audit_logs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: bulk_jobs tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -4948,11 +5515,13 @@ CREATE POLICY tenant_isolation ON public.audit_logs USING (((NULLIF(current_sett
 
 CREATE POLICY tenant_isolation ON public.bulk_jobs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: bulk_messages tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.bulk_messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: chat_messages tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -4960,11 +5529,13 @@ CREATE POLICY tenant_isolation ON public.bulk_messages USING (((NULLIF(current_s
 
 CREATE POLICY tenant_isolation ON public.chat_messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: companies tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.companies USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: consent_events tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -4972,11 +5543,13 @@ CREATE POLICY tenant_isolation ON public.companies USING (((NULLIF(current_setti
 
 CREATE POLICY tenant_isolation ON public.consent_events USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: contact_companies tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.contact_companies USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: contacts tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -4984,11 +5557,13 @@ CREATE POLICY tenant_isolation ON public.contact_companies USING (((NULLIF(curre
 
 CREATE POLICY tenant_isolation ON public.contacts USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: conversation_merges tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.conversation_merges USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: conversations tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -4996,11 +5571,13 @@ CREATE POLICY tenant_isolation ON public.conversation_merges USING (((NULLIF(cur
 
 CREATE POLICY tenant_isolation ON public.conversations USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: deals tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.deals USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: email_queue tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5008,11 +5585,13 @@ CREATE POLICY tenant_isolation ON public.deals USING (((NULLIF(current_setting('
 
 CREATE POLICY tenant_isolation ON public.email_queue USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: email_templates tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.email_templates USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: embeddings tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5020,11 +5599,13 @@ CREATE POLICY tenant_isolation ON public.email_templates USING (((NULLIF(current
 
 CREATE POLICY tenant_isolation ON public.embeddings USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: export_jobs tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.export_jobs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: followup_dismissals tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5032,11 +5613,13 @@ CREATE POLICY tenant_isolation ON public.export_jobs USING (((NULLIF(current_set
 
 CREATE POLICY tenant_isolation ON public.followup_dismissals USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: idempotency_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.idempotency_keys USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: ingest_keys tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5044,11 +5627,13 @@ CREATE POLICY tenant_isolation ON public.idempotency_keys USING (((NULLIF(curren
 
 CREATE POLICY tenant_isolation ON public.ingest_keys USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: invites tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.invites USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: invoice_history tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5056,11 +5641,13 @@ CREATE POLICY tenant_isolation ON public.invites USING (((NULLIF(current_setting
 
 CREATE POLICY tenant_isolation ON public.invoice_history USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: invoice_items tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.invoice_items USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: invoice_reminders tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5068,11 +5655,13 @@ CREATE POLICY tenant_isolation ON public.invoice_items USING (((NULLIF(current_s
 
 CREATE POLICY tenant_isolation ON public.invoice_reminders USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: invoice_schedule_items tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.invoice_schedule_items USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: invoice_schedule_runs tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5080,11 +5669,13 @@ CREATE POLICY tenant_isolation ON public.invoice_schedule_items USING (((NULLIF(
 
 CREATE POLICY tenant_isolation ON public.invoice_schedule_runs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: invoice_schedules tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.invoice_schedules USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: invoices tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5092,11 +5683,13 @@ CREATE POLICY tenant_isolation ON public.invoice_schedules USING (((NULLIF(curre
 
 CREATE POLICY tenant_isolation ON public.invoices USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: lead_provenance tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.lead_provenance USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: leads tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5104,17 +5697,20 @@ CREATE POLICY tenant_isolation ON public.lead_provenance USING (((NULLIF(current
 
 CREATE POLICY tenant_isolation ON public.leads USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: ledger_entries tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.ledger_entries USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: legal_acceptances tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.legal_acceptances USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: message_status tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5126,11 +5722,13 @@ CREATE POLICY tenant_isolation ON public.message_status USING ((EXISTS ( SELECT 
    FROM public.chat_messages parent_row
   WHERE (parent_row.id = message_status.message_id))));
 
+
 --
 -- Name: messages tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.messages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: mfa_recovery_codes tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5138,11 +5736,13 @@ CREATE POLICY tenant_isolation ON public.messages USING (((NULLIF(current_settin
 
 CREATE POLICY tenant_isolation ON public.mfa_recovery_codes USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: notifications tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.notifications USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: password_resets tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5150,11 +5750,13 @@ CREATE POLICY tenant_isolation ON public.notifications USING (((NULLIF(current_s
 
 CREATE POLICY tenant_isolation ON public.password_resets USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: payments tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.payments USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: products tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5162,11 +5764,13 @@ CREATE POLICY tenant_isolation ON public.payments USING (((NULLIF(current_settin
 
 CREATE POLICY tenant_isolation ON public.products USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: quote_items tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.quote_items USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: quotes tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5174,11 +5778,13 @@ CREATE POLICY tenant_isolation ON public.quote_items USING (((NULLIF(current_set
 
 CREATE POLICY tenant_isolation ON public.quotes USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: reply_suggestions tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.reply_suggestions USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: roles tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5186,11 +5792,13 @@ CREATE POLICY tenant_isolation ON public.reply_suggestions USING (((NULLIF(curre
 
 CREATE POLICY tenant_isolation ON public.roles USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: saved_replies tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.saved_replies USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: segments tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5198,11 +5806,13 @@ CREATE POLICY tenant_isolation ON public.saved_replies USING (((NULLIF(current_s
 
 CREATE POLICY tenant_isolation ON public.segments USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: stock_transactions tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.stock_transactions USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: stored_files tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5210,11 +5820,13 @@ CREATE POLICY tenant_isolation ON public.stock_transactions USING (((NULLIF(curr
 
 CREATE POLICY tenant_isolation ON public.stored_files USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: tasks tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.tasks USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: tenants tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5222,11 +5834,13 @@ CREATE POLICY tenant_isolation ON public.tasks USING (((NULLIF(current_setting('
 
 CREATE POLICY tenant_isolation ON public.tenants USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: user_sessions tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.user_sessions USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: users tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -5234,17 +5848,20 @@ CREATE POLICY tenant_isolation ON public.user_sessions USING (((NULLIF(current_s
 
 CREATE POLICY tenant_isolation ON public.users USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: whatsapp_templates tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.whatsapp_templates USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
+
 --
 -- Name: workspace_modules tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.workspace_modules USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
 
 --
 -- Name: tenants; Type: ROW SECURITY; Schema: public; Owner: -
@@ -5279,3 +5896,4 @@ ALTER TABLE public.workspace_modules ENABLE ROW LEVEL SECURITY;
 --
 -- PostgreSQL database dump complete
 --
+

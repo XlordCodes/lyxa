@@ -136,7 +136,9 @@ class ContactOut(ContactBase):
     """
     id: int
     tenant_id: Optional[int] = None # Optional because legacy contacts might lack it
-    owner_id: int
+    # Null when the person who entered it has left: the contact belongs to the
+    # business and stays, unowned, rather than being deleted with them.
+    owner_id: Optional[int] = None
     created_at: datetime
     # Where the record came from. None on rows that predate the column.
     source: Optional[str] = None
@@ -209,7 +211,8 @@ class LeadOut(BaseModel):
     status: LeadStatus
     created_at: datetime
     tenant_id: int
-    owner_id: int
+    # Null when the owner left the workspace; the lead stays and shows as unowned.
+    owner_id: Optional[int] = None
     # The contact this lead is, when someone said so. Null means nobody has
     # said; the screen says that in words rather than showing a blank.
     contact_id: Optional[int] = None

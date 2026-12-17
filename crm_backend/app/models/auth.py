@@ -83,8 +83,8 @@ class User(Base):
     # Relationships
     role = relationship("Role", back_populates="users")
     
-    contacts = relationship(
-        "app.models.crm.Contact", 
-        back_populates="owner", 
-        cascade="all, delete-orphan"
-    )
+    # No cascade: a contact belongs to the business, not to the person who
+    # entered it. The foreign key is ON DELETE SET NULL, and the ORM must not
+    # delete the row behind the database's back - which is what
+    # "all, delete-orphan" did: removing a member took their customers with them.
+    contacts = relationship("app.models.crm.Contact", back_populates="owner")

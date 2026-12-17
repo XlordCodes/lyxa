@@ -41,7 +41,11 @@ class Task(Base):
 
     #: The person who will do it. Every task has one: a task nobody owns is a
     #: task nobody does, and the sweep would have nobody to notify.
-    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    # Work does not disappear because the person assigned to it left: the task
+    # stays, unowned, for somebody to pick up.
+    owner_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     #: Who wrote it down, which is not always the owner.
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 

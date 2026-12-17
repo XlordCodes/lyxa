@@ -39,6 +39,9 @@ class AuditLogOut(BaseModel):
     # Actor info (Optional because system events might have no user)
     actor_id: Optional[int]
     actor: Optional[AuditActor] = None # Nested user details
+    # Who acted, kept on the row so the trail still says so after the account
+    # is removed: the actor id is nulled on delete and this is what is left.
+    actor_email: Optional[str] = None
     
     created_at: datetime
 

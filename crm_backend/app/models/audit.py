@@ -25,7 +25,13 @@ class AuditLog(Base):
     
     # Actor: The user who performed the action. 
     # Nullable because some actions are performed by the system (e.g., automated billing).
-    actor_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    # The actor is nulled when a member leaves; the email beside it is the
+    # snapshot that keeps the trail readable. An audit trail that loses its
+    # history is not an audit trail.
+    actor_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    actor_email = Column(String(320), nullable=True)
     
     # Entity: The type of resource being modified (e.g., "Invoice", "Lead", "InventoryItem").
     entity = Column(String, nullable=False, index=True)
@@ -71,7 +77,9 @@ class ActivityFeed(Base):
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
 
     # User: The specific user this feed item belongs to (or who generated it).
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     
     # Message: A human-readable string describing the activity.
     message = Column(String, nullable=False)

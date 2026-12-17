@@ -204,6 +204,18 @@ async def delete_tenant_user(
             detail="User not found in this workspace"
         )
     
+    # The audit trail keeps its history. What the member did stays on the row,
+    # the actor is nulled by the foreign key, and the email is copied across
+    # first because it is the only thing left that says who acted. A trail that
+    # loses its history the moment somebody leaves is not a trail.
+    db.query(models.AuditLog).filter(models.AuditLog.actor_id == user.id).update(
+        {models.AuditLog.actor_email: user.email}, synchronize_session=False
+    )
+
+    # Everything that belongs to the business - contacts, tasks, leads, deals,
+    # quotes, files, the audit trail - survives with its owner nulled. Only the
+    # person's own rows (sessions, resets, notifications, recovery codes, legal
+    # acceptances) go with them, which is what those foreign keys say.
     db.delete(user)
     db.commit()
 

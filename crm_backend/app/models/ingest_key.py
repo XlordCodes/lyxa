@@ -47,7 +47,9 @@ class IngestKey(Base):
     feed_last_polled_at = Column(DateTime(timezone=True), nullable=True)
     feed_last_error = Column(String(300), nullable=True)
 
-    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_by = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     last_used_at = Column(DateTime(timezone=True), nullable=True)
     revoked_at = Column(DateTime(timezone=True), nullable=True)

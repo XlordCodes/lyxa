@@ -8,7 +8,8 @@ export interface LeadOut {
     status: LeadStatus;
     created_at: string;
     tenant_id: number;
-    owner_id: number;
+    // Null when the owner has left the workspace: the lead stays, unowned.
+    owner_id: number | null;
     /** The contact this lead is, when someone linked one. Null means nobody did. */
     contact_id?: number | null;
     contact_name?: string | null;
@@ -29,7 +30,8 @@ export interface ContactOut {
     phone: string | null;
     custom_fields: Record<string, unknown> | null;
     tenant_id: number | null;
-    owner_id: number;
+    // Null when the person who entered it has left: the contact stays, unowned.
+    owner_id: number | null;
     created_at: string;
 }
 

@@ -18,7 +18,9 @@ class TaskOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    owner_id: int
+    # Null when the person assigned has left: the task stays for somebody to
+    # pick up rather than disappearing with them.
+    owner_id: Optional[int] = None
     created_by: Optional[int] = None
     title: str
     notes: Optional[str] = None
