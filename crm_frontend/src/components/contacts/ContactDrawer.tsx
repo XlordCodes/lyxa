@@ -239,18 +239,16 @@ function DeleteCustomer({ contact, onDeleted }: { contact: ContactDetail; onDele
                         <DialogTitle>Delete {contact.name}?</DialogTitle>
                         <DialogDescription>This cannot be undone.</DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-2 py-3 text-body text-ink-2">
-                        <p>What stays: their tasks and quotes, with nobody attached, and their consent history.</p>
-                        <p>
-                            What stops you: an invoice in their name, or an active invoice schedule. Void or reassign
-                            those first.
+                    {/* The panel above says what survives and what will stop
+                        the delete; repeating it word for word here made the
+                        same screen say the same thing twice. The dialog asks,
+                        says it cannot be undone, and shows the server's refusal
+                        when one comes back. */}
+                    {error ? (
+                        <p role="alert" className="my-3 rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                            {error}
                         </p>
-                        {error ? (
-                            <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
-                                {error}
-                            </p>
-                        ) : null}
-                    </div>
+                    ) : null}
                     <DialogFooter className="gap-2">
                         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                             Keep the customer
