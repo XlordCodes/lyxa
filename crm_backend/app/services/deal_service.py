@@ -106,6 +106,8 @@ class DealService:
             seller_id=schema.seller_id or seller_id,
             stage=schema.stage,
         )
+        self.db.commit()
+        self.db.refresh(deal)
         self._audit(
             tenant_id,
             deal,
@@ -151,6 +153,7 @@ class DealService:
         )
         after = {"value_cents": updated.value_cents, "stage": updated.stage, "seller_id": updated.seller_id}
         self._audit(tenant_id, updated, actor_id, "update", before, after)
+        self.db.commit()
         return self._with_lead_names([updated])[0]
 
     def reopen(self, tenant_id: int, deal_id: int, actor_id=None, stage: str = "negotiation"):
@@ -175,6 +178,7 @@ class DealService:
         before = {"stage": deal.stage}
         updated = self.repo.update(deal, stage=stage)
         self._audit(tenant_id, updated, actor_id, "reopen", before, {"stage": updated.stage})
+        self.db.commit()
         return self._with_lead_names([updated])[0]
 
     def _audit(self, tenant_id, deal, actor_id, action, before, after) -> None:

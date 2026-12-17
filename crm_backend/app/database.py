@@ -142,8 +142,14 @@ def worker_session() -> Session:
 
 def get_db():
     """
-    Dependency for database session management.
-    Ensures sessions are closed after request completion.
+    The request's session. Closed at the end of the request, WITHOUT a commit.
+
+    Anything written after the last commit in a request is rolled back when the
+    request ends. That is why an audit row written after a repo call that commits
+    inside itself never reached the table, why the export guard's record was
+    never written at all, and why the rule is: the service owns the transaction
+    and commits after the row it wrote. Repos flush. A writer with no service
+    above it commits itself.
     """
     db = SessionLocal()
     try:
