@@ -342,4 +342,5 @@ def get_lead_timeline(
         lead_id=lead_id,
         tenant_id=current_user.tenant_id,
         limit=limit,
+        deal_id=service.deal_for_lead(current_user.tenant_id, lead_id),
     )

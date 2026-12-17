@@ -179,7 +179,9 @@ export function CommandSearch() {
                         id: l.id,
                         title: l.name,
                         detail: `${l.status || "lead"}${l.email ? " · " + l.email : ""}`,
-                        href: `/pipeline?lead=${l.id}`,
+                        // A lead hit opens the lead. It used to open the pipeline,
+                        // which is where a lead ends up, not where it lives.
+                        href: `/leads?lead=${l.id}`,
                     })
                 }
                 for (const d of (byKind.get("deal") ?? []) as DealRow[]) {

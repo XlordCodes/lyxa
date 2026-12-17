@@ -8,6 +8,7 @@ Correctly maps 'actor_id' (User ID) to the AuditLog model.
 """
 
 from app.core.errors import Refusal
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 from typing import Dict, Any, Optional
 
@@ -147,6 +148,7 @@ class AuditService:
         lead_id: int,
         tenant_id: int,
         limit: int = 50,
+        deal_id: int | None = None,
     ) -> list[AuditLog]:
         """
         Retrieves the audit log timeline for a specific Lead entity.
@@ -162,9 +164,26 @@ class AuditService:
         Returns:
             List of AuditLog entries for this lead, newest first.
         """
-        return self.audit_repo.list_logs(
-            tenant_id=tenant_id,
-            entity="Lead",
-            entity_id=lead_id,
-            limit=limit,
+        if deal_id is None:
+            return self.audit_repo.list_logs(
+                tenant_id=tenant_id,
+                entity="Lead",
+                entity_id=lead_id,
+                limit=limit,
+            )
+        # A conversion is two rows: the lead's own and the deal it opened. A
+        # timeline that stops at the lead shows the person who clicked half of
+        # what their click did.
+        return (
+            self.db.query(AuditLog)
+            .filter(
+                AuditLog.tenant_id == tenant_id,
+                or_(
+                    and_(AuditLog.entity == "Lead", AuditLog.entity_id == lead_id),
+                    and_(AuditLog.entity == "Deal", AuditLog.entity_id == deal_id),
+                ),
+            )
+            .order_by(AuditLog.id.desc())
+            .limit(limit)
+            .all()
         )

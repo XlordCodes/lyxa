@@ -320,6 +320,23 @@ class LeadService:
             created_after=created_after
         ))
     
+    def deal_for_lead(self, tenant_id: int, lead_id: int) -> int | None:
+        """
+        The deal a lead became, if it became one.
+
+        The conversion writes two audit rows - the lead's and the deal's - and a
+        timeline that only looks at the lead shows half of what the click did.
+        """
+        from app.models.crm import Deal
+
+        row = (
+            self.db.query(Deal.id)
+            .filter(Deal.tenant_id == tenant_id, Deal.lead_id == lead_id)
+            .order_by(Deal.id.desc())
+            .first()
+        )
+        return row[0] if row else None
+
     def get_lead(self, tenant_id: int, lead_id: int) -> Lead:
         """
         Fetches one lead in the caller's workspace.
