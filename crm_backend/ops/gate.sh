@@ -1,0 +1,204 @@
+#!/bin/bash
+# The gate: pytest on a database of its own, in resumable slices, with the
+# environment it needs.
+#
+# Three times now a run was lost to something that was not the code: two runs
+# shared a database and deadlocked each other, one run had no Redis and reported
+# five "test failures" that were counters nobody could increment, and one run was
+# killed mid-flight when the sandbox restarted. Each time the gate reported
+# something other than the truth about the tree, and each time it cost a full
+# round to find that out.
+#
+# So this script owns its environment and its own progress:
+#
+#   * it starts Postgres and Redis if they are not answering, waits for both,
+#     and reports ENV BROKEN - not a test failure - if either never comes up;
+#   * it creates a database named for the sha of the tree under test, migrates
+#     it, and reuses it on the next attempt at the same sha, so no run can
+#     inherit another run's rows and a killed run resumes rather than restarts;
+#   * it runs the suite in contiguous slices in file order - the same order one
+#     big run uses - and marks each slice green as it finishes, so a kill costs
+#     one slice, not the whole gate;
+#   * it ends with one verdict line that separates the outcomes:
+#         VERDICT DONE GREEN <sha> <n> passed
+#         VERDICT DONE RED <sha> <n> failed <n> passed: <failing test ids>
+#         VERDICT ENV BROKEN: <what was missing>
+#         VERDICT INCOMPLETE <sha>: <green slices> of <slices> green so far
+#
+# Everything is overridable, because the binaries differ by box:
+#   PGHOST PGPORT PGUSER PG_START_CMD REDIS_HOST REDIS_PORT REDIS_START_CMD
+#   PYTHON APP_DB_USER APP_DB_PASSWORD GATE_PYTEST_ARGS GATE_CHUNKS
+#   GATE_LOG GATE_RESULT GATE_STATE_DIR GATE_ENV_FILE GATE_PYTHONPATH
+set -u -o pipefail
+
+[ -n "${GATE_ENV_FILE:-}" ] && source "$GATE_ENV_FILE"
+
+cd "$(dirname "$0")/.." || { echo "VERDICT ENV BROKEN: cannot find the backend directory" >&2; exit 2; }
+BACKEND=$(pwd)
+REPO=$(cd .. && pwd)
+SHA=$(cd "$REPO" && git rev-parse --short HEAD)
+BRANCH=$(cd "$REPO" && git rev-parse --abbrev-ref HEAD)
+
+PGHOST=${PGHOST:-/tmp}
+PGPORT=${PGPORT:-5432}
+PGUSER=${PGUSER:-postgres}
+PG_START_CMD=${PG_START_CMD:-}
+REDIS_HOST=${REDIS_HOST:-127.0.0.1}
+REDIS_PORT=${REDIS_PORT:-6379}
+REDIS_START_CMD=${REDIS_START_CMD:-}
+PYTHON=${PYTHON:-python3}
+APP_USER=${APP_DB_USER:-crm_app}
+APP_PASS=${APP_DB_PASSWORD:-crm_app_ci_password}
+PYTEST_ARGS=${GATE_PYTEST_ARGS:-}
+CHUNKS=${GATE_CHUNKS:-6}
+LOG=${GATE_LOG:-/tmp/gate.log}
+RESULT=${GATE_RESULT:-/tmp/gate-result.txt}
+STATE=${GATE_STATE_DIR:-/tmp/gate-state}/$SHA-c$CHUNKS
+WAIT_SECONDS=${GATE_WAIT_SECONDS:-90}
+
+mkdir -p "$STATE"
+: > "$LOG"
+: > "$RESULT"
+
+verdict() {  # verdict <line>
+  echo "$1" | tee -a "$LOG" > "$RESULT"
+  echo "SHA=$SHA BRANCH=$BRANCH" >> "$RESULT"
+}
+
+env_broken() {
+  echo "ENV BROKEN: $1" | tee -a "$LOG" >&2
+  verdict "VERDICT ENV BROKEN: $1"
+  exit 2
+}
+
+wait_for() {  # wait_for <command...>
+  local waited=0
+  until "$@" >/dev/null 2>&1; do
+    if [ "$waited" -ge "$WAIT_SECONDS" ]; then return 1; fi
+    sleep 1; waited=$((waited + 1))
+  done
+  return 0
+}
+
+psql_admin() { psql "postgresql://$PGUSER@/$1?host=$PGHOST&port=$PGPORT" "${@:2}"; }
+
+# --- Postgres ---------------------------------------------------------------
+pg_answers() { [ "$(psql "postgresql://$PGUSER@/postgres?host=$PGHOST&port=$PGPORT" -tAc 'select 1' 2>/dev/null)" = "1" ]; }
+if ! pg_answers; then
+  [ -z "$PG_START_CMD" ] && env_broken "Postgres is not answering on $PGHOST:$PGPORT and no PG_START_CMD is set"
+  bash -c "$PG_START_CMD" >> "$LOG" 2>&1
+  wait_for pg_answers || env_broken "Postgres never answered on $PGHOST:$PGPORT after starting it"
+fi
+
+# --- Redis ------------------------------------------------------------------
+redis_answers() {
+  local reply
+  reply=$( { exec 3<>"/dev/tcp/$REDIS_HOST/$REDIS_PORT"; } 2>/dev/null && printf 'PING\r\n' >&3 && head -c 7 <&3 ) 2>/dev/null
+  [ "${reply#+PONG}" != "$reply" ]
+}
+if ! redis_answers; then
+  [ -z "$REDIS_START_CMD" ] && env_broken "Redis is not answering on $REDIS_HOST:$REDIS_PORT and no REDIS_START_CMD is set (four rate-limit and idempotency tests fail without it, for reasons that are not the code)"
+  bash -c "$REDIS_START_CMD" >> "$LOG" 2>&1
+  wait_for redis_answers || env_broken "Redis never answered on $REDIS_HOST:$REDIS_PORT after starting it (four rate-limit and idempotency tests fail without it, for reasons that are not the code)"
+fi
+
+# --- a database named for the tree under test, reused across attempts -------
+DB="crm_gate_${SHA}"
+if ! psql_admin postgres -tAc "select 1 from pg_database where datname = '$DB'" | grep -q 1; then
+  psql_admin postgres -q -c "CREATE DATABASE $DB" >> "$LOG" 2>&1 || env_broken "could not create $DB"
+  FRESH_DB=1
+else
+  FRESH_DB=0
+fi
+
+export DATABASE_URL="postgresql://$PGUSER@/$DB?host=$PGHOST&port=$PGPORT"
+unset PYTHONPATH
+[ -n "${GATE_PYTHONPATH:-}" ] && export PYTHONPATH=$GATE_PYTHONPATH
+
+if [ "$FRESH_DB" = 1 ] || [ ! -f "$STATE/migrated" ]; then
+  "$PYTHON" -m alembic upgrade head >> "$LOG" 2>&1 || {
+    verdict "VERDICT DONE RED $SHA 0 failed 0 passed: alembic upgrade head failed on $DB (see $LOG)"; exit 1; }
+  APP_DB_USER=$APP_USER APP_DB_PASSWORD=$APP_PASS POSTGRES_DB=$DB PGHOST=$PGHOST PGPORT=$PGPORT POSTGRES_USER=$PGUSER \
+    bash ops/init-app-role.sh >> "$LOG" 2>&1 || {
+    verdict "VERDICT DONE RED $SHA 0 failed 0 passed: ops/init-app-role.sh failed on $DB (see $LOG)"; exit 1; }
+  touch "$STATE/migrated"
+fi
+
+# --- the suite, in contiguous slices in file order --------------------------
+if [ -n "$PYTEST_ARGS" ]; then
+  read -r -a FILES <<< "$PYTEST_ARGS"
+else
+  mapfile -t FILES < <(find tests -name 'test_*.py' | sort)
+fi
+TOTAL=${#FILES[@]}
+[ "$TOTAL" -eq 0 ] && env_broken "no test files found under tests/"
+
+SLICE=$(( (TOTAL + CHUNKS - 1) / CHUNKS ))
+# 201 files in slices of 6 is 34 slices, not 40: the last slices are empty and
+# must not be counted, or a green run never reads green.
+SLICES_ACTUAL=$(( (TOTAL + SLICE - 1) / SLICE ))
+GREEN=0
+FAILED_IDS=""
+FAILED_COUNT=0
+PASSED_COUNT=0
+PENDING=""
+
+for ((i = 0; i < CHUNKS; i++)); do
+  start=$(( i * SLICE ))
+  [ "$start" -ge "$TOTAL" ] && break
+  slice=("${FILES[@]:start:SLICE}")
+  marker="$STATE/slice-$i.ok"
+  if [ -f "$marker" ]; then
+    GREEN=$((GREEN + 1))
+    continue
+  fi
+
+  echo "--- slice $i: ${#slice[@]} files ---" >> "$LOG"
+  TEST_DB_PER_RUN=0 \
+  RLS_APP_DATABASE_URL="postgresql://$APP_USER:$APP_PASS@/$DB?host=$PGHOST&port=$PGPORT" \
+  APP_DB_USER=$APP_USER APP_DB_PASSWORD=$APP_PASS POSTGRES_USER=$PGUSER POSTGRES_DB=$DB PGHOST=$PGHOST PGPORT=$PGPORT \
+    "$PYTHON" -m pytest -q -rf "${slice[@]}" >> "$LOG" 2>&1
+  slice_exit=$?
+
+  if [ "$slice_exit" -eq 0 ]; then
+    touch "$marker"
+    GREEN=$((GREEN + 1))
+    continue
+  fi
+
+  ids=$(grep -E '^FAILED ' "$LOG" | sed -e 's/^FAILED //' -e 's/ - .*//')
+  count=$(echo "$ids" | grep -c . )
+  if [ "$count" -eq 0 ]; then
+    # A collection or setup error leaves no FAILED line: name the slice, not a count.
+    FAILED_IDS="${FAILED_IDS:+$FAILED_IDS, }slice $i (${slice[0]}...): collection or setup error"
+    FAILED_COUNT=$((FAILED_COUNT + 1))
+  else
+    FAILED_IDS="${FAILED_IDS:+$FAILED_IDS, }$(echo "$ids" | paste -sd ',' - | sed 's/,/, /g')"
+    FAILED_COUNT=$((FAILED_COUNT + count))
+  fi
+  PENDING="${PENDING:+$PENDING }$i"
+done
+
+passed_line=$(grep -oE '[0-9]+ passed' "$LOG" | tail -1)
+PASSED_COUNT=${passed_line%% *}
+
+{
+  echo "DB=$DB"
+  echo "SLICES=$SLICES_ACTUAL GREEN=$GREEN"
+  echo "PASSED_SO_FAR=$PASSED_COUNT"
+} >> "$RESULT"
+
+if [ -z "$FAILED_IDS" ] && [ "$GREEN" -eq "$SLICES_ACTUAL" ]; then
+  verdict "VERDICT DONE GREEN $SHA $PASSED_COUNT passed"
+  psql_admin postgres -q -c "DROP DATABASE IF EXISTS $DB" >> "$LOG" 2>&1
+  rm -rf "$STATE"
+  exit 0
+fi
+
+if [ -n "$FAILED_IDS" ]; then
+  verdict "VERDICT DONE RED $SHA $FAILED_COUNT failed $PASSED_COUNT passed: $FAILED_IDS"
+  exit 1
+fi
+
+verdict "VERDICT INCOMPLETE $SHA: $GREEN of $SLICES_ACTUAL slices green, database $DB kept, run again to resume"
+exit 3

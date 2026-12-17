@@ -18,7 +18,6 @@ import pytest
 from httpx import AsyncClient
 
 from app.core.config import settings
-from app.models.audit import AuditLog
 from app.models.auth import User
 from app.models.password_reset import PasswordReset
 from app.services import password_reset
@@ -214,29 +213,60 @@ async def test_asking_twice_leaves_only_the_newest_link_working(
 
 
 async def test_the_reset_is_written_to_the_workspace_trail(
-    client: AsyncClient, db_session, make_workspace_user, sent
+    committing_client, fresh_session, sent
 ):
     """
     A password change is a security event, and the workspace's own trail is where
     its owner looks for one.
+
+    Read through a second connection: a trail row that is not committed is not a
+    trail. Through the shared transaction this assertion passed with the commit
+    deleted from the reset service, because it was reading the app's own
+    uncommitted work.
     """
-    user = make_workspace_user(name="Owner")
-    await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    from sqlalchemy import text
+
+    from app.core.roles import ROLE_ADMIN, seed_workspace_roles
+    from app.models.tenant import Tenant
+
+    client, session = committing_client
+    tenant = Tenant(name=f"Reset {uuid.uuid4().hex[:6]}")
+    session.add(tenant)
+    session.commit()
+    session.refresh(tenant)
+    roles = seed_workspace_roles(session, tenant.id)
+    user = User(
+        email=f"reset_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password="x",
+        name="Owner",
+        tenant_id=tenant.id,
+        role_id=roles[ROLE_ADMIN].id,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    requested = await client.post("/v1/api/auth/password-reset/request", json={"email": user.email})
+    assert requested.status_code in (200, 202, 204), requested.text
     token = _link_token(sent[0])
-    await client.post(
+    confirmed = await client.post(
         "/v1/api/auth/password-reset/confirm",
         json={"token": token, "new_password": "TrailPass1234!"},
     )
+    assert confirmed.status_code == 204, confirmed.text
 
-    row = (
-        db_session.query(AuditLog)
-        .filter(AuditLog.tenant_id == user.tenant_id, AuditLog.entity == "User")
-        .order_by(AuditLog.id.desc())
-        .first()
-    )
-    assert row is not None
-    assert row.entity_id == user.id
-    assert row.changes["password"]["new"].startswith("reset")
+    reader = fresh_session()
+    rows = reader.execute(
+        text(
+            "SELECT entity_id, changes FROM audit_logs WHERE tenant_id = :tenant "
+            "AND entity = 'User' ORDER BY id"
+        ),
+        {"tenant": tenant.id},
+    ).mappings().all()
+    assert rows, "the reset left no committed User row in the trail"
+    row = rows[-1]
+    assert row["entity_id"] == user.id
+    assert row["changes"]["password"]["new"].startswith("reset")
 
 
 async def test_a_weak_password_is_refused_before_the_token_is_used(
