@@ -11,6 +11,7 @@ import logging
 from datetime import datetime, timezone
 from typing import List, Optional, Union
 
+from pydantic import ValidationError
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
@@ -43,7 +44,7 @@ from app.schemas.finance import (
     InvoiceSummaryResponse,
     invoice_view,
 )
-from app.api.pagination import set_total
+from app.api.pagination import set_total, set_unreadable
 from app.services import file_store
 from app.services.email_service import EmailSuppressed
 from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
@@ -230,10 +231,29 @@ def list_invoices(
     """
     set_total(response, service.count_invoices(current_user.tenant_id))
     role = current_user.role.name if current_user.role else None
-    return [
-        invoice_view(role, invoice)
-        for invoice in service.list_invoices(current_user.tenant_id, skip, limit)
-    ]
+
+    # One row that cannot be serialized must not take the page with it. Before
+    # this, a single invoice whose stored line failed the response schema made
+    # this endpoint answer 500 for the whole workspace - and the row could not be
+    # fixed from inside the product, because the only way to reach it was the
+    # list that no longer loaded. The rows that can be read are returned, the
+    # rest are counted for the screen and named in the log.
+    rows = []
+    unreadable = 0
+    for invoice in service.list_invoices(current_user.tenant_id, skip, limit):
+        try:
+            rows.append(invoice_view(role, invoice))
+        except ValidationError as exc:
+            unreadable += 1
+            logger.error(
+                "invoice %s in workspace %s cannot be serialized and was left out of the "
+                "list: %s",
+                invoice.id,
+                current_user.tenant_id,
+                exc,
+            )
+    set_unreadable(response, unreadable)
+    return rows
 
 @router.get(
     "/invoices/{invoice_id}",
