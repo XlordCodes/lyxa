@@ -53,7 +53,12 @@ class ConsentEvent(Base):
 
     id = Column(Integer, primary_key=True)
     tenant_id = Column(Integer, index=True, nullable=False)
-    contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="CASCADE"), nullable=False)
+    # Never deleted by the app, and not by the database either: the grant is the
+    # evidence that we were allowed to message somebody. Removing the contact
+    # unlinks it rather than destroying it.
+    contact_id = Column(
+        Integer, ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True
+    )
 
     channel = Column(String(16), nullable=False)
     purpose = Column(String(16), nullable=False)
