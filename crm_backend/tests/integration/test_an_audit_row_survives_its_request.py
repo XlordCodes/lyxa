@@ -36,10 +36,18 @@ def _workspace_and_admin(session: Session, tenant_id: int) -> User:
     """A committed workspace and admin, because this session really commits."""
     session.execute(
         text(
-            "INSERT INTO tenants (id, name, currency, created_at) "
-            "VALUES (:id, :name, 'INR', now()) ON CONFLICT (id) DO NOTHING"
+            "INSERT INTO tenants (id, name, currency, created_at, legal_name, gstin, "
+            "state_code, address_line1) "
+            "VALUES (:id, :name, 'INR', now(), :legal, :gstin, '33', '1 Test Street') "
+            "ON CONFLICT (id) DO UPDATE SET legal_name = :legal, gstin = :gstin, "
+            "state_code = '33', address_line1 = '1 Test Street'"
         ),
-        {"id": tenant_id, "name": f"Audit Workspace {tenant_id}"},
+        {
+            "id": tenant_id,
+            "name": f"Audit Workspace {tenant_id}",
+            "legal": f"Audit Workspace {tenant_id} Pvt Ltd",
+            "gstin": "33ABCDE1234F1Z5",
+        },
     )
     # Roles are per workspace: a workspace with no roles has no admin.
     role_id = session.execute(
@@ -183,6 +191,64 @@ async def _product_create(client, headers, ctx):
     return {"id": response.json()["id"], "tenant": ctx["user"].tenant_id}
 
 
+
+
+async def _quote(client, headers, ctx, accept=False):
+    contact = await client.post(
+        "/v1/api/contacts",
+        json={
+            "name": f"Quote Trail {uuid.uuid4().hex[:4]}",
+            "email": f"{uuid.uuid4().hex[:8]}@t.com",
+            # A quote cannot be issued without a place of supply, so the buyer
+            # has to have one.
+            "billing_state_code": "33",
+        },
+        headers=headers,
+    )
+    assert contact.status_code in (200, 201), contact.text
+    quote = await client.post(
+        "/v1/api/quotes",
+        json={
+            "contact_id": contact.json()["id"],
+            "items": [{"description": "Work", "quantity": "1", "unit_price": "100.00", "tax_rate_bp": 0}],
+        },
+        headers=headers,
+    )
+    assert quote.status_code in (200, 201), quote.text
+    body = quote.json()
+    if accept:
+        accepted = await client.patch(
+            f"/v1/api/quotes/{body['id']}/status", json={"status": "accepted"}, headers=headers
+        )
+        assert accepted.status_code == 200, accepted.text
+    return body
+
+
+async def _quote_converted(client, headers, ctx):
+    quote = await _quote(client, headers, ctx, accept=True)
+    converted = await client.post(f"/v1/api/quotes/{quote['id']}/convert", headers=headers)
+    assert converted.status_code == 200, converted.text
+    return {"id": quote["id"], "tenant": ctx["user"].tenant_id}
+
+
+async def _quote_edited(client, headers, ctx):
+    quote = await _quote(client, headers, ctx)
+    edited = await client.put(
+        f"/v1/api/quotes/{quote['id']}",
+        json={
+            "contact_id": quote["contact_id"],
+            "company_id": quote["company_id"],
+            "valid_until": quote["valid_until"],
+            "notes": quote["notes"],
+            "revision": quote["revision"],
+            "items": [{"description": "Work", "quantity": "3", "unit_price": "100.00", "tax_rate_bp": 0}],
+        },
+        headers=headers,
+    )
+    assert edited.status_code == 200, edited.text
+    return {"id": quote["id"], "tenant": ctx["user"].tenant_id}
+
+
 #: (entity, action, write path). Adding an audited entity means adding its row
 #: here, so the gap is visible in the diff rather than in production.
 CASES = [
@@ -194,19 +260,60 @@ CASES = [
     ("Role", "create", _role_create),
     ("Task", "create", _task_create),
     ("Product", "create", _product_create),
+    ("Quote", "converted", _quote_converted),
+    ("Quote", "edit", _quote_edited),
 ]
 
 #: Entities the trail records that are NOT measured here, with the reason. None
-#: of these is claimed as covered by something else: where another test writes
-#: the entity, it reads back through the same transaction and so cannot see a
-#: commit either.
+#: of these is claimed as covered by something else.
 NOT_MEASURED = {
     "Tenant": "created by registration, before there is a workspace to audit into",
-    "User": "created by registration; the role-change path is a PATCH on /roles/users",
-    "Quote": "no create path wired into this table yet",
-    "Invoice": "no create route in this build: invoices are issued from a quote or a schedule",
+    "User": "created by registration; the password-reset row is asserted in "
+    "test_password_reset.py through the shared transaction, which cannot see a commit",
+    "Invoice": "no create route in this build; the payment row is asserted in "
+    "test_pay_provider.py through the shared transaction, which cannot see a commit",
     "InvoiceSchedule": "no create path wired into this table yet",
     "Company": "no create path wired into this table yet",
+    "Payment": "written on payment with action delete_draft; needs an issued invoice, "
+    "so it is not wired into this table yet",
+    "Conversation": "no write path wired into this table yet",
+    "user (lowercase)": "legal acceptance writes this entity string, which is a "
+    "different entity from User; it is written at sign-up, before there is a session",
+}
+
+#: Every write path the trail records, and whether this file measures it. A gap
+#: written here is a decision; the same gap in a message is forgotten.
+WRITE_PATHS = {
+    "Deal": {
+        "measured": ["update", "reopen"],
+        "outside": ["create (POST /deals, audited by deal_service)", "delete (no audit row)"],
+    },
+    "Lead": {
+        "measured": ["create"],
+        "outside": ["convert (asserted in the integration suite through the shared "
+                    "transaction)", "delete"],
+    },
+    "Task": {
+        "measured": ["create"],
+        "outside": ["complete", "cancel", "delete"],
+    },
+    "Product": {
+        "measured": ["create"],
+        "outside": ["stock adjustment", "delete"],
+    },
+    "Contact": {"measured": ["create"], "outside": ["update", "delete", "merge"]},
+    "Role": {"measured": ["create"], "outside": ["role assignment (measured by the "
+              "auditor on f3ce0f9, not in this file)"]},
+    "Export": {"measured": ["export"], "outside": []},
+    "Quote": {"measured": ["converted", "edit"], "outside": ["create", "accept", "decline", "discard"]},
+    "Tenant": {"measured": [], "outside": ["everything: no API write"]},
+    "User": {"measured": [], "outside": ["role change, password reset"]},
+    "Invoice": {"measured": [], "outside": ["every path"]},
+    "InvoiceSchedule": {"measured": [], "outside": ["every path"]},
+    "Company": {"measured": [], "outside": ["every path"]},
+    "Payment": {"measured": [], "outside": ["every path"]},
+    "Conversation": {"measured": [], "outside": ["every path"]},
+    "user (lowercase)": {"measured": [], "outside": ["every path"]},
 }
 
 #: Kept for the parametrisation to stay readable when a row is skipped.
@@ -247,3 +354,13 @@ async def test_the_write_is_committed_and_readable_by_another_connection(
     ).all()
     actions = [row[0] for row in rows]
     assert action in actions, f"no committed {entity} {action} row: {actions}"
+    if action == "edit":
+        changes = reader.execute(
+            text(
+                "SELECT changes FROM audit_logs WHERE entity = :entity AND entity_id = :id "
+                "AND action = 'edit' ORDER BY id DESC LIMIT 1"
+            ),
+            {"entity": entity, "id": written["id"]},
+        ).scalar()
+        assert changes["revision"] == {"old": 1, "new": 2}, changes
+        assert changes["total_amount"]["new"] != changes["total_amount"]["old"], changes
