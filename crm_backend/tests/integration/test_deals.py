@@ -492,8 +492,8 @@ async def test_moving_a_deal_to_another_stage_is_stored(client: AsyncClient, aut
     db_session.expire_all()
     assert db_session.query(Deal).filter(Deal.id == deal_id).one().stage == "negotiation"
 
-    won = await client.patch(
-        f"/v1/api/deals/{deal_id}", json={"stage": "won"}, headers=auth_headers
+    won = await client.post(
+        f"/v1/api/deals/{deal_id}/close", json={"outcome": "won"}, headers=auth_headers
     )
     assert won.status_code == 200
     db_session.expire_all()

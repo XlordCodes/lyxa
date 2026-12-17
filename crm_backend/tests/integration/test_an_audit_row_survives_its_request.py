@@ -137,7 +137,7 @@ async def _deal_update(client, headers, ctx):
 async def _deal_reopen(client, headers, ctx):
     lead = _lead(ctx["session"], ctx["user"].tenant_id, ctx["user"].id)
     deal = await _deal(client, headers, lead.id)
-    await client.patch(f"/v1/api/deals/{deal['id']}", json={"stage": "won"}, headers=headers)
+    await client.post(f"/v1/api/deals/{deal['id']}/close", json={"outcome": "won"}, headers=headers)
     response = await client.post(
         f"/v1/api/deals/{deal['id']}/reopen", json={"stage": "negotiation"}, headers=headers
     )

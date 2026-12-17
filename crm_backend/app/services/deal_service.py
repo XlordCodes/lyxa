@@ -148,6 +148,15 @@ class DealService:
                 "Reopen it first if the terms have to change."
             )
 
+        # Closing is its own action (close_deal). A stage edit that lands on won
+        # or lost would end the deal without saying so - the trail would show a
+        # field that moved, and nobody could tell a close from a tidy-up.
+        if getattr(schema, "stage", None) in CLOSED_STAGES:
+            raise Refusal(
+                f"Closing a deal is its own action: POST /v1/api/deals/{deal_id}/close. "
+                "A stage move is not a close."
+            )
+
         before = {"value_cents": deal.value_cents, "stage": deal.stage, "seller_id": deal.seller_id}
         updated = self.repo.update(
             deal,
@@ -182,6 +191,46 @@ class DealService:
         before = {"stage": deal.stage}
         updated = self.repo.update(deal, stage=stage)
         self._audit(tenant_id, updated, actor_id, "reopen", before, {"stage": updated.stage})
+        self.db.commit()
+        return self._with_lead_names([updated])[0]
+
+    def close_deal(self, tenant_id: int, deal_id: int, actor_id=None, outcome: str = "won"):
+        """
+        End a deal, on purpose, and say what it was worth when it ended.
+
+        Closing used to be a stage edit: the board dropped a card into Won and a
+        field changed. That is fine as a gesture and wrong as a record - the
+        trail said "update", and the value the deal closed at was only readable
+        by comparing two rows. Closing now has its own name in the trail, its own
+        row, and the value it closed at, the same way reopening does.
+        """
+        deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
+        if not deal:
+            return None
+        if deal.stage in CLOSED_STAGES:
+            raise Refusal(
+                f"Deal {_label(deal)} is already {deal.stage}. Reopening it is its "
+                "own action, and so is closing it."
+            )
+        if outcome not in CLOSED_STAGES:
+            raise Refusal(f"{outcome} is not a closing outcome. Closing means won or lost.")
+
+        before = {"stage": deal.stage, "value_cents": deal.value_cents}
+        updated = self.repo.update(deal, stage=outcome)
+        self._audit(
+            tenant_id,
+            updated,
+            actor_id,
+            "close",
+            before,
+            {"stage": updated.stage, "value_cents": updated.value_cents},
+            changes={
+                "stage": {"old": before["stage"], "new": updated.stage},
+                # The amount the deal closed at, on the row, so the trail answers
+                # "what did we win" without joining another table.
+                "value_cents": {"old": before["value_cents"], "new": updated.value_cents},
+            },
+        )
         self.db.commit()
         return self._with_lead_names([updated])[0]
 

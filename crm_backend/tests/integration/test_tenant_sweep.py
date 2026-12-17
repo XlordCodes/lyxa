@@ -179,6 +179,10 @@ BODY_FOR = {
     # empty body reaches the handler: the question is which workspace the deal
     # belongs to.
     ("POST", "/v1/api/deals/{deal_id}/reopen"): {},
+    # Closing names the outcome, which has a default of won, so the sweep's empty
+    # body reaches the handler: the question is which workspace the deal belongs
+    # to, not which way it ended.
+    ("POST", "/v1/api/deals/{deal_id}/close"): {},
     # Multipart, not JSON: the sweep only needs the route to be reachable, and a
     # missing file part is answered before any workspace is consulted.
     ("POST", "/v1/api/files"): {"file": "sweep"},

@@ -56,8 +56,9 @@ async def _deal(client: AsyncClient, headers: dict, lead_id: int, value_cents: i
 
 
 async def _close(client: AsyncClient, headers: dict, deal_id: int, stage: str = "won") -> dict:
-    response = await client.patch(
-        f"/v1/api/deals/{deal_id}", json={"stage": stage}, headers=headers
+    """Closing is its own action, so this calls the close route."""
+    response = await client.post(
+        f"/v1/api/deals/{deal_id}/close", json={"outcome": stage}, headers=headers
     )
     assert response.status_code == 200, response.text
     return response.json()

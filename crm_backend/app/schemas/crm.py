@@ -293,6 +293,24 @@ class DealUpdate(BaseModel):
     seller_id: Optional[int] = None
 
 
+class DealClose(BaseModel):
+    """
+    How a deal ended. Won or lost, and nothing else: an open stage here would be
+    a move wearing a close's clothes.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: DealStage = "won"
+
+    @field_validator("outcome")
+    @classmethod
+    def _is_closed(cls, value: str) -> str:
+        if value not in ("won", "lost"):
+            raise ValueError("outcome must be won or lost")
+        return value
+
+
 class DealReopen(BaseModel):
     """
     Where a closed deal goes back to.
