@@ -16,6 +16,8 @@ Security Note:
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
@@ -206,7 +208,14 @@ class Deal(Base):
     lead_id = Column(Integer, ForeignKey("leads.id"), nullable=False, index=True)
     
     # Financials (Stored as integers to prevent floating point errors)
-    value_cents = Column(Integer, nullable=False, default=0)
+    #: Bigint, because a 32-bit cent value tops out around 2.1 crore and one
+    #: enterprise quote went over it with a 500.
+    value_cents = Column(BigInteger, nullable=False, default=0)
+
+    #: True on the one deal a lead's conversion created. A lead may have other
+    #: deals; it may only be converted once, and migration 0065 enforces that
+    #: with a partial unique index on this flag rather than on lead_id.
+    converted_from_lead = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     # Where the deal is in the pipeline. The migration adds a CHECK constraint
     # with the same set, so a stage the board cannot show cannot be stored.
@@ -222,6 +231,15 @@ class Deal(Base):
     __table_args__ = (
         # The board groups by stage within one workspace.
         Index("ix_deals_tenant_stage", "tenant_id", "stage"),
+        # One conversion per lead, enforced where it cannot be raced. Partial on
+        # purpose: a lead may have other deals, and a constraint on lead_id would
+        # forbid the product its own rule.
+        Index(
+            "uq_deals_converted_lead",
+            "lead_id",
+            unique=True,
+            postgresql_where=text("converted_from_lead"),
+        ),
     )
 
     # Relationships

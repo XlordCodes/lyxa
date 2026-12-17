@@ -19,7 +19,7 @@ from typing import List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 # Import Event Bus Bridge
 from app.core.event_bus import event_bus
@@ -563,8 +563,17 @@ class LeadService:
             SQLAlchemyError: If database persistence fails.
         """
         try:
-            # 1. Fetch Lead (Read)
-            lead = self.lead_repo.get(lead_id, tenant_id)
+            # 1. Fetch the lead and hold the row for the rest of the
+            # transaction. The status check below is only a guarantee if nothing
+            # can change the row between the check and the write, and two
+            # conversions arriving together proved it could: both read "new",
+            # both created a deal, and one lead ended up with two.
+            lead = (
+                self.db.query(Lead)
+                .filter(Lead.id == lead_id, Lead.tenant_id == tenant_id)
+                .with_for_update()
+                .first()
+            )
             if not lead:
                 # 404, not the 400 the route turns ValueError into: a lead in
                 # another workspace has to answer like one that never existed.
@@ -583,14 +592,22 @@ class LeadService:
                 tenant_id=tenant_id,
                 lead_id=lead.id,
                 value_cents=value_cents,
-                seller_id=seller_id
+                seller_id=seller_id,
+                converted_from_lead=True,
             )
 
             # 4. Update Lead Status (Write 2)
             self.lead_repo.update_status(lead, "converted")
             
-            # 5. Commit Transaction (Atomic DB Operation)
-            self.db.commit()
+            # 5. Commit Transaction (Atomic DB Operation). The unique constraint
+            # on deals.lead_id is what actually guarantees one deal per lead: if
+            # another request got there first, this commit is refused and the
+            # caller hears the same sentence the sequential path gives.
+            try:
+                self.db.commit()
+            except IntegrityError:
+                self.db.rollback()
+                raise Refusal("Lead has already been converted")
             self.db.refresh(deal)
             
             # 6. Publish Domain Event (Fire-and-Forget)

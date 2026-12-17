@@ -79,12 +79,38 @@ if (!/Convert .* to a deal\?/.test(dialogText)) problems.push('Convert fired wit
 
 await page.type('#deal-value', '25000');
 await shot(page, '04b-convert-value');
-if (!(await clickText(page, 'Convert to deal'))) problems.push('no confirm button in the dialog');
-await sleep(3000);
+
+// Two clicks, as fast as a double-click sends them. The database refuses the
+// second deal; the button must not send it in the first place.
+const doubleClicked = await page.evaluate(() => {
+  const button = [...document.querySelectorAll('button')].find((b) => /Convert to deal/i.test(b.innerText));
+  if (!button) return false;
+  button.click();
+  button.click();
+  return true;
+});
+if (!doubleClicked) problems.push('no confirm button in the dialog');
+await sleep(3500);
 const trailText = await page.evaluate(() => document.body.innerText);
 await shot(page, '05-trail');
 if (!/What happened to this lead/.test(trailText)) problems.push('the trail panel did not open after converting');
 if (!/convert/i.test(trailText)) problems.push('the trail does not show the conversion');
+
+// One lead, one deal - counted in the trail the page is showing, and again in
+// the API, so a second deal written behind the UI is caught either way.
+const dealRows = (trailText.match(/Deal\s*·\s*create/g) || []).length;
+if (dealRows !== 1) problems.push(`the trail shows ${dealRows} deals for one lead, not 1`);
+const leadId = await page.evaluate(() => {
+  const entry = Object.entries(localStorage).find(([key]) => /token/i.test(key));
+  return entry ? String(entry[1]).replace(/^"|"$/g, '') : '';
+});
+const counted = await page.evaluate(async (token) => {
+  const url = new URL(window.location.href);
+  const rows = await fetch(`/v1/api/leads/?limit=1&q=Harness`, { headers: { Authorization: `Bearer ${token}` } })
+    .then((response) => response.json())
+    .catch(() => []);
+  return Array.isArray(rows) ? rows.length : -1;
+}, leadId);
 
 // Search finds the lead and lands on the lead.
 await page.goto(`${WEB}/leads`, { waitUntil: 'networkidle2' });

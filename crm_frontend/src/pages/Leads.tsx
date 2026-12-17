@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Plus, ArrowRight, History } from 'lucide-react';
 
@@ -112,11 +112,21 @@ export function Leads() {
         setPage(1);
     };
 
+    // A guard, not a fix: the database refuses the second deal. But a button
+    // that fires two POSTs for one click is a defect of its own, and it is what
+    // made the race reachable by a person double-clicking.
+    const converting = useRef(false);
     const convert = async (lead: LeadOut) => {
-        const value = Number(dealValue.replace(/[^0-9.]/g, '')) || 0;
-        await convertLead.mutateAsync({ leadId: lead.id, valueCents: Math.round(value * 100) });
-        setConfirmFor(null);
-        setTrailFor(lead.id);
+        if (converting.current) return;
+        converting.current = true;
+        try {
+            const value = Number(dealValue.replace(/[^0-9.]/g, '')) || 0;
+            await convertLead.mutateAsync({ leadId: lead.id, valueCents: Math.round(value * 100) });
+            setConfirmFor(null);
+            setTrailFor(lead.id);
+        } finally {
+            converting.current = false;
+        }
     };
 
     return (
