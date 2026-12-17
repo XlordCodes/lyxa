@@ -17,11 +17,15 @@ import {
   useQuote,
   useSetQuoteStatus,
   useUpdateQuote,
+  useReviseQuote,
+  useAttachQuoteContact,
+  useDiscardQuote,
   type Quote,
   type QuoteDetail,
   type QuoteLine,
   type QuoteStatus,
 } from '@/hooks/useQuotes'
+import { askForPassword } from '@/lib/confirm-password'
 import { errorMessage } from '@/lib/pagination'
 import { formatMoney } from '@/lib/money'
 
@@ -146,17 +150,42 @@ export function Quotes() {
 
       <Sheet open={openId !== null} onOpenChange={(isOpen) => (isOpen ? undefined : setOpenId(null))}>
         <SheetContent className="w-full overflow-y-auto px-4 py-4 sm:max-w-lg">
-          {openId !== null ? <QuoteSheet quoteId={openId} /> : null}
+          {openId !== null ? (
+            <QuoteSheet
+              quoteId={openId}
+              onOpen={(id) => setOpenId(id)}
+              onDiscarded={() => {
+                setOpenId(null)
+                void quotes.refetch()
+              }}
+            />
+          ) : null}
         </SheetContent>
       </Sheet>
     </div>
   )
 }
 
-function QuoteSheet({ quoteId }: { quoteId: number }) {
+function QuoteSheet({
+  quoteId,
+  onOpen,
+  onDiscarded,
+}: {
+  quoteId: number
+  onOpen: (id: number) => void
+  onDiscarded: () => void
+}) {
   const detail = useQuote(quoteId)
   const setStatus = useSetQuoteStatus()
   const convert = useConvertQuote()
+  const revise = useReviseQuote()
+  const attachContact = useAttachQuoteContact()
+  const discard = useDiscardQuote()
+  // The customer being attached to a quote accepted before the contact rule.
+  const contacts = useContacts(1, 50, '')
+  const contactOptions = useMemo(() => contacts.data?.items ?? [], [contacts.data])
+  const [attachContactId, setAttachContactId] = useState('')
+  const [attachError, setAttachError] = useState<string | null>(null)
   const update = useUpdateQuote()
   const [refusal, setRefusal] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
@@ -180,6 +209,10 @@ function QuoteSheet({ quoteId }: { quoteId: number }) {
   const saveEdit = async (draft: QuoteDraft) => {
     if (!quote) return
     const prepared = linesFromDraft(draft)
+    if (!draft.contactId) {
+      setEditError('Choose the customer this quote is for.')
+      return
+    }
     if (prepared.length === 0) {
       setEditError('Add at least one line with a description and a price.')
       return
@@ -229,6 +262,83 @@ function QuoteSheet({ quoteId }: { quoteId: number }) {
             : 'Reading this quote'}
         </SheetDescription>
       </SheetHeader>
+
+      {quote && quote.superseded_by_id ? (
+        // The version a customer agreed to, kept readable, and honest about the
+        // fact that a newer one exists - so nobody quotes from it by mistake.
+        <p role="status" className="rounded-sm border border-line-strong bg-panel-alt px-3 py-2 text-body text-ink-2">
+          This quote was superseded by{' '}
+          <button
+            type="button"
+            className="underline hover:text-ink"
+            onClick={() => onOpen(quote.superseded_by_id as number)}
+          >
+            {quote.superseded_by_number ?? `quote #${quote.superseded_by_id}`}
+          </button>
+          . What is written here is what was agreed at the time.
+        </p>
+      ) : null}
+
+      {quote && quote.supersedes_id ? (
+        <p className="text-micro text-ink-3">
+          This is a revision of an earlier quote. The earlier one stays as it was agreed.
+        </p>
+      ) : null}
+
+      {quote && quote.status === 'accepted' && !quote.contact_id ? (
+        <section
+          aria-label="Name the customer"
+          className="rounded-sm border border-risk/30 bg-risk-quiet px-3 py-2"
+        >
+          <p className="text-body text-ink">
+            This quote was accepted with nobody on it, so it cannot become an invoice. Name the customer it was
+            for - the amounts do not change.
+          </p>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <select
+              aria-label="Customer"
+              value={attachContactId}
+              onChange={(event) => setAttachContactId(event.target.value)}
+              className="h-8 rounded-md border border-input bg-transparent px-2 text-sm"
+            >
+              <option value="" disabled>
+                Choose the customer
+              </option>
+              {contactOptions.map((contact) => (
+                <option key={contact.id} value={contact.id}>
+                  {contact.name}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              size="sm"
+              onClick={async () => {
+                if (!attachContactId) {
+                  setAttachError('Choose the customer this quote was for.')
+                  return
+                }
+                setAttachError(null)
+                try {
+                  await attachContact.mutateAsync({ id: quote.id, contactId: Number(attachContactId) })
+                  setAttachContactId('')
+                  toast.success('The customer is on the quote now.')
+                } catch (caught) {
+                  setAttachError(errorMessage(caught) || 'Could not attach that customer.')
+                }
+              }}
+              disabled={attachContact.isPending}
+            >
+              {attachContact.isPending ? 'Saving…' : 'Attach the customer'}
+            </Button>
+          </div>
+          {attachError ? (
+            <p role="alert" className="mt-2 text-body text-risk">
+              {attachError}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {detail.isError ? (
         <p className="text-micro text-ink-2">Could not read this quote. {errorMessage(detail.error)}</p>
@@ -350,6 +460,50 @@ function QuoteSheet({ quoteId }: { quoteId: number }) {
                   {convert.isPending ? 'Creating the invoice…' : 'Make the invoice'}
                 </Button>
               ) : null}
+              {quote.status === 'accepted' || quote.status === 'declined' ? (
+                // A change to an agreed quote is a new revision, not an edit:
+                // this one keeps saying what the customer agreed to.
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    setRefusal(null)
+                    try {
+                      const created = await revise.mutateAsync(quote.id)
+                      toast.success(`${created.number ?? 'A new revision'} started from ${quote.number ?? 'this quote'}.`)
+                    } catch (caught) {
+                      setRefusal(errorMessage(caught) || 'Could not start a revision.')
+                    }
+                  }}
+                  disabled={revise.isPending}
+                >
+                  {revise.isPending ? 'Starting…' : 'New revision'}
+                </Button>
+              ) : null}
+              {quote.status === 'draft' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-risk"
+                  onClick={async () => {
+                    setRefusal(null)
+                    const password = await askForPassword(`Discard draft quote ${quote.number ?? `#${quote.id}`}`)
+                    if (!password) return
+                    try {
+                      await discard.mutateAsync({ id: quote.id, password })
+                      toast.success('The draft is gone.')
+                      onDiscarded()
+                    } catch (caught) {
+                      setRefusal(errorMessage(caught) || 'Could not discard that draft.')
+                    }
+                  }}
+                  disabled={discard.isPending}
+                >
+                  Discard draft
+                </Button>
+              ) : null}
             </section>
           )}
           {quote.status === 'accepted' && !quote.invoice_id ? (
@@ -428,7 +582,9 @@ function QuoteForm({
             onChange={(event) => setContactId(event.target.value)}
             className="h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm"
           >
-            <option value="">Nobody yet</option>
+            <option value="" disabled>
+              Choose the customer
+            </option>
             {contactOptions.map((contact) => (
               <option key={contact.id} value={contact.id}>
                 {contact.name}
@@ -436,7 +592,8 @@ function QuoteForm({
             ))}
           </select>
           <p className="mt-1 text-micro text-ink-3">
-            A quote needs a contact before it can become an invoice.
+            Required: a quote is an offer to somebody, and a quote with nobody on it can never become an
+            invoice.
           </p>
         </div>
         <div>
@@ -614,6 +771,10 @@ function NewQuote() {
 
   const submit = async (draft: QuoteDraft) => {
     const prepared = linesFromDraft(draft)
+    if (!draft.contactId) {
+      setError('Choose the customer this quote is for.')
+      return
+    }
     if (prepared.length === 0) {
       setError('Add at least one line with a description and a price.')
       return

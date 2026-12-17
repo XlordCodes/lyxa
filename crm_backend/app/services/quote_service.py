@@ -221,6 +221,18 @@ class QuoteService:
                 detail=f"Quote {quote.number} is already invoice {quote.invoice_id}. "
                 "A quote that became an invoice does not change status afterwards.",
             )
+        # An accepted quote is what the customer agreed to. Walking it back to
+        # draft to edit it is the same act as editing it while accepted, one
+        # step later, and the one-step path was already refused: a two-step way
+        # around a guard is not a different rule. A change is a new revision
+        # (revise below) that names the version it supersedes.
+        if quote.status == ACCEPTED and new_status != ACCEPTED:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {quote.number} was accepted, so it is what the customer "
+                "agreed to and it does not change. Create a revision to offer different "
+                "terms; this one stays readable as what was agreed.",
+            )
         if new_status == ACCEPTED and quote.valid_until and quote.valid_until < date.today():
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -330,6 +342,155 @@ class QuoteService:
         self.db.commit()
         self.db.refresh(quote)
         return quote
+
+    def attach_contact(self, tenant_id: int, actor, quote_id: int, contact_id: int) -> Quote:
+        """
+        Put the customer on an accepted quote that has nobody on it.
+
+        This is the one change allowed to an accepted quote, and it is allowed
+        because it identifies the party and cannot touch a single amount: the
+        lines, the prices and the total are exactly what the customer agreed to.
+        It exists because quotes created before the contact rule could be accepted
+        with nobody on them, and such a quote can never become an invoice.
+
+        Once, and only once: a quote with a contact is not re-addressed here. That
+        would be a change to the agreement.
+        """
+        quote = self.get(tenant_id, quote_id)
+        if quote.contact_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {quote.number} already names a customer. Changing who it is "
+                "for is a new revision, not an edit to this one.",
+            )
+        if quote.status != ACCEPTED:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {quote.number} is {quote.status}. A quote that has not been "
+                "accepted can simply be edited.",
+            )
+        contact = (
+            self.db.query(Contact)
+            .filter(Contact.id == contact_id, Contact.tenant_id == tenant_id)
+            .first()
+        )
+        if contact is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+
+        quote.contact_id = contact.id
+        AuditService(self.db).log_event(
+            actor_id=actor.id,
+            entity="Quote",
+            entity_id=quote.id,
+            action="attach_contact",
+            changes={
+                "contact_id": {"old": None, "new": contact.id},
+                "contact_name": {"old": None, "new": contact.name},
+                "note": {
+                    "old": None,
+                    "new": "named the party on an accepted quote so it can be invoiced; "
+                    "no amount was touched",
+                },
+            },
+            tenant_id=tenant_id,
+        )
+        self.db.commit()
+        self.db.refresh(quote)
+        return quote
+
+    def revise(self, tenant_id: int, actor, quote_id: int) -> Quote:
+        """
+        Start a new revision of a quote, naming the one it replaces.
+
+        The old quote keeps its status and its lines: it is what the customer
+        agreed to, and a record that rewrites itself is not a record. The new one
+        is a draft, so the change goes through the same edit and accept path as
+        any other quote.
+        """
+        original = self.get(tenant_id, quote_id)
+        if original.supersedes_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {original.number} is already a revision of another quote. "
+                "Revise the newest version instead of a revision.",
+            )
+
+        # The existing rows are the source: the new revision starts as an exact
+        # copy of what was agreed, so a revision can never quietly change a price
+        # on its way to being a copy.
+        prepared = list(self.lines(tenant_id, original.id))
+
+        revised = Quote(
+            tenant_id=tenant_id,
+            number=self._next_number(tenant_id),
+            company_id=original.company_id,
+            contact_id=original.contact_id,
+            status=DRAFT,
+            valid_until=original.valid_until,
+            currency=original.currency,
+            notes=original.notes,
+            supersedes_id=original.id,
+            created_by=actor.id,
+        )
+        self.db.add(revised)
+        self.db.flush()
+        self._replace_lines(tenant_id, revised, prepared)
+        self.db.commit()
+        self.db.refresh(revised)
+
+        AuditService(self.db).log_event(
+            actor_id=actor.id,
+            entity="Quote",
+            entity_id=revised.id,
+            action="revise",
+            changes={
+                "number": {"old": None, "new": revised.number},
+                "supersedes_id": {"old": None, "new": original.id},
+                "supersedes_number": {"old": None, "new": original.number},
+            },
+            tenant_id=tenant_id,
+        )
+        return revised
+
+    def discard_draft(self, tenant_id: int, actor, quote_id: int) -> None:
+        """
+        Throw away a draft that was never sent or accepted.
+
+        The same rule the draft invoice has: a draft is a form somebody abandoned,
+        not a record of anything, and until this existed it could not be removed -
+        "Declined" was the only way to quieten it, which is a lie about what
+        happened. A sent, accepted or declined quote is a record and stays.
+        """
+        quote = self.get(tenant_id, quote_id)
+        if quote.status != DRAFT:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {quote.number} is {quote.status}, so it is a record of something "
+                "that happened. Only a draft can be discarded.",
+            )
+        if quote.invoice_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Quote {quote.number} is already invoice {quote.invoice_id}.",
+            )
+
+        AuditService(self.db).log_event(
+            actor_id=actor.id,
+            entity="Quote",
+            entity_id=quote.id,
+            action="discard_draft",
+            changes={
+                "number": {"old": quote.number, "new": None},
+                "total_amount": {"old": str(quote.total_amount), "new": None},
+                "contact_id": {"old": quote.contact_id, "new": None},
+            },
+            tenant_id=tenant_id,
+        )
+        self.db.query(QuoteItem).filter(
+            QuoteItem.tenant_id == tenant_id, QuoteItem.quote_id == quote.id
+        ).delete(synchronize_session=False)
+        self.db.delete(quote)
+        self.db.commit()
 
     def convert(self, tenant_id: int, actor, quote_id: int, due_date=None) -> Invoice:
         """

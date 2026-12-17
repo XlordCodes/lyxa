@@ -79,6 +79,12 @@ class Quote(Base):
     #: The revision that was last marked sent. Comparing revisions is what makes
     #: "edited after it was sent" a fact rather than a comparison of two clocks.
     sent_revision = Column(Integer, nullable=True)
+    #: The quote this one replaces. An accepted quote is frozen, so a change is
+    #: a new draft that names what it supersedes: the version the customer agreed
+    #: to stays readable, and the new one says which agreement it came from.
+    supersedes_id = Column(
+        Integer, ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     accepted_at = Column(DateTime(timezone=True), nullable=True)
     declined_at = Column(DateTime(timezone=True), nullable=True)
 

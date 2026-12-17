@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api'
+import { passwordHeaders } from '@/lib/confirm-password'
 
 export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'declined' | 'expired'
 
@@ -27,6 +28,11 @@ export type Quote = {
    * the quote say so.
    */
   edited_since_sent: boolean
+  /** The quote this one replaces, when it is a revision. */
+  supersedes_id: number | null
+  /** The revision that replaced this quote, so a screen can say so and link it. */
+  superseded_by_id: number | null
+  superseded_by_number: string | null
 }
 
 export type QuoteLine = {
@@ -133,6 +139,63 @@ export function useConvertQuote() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quotes'] })
       queryClient.invalidateQueries({ queryKey: ['invoices'] })
+    },
+  })
+}
+
+/**
+ * Start a new revision of a quote.
+ *
+ * An accepted quote is what the customer agreed to, so it never changes. The new
+ * one is a draft that names it, which is how the old version stays readable and
+ * the new one says where it came from.
+ */
+export function useReviseQuote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number): Promise<QuoteDetail> => {
+      const { data } = await api.post(`/quotes/${id}/revise`)
+      return data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quotes'] })
+    },
+  })
+}
+
+/**
+ * Name the customer on an accepted quote that has nobody on it.
+ *
+ * The one change an accepted quote allows: it identifies the party and cannot
+ * touch an amount. Without it a quote accepted with nobody on it can never
+ * become an invoice.
+ */
+export function useAttachQuoteContact() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, contactId }: { id: number; contactId: number }): Promise<QuoteDetail> => {
+      const { data } = await api.post(`/quotes/${id}/contact`, { contact_id: contactId })
+      return data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quotes'] })
+    },
+  })
+}
+
+/**
+ * Throw away a draft quote that was never sent.
+ *
+ * The password goes in the header, the same as every other destructive action.
+ */
+export function useDiscardQuote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, password }: { id: number; password: string }) => {
+      await api.delete(`/quotes/${id}`, { headers: passwordHeaders(password) })
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['quotes'] })
     },
   })
 }
