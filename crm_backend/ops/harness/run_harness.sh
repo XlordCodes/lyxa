@@ -39,6 +39,26 @@ trap cleanup EXIT
 
 fail() { echo "HARNESS FAILED: $*" >&2; exit 1; }
 
+# What the frontend bundle was built from. A flag that says "reuse the build"
+# is a promise somebody makes; this is a fact about the files. The leads phase
+# failed for an hour on a bundle built three hours before the run because a
+# runner script overwrote the caller's rebuild flag, so the phase that believed
+# it was rebuilding reused a bundle that predated the copy it greps for.
+frontend_source_hash() {
+  (
+    cd "$FRONTEND" || exit 1
+    {
+      find src -type f -print0 | sort -z | xargs -0 sha256sum
+      sha256sum package.json package-lock.json vite.config.ts tsconfig.app.json 2>/dev/null
+    } | sha256sum | cut -d" " -f1
+  )
+}
+
+stamp_field() {
+  # stamp_field <file> <field>
+  sed -n "s/.*\"$2\": *\"\([^\"]*\)\".*/\1/p" "$1" 2>/dev/null
+}
+
 # The four settings alembic reads before any test runs. Checked here, by name,
 # so a missing one is a sentence rather than a traceback from inside a migration.
 MISSING=""
@@ -88,11 +108,22 @@ done
 curl -sf "http://127.0.0.1:$API_PORT/ops/health" >/dev/null || { tail -20 "$LOG_DIR/api.log"; fail "the API did not come up"; }
 
 echo "== build the frontend"
+STAMP="$FRONTEND/dist/build-stamp.json"
+HEAD_SHA="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+NOW_HASH="$(frontend_source_hash)"
 if [ "${HARNESS_REUSE_BUILD:-0}" = "1" ] && [ -f "$FRONTEND/dist/index.html" ]; then
-  echo "   reusing the build from the previous phase"
+  [ -f "$STAMP" ] || fail "reusing a build with no stamp: $STAMP is missing, so nothing can say which source the bundle came from. Run this phase with HARNESS_REUSE_BUILD=0 to rebuild it."
+  BUILT_HASH="$(stamp_field "$STAMP" source_hash)"
+  BUILT_SHA="$(stamp_field "$STAMP" sha)"
+  BUILT_AT="$(stamp_field "$STAMP" built_at)"
+  echo "   reusing the build from $BUILT_SHA built at $BUILT_AT (this checkout is $HEAD_SHA)"
+  [ "$BUILT_HASH" = "$NOW_HASH" ] || fail "the bundle predates this sha: dist was built from $BUILT_SHA at $BUILT_AT and the frontend source in this checkout has changed since. Rebuild with HARNESS_REUSE_BUILD=0."
 else
   ( cd "$FRONTEND" && VITE_API_URL="http://127.0.0.1:$API_PORT/v1/api" npm run build ) >"$LOG_DIR/build.log" 2>&1 \
     || { tail -20 "$LOG_DIR/build.log"; fail "vite build"; }
+  printf '{"sha": "%s", "built_at": "%s", "source_hash": "%s"}\n' \
+    "$HEAD_SHA" "$(date -Is)" "$(frontend_source_hash)" >"$STAMP"
+  echo "   built from $HEAD_SHA at $(date -Is); stamp written to dist/build-stamp.json"
 fi
 
 echo "== serve the frontend on :$WEB_PORT"
