@@ -520,7 +520,7 @@ ALTER SEQUENCE public.companies_id_seq OWNED BY public.companies.id;
 CREATE TABLE public.consent_events (
     id integer NOT NULL,
     tenant_id integer NOT NULL,
-    contact_id integer NOT NULL,
+    contact_id integer,
     channel character varying(16) NOT NULL,
     purpose character varying(16) NOT NULL,
     action character varying(16) NOT NULL,
@@ -4699,7 +4699,7 @@ ALTER TABLE ONLY public.consent_events
 --
 
 ALTER TABLE ONLY public.consent_events
-    ADD CONSTRAINT consent_events_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+    ADD CONSTRAINT consent_events_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
 
 
 --
@@ -5115,7 +5115,7 @@ ALTER TABLE ONLY public.stored_files
 --
 
 ALTER TABLE ONLY public.tasks
-    ADD CONSTRAINT tasks_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE CASCADE;
+    ADD CONSTRAINT tasks_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
 
 
 --

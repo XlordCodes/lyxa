@@ -62,7 +62,11 @@ class Task(Base):
     # What it is about. At most one of these is set by the screens, but the
     # database does not insist: a task can legitimately be about a contact and
     # the deal they are negotiating.
-    contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="CASCADE"), nullable=True)
+    # The work survives the customer record: a task about somebody does not stop
+    # mattering because the contact was removed.
+    contact_id = Column(
+        Integer, ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True
+    )
     deal_id = Column(Integer, ForeignKey("deals.id", ondelete="CASCADE"), nullable=True)
     lead_id = Column(Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=True)
     conversation_id = Column(

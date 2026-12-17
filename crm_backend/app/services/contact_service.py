@@ -274,6 +274,27 @@ class ContactService:
             changes={"name": contact.name, "email": contact.email, "phone": contact.phone},
             tenant_id=tenant_id,
         )
+        # A standing instruction to bill somebody who no longer exists would be
+        # deleted with them, which stops the billing quietly. Say so instead: a
+        # live schedule is a decision the person has to make.
+        from app.models.recurring import InvoiceSchedule
+
+        schedules = (
+            self.db.query(InvoiceSchedule)
+            .filter(
+                InvoiceSchedule.contact_id == contact_id,
+                InvoiceSchedule.tenant_id == tenant_id,
+                InvoiceSchedule.status == "active",
+            )
+            .count()
+        )
+        if schedules:
+            self.db.rollback()
+            raise ValueError(
+                f"This customer has {schedules} active invoice schedule"
+                f"{'s' if schedules != 1 else ''}. End it before deleting the customer."
+            )
+
         self.db.delete(contact)
         self.db.commit()
         
