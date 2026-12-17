@@ -60,6 +60,18 @@ class Settings(BaseSettings):
     ENCRYPTION_KEY: str
 
     # --- Redis ---
+    #: Whether domain events go through the Celery broker.
+    #:
+    #: Off by default, because a broker is not needed for correctness: a
+    #: single-instance product writes its audit row and its activity row in the
+    #: same request that produced them. On, it is an option for scale - and a
+    #: deployment that turns it on is expected to run a worker.
+    #:
+    #: This used to be implicit: every publish went to Celery, and with no broker
+    #: it retried until it gave up, dropped the event, and left the request
+    #: waiting nineteen seconds for the privilege.
+    EVENT_BUS_BROKER_ENABLED: bool = False
+
     REDIS_HOST: str = "redis"
     REDIS_PORT: int = 6379
     REDIS_DB: int = 0

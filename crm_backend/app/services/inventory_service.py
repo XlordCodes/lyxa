@@ -41,7 +41,7 @@ from app.schemas.inventory import ProductCreate, StockAdjustment
 from app.models.inventory import Product
 
 # Event Bus Imports
-from app.core.event_bus import event_bus
+from app.core.event_bus import event_bus, EventDispatchError
 from app.events.inventory_events import LowStockEvent, StockAdjustedEvent
 
 logger = logging.getLogger(__name__)
@@ -100,15 +100,26 @@ class InventoryService:
 
     def _publish_event_safe(self, event):
         """
-        Queue a domain event on Celery.
+        Deliver a domain event, and let a delivery failure be visible.
 
-        Kept as a helper so a failure here can never roll back the business
-        transaction that produced the event.
+        This used to catch everything and log it, which is how a low-stock alert
+        could not exist while the log said it had been "published": the event was
+        handed to a broker that was not there, the failure was written to a line
+        nobody reads, and the request returned 200.
+
+        The stock change itself is committed before this runs, so a failure here
+        is reported rather than rolled back - but it is reported. The alternative
+        (a silent log line) leaves the person believing an alert exists when the
+        only trace of it is in a file on a server.
         """
         try:
             event_bus.publish(event)
         except Exception as e:
             logger.error(f"Failed to publish event {type(event).__name__}: {e}")
+            raise EventDispatchError(
+                f"The stock change was saved, but the '{type(event).__name__}' it should "
+                f"have raised could not be delivered: {e}"
+            ) from e
 
     def create_product(self, tenant_id: int, schema: ProductCreate, user_id: Optional[int] = None) -> Product:
         """
