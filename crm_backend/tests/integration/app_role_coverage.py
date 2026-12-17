@@ -33,6 +33,19 @@ CONVERTED = {
         "export assertion alone passes with the policy off, because the export "
         "query filters by tenant too"
     ),
+    "test_a_pay_link_cannot_read_what_it_should_not.py": (
+        "the public pay link runs on the identity session, which declares the "
+        "cross-tenant bypass, so the token is the only thing in front of any "
+        "invoice. Measured here rather than assumed: the signature is 32 hex "
+        "characters (128 bits) and editing any of the four fields is refused; the "
+        "bypass query asks for one invoice id in one workspace, both taken from "
+        "the signed payload, and a correctly signed token naming another "
+        "workspace's invoice finds nothing (404); a cancelled invoice says so and "
+        "offers no button, and a paid one says so. It has NO expiry: a leaked "
+        "link works until the signing secret is rotated, which invalidates every "
+        "link in every workspace at once. That is the design in "
+        "app/services/pay_link.py, not an oversight this file covers."
+    ),
     "test_pay_provider.py": (
         "the pay page and the signed webhook run as the app role, with the "
         "identity session carrying the cross-tenant bypass the product declares, "
