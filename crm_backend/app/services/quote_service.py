@@ -22,6 +22,7 @@ from typing import Iterable, List, Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy import func
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.company import Company
@@ -49,6 +50,22 @@ def _label(quote) -> str:
 def _money(value: Decimal) -> Decimal:
     """Paise, rounded the way the invoice issuer rounds."""
     return Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _status_phrase(status: str) -> str:
+    """
+    A quote's state as a sentence reads it.
+
+    "Quote draft #1 is draft" is not English, and a draft is not a state it has
+    finished being in, so it is still one.
+    """
+    return {
+        DRAFT: "is still a draft",
+        SENT: "is sent",
+        ACCEPTED: "is accepted",
+        DECLINED: "is declined",
+        EXPIRED: "has expired",
+    }.get(status, f"is {status}")
 
 
 class QuoteRefused(ValueError):
@@ -90,15 +107,28 @@ class QuoteService:
 
     def _next_number(self, tenant_id: int) -> str:
         """
-        The workspace's next quote serial, from the highest one it has written.
+        The workspace's next quote serial, from a counter that only goes up.
 
-        Not a database sequence: a quote number is a document number, and a
-        workspace that deletes its last quote should not leave a hole a customer
-        can point at.
+        It used to count the workspace's quotes and add one, so discarding a
+        draft handed the next quote the number the discarded one had already
+        used: two documents with one number, one of them in a customer's inbox.
+        The counter is a row, incremented in the same statement that reads it, so
+        two quotes created at once cannot take the same number either.
         """
-        count = self.db.query(func.count(Quote.id)).filter(Quote.tenant_id == tenant_id).scalar() or 0
         year = datetime.now(timezone.utc).strftime("%y")
-        return f"Q/{year}/{count + 1:04d}"
+        issued = self.db.execute(
+            text(
+                """
+                INSERT INTO quote_counters (tenant_id, year, last_number)
+                VALUES (:tenant_id, :year, 1)
+                ON CONFLICT (tenant_id, year)
+                DO UPDATE SET last_number = quote_counters.last_number + 1
+                RETURNING last_number
+                """
+            ),
+            {"tenant_id": tenant_id, "year": year},
+        ).scalar()
+        return f"Q/{year}/{issued:04d}"
 
     def _replace_lines(self, tenant_id: int, quote: Quote, lines: Iterable) -> None:
         """
@@ -305,7 +335,7 @@ class QuoteService:
         if quote.status not in self.EDITABLE:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {_label(quote)} is {quote.status}. Only a draft or a sent "
+                detail=f"Quote {_label(quote)} {_status_phrase(quote.status)}. Only a draft or a sent "
                 "quote can be edited; write a new quote instead.",
             )
         if payload.revision != quote.revision:
@@ -377,7 +407,7 @@ class QuoteService:
         if quote.status != ACCEPTED:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {_label(quote)} is {quote.status}. A quote that has not been "
+                detail=f"Quote {_label(quote)} {_status_phrase(quote.status)}. A quote that has not been "
                 "accepted can simply be edited.",
             )
         contact = (
@@ -436,12 +466,11 @@ class QuoteService:
                 "Revise that one instead.",
             )
 
-        if original.supersedes_id is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {_label(original)} is already a revision of another quote. "
-                "Revise the newest version instead of a revision.",
-            )
+        # A revision of a revision is how a third set of terms is offered: the
+        # check above refuses only when something newer already exists, which is
+        # the real rule. Refusing every quote that carries a supersedes_id stopped
+        # the chain at one revision and told the reader to revise the quote they
+        # were already revising.
 
         # The existing rows are the source: the new revision starts as an exact
         # copy of what was agreed, so a revision can never quietly change a price
@@ -493,7 +522,7 @@ class QuoteService:
         if quote.status != DRAFT:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {_label(quote)} is {quote.status}, so it is a record of something "
+                detail=f"Quote {_label(quote)} {_status_phrase(quote.status)}, so it is a record of something "
                 "that happened. Only a draft can be discarded.",
             )
         if quote.invoice_id is not None:
@@ -556,7 +585,7 @@ class QuoteService:
         if quote.status != ACCEPTED:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Quote {_label(quote)} is {quote.status}. Only an accepted quote "
+                detail=f"Quote {_label(quote)} {_status_phrase(quote.status)}. Only an accepted quote "
                 "becomes an invoice.",
             )
         if quote.contact_id is None:

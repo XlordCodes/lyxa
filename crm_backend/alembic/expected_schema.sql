@@ -1817,6 +1817,40 @@ ALTER SEQUENCE public.products_id_seq OWNED BY public.products.id;
 
 
 --
+-- Name: quote_counters; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.quote_counters (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    year character varying(2) NOT NULL,
+    last_number integer DEFAULT 0 NOT NULL
+);
+
+ALTER TABLE ONLY public.quote_counters FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: quote_counters_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.quote_counters_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: quote_counters_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.quote_counters_id_seq OWNED BY public.quote_counters.id;
+
+
+--
 -- Name: quote_items; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2695,6 +2729,13 @@ ALTER TABLE ONLY public.products ALTER COLUMN id SET DEFAULT nextval('public.pro
 
 
 --
+-- Name: quote_counters id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_counters ALTER COLUMN id SET DEFAULT nextval('public.quote_counters_id_seq'::regclass);
+
+
+--
 -- Name: quote_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3137,6 +3178,14 @@ ALTER TABLE ONLY public.products
 
 
 --
+-- Name: quote_counters quote_counters_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_counters
+    ADD CONSTRAINT quote_counters_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: quote_items quote_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3310,6 +3359,14 @@ ALTER TABLE ONLY public.invoice_schedule_runs
 
 ALTER TABLE ONLY public.products
     ADD CONSTRAINT uq_product_tenant_sku UNIQUE (tenant_id, sku);
+
+
+--
+-- Name: quote_counters uq_quote_counters_tenant_year; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_counters
+    ADD CONSTRAINT uq_quote_counters_tenant_year UNIQUE (tenant_id, year);
 
 
 --
@@ -5446,6 +5503,12 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: quote_counters; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.quote_counters ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: quote_items; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5781,6 +5844,13 @@ CREATE POLICY tenant_isolation ON public.payments USING (((NULLIF(current_settin
 --
 
 CREATE POLICY tenant_isolation ON public.products USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: quote_counters tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.quote_counters USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 
 --
