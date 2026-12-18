@@ -179,12 +179,21 @@ class LeadCreate(BaseModel):
     @field_validator('phone')
     @classmethod
     def validate_phone(cls, v: Optional[str]) -> Optional[str]:
+        """The canonical number, or a sentence saying what to type instead.
+
+        This used to strip spaces and store whatever digits were left, so a
+        lead typed as 9811111111 was held bare while the contact and the
+        conversation for the same person held +919811111111: three records for
+        one customer and a match that found only some of them.
+        """
         if v is None:
             return v
-        clean_number = re.sub(r'[\s\-\(\)]', '', v)
-        if not re.match(r'^\+?[1-9]\d{9,14}$', clean_number):
-            raise ValueError('Phone number must be in valid E.164 format')
-        return clean_number
+        from app.core.phones import PhoneRefused, canonical_phone
+
+        try:
+            return canonical_phone(v)
+        except PhoneRefused as refused:
+            raise ValueError(str(refused))
 
 class LeadUpdate(BaseModel):
     """
@@ -207,12 +216,15 @@ class LeadUpdate(BaseModel):
     @field_validator('phone')
     @classmethod
     def validate_phone(cls, v: Optional[str]) -> Optional[str]:
+        """The same rule as create: canonical, or refused with a reason."""
         if v is None:
             return v
-        clean_number = re.sub(r'[\s\-\(\)]', '', v)
-        if not re.match(r'^\+?[1-9]\d{9,14}$', clean_number):
-            raise ValueError('Phone number must be in valid E.164 format')
-        return clean_number
+        from app.core.phones import PhoneRefused, canonical_phone
+
+        try:
+            return canonical_phone(v)
+        except PhoneRefused as refused:
+            raise ValueError(str(refused))
 
 class LeadOut(BaseModel):
     """Response model for Lead details."""

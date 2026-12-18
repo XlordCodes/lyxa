@@ -32,7 +32,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.core.phones import normalise_phone
+from app.core.phones import normalise_phone, phone_forms
 from app.models.bulk import BulkJob, BulkMessage
 from app.models.chat import ChatMessage, Conversation, Message
 from app.models.crm import Contact
@@ -95,7 +95,10 @@ class ErasureService:
             raise Refusal("Contact not found")
 
         number = normalise_phone(contact.phone) if contact.phone else None
-        numbers = [number] if number else []
+        # Every spelling the stored rows may hold: rows written before the door
+        # canonicalised are still this customer's messages, and an erasure that
+        # searches one spelling leaves the other one behind.
+        numbers = sorted(phone_forms(contact.phone)) if contact.phone else []
 
         result = ErasureResult(contact_id=contact.id, phone=number)
         message_ids = self._message_ids(tenant_id, numbers)

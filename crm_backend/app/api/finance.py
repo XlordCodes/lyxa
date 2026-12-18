@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 # --- Core Imports ---
 from app.database import get_db
 from app.core.errors import Refusal, internal_error
+from app.core.phones import PhoneRefused, canonical_phone
 from app.core.reauth import CONFIRM_HEADER, require_password
 from app.models.auth import User
 from app.models.finance import Invoice, InvoiceHistory
@@ -589,8 +590,8 @@ async def send_invoice_document(
                     update={"caption": invoice_email.default_caption(invoice)}
                 )
 
-        to_number = (payload.to_number or "").strip()
-        if not to_number:
+        typed = (payload.to_number or "").strip()
+        if not typed:
             contact = (
                 db.query(Contact)
                 .filter(
@@ -599,14 +600,24 @@ async def send_invoice_document(
                 )
                 .first()
             )
-            to_number = (contact.phone or "").strip() if contact else ""
-        if not to_number:
+            typed = (contact.phone or "").strip() if contact else ""
+        if not typed:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
                     "This invoice's customer has no phone number, so there is nowhere to send it. "
                     "Add one to the customer, or give a number to send to."
                 ),
+            )
+        # One spelling for the send, the consent check, the open window and the
+        # throttle: each of those looks the number up, and a number they spell
+        # differently from the conversation is a customer the workspace already
+        # messaged and is about to message again.
+        try:
+            to_number = canonical_phone(typed)
+        except PhoneRefused as refused:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(refused)
             )
 
         try:

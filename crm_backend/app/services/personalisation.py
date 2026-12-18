@@ -26,6 +26,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from app.core.phones import normalise_phone
 from app.models.crm import Contact
 
 #: {field} or {field|fallback}. No spaces, no nesting: the whole grammar.
@@ -118,7 +119,9 @@ def _value(contact: Contact, field: str) -> str:
     if field == "email":
         return (contact.email or "").strip()
     if field == "phone":
-        return (contact.phone or "").strip()
+        # The canonical spelling, so a message reads the same number the inbox
+        # shows for that customer rather than whatever was typed once.
+        return normalise_phone(contact.phone) or ""
     if field == "company":
         custom = contact.custom_fields or {}
         if isinstance(custom, dict):

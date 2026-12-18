@@ -126,6 +126,51 @@ def normalise_phone(value: Optional[str]) -> Optional[str]:
         return f"+{digits}" if digits else value
 
 
+def phone_forms(value: Optional[str]) -> set[str]:
+    """
+    Every spelling one number may be stored under, for a SQL ``in_()``.
+
+    Equality on a single spelling is what split one customer in two: rows
+    written before the door canonicalised hold whatever was typed, so a query
+    that asks for one shape finds nothing and reports success. A query that asks
+    for every shape finds the person either way.
+
+    A value that is not a number contributes only itself, so a search never
+    widens onto somebody else's row.
+    """
+    if value is None:
+        return set()
+    raw = str(value).strip()
+    forms: set[str] = {raw} if raw else set()
+    digits = _DIGITS.sub("", raw)
+    if digits:
+        forms.add(digits)
+        if digits.startswith("00"):
+            forms.add(digits[2:])
+        # A trunk zero in front of a national number: "09600000001" and
+        # "9600000001" are one person, and both spellings are in play.
+        stripped = digits.lstrip("0")
+        if stripped:
+            forms.add(stripped)
+    canonical = normalise_phone(raw)
+    if canonical:
+        # The family of spellings one mobile number is written in: with the
+        # plus, as bare international digits, with the international prefix,
+        # as a national number, and as a national number with its trunk zero.
+        forms.add(canonical)
+        international = canonical.lstrip("+")
+        forms.add(international)
+        forms.add("00" + international)
+        national = (
+            international[len(DEFAULT_COUNTRY_CODE):]
+            if international.startswith(DEFAULT_COUNTRY_CODE) and len(international) > len(DEFAULT_COUNTRY_CODE)
+            else international
+        )
+        forms.add(national)
+        forms.add("0" + national)
+    return forms
+
+
 def wa_recipient(value: Optional[str]) -> str:
     """
     The shape Meta wants in a WhatsApp payload's "to": digits, no plus.

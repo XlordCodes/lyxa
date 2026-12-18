@@ -31,7 +31,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.phones import normalise_phone
+from app.core.phones import normalise_phone, phone_forms
 from app.models.activity import CHANNELS, DIRECTIONS, Activity
 from app.models.crm import Contact, Lead
 
@@ -70,9 +70,9 @@ def _participant_addresses(participants: Optional[Sequence[dict]]) -> Tuple[List
                 emails.append(str(value).strip().lower())
         value = p.get("phone") if isinstance(p, dict) else None
         if value:
-            normalised = normalise_phone(str(value))
-            if normalised:
-                phones.append(normalised)
+            # Every spelling, because the contact or lead row it is matched
+            # against may have been written before the door canonicalised.
+            phones.extend(sorted(phone_forms(str(value))))
     return emails, phones
 
 

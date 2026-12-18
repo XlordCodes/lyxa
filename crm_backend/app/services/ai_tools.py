@@ -39,6 +39,7 @@ from typing import Any, Callable, Dict, List, Optional
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.phones import normalise_phone, phone_forms
 from app.core.roles import ROLE_VIEWER
 from app.models.activity import Activity
 from app.models.auth import User
@@ -227,6 +228,19 @@ _CHANNEL_LABELS = {
 }
 
 
+def _same_number(one: Optional[str], other: Optional[str]) -> bool:
+    """
+    Whether two spellings are the same phone number, both present.
+
+    A missing number is not a match for another missing one: two records with
+    nothing in them are not the same person, and saying "from them" on that
+    basis labels a message with the wrong direction.
+    """
+    if not one or not other:
+        return False
+    return normalise_phone(one) == normalise_phone(other)
+
+
 def _channel_label(channel: Optional[str]) -> str:
     return _CHANNEL_LABELS.get((channel or "").lower(), (channel or "Message").title())
 
@@ -244,7 +258,7 @@ def _sender_name(db: Session, tenant_id: int, contact: Contact, activity: Activi
         return "—"
     if contact.email and sender.lower() == contact.email.lower():
         return contact.name
-    if contact.phone and sender.replace(" ", "") == contact.phone:
+    if contact.phone and _same_number(sender, contact.phone):
         return contact.name
     return sender
 
@@ -636,21 +650,31 @@ def _name_the_senders(db: Session, tenant_id: int, rows: List[List[str]]) -> Lis
     addresses = {row[2] for row in rows if len(row) > 2 and row[2] and row[2] != "—"}
     if not addresses:
         return rows
+    # Every spelling of each address: the activity holds the number as it
+    # arrived, the contact holds it canonical, and the two are one person.
+    wanted: set[str] = set()
+    for address in addresses:
+        wanted |= phone_forms(address)
+        wanted.add(address)
     names: Dict[str, str] = {}
     for contact in (
         db.query(Contact)
         .filter(
             Contact.tenant_id == tenant_id,
-            or_(Contact.phone.in_(addresses), Contact.email.in_(addresses)),
+            or_(Contact.phone.in_(wanted), Contact.email.in_(addresses)),
         )
         .all()
     ):
         if contact.phone:
             names[contact.phone] = contact.name
+            names[normalise_phone(contact.phone)] = contact.name
         if contact.email:
             names[contact.email] = contact.name
+    def _name_for(address: str) -> str:
+        return names.get(address) or names.get(normalise_phone(address)) or address
+
     return [
-        [row[0], row[1], names.get(row[2], row[2]) if len(row) > 2 else "", row[3]]
+        [row[0], row[1], _name_for(row[2]) if len(row) > 2 else "", row[3]]
         for row in rows
     ]
 
@@ -737,7 +761,7 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
         entries.append(
             (
                 message.created_at,
-                ["SMS", (message.text or "")[:160], f"from {contact.name}" if (message.from_number or "") == (contact.phone or "") else f"to {contact.name}"],
+                ["SMS", (message.text or "")[:160], f"from {contact.name}" if _same_number(message.from_number, contact.phone) else f"to {contact.name}"],
             )
         )
 
@@ -745,7 +769,7 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
         for chat in (
             db.query(ChatMessage)
             .join(Conversation, ChatMessage.conversation_id == Conversation.id)
-            .filter(ChatMessage.tenant_id == tenant_id, Conversation.customer_number == contact.phone)
+            .filter(ChatMessage.tenant_id == tenant_id, Conversation.customer_number.in_(phone_forms(contact.phone)))
             .all()
         ):
             entries.append(
@@ -754,7 +778,7 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
                     [
                         "WhatsApp",
                         (chat.text or "")[:160],
-                        f"from {contact.name}" if (chat.from_number or "") == (contact.phone or "") else f"to {contact.name}",
+                        f"from {contact.name}" if _same_number(chat.from_number, contact.phone) else f"to {contact.name}",
                     ],
                 )
             )

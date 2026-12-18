@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.phones import normalise_phone
 from app.models.bulk import BulkJob, BulkMessage
 from app.models.crm import Contact
 from app.models.whatsapp_template import WhatsAppTemplate
@@ -250,7 +251,7 @@ class CampaignService:
 
         rows: List[BulkMessage] = []
         for contact in resolution.eligible:
-            target = contact.email if channel == "email" else contact.phone
+            target = contact.email if channel == "email" else normalise_phone(contact.phone)
             if not target:
                 continue
             rendered = render(contact, validate_tokens(tokens))
@@ -281,7 +282,7 @@ class CampaignService:
         # with no address on this channel still gets a row: they are the person
         # the report has to explain, and the name comes from contact_id.
         for contact, reason in resolution.skipped:
-            target = contact.email if channel == "email" else contact.phone
+            target = contact.email if channel == "email" else normalise_phone(contact.phone)
             rows.append(
                 BulkMessage(
                     job_id=job.id,
