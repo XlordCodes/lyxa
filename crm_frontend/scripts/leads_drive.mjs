@@ -156,8 +156,11 @@ if (!landedText.includes(NAME)) problems.push('the lead that search opened does 
 // The deal that conversion made, closed the way a person closes one: a drag
 // into Won, a question that names the deal and the amount, then the answer.
 // The API the page talks to is on its own port; the preview server serves only
-// the built app, so a relative URL answers with HTML. This proves the driver is
-// pointed at the API before anything depends on it.
+// the built app and answers any path with index.html. The harness sets API_BASE
+// from its API_PORT, and this is the check that it set it somewhere that speaks
+// JSON: proved by pointing the harness at the preview port, which turned this
+// into "the driver's API base does not answer JSON: {ok:true, type:text/html,
+// status:200}" and made the deal request that follows a 404.
 const apiSpeaksJson = await page.evaluate(async (api) => {
   try {
     const response = await fetch(`${api}/v1/api/health`);
