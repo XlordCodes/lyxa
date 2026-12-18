@@ -1,0 +1,94 @@
+# tests/integration/test_an_admin_can_invite.py
+"""
+An admin invites somebody, and the refusal names what would have worked.
+
+Inviting is the front door of a multi-tenant product. A report came in that an
+admin could not invite at all: POST /auth/users/invite answered 400 "Role not
+found in this workspace" with role ids read straight out of the roles table. The
+path itself works - what the sentence never said was which role ids this
+workspace can actually use, so the next attempt had nothing to go on.
+
+These tests pin both halves: the invitation that succeeds is usable (the invited
+person can sign in), and the refusal names the roles this workspace has.
+"""
+import uuid
+
+import pytest
+from httpx import AsyncClient
+
+pytestmark = pytest.mark.asyncio
+
+
+def _admin_role(db_session, tenant_id):
+    from app.models.auth import Role
+
+    return db_session.query(Role).filter(Role.tenant_id == tenant_id, Role.name == "admin").one()
+
+
+async def test_an_admin_invites_a_second_person_and_they_can_sign_in(
+    client: AsyncClient, db_session, test_user, auth_headers
+):
+    role = _admin_role(db_session, test_user.tenant_id)
+    email = f"second_{uuid.uuid4().hex[:8]}@example.com"
+
+    res = await client.post(
+        "/v1/api/auth/users/invite",
+        json={"name": "Second Person", "email": email, "role_id": role.id},
+        headers=auth_headers,
+    )
+    assert res.status_code == 201, res.text
+
+    password = res.json()["temporary_password"]
+    sign_in = await client.post(
+        "/v1/api/auth/token",
+        data={"username": email, "password": password},
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert sign_in.status_code == 200, sign_in.text
+    assert sign_in.json()["access_token"]
+
+
+async def test_a_role_from_another_workspace_is_refused_and_names_this_workspaces_roles(
+    client: AsyncClient, db_session, test_user, auth_headers
+):
+    from app.models.auth import Role
+    from app.models.tenant import Tenant
+
+    other = Tenant(name=f"Other {uuid.uuid4().hex[:6]}", currency="INR")
+    db_session.add(other)
+    db_session.commit()
+    db_session.refresh(other)
+    foreign = Role(tenant_id=other.id, name="admin", description="another workspace's admin")
+    db_session.add(foreign)
+    db_session.commit()
+    db_session.refresh(foreign)
+
+    res = await client.post(
+        "/v1/api/auth/users/invite",
+        json={
+            "name": "Second Person",
+            "email": f"foreign_{uuid.uuid4().hex[:6]}@example.com",
+            "role_id": foreign.id,
+        },
+        headers=auth_headers,
+    )
+    assert res.status_code == 400, res.text
+    assert "another workspace" in res.text
+    assert "admin, member, viewer" in res.text
+
+
+async def test_a_role_id_that_does_not_exist_says_which_ones_do(
+    client: AsyncClient, db_session, test_user, auth_headers
+):
+    res = await client.post(
+        "/v1/api/auth/users/invite",
+        json={
+            "name": "Second Person",
+            "email": f"missing_{uuid.uuid4().hex[:6]}@example.com",
+            "role_id": 999999,
+        },
+        headers=auth_headers,
+    )
+    assert res.status_code == 400, res.text
+    assert "no role with id 999999" in res.text
+    assert "admin, member, viewer" in res.text

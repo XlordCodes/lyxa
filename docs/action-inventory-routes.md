@@ -24,6 +24,9 @@ afterwards.
 | National shape enforced and no silent coercion of a bare number into the workspace's country | 13:58 | landed, #361 - a bare ten-digit number starting 1-5 is refused unless it was written as a landline (country code or trunk zero) |
 | One label list ("Call:" as well as "Mob:"); a plus must not change the reading of the same digits; "ext" with no digits gets the extension sentence | 13:58 | landed, #361 |
 | The erasure no-op reads in the neutral register with the action taken away, not as a red failure | 13:58 | queued |
+| An admin's invite refusal names the roles this workspace can invite as | 15:52 | landed, #362 - "Role not found in this workspace" left the admin with nothing to act on. The invite path itself works with a workspace role id, as owner and as the app role; the 400 comes from a role id that is another workspace's |
+| A send that fails because the number is not on WhatsApp says so, names the number, and offers a different number or a call | 15:52 | queued - and the send path must never report success for a message Meta rejected |
+| The read-model sweep grows to campaigns, WhatsApp templates, files, exports, the audit feed, activities and notifications | 15:52 | queued |
 | Contact marked as not-on-WhatsApp when the only number is a landline, shown in the Inbox and the send dialog | 11:37 | queued |
 | Message idempotency: an `Idempotency-Key` on `POST /v1/api/messages`, wired through `app/services/idempotency.py` | 10:46 | queued |
 | Message save must not claim "Nothing was changed" when the broker is down | 10:46 | queued |
