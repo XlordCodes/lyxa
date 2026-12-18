@@ -64,21 +64,23 @@ class ContactBase(BaseModel):
     @classmethod
     def validate_phone(cls, v: Optional[str]) -> Optional[str]:
         """
-        Normalizes phone numbers to E.164 format.
-        Removes spaces, dashes, and parentheses.
+        Store the canonical number, or refuse with what to type instead.
+
+        This used to check the shape of what was typed and store it as typed, so
+        "9811111111" was accepted and stored bare while the conversation for the
+        same person held "+919811111111" - two records for one customer, and only
+        one of them found by anything that matched on the number. The check is on
+        the canonical result now: if it cannot be resolved to one mobile number,
+        the contact is not created with a number nothing can match.
         """
         if v is None:
             return v
-        
-        # Remove common formatting characters
-        clean_number = re.sub(r'[\s\-\(\)]', '', v)
-        
-        # Regex check for standard E.164 (e.g., +14155552671)
-        # Allows 10-15 digits.
-        if not re.match(r'^\+?[1-9]\d{9,14}$', clean_number):
-            raise ValueError('Phone number must be in valid E.164 format (e.g., +14155552671)')
-            
-        return clean_number
+        from app.core.phones import PhoneRefused, canonical_phone
+
+        try:
+            return canonical_phone(v)
+        except PhoneRefused as refused:
+            raise ValueError(str(refused))
 
 class ContactCreate(ContactBase):
     """
@@ -125,13 +127,15 @@ class ContactUpdate(BaseModel):
     @field_validator('phone')
     @classmethod
     def validate_phone(cls, v: Optional[str]) -> Optional[str]:
-        # Reuse logic from Base (duplicated here because Pydantic partial models don't inherit validators easily without mixins)
+        """The same rule as create: canonical, or refused with a reason."""
         if v is None:
             return v
-        clean_number = re.sub(r'[\s\-\(\)]', '', v)
-        if not re.match(r'^\+?[1-9]\d{9,14}$', clean_number):
-            raise ValueError('Phone number must be in valid E.164 format')
-        return clean_number
+        from app.core.phones import PhoneRefused, canonical_phone
+
+        try:
+            return canonical_phone(v)
+        except PhoneRefused as refused:
+            raise ValueError(str(refused))
 
 class ContactOut(ContactBase):
     """

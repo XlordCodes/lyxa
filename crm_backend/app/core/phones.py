@@ -21,26 +21,109 @@ from typing import Optional
 _DIGITS = re.compile(r"\D")
 
 
+#: The country a bare national number belongs to. India today; a workspace
+#: setting when there is one, which is why every caller passes it through.
+DEFAULT_COUNTRY_CODE = "91"
+
+#: Indian mobiles start 6-9. A number that does not is not a mobile, and
+#: WhatsApp cannot message a landline.
+_MOBILE_FIRST_DIGITS = "6789"
+
+
+class PhoneRefused(ValueError):
+    """A number that cannot be resolved to one canonical mobile number."""
+
+
+def canonical_phone(value: Optional[str], country_code: str = DEFAULT_COUNTRY_CODE) -> str:
+    """
+    One canonical shape, computed once and stored: "+<country><national>".
+
+    The shapes that arrive are the shapes people type: a bare ten-digit mobile,
+    the same with a leading zero, a country code with or without a plus, spaces,
+    dashes, brackets, and a "00" international prefix. All of them are the same
+    person, and treating them as different strings split one customer into two
+    histories - one of which is the only one an erasure finds.
+
+    Raises PhoneRefused with a sentence that says what to type instead, rather
+    than storing something a later match cannot find.
+    """
+    if value is None:
+        raise PhoneRefused("A phone number is needed.")
+
+    raw = str(value).strip()
+    digits = _DIGITS.sub("", raw)
+    if not digits:
+        raise PhoneRefused("That does not contain a phone number.")
+
+    had_plus = raw.startswith("+")
+    if digits.startswith("00"):
+        # The international prefix: 00 91 ... is +91 ...
+        digits = digits[2:]
+        had_plus = True
+
+    if had_plus:
+        national = digits
+        # A plus with the country code attached, or a plus with a national
+        # number and no country: resolve both to one shape.
+        if national.startswith(country_code) and len(national) > 10:
+            national = national[len(country_code):]
+            if len(national) == 10 and national[0] not in _MOBILE_FIRST_DIGITS:
+                raise PhoneRefused(
+                    "That looks like a landline. A mobile number is needed, because "
+                    "WhatsApp messages go to a phone - type it with the country code, "
+                    f"for example +{country_code} and the ten digits."
+                )
+            return f"+{country_code}{national}"
+        if len(national) == 10:
+            if national[0] not in _MOBILE_FIRST_DIGITS:
+                raise PhoneRefused(
+                    "That looks like a landline. A mobile number is needed, because "
+                    "WhatsApp messages go to a phone - type it with the country code, "
+                    f"for example +{country_code} and the ten digits."
+                )
+            return f"+{country_code}{national}"
+        return f"+{national}"
+
+    # No plus: a leading zero is a national trunk prefix, not a digit of the
+    # number. "09600000001" and "9600000001" are the same person.
+    while digits.startswith("0"):
+        digits = digits[1:]
+
+    if len(digits) == 10:
+        if digits[0] not in _MOBILE_FIRST_DIGITS:
+            raise PhoneRefused(
+                "That looks like a landline. A mobile number is needed, because "
+                "WhatsApp messages go to a phone - type it with the country code, "
+                f"for example +{country_code} and the ten digits."
+            )
+        return f"+{country_code}{digits}"
+
+    if digits.startswith(country_code) and len(digits) > 10:
+        return f"+{digits}"
+
+    raise PhoneRefused(
+        "That is not a phone number this workspace can message. Type it with the "
+        f"country code, for example +{country_code} and the ten digits."
+    )
+
+
 def normalise_phone(value: Optional[str]) -> Optional[str]:
     """
-    Return the number in one canonical shape: '+' followed by digits.
+    The canonical form, for callers that cannot refuse - matching, mostly.
 
-    Handles the shapes that actually arrive: spaces, dashes and brackets,
-    a leading "00" international prefix, and a missing plus. A value with no
-    digits at all is returned unchanged rather than turned into "+", so a
-    non-phone identifier is not silently mangled.
+    A value this cannot resolve comes back with its digits and a plus, which is
+    what the old version returned for everything: a match against it finds
+    nothing, and finding nothing is the correct answer for a number that is not
+    a phone number. The door - creating a contact, sending a message - uses
+    canonical_phone and refuses instead.
     """
     if value is None:
         return None
-
-    digits = _DIGITS.sub("", value)
-    if not digits:
-        return value
-
-    if digits.startswith("00"):
-        digits = digits[2:]
-
-    return f"+{digits}"
+    try:
+        return canonical_phone(value)
+    except PhoneRefused:
+        digits = _DIGITS.sub("", str(value))
+        return f"+{digits}" if digits else value
 
 
 def wa_recipient(value: Optional[str]) -> str:

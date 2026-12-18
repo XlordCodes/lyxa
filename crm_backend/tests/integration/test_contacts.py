@@ -108,8 +108,11 @@ async def test_create_duplicate_phone_fails(client: AsyncClient, auth_headers):
     """
     Edge Case: The system must reject duplicate phone numbers.
     """
-    # Use a unique phone number for this test run
-    phone = f"+91{uuid.uuid4().int}"[:13]
+    # A unique number that is also a real shape: an Indian mobile is +91 and
+    # ten digits starting 6-9. The old fixture cut a uuid to thirteen characters,
+    # which produced numbers the validator now refuses - and which nothing could
+    # have matched anyway.
+    phone = f"+9198{uuid.uuid4().int % 10**8:08d}"
     
     payload_1 = {"name": "User One", "phone": phone}
     payload_2 = {"name": "User Two", "phone": phone}
@@ -142,7 +145,7 @@ async def test_update_contact(client: AsyncClient, auth_headers):
     CRUD: Verify update logic works.
     """
     # 1. Create
-    phone = f"+91{uuid.uuid4().int}"[:13]
+    phone = f"+9198{uuid.uuid4().int % 10**8:08d}"
     create_res = await client.post("/v1/api/contacts", json={"name": "Old Name", "phone": phone}, headers=auth_headers)
     contact_id = create_res.json()["id"]
 
@@ -160,7 +163,7 @@ async def test_delete_contact(client: AsyncClient, auth_headers):
     CRUD: Verify deletion.
     """
     # 1. Create
-    phone = f"+91{uuid.uuid4().int}"[:13]
+    phone = f"+9198{uuid.uuid4().int % 10**8:08d}"
     create_res = await client.post("/v1/api/contacts", json={"name": "To Delete", "phone": phone}, headers=auth_headers)
     contact_id = create_res.json()["id"]
 
