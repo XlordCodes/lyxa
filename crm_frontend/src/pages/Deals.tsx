@@ -198,7 +198,8 @@ export default function Deals() {
 
     return (
         <div className="flex flex-col h-[calc(100vh-64px)] overflow-hidden px-8 pt-8 animate-in fade-in duration-500">
-            <div className="flex items-center justify-between mb-8">
+            {/* Same rule as the shared PageHeader: actions under the title below md. */}
+            <div className="mb-8 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-ink tracking-tight mb-2">Deals</h1>
                     <p className="text-ink-3 text-[13px] font-medium tracking-tight">
@@ -206,7 +207,7 @@ export default function Deals() {
                         {formatMoneyFromCents(total, currency)}
                     </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {view === 'board' && (
                         <button
                             type="button"

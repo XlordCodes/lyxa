@@ -183,8 +183,9 @@ export function ContactsTable({
                 </div>
             </div>
 
-            {/* Table */}
-            <Table>
+            {/* Table on md and up; stacked blocks below, where the table cut its
+                Created column off the right edge. */}
+            <Table className="hidden md:table">
                 <TableHeader>
                     {table.getHeaderGroups().map((headerGroup) => (
                         <TableRow key={headerGroup.id} className="hover:bg-transparent">
@@ -245,6 +246,44 @@ export function ContactsTable({
                     )}
                 </TableBody>
             </Table>
+
+            <ul className="divide-y divide-line md:hidden">
+                {hasRows ? (
+                    table.getRowModel().rows.map((row) => {
+                        const contact = row.original as ContactOut;
+                        return (
+                            <li
+                                key={`stacked-${row.id}`}
+                                onClick={onRowClick ? () => onRowClick(contact) : undefined}
+                                className={`px-3.5 py-3 ${onRowClick ? 'cursor-pointer' : ''}`}
+                            >
+                                <div className="flex items-baseline justify-between gap-2">
+                                    <span className="text-body font-medium text-ink">{contact.name}</span>
+                                    <span className="text-micro text-ink-3">
+                                        {format(new Date(contact.created_at), 'd MMM yyyy')}
+                                    </span>
+                                </div>
+                                <div className="break-all text-micro text-ink-2">{contact.email || '—'}</div>
+                                <div className="font-mono text-micro text-ink-3">{contact.phone || '—'}</div>
+                            </li>
+                        );
+                    })
+                ) : (
+                    <li className="p-0">
+                        {isFiltered ? (
+                            <EmptyState
+                                title={`Nothing matches “${globalFilter}”`}
+                                body="Check the spelling, or search messages instead of contacts."
+                            />
+                        ) : (
+                            <EmptyState
+                                title="No contacts on this page"
+                                body="Nothing matched here. Clear the search to see the whole list."
+                            />
+                        )}
+                    </li>
+                )}
+            </ul>
         </div>
     );
 }

@@ -330,7 +330,9 @@ export default function Settings() {
             the sidebar on a 640 screen - so the labels ran into each other and the
             last two spilled past the card. Three columns until there is room, and
             the height follows the rows instead of staying at one row's h-9. */}
-        <TabsList className="grid h-auto! w-full grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-7">
+        {/* Three across at 640, not seven: a seven-column grid at that width clipped
+              "Workspace" and hid the fact that the row continued. */}
+        <TabsList className="grid h-auto! w-full grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>

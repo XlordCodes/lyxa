@@ -35,6 +35,9 @@ afterwards.
 | ops/harness_run.sh status could read "running" for a runner that had died | 19:23 | landed - every state carries a time, and status says whether the verdict can still change |
 | The thread showed an unconfirmed message as an ordinary delivered bubble | 19:31 | landed - the bubble says "Not confirmed: WhatsApp did not confirm this was sent" with Send again; a confirmed message beside it renders plainly (screenshot) |
 | ops/demo_stack.sh could not start the API | 19:31 | landed - it sources /tmp/testenv.sh and puts /tmp/piltarget on PYTHONPATH, so the secrets and PIL are there; the stack comes up end to end now |
+| A page header squeezed its title at 640 | 19:33 | landed for Finance, Deals, Tasks and the audit trail too - each stacks its actions under the title below md; Contacts uses the shared PageHeader, the other four keep their own markup because their actions embed sheets |
+| The Settings tab strip clipped "Workspace" at 640 | 19:33 | landed - three across below md instead of seven, all seven tabs readable |
+| The contacts list cut its Created column at 640 | 19:33 | landed - rows stack below md (name and date, address, phone), the table stays above md |
 | An invited person was told to confirm an address nobody wrote to | 16:02 | landed, #363 - an admin typed the address and vouched for it, so the account is created confirmed |
 | An admin's invite refusal names the roles this workspace can invite as | 15:52 | landed, #362 - "Role not found in this workspace" left the admin with nothing to act on. The invite path itself works with a workspace role id, as owner and as the app role; the 400 comes from a role id that is another workspace's |
 | A send that fails because the number is not on WhatsApp says so, names the number, and offers a different number or a call | 15:52 | landed, #362 - Meta's own sentence no longer reaches the person; it stays in the log |
