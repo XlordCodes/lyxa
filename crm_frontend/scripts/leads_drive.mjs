@@ -9,6 +9,9 @@ import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 
 const WEB = process.env.WEB_BASE || 'http://127.0.0.1:4180';
+// The preview server serves the built app and nothing else: API calls from the
+// page go to the API's own port, which is the origin CORS was opened for.
+const API = process.env.API_BASE || 'http://127.0.0.1:8100';
 const EMAIL = process.env.ADMIN_EMAIL || 'admin@example.com';
 const PASSWORD = process.env.ADMIN_PASSWORD || 'harness_local_password_1';
 const SHOTS = process.env.SHOT_DIR || '/tmp/leads-shots';
@@ -149,6 +152,147 @@ await shot(page, '07-landed-on-lead');
 if (!/\/leads\?lead=\d+/.test(landed)) problems.push(`search landed on ${landed}, not on the lead`);
 if (/This page does not exist/i.test(landedText)) problems.push('search landed on the not-found page');
 if (!landedText.includes(NAME)) problems.push('the lead that search opened does not name the lead');
+
+// The deal that conversion made, closed the way a person closes one: a drag
+// into Won, a question that names the deal and the amount, then the answer.
+await page.goto(`${WEB}/deals`, { waitUntil: 'networkidle2' });
+await sleep(2500);
+await shot(page, '08-deals-board');
+
+// The board is wider than the screen, so a card in the first column and the Won
+// column cannot both be visible. The deal is moved to Negotiation through the
+// API first, which is an ordinary stage move (no close), so the drag that
+// matters - Negotiation into Won - happens on one screen.
+const dealId = await page.evaluate(() => {
+  const card = [...document.querySelectorAll('[data-rfd-draggable-id]')].find((c) => c.innerText);
+  return card ? card.getAttribute('data-rfd-draggable-id') : '';
+});
+const pageToken = await page.evaluate(() => {
+  const entry = Object.entries(localStorage).find(([key]) => /token/i.test(key));
+  return entry ? String(entry[1]).replace(/^"|"$/g, '') : '';
+});
+if (!dealId) problems.push('no deal card to drag');
+else {
+  const moved = await page.evaluate(async ({ id, bearer, api }) => {
+    const response = await fetch(`${api}/v1/api/deals/${id}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stage: 'negotiation' }),
+    });
+    return response.status;
+  }, { id: dealId, bearer: pageToken, api: API });
+  if (moved !== 200) problems.push(`could not put the deal in Negotiation to drag it: ${moved}`);
+  await page.reload({ waitUntil: 'networkidle2' });
+  await sleep(2500);
+}
+
+
+// The library marks its own elements, so the card and the column are found by
+// what they are rather than by where they sit: a heading's parent was wide
+// enough to cover the next column, and the drag landed in Lost.
+const measure = async (cardName, columnId) =>
+  page.evaluate(({ name, id }) => {
+    const card = [...document.querySelectorAll('[data-rfd-draggable-id]')].find(
+      (c) => c.innerText && c.innerText.includes(name),
+    );
+    const column = document.querySelector(`[data-rfd-droppable-id="${id}"]`);
+    if (!card || !column) return null;
+    const box = card.getBoundingClientRect();
+    const col = column.getBoundingClientRect();
+    return {
+      card: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      column: { x: col.x + col.width / 2, y: col.y + Math.min(col.height - 20, 120) },
+      inView:
+        box.x > 0 && box.x + box.width < window.innerWidth &&
+        col.x > 0 && col.x + col.width < window.innerWidth,
+      columnId: id,
+    };
+  }, { name: cardName, id: columnId });
+
+const dragTo = async (from, to) => {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await sleep(150);
+  for (let step = 1; step <= 12; step += 1) {
+    await page.mouse.move(from.x + ((to.x - from.x) * step) / 12, from.y + ((to.y - from.y) * step) / 12);
+    await sleep(60);
+  }
+  // Settle inside the target column: the library reads the destination from the
+  // last pointer position, so one final move is what makes that position the
+  // column this drag aimed at rather than the one it passed over.
+  await page.mouse.move(to.x + 4, to.y + 4);
+  await sleep(120);
+  await page.mouse.move(to.x, to.y);
+  await sleep(250);
+  await page.mouse.up();
+  await sleep(900);
+  console.log(`drag ${JSON.stringify(from)} -> ${JSON.stringify(to)}`);
+};
+
+let layout = await measure(NAME, 'won');
+if (layout && !layout.inView) {
+  await page.evaluate(() => {
+    const column = document.querySelector('[data-rfd-droppable-id="won"]');
+    if (column) column.scrollIntoView({ block: 'nearest', inline: 'center' });
+  });
+  await sleep(500);
+  layout = await measure(NAME, 'won');
+}
+console.log(`layout: ${JSON.stringify(layout)}`);
+
+if (!layout) {
+  problems.push('no deal card for the harness lead on the board, or no Won column');
+} else if (!layout.inView) {
+  problems.push(`the card and the Won column cannot be on screen together: ${JSON.stringify(layout)}`);
+} else {
+  await dragTo(layout.card, layout.column);
+  await shot(page, '09-close-dialog');
+  const dialog = await page.evaluate(() => document.body.innerText);
+  if (!/Mark this deal won\?/.test(dialog)) {
+    problems.push('dragging a card into Won did not ask before closing it');
+  } else {
+    if (!dialog.includes(NAME)) problems.push('the close dialog does not name the deal');
+    if (!/closes at/.test(dialog)) problems.push('the close dialog does not name the amount it closes at');
+    await shot(page, '09b-close-names-the-deal');
+    if (!(await clickText(page, 'Mark won'))) problems.push('no Mark won button in the close dialog');
+    await sleep(3000);
+    const after = await page.evaluate(() => document.body.innerText);
+    await shot(page, '10-closed');
+    if (/Mark this deal won\?/.test(after)) problems.push('the close dialog stayed open after confirming');
+
+    // the record, not the screen: the close row is in the API's trail
+    const closeRow = await page.evaluate(async ({ bearer, api }) => {
+      const rows = await fetch(`${api}/v1/api/audit/logs?entity=Deal&limit=50`, {
+        headers: { Authorization: `Bearer ${bearer}` },
+      })
+        .then((response) => response.json())
+        .catch(() => null);
+      if (!Array.isArray(rows)) return null;
+      return rows.find((row) => row.action === 'close') || null;
+    }, { bearer: pageToken, api: API });
+    if (!closeRow) problems.push('no close row in the trail after closing a deal through the board');
+    else if (!closeRow.changes || !closeRow.changes.value_cents) {
+      problems.push('the close row does not carry the value the deal closed at');
+    }
+    await shot(page, '11-trail-row');
+
+    // The negative: an already-closed deal must not offer to close again. The
+    // same gesture out of Won and into Lost is refused before the server is
+    // asked, because a dialog that opens on an action the API will reject is
+    // the board lying about what it can do.
+    const afterClose = await measure(NAME, 'lost');
+    if (afterClose && afterClose.inView) {
+      await dragTo(afterClose.card, afterClose.column);
+      await shot(page, '12-closed-deal-refused');
+      const negative = await page.evaluate(() => document.body.innerText);
+      if (/Mark this deal lost\?/.test(negative)) {
+        problems.push('an already-closed deal offered to close again');
+      }
+    } else {
+      problems.push(`could not line up the closed card with Lost: ${JSON.stringify(afterClose)}`);
+    }
+  }
+}
 
 await browser.close();
 if (problems.length) {

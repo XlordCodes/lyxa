@@ -150,6 +150,13 @@ export default function Deals() {
         const stage = destination.droppableId as DealStage;
         const deal = localDeals.find((row) => row.id === id);
         if ((stage === 'won' || stage === 'lost') && deal) {
+            // A closed deal cannot be closed again, and the server says so with a
+            // 409. Asking first and then failing would be the board offering an
+            // action it knows is refused, so it says the truth instead.
+            if (deal.stage === 'won' || deal.stage === 'lost') {
+                toast.error(`This deal is already ${deal.stage}. Reopen it first.`);
+                return;
+            }
             setPendingClose({ deal, outcome: stage });
             return;
         }
@@ -316,6 +323,10 @@ export default function Deals() {
                                             value={(deal.stage ?? 'new') as DealStage}
                                             onChange={(stage) => {
                                                 if (stage === 'won' || stage === 'lost') {
+                                                    if (deal.stage === 'won' || deal.stage === 'lost') {
+                                                        toast.error(`This deal is already ${deal.stage}. Reopen it first.`);
+                                                        return;
+                                                    }
                                                     setPendingClose({ deal, outcome: stage });
                                                     return;
                                                 }
