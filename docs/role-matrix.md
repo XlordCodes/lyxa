@@ -31,6 +31,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/auth/roles` | admin |
 | GET | `/v1/api/auth/sessions` | any authenticated role |
 | GET | `/v1/api/auth/tenant/users` | admin |
+| GET | `/v1/api/auth/users/invites` | admin |
 | GET | `/v1/api/auth/users/me` | any authenticated role |
 | GET | `/v1/api/billing` | any authenticated role |
 | GET | `/v1/api/bulk/jobs` | any authenticated role |

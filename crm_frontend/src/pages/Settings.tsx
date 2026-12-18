@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useUpdateProfile } from '@/hooks/useUpdateProfile'
 import { useUpdatePassword } from '@/hooks/useUpdatePassword'
 import { useTenantUsers } from '@/hooks/useTenantUsers'
+import { PendingInvites } from '@/components/settings/PendingInvites'
 import { useRoles } from '@/hooks/useRoles'
 import { useInviteUser } from '@/hooks/useInviteUser'
 import { useDeleteUser } from '@/hooks/useDeleteUser'
@@ -613,6 +614,7 @@ export default function Settings() {
                 <p className="mt-3 text-micro text-ink-3">
                   You cannot change your own role, and a workspace always keeps at least one admin.
                 </p>
+                <PendingInvites />
                </CardContent>
              </Card>
 
