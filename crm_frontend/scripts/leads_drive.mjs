@@ -155,6 +155,26 @@ if (!landedText.includes(NAME)) problems.push('the lead that search opened does 
 
 // The deal that conversion made, closed the way a person closes one: a drag
 // into Won, a question that names the deal and the amount, then the answer.
+// The API the page talks to is on its own port; the preview server serves only
+// the built app, so a relative URL answers with HTML. This proves the driver is
+// pointed at the API before anything depends on it.
+const apiSpeaksJson = await page.evaluate(async (api) => {
+  try {
+    const response = await fetch(`${api}/v1/api/health`);
+    const type = response.headers.get('content-type') || '';
+    // Any answer from the API is JSON, including a 404: what this rules out is
+    // the static server answering with an HTML page, which is what a relative
+    // URL on the wrong port looks like.
+    return { ok: response.status < 500, type, status: response.status };
+  } catch (error) {
+    return { ok: false, type: String(error) };
+  }
+}, API);
+console.log(`api probe ${API}: ${JSON.stringify(apiSpeaksJson)}`);
+if (!apiSpeaksJson.ok || !/json/.test(apiSpeaksJson.type)) {
+  problems.push(`the driver's API base does not answer JSON: ${JSON.stringify(apiSpeaksJson)}`);
+}
+
 await page.goto(`${WEB}/deals`, { waitUntil: 'networkidle2' });
 await sleep(2500);
 await shot(page, '08-deals-board');
@@ -258,6 +278,22 @@ if (!layout) {
     await sleep(3000);
     const after = await page.evaluate(() => document.body.innerText);
     await shot(page, '10-closed');
+    // The column a drag lands in is the claim. A drag aimed at Won landed in
+    // Lost once because the card and the column were measured at different
+    // scroll positions, and a dialog-only check would have passed that.
+    const landedStage = await page.evaluate(async ({ id, bearer, api }) => {
+      const deals = await fetch(`${api}/v1/api/deals/?limit=200`, {
+        headers: { Authorization: `Bearer ${bearer}` },
+      })
+        .then((response) => response.json())
+        .catch(() => null);
+      const items = Array.isArray(deals) ? deals : deals?.items || [];
+      const deal = items.find((row) => String(row.id) === String(id));
+      return deal ? deal.stage : null;
+    }, { id: dealId, bearer: pageToken, api: API });
+    if (landedStage !== 'won') {
+      problems.push(`the card was dropped into Won and the deal is ${landedStage}`);
+    }
     if (/Mark this deal won\?/.test(after)) problems.push('the close dialog stayed open after confirming');
 
     // the record, not the screen: the close row is in the API's trail
@@ -293,6 +329,66 @@ if (!layout) {
     }
   }
 }
+
+// Deleting the deal: the row's trash, the question, then the password, then the
+// record. A delete that leaves no row is the same failure as a delete that comes
+// back, so the check reads the trail rather than the toast.
+await page.goto(`${WEB}/deals`, { waitUntil: 'networkidle2' });
+await sleep(2000);
+if (!(await clickText(page, 'List'))) problems.push('no List view on the deals screen');
+await sleep(1200);
+const askedToDelete = await page.evaluate((name) => {
+  const rows = [...document.querySelectorAll('tr')];
+  const row = rows.find((r) => r.innerText.includes(name));
+  if (!row) return false;
+  const trash = [...row.querySelectorAll('button')].find((b) => /Delete deal/.test(b.getAttribute('aria-label') || ''));
+  if (!trash) return false;
+  trash.click();
+  return true;
+}, NAME);
+if (!askedToDelete) problems.push('no delete button on the deal row');
+await sleep(900);
+await shot(page, '13-delete-asks');
+const deleteQuestion = await page.evaluate(() => document.body.innerText);
+if (!/Delete this deal\?/.test(deleteQuestion)) problems.push('the delete fired without asking');
+if (!(await clickText(page, 'Delete deal'))) problems.push('no Delete deal button in the confirmation');
+await sleep(900);
+await shot(page, '13b-password');
+const passwordAsked = await page.evaluate(() => !!document.querySelector('#confirm-password'));
+if (!passwordAsked) problems.push('deleting a deal did not ask for the password');
+else {
+  await page.type('#confirm-password', PASSWORD);
+  await page.click('button[type="submit"]');
+  await sleep(3000);
+}
+await shot(page, '14-deleted');
+
+const deleteRecord = await page.evaluate(async ({ id, bearer, api }) => {
+  const rows = await fetch(`${api}/v1/api/audit/logs?entity=Deal&limit=100`, {
+    headers: { Authorization: `Bearer ${bearer}` },
+  })
+    .then((response) => response.json())
+    .catch(() => null);
+  if (!Array.isArray(rows)) return { rows: null };
+  const row = rows.find((entry) => entry.action === 'delete' && String(entry.entity_id) === String(id));
+  return { rows: rows.length, row: row || null };
+}, { id: dealId, bearer: pageToken, api: API });
+if (!deleteRecord.row) {
+  problems.push(`no delete row in the trail after deleting the deal (${deleteRecord.rows} rows read)`);
+} else if (!deleteRecord.row.changes || !deleteRecord.row.changes.deleted) {
+  problems.push('the delete row does not say what was deleted');
+}
+
+const stillListed = await page.evaluate(async ({ id, bearer, api }) => {
+  const deals = await fetch(`${api}/v1/api/deals/?limit=200`, {
+    headers: { Authorization: `Bearer ${bearer}` },
+  })
+    .then((response) => response.json())
+    .catch(() => null);
+  const items = Array.isArray(deals) ? deals : deals?.items || [];
+  return items.some((row) => String(row.id) === String(id));
+}, { id: dealId, bearer: pageToken, api: API });
+if (stillListed) problems.push('the deal is still in the pipeline after deleting it');
 
 await browser.close();
 if (problems.length) {
