@@ -311,6 +311,6 @@ async def test_a_role_from_another_workspace_cannot_be_invited(
     assert res.status_code == 400
     # The refusal says which workspace the role belongs to and which roles this
     # one can invite as, because "Role not found" left an admin with nothing.
-    assert "belongs to another workspace" in res.json()["detail"]
+    assert "not available in this workspace" in res.json()["detail"]
     assert "admin, member, viewer" in res.json()["detail"]
     assert sent == []

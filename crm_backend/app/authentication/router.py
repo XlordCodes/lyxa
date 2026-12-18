@@ -281,19 +281,23 @@ def _role_in_workspace(db: Session, role_id: int, tenant_id: int):
 
     role = db.query(models.Role).filter(models.Role.id == role_id).first()
     if role is None:
+        # Under RLS a role from another workspace is invisible here, so "no such
+        # role" and "not yours" arrive the same way. Answer the question the
+        # caller actually asked - is this id usable here - rather than claiming
+        # an id does not exist when it may exist somewhere else.
         raise HTTPException(
             status_code=400,
             detail=(
-                f"There is no role with id {role_id}. This workspace can invite somebody "
-                f"as {choices}."
+                f"That role is not available in this workspace. This workspace can "
+                f"invite somebody as {choices}."
             ),
         )
     if role.tenant_id not in (None, tenant_id):
         raise HTTPException(
             status_code=400,
             detail=(
-                f"Role {role_id} belongs to another workspace. This workspace can invite "
-                f"somebody as {choices}."
+                f"That role is not available in this workspace. This workspace can "
+                f"invite somebody as {choices}."
             ),
         )
     return role

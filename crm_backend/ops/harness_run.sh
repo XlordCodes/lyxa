@@ -56,11 +56,15 @@ start() {
 }
 
 status() {
-  echo "verdict: $(cat "$VERDICT" 2>/dev/null || echo none)"
+  # The verdict file is the record; the pid only says whether it can still
+  # change. A killed runner leaves "running <phase>" behind, so a state without
+  # a time is not evidence of anything - every state carries one now.
+  verdict="$(cat "$VERDICT" 2>/dev/null || echo "none")"
+  echo "verdict: $verdict"
   if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-    echo "running: pid $(cat "$PIDFILE")"
+    echo "live: pid $(cat "$PIDFILE") - the verdict can still change"
   else
-    echo "not running"
+    echo "live: no runner - this verdict is final for the phases it names"
   fi
 }
 

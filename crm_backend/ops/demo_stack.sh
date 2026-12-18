@@ -84,11 +84,28 @@ PY
   # The harness refuses to reuse a bundle it cannot attribute. A hand-built dist
   # without this file cost a run its verdict once, so the stamp is written here
   # in the same shape run_harness.sh writes it, and its absence is fatal.
-  ( cd "$FRONTEND" && sha="$(git -C "$REPO_ROOT" rev-parse --short HEAD)" && \
-    manifest="$(find dist -type f ! -name build-stamp.json -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1)" && \
+  # The stamp is written the way ops/harness/run_harness.sh writes it: the sha,
+  # a hash of the SOURCE the bundle came from, and a manifest of the bundle
+  # itself. Putting the bundle hash in source_hash (as this did) made a bundle
+  # this script had just built look stale to a harness run that reused it.
+  ( cd "$FRONTEND" || exit 1
+    sha="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
+    source_hash="$(
+      {
+        find src public -type f -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum
+        sha256sum index.html package.json package-lock.json \
+          vite.config.ts vitest.config.ts tsconfig.json tsconfig.app.json \
+          tsconfig.node.json 2>/dev/null
+        for env_file in .env .env.local .env.development .env.development.local \
+          .env.production .env.production.local; do
+          [ -f "$env_file" ] && sha256sum "$env_file"
+        done
+      } | sha256sum | cut -d" " -f1
+    )"
+    manifest="$(find dist -type f ! -name build-stamp.json -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1)"
     printf '{"sha": "%s", "built_at": "%s", "source_hash": "%s", "dist_manifest": "%s"}\n' \
-      "$sha" "$(date -Is)" "$manifest" "$manifest" > dist/build-stamp.json ) \
-    || die "writing dist/build-stamp.json"
+      "$sha" "$(date -Is)" "$source_hash" "$manifest" > dist/build-stamp.json
+  ) || die "writing dist/build-stamp.json"
   [ -f "$FRONTEND/dist/build-stamp.json" ] || die "dist/build-stamp.json is missing after the build"
 
   step "api on :$API_PORT"
