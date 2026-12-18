@@ -393,3 +393,58 @@ async def test_a_link_works_after_a_couple_of_wrong_guesses(
 
     again = await client.post("/v1/api/auth/password-reset/confirm", json=wrong)
     assert again.status_code == 400, "a used link clears the count for this caller"
+
+
+async def test_a_request_the_limiter_cannot_count_is_allowed_and_says_so(
+    client, db_session, monkeypatch
+):
+    """
+    The request counter is spam control: it fails open, loudly.
+
+    Refusing every password reset because the cache blipped would lock a
+    workspace out at the moment it most needs in. Failing open in silence is the
+    part that is not allowed, so the number shows on the ops surface.
+    """
+    from app.services import public_rate_limit
+
+    async def no_store(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(public_rate_limit, "increment_counter", no_store)
+
+    res = await client.post(
+        "/v1/api/auth/password-reset/request",
+        json={"email": "nobody-here@example.com"},
+        headers={"X-Forwarded-For": "203.0.113.9"},
+    )
+    assert res.status_code == 202, res.text
+
+    report = (await client.get("/ops/limits")).json()["rate_limit"]
+    assert report["events"] >= 1
+    assert report["last"] is not None
+
+
+async def test_a_reset_link_cannot_be_guessed_when_the_limiter_cannot_count(
+    client, db_session, monkeypatch
+):
+    """
+    The attempt counter is a secret's guard: it fails closed.
+
+    With the counter gone the endpoint cannot tell how many guesses are left, so
+    it must not let one through - a limiter that evaporates with the cache is
+    not a limiter.
+    """
+    from app.services import public_rate_limit
+
+    async def no_store(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(public_rate_limit, "increment_counter", no_store)
+
+    res = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        json={"token": "not-a-real-token-but-long-enough-0123456789", "new_password": "Str0ng!Passw0rd9"},
+        headers={"X-Forwarded-For": "203.0.113.10"},
+    )
+    assert res.status_code == 503, res.text
+    assert "cannot check how many attempts" in res.json()["detail"]

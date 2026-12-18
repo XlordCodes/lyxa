@@ -19,6 +19,20 @@ def liveness():
     """
     return {"status": "alive"}
 
+@router.get("/limits")
+def limits():
+    """
+    What the public rate limiter could not count.
+
+    The request limiter fails open on purpose, because refusing every password
+    reset during a cache outage is worse than the flood it guards. Failing open
+    silently is the part that is not allowed: this is where the number shows.
+    """
+    from app.services.public_rate_limit import unavailable_report
+
+    return {"rate_limit": unavailable_report()}
+
+
 @router.get("/ready")
 def readiness(db: Session = Depends(get_db)):
     """
