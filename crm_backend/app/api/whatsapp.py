@@ -13,6 +13,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Any, Dict, Literal
 from fastapi import APIRouter, Header, HTTPException, status, Depends
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 # Import the unified client we just created
@@ -40,6 +41,33 @@ WHATSAPP_UNCERTAIN = (
     "We could not confirm the WhatsApp message was sent. "
     "Check the conversation before resending."
 )
+
+
+#: Meta's code for a message it could not deliver because the recipient has no
+#: WhatsApp account on that number. Everything else is Meta's own vocabulary, and
+#: the person sending does not read Meta's vocabulary - they read ours.
+NOT_ON_WHATSAPP = 131026
+
+
+def _send_refusal(number: str, error) -> str:
+    """
+    What to tell the person whose message did not go.
+
+    Meta's text ("(#131026) Message undeliverable") names neither the number nor
+    what to do about it, and it used to be passed straight through as the
+    answer. The sentence names the number, says whether the number can receive a
+    WhatsApp message at all, and offers the two things that help: a different
+    number, or a call. Meta's own text stays in the log for whoever debugs it.
+    """
+    if error.code == NOT_ON_WHATSAPP:
+        return (
+            f"{number} is not on WhatsApp, so nothing was delivered. Check the number, "
+            "use a different one, or call them instead."
+        )
+    return (
+        f"WhatsApp would not deliver to {number}. Check the number, use a different "
+        "one, or call them instead."
+    )
 
 router = APIRouter()
 
@@ -333,7 +361,10 @@ async def send_whatsapp_template(
         logger.warning("WhatsApp refused the template send: %s (code %s)", e.message, e.code)
         release(db, current_user.tenant_id, idempotency_key)
         if e.status_code is not None and 400 <= e.status_code < 500:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=e.message)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=_send_refusal(payload.to_number, e),
+            )
         raise internal_error("send WhatsApp template", e, message=WHATSAPP_UNCERTAIN)
     except Exception as e:
         logger.error(f"WhatsApp API Error: {str(e)}")
@@ -413,6 +444,23 @@ async def send_whatsapp_text(
         db.commit()
         db.refresh(msg)
         
+        # A 2xx with nothing to confirm is not a sent message. The provider
+        # answered, but no message id means nothing was accepted on their side,
+        # and "sent" on that basis is the product claiming something it does not
+        # know. The row stays, marked unconfirmed, so the person can resend.
+        if msg_id is None:
+            answer = {
+                "status": "unconfirmed",
+                "provider_response": response,
+                "message_id": msg.id,
+                "message": (
+                    "WhatsApp accepted the request but did not confirm a message id, so "
+                    "this cannot be called sent. Check the conversation before resending."
+                ),
+            }
+            complete(db, current_user.tenant_id, idempotency_key, 202, answer)
+            return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=answer)
+
         answer = {
             "status": "sent",
             "provider_response": response,
@@ -429,7 +477,10 @@ async def send_whatsapp_text(
         logger.warning("WhatsApp refused the text send: %s (code %s)", e.message, e.code)
         release(db, current_user.tenant_id, idempotency_key)
         if e.status_code is not None and 400 <= e.status_code < 500:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=e.message)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=_send_refusal(payload.to_number, e),
+            )
         raise internal_error("send WhatsApp text", e, message=WHATSAPP_UNCERTAIN)
     except Exception as e:
         logger.error(f"WhatsApp API Error: {str(e)}")

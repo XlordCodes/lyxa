@@ -85,3 +85,92 @@ async def test_send_text_stores_the_message_and_returns_the_provider_id(
     sent = next(m for m in rows if m["text"] == "Yes, it is still available.")
     assert sent["from_number"] == "system"
     assert sent["message_id"] == "wamid.TEST123"
+
+
+async def test_a_2xx_with_no_message_id_is_not_reported_as_sent(
+    client, auth_headers, test_workspace, db_session, monkeypatch
+):
+    """
+    The provider answered, and confirmed nothing.
+
+    The route read messages[0].id, and when the response carried no messages it
+    still answered "sent" and wrote a row with message_id null - a message the
+    product says it delivered on the strength of a response that never said so.
+    """
+    from app.models.auth import User
+    from app.models.crm import Contact
+    from app.services.chat_service import ChatService
+    from app.integrations.whatsapp_client import whatsapp_client
+
+    tenant, _roles = test_workspace
+    tenant.wa_phone_number_id = "1234567890"
+    tenant.wa_access_token = "test-token"
+    db_session.add(tenant)
+    db_session.commit()
+
+    owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
+    db_session.add(
+        Contact(tenant_id=tenant.id, name="Quiet Provider", phone="+919444285542", owner_id=owner.id)
+    )
+    db_session.commit()
+    ChatService(db_session).save_incoming(tenant.id, "+919444285542", "hello?")
+
+    monkeypatch.setattr(
+        whatsapp_client, "send_text_message", AsyncMock(return_value={"messages": []})
+    )
+
+    res = await client.post(
+        "/v1/api/whatsapp/send-text",
+        json={"to_number": "+919444285542", "message": "trying again"},
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 202, res.text
+    assert res.json()["status"] == "unconfirmed"
+    assert "cannot be called sent" in res.json()["message"]
+
+
+async def test_a_number_that_is_not_on_whatsapp_is_refused_in_our_words(
+    client, auth_headers, test_workspace, db_session, monkeypatch
+):
+    """
+    Meta's sentence names neither the number nor what to do about it.
+
+    "(#131026) Message undeliverable" was passed through as the answer. The
+    sentence the person reads now names the number, says it is not on WhatsApp,
+    and offers a different number or a call.
+    """
+    from app.models.auth import User
+    from app.models.crm import Contact
+    from app.services.chat_service import ChatService
+    from app.integrations.whatsapp_client import WhatsAppAPIError, whatsapp_client
+
+    tenant, _roles = test_workspace
+    tenant.wa_phone_number_id = "1234567890"
+    tenant.wa_access_token = "test-token"
+    db_session.add(tenant)
+    db_session.commit()
+
+    owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
+    db_session.add(
+        Contact(tenant_id=tenant.id, name="Landline", phone="+918023456789", owner_id=owner.id)
+    )
+    db_session.commit()
+    ChatService(db_session).save_incoming(tenant.id, "+918023456789", "hello?")
+
+    async def refuse(**kwargs):
+        raise WhatsAppAPIError("(#131026) Message undeliverable", code=131026, status_code=400)
+
+    monkeypatch.setattr(whatsapp_client, "send_text_message", refuse)
+
+    res = await client.post(
+        "/v1/api/whatsapp/send-text",
+        json={"to_number": "+918023456789", "message": "hello"},
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 400, res.text
+    detail = res.json()["detail"]
+    assert "+918023456789" in detail
+    assert "not on WhatsApp" in detail
+    assert "call them" in detail

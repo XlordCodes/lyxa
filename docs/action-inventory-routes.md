@@ -25,7 +25,8 @@ afterwards.
 | One label list ("Call:" as well as "Mob:"); a plus must not change the reading of the same digits; "ext" with no digits gets the extension sentence | 13:58 | landed, #361 |
 | The erasure no-op reads in the neutral register with the action taken away, not as a red failure | 13:58 | queued |
 | An admin's invite refusal names the roles this workspace can invite as | 15:52 | landed, #362 - "Role not found in this workspace" left the admin with nothing to act on. The invite path itself works with a workspace role id, as owner and as the app role; the 400 comes from a role id that is another workspace's |
-| A send that fails because the number is not on WhatsApp says so, names the number, and offers a different number or a call | 15:52 | queued - and the send path must never report success for a message Meta rejected |
+| A send that fails because the number is not on WhatsApp says so, names the number, and offers a different number or a call | 15:52 | landed, #362 - Meta's own sentence no longer reaches the person; it stays in the log |
+| A 2xx with no message id is not a sent message | 15:55 | landed, #362 - answers 202 "unconfirmed" with a sentence, and keeps the row so it can be resent |
 | The read-model sweep grows to campaigns, WhatsApp templates, files, exports, the audit feed, activities and notifications | 15:52 | queued |
 | Contact marked as not-on-WhatsApp when the only number is a landline, shown in the Inbox and the send dialog | 11:37 | queued |
 | Message idempotency: an `Idempotency-Key` on `POST /v1/api/messages`, wired through `app/services/idempotency.py` | 10:46 | queued |
