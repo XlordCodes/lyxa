@@ -18,8 +18,13 @@ class ContactBase(BaseModel):
     """
     Shared properties for Contact creation and updates.
     """
-    name: str = Field(..., min_length=1, description="Full name of the contact")
-    email: Optional[EmailStr] = Field(None, description="Email address")
+    # No constraints on the base: it is also the response model, and a response
+    # schema has to describe what the database may hold. One contact row with an
+    # empty name, a malformed email or a bad GSTIN answered 500 for the whole
+    # workspace's list, one field at a time, because the form's rules were
+    # enforced on the way out. The rules live on ContactCreate and ContactUpdate.
+    name: str = Field(..., description="Full name of the contact")
+    email: Optional[str] = Field(None, description="Email address")
     phone: Optional[str] = Field(None, description="E.164 formatted phone number")
     custom_fields: Optional[Dict[str, Any]] = Field(
         default_factory=dict,
@@ -35,6 +40,14 @@ class ContactBase(BaseModel):
     billing_address: Optional[str] = Field(None, description="Billing address as it prints on an invoice")
     shipping_state_code: Optional[str] = Field(None, max_length=2, description="GST state code of the delivery address")
     shipping_address: Optional[str] = Field(None, description="Delivery address, which decides the place of supply for goods")
+
+class ContactCreate(ContactBase):
+    """
+    Payload for creating a new Contact: the fields, and every rule the form has.
+    """
+
+    name: str = Field(..., min_length=1, description="Full name of the contact")
+    email: Optional[EmailStr] = Field(None, description="Email address")
 
     @field_validator('gstin')
     @classmethod
@@ -59,12 +72,6 @@ class ContactBase(BaseModel):
         if self.gstin and state:
             _validate(self.gstin, state)
         return self
-
-class ContactCreate(ContactBase):
-    """
-    Payload for creating a new Contact.
-    Inherits the fields from ContactBase and adds the phone rule.
-    """
 
     @field_validator('phone')
     @classmethod
@@ -231,10 +238,14 @@ class LeadUpdate(BaseModel):
             raise ValueError(str(refused))
 
 class LeadOut(BaseModel):
-    """Response model for Lead details."""
+    """Response model for Lead details.
+
+    ``email`` is a plain string here for the same reason as on ContactOut: a row
+    imported or written before the form's rule must not break the list.
+    """
     id: int
     name: str
-    email: Optional[EmailStr] = None
+    email: Optional[str] = None
     phone: Optional[str] = None
     status: LeadStatus
     created_at: datetime

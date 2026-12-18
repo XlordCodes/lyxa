@@ -176,10 +176,14 @@ class TenantCredentialsUpdate(BaseModel):
 class TenantOut(TenantBase):
     """
     Public response model for Tenant details.
+
+    ``name`` is redeclared without the minimum length: a workspace whose name is
+    empty is a workspace somebody has to be able to open in order to fix it.
     Raw credential strings are intentionally excluded.
     A boolean indicator shows whether each credential slot is configured,
     without revealing the key value itself.
     """
+    name: str
     id: int
     created_at: datetime
     currency: str = Field("USD", description="Workspace currency, ISO 4217 letters")

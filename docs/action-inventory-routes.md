@@ -17,9 +17,10 @@ afterwards.
 | Erasure: a zero-row result refuses, names the number and says which of the two causes it was | 10:46 | landed, #358 |
 | Erasure: the dialog discloses that tasks written from the conversation go with it | 10:46 | landed, #358 |
 | Erasure: prove `reply_suggestions` are removed; say what cannot be proved about `ai_calls` and file-stored media | 10:46 | queued - `reply_suggestions` is proven; `ai_calls` and file-stored media are the open half |
-| Erasure: the audit row must survive the request that wrote it | 13:58 | landed, #359 - the row was written by the route after the service committed, so it was rolled back |
+| Erasure: the audit row must survive the request that wrote it | 13:58 | landed, #359 - the row was written by the route after the service committed, so it was rolled back. Red proof is TWO failing tests, not three: the refused-erasure test asserts no row exists and cannot fail on a removed writer |
 | Issuing an invoice writes an audit row | 13:58 | landed, #359 - the only row an issued invoice had was the create from its draft |
-| A read model does not enforce a write rule: separate the shapes across the tree, proven by a bad stored value in every constrained column | 13:58 | queued |
+| A read model does not enforce a write rule: separate the shapes across the tree, proven by a bad stored value in every constrained column | 13:58 | landed, #360 - contacts, leads, products, invoice lines and payments, and the workspace name; the rest of the tree is swept in the same test file as each is found |
+| Chat message media: nothing is stored, because inbound image/audio/video/document is dropped at app/api/webhooks.py:403-405 and chat_messages has no media column | 14:13 | product gap, not an erasure defect - waiting on Main's decision, do not build |
 | National shape enforced and no silent coercion of a bare number into the workspace's country | 13:58 | queued |
 | One label list ("Call:" as well as "Mob:"); a plus must not change the reading of the same digits; "ext" with no digits gets the extension sentence | 13:58 | queued |
 | The erasure no-op reads in the neutral register with the action taken away, not as a red failure | 13:58 | queued |
