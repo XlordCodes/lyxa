@@ -18,6 +18,7 @@ list twice cannot quietly double the workspace.
 import re
 from typing import Any, Dict, Iterable, List, Optional
 
+from app.services.audit_service import AuditService
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -409,15 +410,49 @@ def apply(
                 )
                 linked += 1
         elif entity == "deals":
-            db.add(
-                Deal(
-                    tenant_id=tenant_id,
-                    lead_id=int(values["lead_id"]),
-                    value_cents=parse_money_cents(values["value"]) or 0,
-                    stage=(values.get("stage") or "new").strip().lower(),
-                    seller_id=owner_id,
-                )
+            stage = (values.get("stage") or "new").strip().lower()
+            deal = Deal(
+                tenant_id=tenant_id,
+                lead_id=int(values["lead_id"]),
+                value_cents=parse_money_cents(values["value"]) or 0,
+                stage=stage,
+                seller_id=owner_id,
             )
+            db.add(deal)
+            db.flush()
+            # An imported deal used to arrive with no history at all: the board
+            # showed a deal worth 1,200 and nothing said where it came from. It
+            # gets the same rows the product writes for itself - a create, and a
+            # close when the file says it is already won or lost - so the trail
+            # reads the same whether the deal came from a drag or a spreadsheet.
+            audit = AuditService(db)
+            audit.log_event(
+                actor_id=owner_id,
+                entity="Deal",
+                entity_id=deal.id,
+                action="create",
+                changes={
+                    "lead_id": {"old": None, "new": deal.lead_id},
+                    "value_cents": {"old": None, "new": deal.value_cents},
+                    "stage": {"old": None, "new": stage},
+                    "source": {"old": None, "new": "import"},
+                },
+                meta={"lead_id": deal.lead_id},
+                tenant_id=tenant_id,
+            )
+            if stage in ("won", "lost"):
+                audit.log_event(
+                    actor_id=owner_id,
+                    entity="Deal",
+                    entity_id=deal.id,
+                    action="close",
+                    changes={
+                        "stage": {"old": "new", "new": stage},
+                        "value_cents": {"old": deal.value_cents, "new": deal.value_cents},
+                    },
+                    meta={"lead_id": deal.lead_id},
+                    tenant_id=tenant_id,
+                )
         else:
             db.add(
                 Company(

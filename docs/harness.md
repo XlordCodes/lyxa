@@ -50,6 +50,22 @@ FAIL Finance: 500 http://127.0.0.1:8100/v1/api/finance/receivables/aging
 - 500 /v1/api/auth/users/me
 ```
 
+## Proving a check can fail
+
+A check that has never gone red is a comment with a passing test around it. Two
+rules, learned the hard way in one night:
+
+1. **Mutate the thing the check reads, then confirm the mutation landed.** Twice
+   a mutation was pointed at a value nothing read - the driver's own default for
+   a base URL the harness overrides, and a fallback branch that re-measured with
+   the original value - and both times the check "passed" the mutation. Before
+   believing a mutation, print the value from inside the code path that uses it
+   (`console.log` next to the fetch, not the config file you edited), and look at
+   that line in the run's own log.
+2. **Read the log the run wrote, not the one you remember.** Logs are overwritten
+   by the next phase; if the evidence and the file disagree, the run you are
+   reading is not the run you changed.
+
 ## Known limits
 
 - The seed is one admin and one workspace. A screen that needs a deal or an
