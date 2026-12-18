@@ -14,6 +14,7 @@ import { useTenantUsers } from '@/hooks/useTenantUsers'
 import { PendingInvites } from '@/components/settings/PendingInvites'
 import { useRoles } from '@/hooks/useRoles'
 import { useInviteUser } from '@/hooks/useInviteUser'
+import { useOpenInvites, useRevokeInvite } from '@/hooks/useOpenInvites'
 import { useDeleteUser } from '@/hooks/useDeleteUser'
 import { useUpdateUserRole } from '@/hooks/useUpdateUserRole'
 import { useUpdateTenantCredentials } from '@/hooks/useUpdateTenantCredentials'
@@ -123,6 +124,8 @@ export default function Settings() {
         : 'ready'
   const { data: roles, isLoading: rolesLoading } = useRoles()
   const inviteUserMutation = useInviteUser()
+  const openInvites = useOpenInvites(user?.role_name?.toLowerCase() === 'admin')
+  const revokeInviteMutation = useRevokeInvite()
   const deleteUserMutation = useDeleteUser()
   const updateUserRoleMutation = useUpdateUserRole()
   const updateTenantCredentialsMutation = useUpdateTenantCredentials()
@@ -534,6 +537,42 @@ export default function Settings() {
                 </Dialog>
               </CardHeader>
               <CardContent>
+                {/* A link nobody has accepted is the one thing an admin can
+                    withdraw; an accepted invitation is a user, and the thing to
+                    do with a user is remove them below. */}
+                {openInvites.data && openInvites.data.length > 0 ? (
+                  <div className="mb-4 rounded-sm border border-line bg-panel-alt p-3">
+                    <p className="mb-2 text-label font-medium text-ink">Invitations waiting</p>
+                    <ul className="divide-y divide-line">
+                      {openInvites.data.map((invite) => (
+                        <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                          <div className="min-w-0">
+                            <div className="break-all text-body text-ink">{invite.email}</div>
+                            <div className="text-micro text-ink-3">
+                              {invite.role_name ? `${invite.role_name} · ` : ''}expires{' '}
+                              {formatDate(invite.expires_at)}
+                            </div>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={revokeInviteMutation.isPending}
+                            onClick={async () => {
+                              try {
+                                await revokeInviteMutation.mutateAsync(invite.id)
+                                toast.success('Invitation withdrawn. The link no longer works.')
+                              } catch (error) {
+                                toast.error(apiErrorDetail(error) || 'Could not withdraw the invitation')
+                              }
+                            }}
+                          >
+                            Withdraw
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
                 <ListState
                   status={teamStatus}
                   noun="team members"
