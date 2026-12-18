@@ -60,6 +60,12 @@ class ContactBase(BaseModel):
             _validate(self.gstin, state)
         return self
 
+class ContactCreate(ContactBase):
+    """
+    Payload for creating a new Contact.
+    Inherits the fields from ContactBase and adds the phone rule.
+    """
+
     @field_validator('phone')
     @classmethod
     def validate_phone(cls, v: Optional[str]) -> Optional[str]:
@@ -70,8 +76,13 @@ class ContactBase(BaseModel):
         "9811111111" was accepted and stored bare while the conversation for the
         same person held "+919811111111" - two records for one customer, and only
         one of them found by anything that matched on the number. The check is on
-        the canonical result now: if it cannot be resolved to one mobile number,
-        the contact is not created with a number nothing can match.
+        the canonical result now: if it cannot be resolved to one number, the
+        contact is not created with a number nothing can match.
+
+        The rule lives here and on ContactUpdate, not on ContactBase: a response
+        model that re-validated what is already stored would turn one row written
+        before this rule into a 500 on the contacts list, which is a worse
+        failure than the bad value itself.
         """
         if v is None:
             return v
@@ -81,13 +92,6 @@ class ContactBase(BaseModel):
             return canonical_phone(v)
         except PhoneRefused as refused:
             raise ValueError(str(refused))
-
-class ContactCreate(ContactBase):
-    """
-    Payload for creating a new Contact.
-    Inherits validation from ContactBase.
-    """
-    pass
 
 class ContactUpdate(BaseModel):
     """

@@ -203,7 +203,7 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
     const [open, setOpen] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [pending, setPending] = useState(false)
-    const [done, setDone] = useState<number | null>(null)
+    const [done, setDone] = useState<string | null>(null)
 
     const erase = async () => {
         setError(null)
@@ -214,17 +214,23 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
             const response = await api.delete(`/privacy/customers/${contact.id}`, {
                 headers: passwordHeaders(password),
             })
-            const counts = response.data || {}
-            const removed = Object.values(counts).reduce<number>(
-                (total, value) => total + (typeof value === 'number' ? value : 0),
-                0,
-            )
-            setDone(removed)
-            toast.success(
-                removed === 0
-                    ? `Nothing was left to erase for ${contact.name}.`
-                    : `${removed} row${removed === 1 ? '' : 's'} erased for ${contact.name}.`,
-            )
+            // Named, not summed. "12 rows erased" cannot be checked against
+            // anything; "8 messages, 1 conversation, 3 tasks" can, and the tasks
+            // are the part somebody would not expect to lose.
+            const counts = response.data?.removed || {}
+            const named = (count: unknown, one: string, many: string) =>
+                typeof count === 'number' && count > 0 ? `${count} ${count === 1 ? one : many}` : null
+            const parts = [
+                named(counts.messages, 'message', 'messages'),
+                named(counts.conversations, 'conversation', 'conversations'),
+                named(counts.tasks, 'task', 'tasks'),
+                named(counts.suggestions, 'drafted reply', 'drafted replies'),
+                named(counts.bulk_messages, 'campaign message', 'campaign messages'),
+                named(counts.legacy_messages, 'older message', 'older messages'),
+            ].filter((part): part is string => Boolean(part))
+            const sentence = parts.length > 0 ? parts.join(', ') : 'nothing'
+            setDone(sentence)
+            toast.success(`Erased for ${contact.name}: ${sentence}.`)
             setOpen(false)
         } catch (caught) {
             setError(errorMessage(caught) || 'Could not erase this customer\'s messages.')
@@ -253,7 +259,7 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
             </Button>
             {done !== null ? (
                 <p role="status" className="mt-2 text-micro text-ink-2">
-                    {done === 0 ? 'Nothing was left to erase.' : `${done} rows erased.`}
+                    Erased: {done}.
                 </p>
             ) : null}
 
@@ -269,9 +275,14 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
                             message text, and the summaries and notes built from them.
                         </p>
                         <p>
-                            What it keeps: the customer record, and their invoices and payments. An invoice is a tax
-                            record, and it keeps the name it was issued under, so the money side still reads correctly
-                            after the messages are gone.
+                            Tasks written from those conversations go with them. A task to call somebody back about a
+                            conversation that no longer exists has nothing left to open, so it is deleted rather than
+                            left pointing at nothing.
+                        </p>
+                        <p>
+                            What it keeps: the customer record, their deals and leads, and their invoices and payments.
+                            An invoice is a tax record, and it keeps the name it was issued under, so the money side
+                            still reads correctly after the messages are gone.
                         </p>
                         {error ? (
                             <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">

@@ -38,7 +38,14 @@ describe('erasing a customer\'s messages', () => {
       if (url === '/contacts/7') return { data: contact } as never;
       return { data: [] } as never;
     });
-    const remove = vi.spyOn(api, 'delete').mockResolvedValue({ data: { messages: 3, conversations: 1 } } as never);
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue({
+      data: {
+        status: 'erased',
+        contact_id: 7,
+        phone: '+919000000007',
+        removed: { messages: 3, conversations: 1, tasks: 2 },
+      },
+    } as never);
 
     renderScreen(<ContactDrawer contactId={7} onClose={() => {}} />, '/contacts');
 
@@ -49,6 +56,8 @@ describe('erasing a customer\'s messages', () => {
     // issued under.
     expect(await screen.findByText(/What it keeps/i)).toBeTruthy();
     expect(screen.getByText(/invoice is a tax record/i)).toBeTruthy();
+    // The part nobody expects to lose: tasks written from the conversation.
+    expect(screen.getByText(/Tasks written from those conversations go with them/i)).toBeTruthy();
 
     const confirm = screen
       .getAllByRole('button', { name: 'Erase messages' })
@@ -63,5 +72,8 @@ describe('erasing a customer\'s messages', () => {
     ];
     expect(url).toBe('/privacy/customers/7');
     expect(options.headers['X-Confirm-Password']).toBe('harness_password');
+
+    // Named, not summed: the sentence says what went, including the tasks.
+    expect(await screen.findByText(/3 messages, 1 conversation, 2 tasks/i)).toBeTruthy();
   });
 });

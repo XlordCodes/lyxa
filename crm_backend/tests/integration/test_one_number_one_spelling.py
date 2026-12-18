@@ -170,3 +170,81 @@ async def test_a_landline_is_refused_where_a_message_is_written(
     )
     assert res.status_code == 422
     assert "landline" in res.text
+
+
+# --- The corpus, end to end -------------------------------------------------
+#
+# The unit tests prove the normaliser. This proves the product: for every
+# spelling in a corpus rather than the ones we thought of, one person makes one
+# contact and one conversation. A spelling that fails names itself.
+
+def _spellings(national: str) -> list[str]:
+    return [
+        national,
+        f"0{national}",
+        f"0{national[:5]} {national[5:]}",
+        f"91{national}",
+        f"910{national}",
+        f"91 {national}",
+        f"+91{national}",
+        f"+91 {national[:5]} {national[5:]}",
+        f"+091{national}",
+        f"091{national}",
+        f"0091{national}",
+        f"+0{national}",
+        f"Mob: +91 {national[:5]} {national[5:]}",
+        f"{national[:5]} {national[5:]} (work)",
+    ]
+
+
+#: Three numbers, including one whose national part begins with the country
+#: code - the case that made "91" inside a number look like a country code.
+CORPUS = ["9822211111", "9197012952", "7000000001"]
+
+
+async def test_no_two_spellings_of_one_person_make_two_contacts_or_threads(
+    client: AsyncClient, auth_headers, db_session, workspace
+):
+    """
+    Every spelling in the corpus, through both doors, for one person each.
+
+    This is the guarantee the whole item exists for: a person written any of
+    these ways is one contact and one conversation, and if one spelling fails the
+    assertion names it.
+    """
+    tenant = workspace[2]
+
+    for national in CORPUS:
+        for typed in _spellings(national):
+            res = await client.post(
+                "/v1/api/messages",
+                json={"from_number": typed, "text": "hello"},
+                headers=auth_headers,
+            )
+            assert res.status_code == 201, f"messages refused {typed!r}: {res.text}"
+        for typed in _spellings(national):
+            await client.post(
+                "/v1/api/contacts",
+                json={"name": f"Person {national}", "phone": typed},
+                headers=auth_headers,
+            )
+
+    conversations = db_session.execute(
+        text(
+            "SELECT customer_number, count(*) FROM conversations WHERE tenant_id = :t "
+            "GROUP BY customer_number ORDER BY customer_number"
+        ),
+        {"t": tenant.id},
+    ).fetchall()
+    assert [row[0] for row in conversations] == [f"+91{n}" for n in sorted(CORPUS)], conversations
+
+    contacts = db_session.execute(
+        text("SELECT phone FROM contacts WHERE tenant_id = :t ORDER BY phone"),
+        {"t": tenant.id},
+    ).fetchall()
+    assert [row[0] for row in contacts] == [f"+91{n}" for n in sorted(CORPUS)], contacts
+
+    messages = db_session.execute(
+        text("SELECT count(*) FROM chat_messages WHERE tenant_id = :t"), {"t": tenant.id}
+    ).scalar()
+    assert messages == len(CORPUS) * len(_spellings(CORPUS[0]))

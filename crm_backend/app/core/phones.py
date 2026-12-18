@@ -26,6 +26,15 @@ _TWO_NUMBERS = re.compile(r"[,/;&]|\band\b", re.IGNORECASE)
 _LONG_DIGIT_RUNS = re.compile(r"\d{6,}")
 #: Everything a phone number may contain. Anything else is not a number.
 _NOT_PHONE = re.compile(r"[^\d\s\-.()\[\]+]")
+#: An extension, in the shapes people type after a number.
+_EXTENSION = re.compile(r"\b(?:ext\.?|extension|x)\s*\d{1,6}\b|#\s*\d{1,6}\b", re.IGNORECASE)
+#: A label in front of the number: "Mob:", "Work:", "Mobile:", "Phone:".
+_LABEL = re.compile(r"^\s*(?:tel|telephone|phone|mobile|mob|work|home|office|cell|whatsapp|fax)\s*[:\-]\s*", re.IGNORECASE)
+#: The same label after it, in brackets: "98222 22222 (work)".
+_TRAILING_LABEL = re.compile(
+    r"\s*[\[(]\s*(?:tel|phone|mobile|mob|work|home|office|cell|whatsapp|fax)\s*[\])]\s*$",
+    re.IGNORECASE,
+)
 
 
 #: The country a bare national number belongs to. India today; a workspace
@@ -45,21 +54,26 @@ def canonical_phone(value: Optional[str], country_code: str = DEFAULT_COUNTRY_CO
     """
     One canonical shape, computed once and stored: "+<country><national>".
 
-    The shapes that arrive are the shapes people type: a bare ten-digit mobile,
-    the same with a leading zero, a country code with or without a plus, a plus
-    with a trunk zero still on it ("+098..."), spaces, dashes, brackets, and a
-    "00" international prefix. All of them are one person, and treating them as
-    different strings split one customer into two histories - one of which is
-    the only one an erasure finds.
+    This parses rather than strips. The two bugs before it were both a fixed
+    order of stripping: a plus skipped the trunk zero, and then the trunk zero
+    ran before the country code was known, so "91 09822222222" kept its zero
+    behind the country code and became a number nobody has. Each fix moved the
+    bug one spelling along.
 
-    The order is fixed, because the last bug was an order: separators, then at
-    most one leading plus, then trunk zeros, then the country code. A plus must
-    not skip the trunk-zero step - "+09822222222" is a plus followed by a trunk
-    zero, not a country code beginning with zero, and reading it the other way
-    stored a number nothing could ever match.
+    So: read the value as a small set of possible interpretations, resolve each
+    one, and accept only when exactly one of them is a valid number.
 
-    Raises PhoneRefused with a sentence that says what to type instead, rather
-    than storing something a later match cannot find.
+    - "international": a leading plus, or a leading "00", means the digits
+      begin with a country code.
+    - "workspace": no plus. Trunk zeros come off, then the workspace's country
+      code if it is there, then trunk zeros again - and what is left must be a
+      national number.
+
+    The national part is exactly ten digits, which is what an Indian number is.
+    A nine-digit or eleven-digit "+91..." is refused rather than stored: it is
+    not a number anybody has, and nothing later would ever surface it.
+
+    Raises PhoneRefused with a sentence that says what to type instead.
     """
     if value is None:
         raise PhoneRefused("A phone number is needed.")
@@ -68,12 +82,19 @@ def canonical_phone(value: Optional[str], country_code: str = DEFAULT_COUNTRY_CO
     if not raw:
         raise PhoneRefused("That does not contain a phone number.")
 
-    # Two numbers pasted into one field. Checked before anything is stripped,
-    # because concatenating them produces a number that looks plausible and
-    # belongs to nobody.
+    raw = _strip_label(raw)
+
+    extension = _EXTENSION.search(raw)
+    if extension:
+        # Not dropped and not guessed at. An extension is a switchboard, and a
+        # CRM's phone field holds the number a message can reach.
+        raise PhoneRefused(
+            f"That number carries an extension ({extension.group(0).strip()}). A CRM "
+            "stores the number itself, not the extension - type the number without it."
+        )
+
     if _TWO_NUMBERS.search(raw):
-        groups = _LONG_DIGIT_RUNS.findall(raw)
-        if len(groups) > 1:
+        if len(_LONG_DIGIT_RUNS.findall(raw)) > 1:
             raise PhoneRefused(
                 "That looks like two numbers. A contact has one phone number - "
                 "save the second one on its own record."
@@ -93,36 +114,79 @@ def canonical_phone(value: Optional[str], country_code: str = DEFAULT_COUNTRY_CO
 
     had_plus = raw.startswith("+")
     digits = _DIGITS.sub("", raw)
-
-    # The trunk zero, whether or not there is a plus in front of it. A leading
-    # zero is never part of a national number; it is the prefix that says "this
-    # is a local number", and it can sit after a plus as easily as before one.
-    digits = digits.lstrip("0")
-    # A "00" international prefix is two trunk zeros, already gone. Kept here as
-    # a statement of the rule rather than a branch that can never be taken.
-
     if not digits:
         raise PhoneRefused("That does not contain a phone number.")
 
-    if len(digits) < 7 or len(digits) > 15:
-        raise PhoneRefused(
-            f"That is {len(digits)} digits. A phone number has between 7 and 15, "
-            f"including the country code - type it as +{country_code} and the ten digits."
-        )
-
-    if digits.startswith(country_code) and len(digits) > 10:
-        return f"+{digits}"
-    if len(digits) == 10:
-        return f"+{country_code}{digits}"
+    # The interpretations this value could have, in a fixed order. Each one
+    # offers the readings that are conceivable for it; exactly one value may
+    # come out, because two would mean the value is ambiguous and guessing at an
+    # ambiguous number is how one customer becomes two.
+    candidates: list[tuple[str, str]] = []
     if had_plus:
-        # Another country's number, kept as it was written: this workspace does
-        # not message it, and guessing at its country would invent a number.
-        return f"+{digits}"
+        candidates.append(("international", digits))
+    else:
+        if digits.startswith("00"):
+            candidates.append(("international", digits[2:]))
+        candidates.append(("workspace", digits))
 
-    raise PhoneRefused(
-        "That is not a phone number this workspace can message. Type it with the "
-        f"country code, for example +{country_code} and the ten digits."
-    )
+    resolved: set[str] = set()
+    for kind, candidate in candidates:
+        resolved |= _readings(kind, candidate, country_code)
+
+    if not resolved:
+        raise PhoneRefused(
+            "That is not a phone number this workspace can store. Type it as the "
+            f"country code and the ten digits, for example +{country_code} and the number."
+        )
+    if len(resolved) > 1:
+        raise PhoneRefused(
+            "That could be read as more than one number. Type it with the country "
+            f"code, for example +{country_code} and the ten digits."
+        )
+    return resolved.pop()
+
+
+def _readings(kind: str, digits: str, country_code: str) -> set[str]:
+    """
+    Every number this reading of the digits could be.
+
+    Both readings are offered whenever both are conceivable, because which one
+    is right is decided by which one is a valid number - not by the order they
+    are tried. A national number that happens to begin with the country code
+    ("9197012952") is the case that made this necessary: reading the leading 91
+    as a country code leaves eight digits, and only the other reading is a
+    number at all.
+    """
+    stripped = digits.lstrip("0")
+    found: set[str] = set()
+
+    if stripped.startswith(country_code):
+        national = stripped[len(country_code):].lstrip("0")
+        if len(national) == 10:
+            found.add(f"+{country_code}{national}")
+    elif kind == "international" and len(stripped) != 10 and 7 <= len(stripped) <= 15:
+        # Another country's number, kept as it was written. This workspace does
+        # not message it; guessing at its national shape would invent a number.
+        found.add(f"+{stripped}")
+
+    if len(stripped) == 10:
+        # The digits are the national number itself, with no country code in
+        # front of them - which is what a plus and a bare national number means.
+        found.add(f"+{country_code}{stripped}")
+
+    return found
+
+
+def _strip_label(value: str) -> str:
+    """
+    A word that says what kind of number this is, taken off the front or back.
+
+    "Mob: +91 98222 22222" is one number with a label, not two values: the label
+    says which line it is, and dropping it loses nothing. A label that names a
+    different number ("Mob: ... / Work: ...") still trips the two-numbers check,
+    because both numbers are still in the value.
+    """
+    return _TRAILING_LABEL.sub("", _LABEL.sub("", value)).strip()
 
 
 def _resolves_to(value: str, canonical: str) -> bool:
