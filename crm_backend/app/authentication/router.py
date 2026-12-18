@@ -4,6 +4,7 @@ import time
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Header
 from fastapi.security import OAuth2PasswordRequestForm
 import jwt
@@ -515,7 +516,14 @@ async def resend_invite(
         "expires_at": fresh.expires_at,
     }
 
-@router.delete("/users/invites/{invite_id}")
+class InviteRevoked(BaseModel):
+    """What withdrawing an invitation answers."""
+
+    revoked: bool
+    invite_id: int
+
+
+@router.delete("/users/invites/{invite_id}", response_model=InviteRevoked)
 def revoke_invite(
     invite_id: int,
     current_user: models.User = Depends(require_admin()),

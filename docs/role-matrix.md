@@ -6,6 +6,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | Method | Route | Declared roles |
 | --- | --- | --- |
 | DELETE | `/v1/api/auth/sessions/{session_id}` | any authenticated role |
+| DELETE | `/v1/api/auth/users/invites/{invite_id}` | admin |
 | DELETE | `/v1/api/auth/users/{user_id}` | admin |
 | DELETE | `/v1/api/companies/{company_id}/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |

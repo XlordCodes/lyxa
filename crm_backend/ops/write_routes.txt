@@ -8,6 +8,7 @@
 # Note: three of these are POSTs that only read (ai/ask, imports/preview,
 # segments/preview). This is a list of routes with a write method.
 DELETE /v1/api/auth/sessions/{session_id}
+DELETE /v1/api/auth/users/invites/{invite_id}
 DELETE /v1/api/auth/users/{user_id}
 DELETE /v1/api/companies/{company_id}/contacts/{contact_id}
 DELETE /v1/api/contacts/{contact_id}
