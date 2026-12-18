@@ -1,4 +1,5 @@
 # app/core/cache.py
+import asyncio
 import json
 import logging
 from typing import Optional, Any
@@ -36,10 +37,41 @@ def redis_kwargs() -> dict:
     return kwargs
 
 
-redis_client = redis.Redis(
-    **redis_kwargs(),
-    decode_responses=True # Automatically decode bytes to strings
-)
+class _LoopBoundClient:
+    """
+    One async Redis client per event loop, created on first use.
+
+    A single module-level client binds its connection pool to whichever loop
+    first used it. Every later loop - a test, a worker thread, anything that
+    starts its own loop - then finds the pool's sockets attached to a loop that
+    has closed, and every command fails with "Event loop is closed". In tests
+    that shows up as a cache that silently returns nothing; in production it is
+    a client that works until the process restarts a loop under it.
+
+    Attribute access goes to the client for the running loop, so every
+    ``redis_client.get(...)`` call site keeps working unchanged. Clients whose
+    loop has closed are dropped when a new one is made.
+    """
+
+    def __init__(self) -> None:
+        self._clients: dict = {}
+
+    def _client(self):
+        loop = asyncio.get_running_loop()
+        client = self._clients.get(loop)
+        if client is not None:
+            return client
+        for dead in [known for known in self._clients if known.is_closed()]:
+            self._clients.pop(dead, None)
+        client = redis.Redis(**redis_kwargs(), decode_responses=True)
+        self._clients[loop] = client
+        return client
+
+    def __getattr__(self, name: str):
+        return getattr(self._client(), name)
+
+
+redis_client = _LoopBoundClient()
 
 async def get_cache(key: str) -> Optional[Any]:
     """Retrieve data from Redis by key."""

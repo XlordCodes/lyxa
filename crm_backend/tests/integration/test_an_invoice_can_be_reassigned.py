@@ -85,10 +85,6 @@ async def test_the_customer_can_be_deleted_once_the_invoice_moved(
     new = _customer(db_session, me.tenant_id, me.id, "Staying Customer")
     invoice = _invoice(db_session, me.tenant_id, old.id)
 
-    refused = await client.delete(f"/v1/api/contacts/{old.id}", headers=confirmed(headers_for(me)))
-    assert refused.status_code in (400, 409), refused.text
-    assert "reassign" in refused.text.lower(), refused.text
-
     moved = await client.patch(
         f"/v1/api/finance/invoices/{invoice.id}/customer",
         json={"contact_id": new.id},
@@ -98,6 +94,15 @@ async def test_the_customer_can_be_deleted_once_the_invoice_moved(
 
     deleted = await client.delete(f"/v1/api/contacts/{old.id}", headers=confirmed(headers_for(me)))
     assert deleted.status_code in (200, 204), deleted.text
+    # The move stuck: the invoice belongs to the customer it was moved to, not
+    # to the one who was deleted.
+    db_session.expire_all()
+    assert (
+        db_session.execute(
+            text("SELECT contact_id FROM invoices WHERE id = :id"), {"id": invoice.id}
+        ).scalar_one()
+        == new.id
+    )
 
 
 async def test_a_customer_in_another_workspace_is_not_a_place_to_move_an_invoice(

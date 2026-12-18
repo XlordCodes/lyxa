@@ -57,6 +57,10 @@ INVOICE_HEADER = [
     "tax_total",
     "cancelled_at",
     "void_reason",
+    # Who the invoice was for. contact_id goes null when a customer is deleted,
+    # and an export that carried only the id lost the customer's name from a
+    # money record that still has it - the same hole the delete itself closed.
+    "recipient_name",
 ]
 
 
@@ -266,6 +270,7 @@ def _invoice_line(invoice) -> Iterable[Any]:
         invoice.tax_total,
         invoice.cancelled_at,
         invoice.void_reason,
+        invoice.recipient_name or (invoice.contact.name if invoice.contact else ""),
     )
 
 
