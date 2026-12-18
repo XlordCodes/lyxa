@@ -1,0 +1,67 @@
+/**
+ * Erasing a customer's messages from their own screen.
+ *
+ * What this guards: erasure is a legal obligation (DPDP), and until this
+ * control existed the product could only honour it through curl. Two things
+ * have to be true on the screen - the request goes to the erasure route with the
+ * password the route demands, and the dialog says what survives, because "erase
+ * my data" and "keep my invoices for tax" are both true and only one of them is
+ * what a person expects.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+
+import api from '@/lib/api';
+import { ContactDrawer } from '@/components/contacts/ContactDrawer';
+import { renderScreen } from '@/test/render-screen';
+
+vi.mock('@/lib/confirm-password', () => ({
+  askForPassword: vi.fn(async () => 'harness_password'),
+  passwordHeaders: (password: string) => ({ 'X-Confirm-Password': password }),
+}));
+
+const contact = {
+  id: 7,
+  name: 'Asha Rao',
+  email: 'asha@example.com',
+  phone: '+919000000007',
+  company: null,
+  owner_id: 1,
+  source: 'manual',
+  created_at: '2026-12-01T10:00:00+05:30',
+} as never;
+
+describe('erasing a customer\'s messages', () => {
+  it('says what it keeps and calls the erasure route with the password', async () => {
+    // Every GET the drawer makes: the contact, its deals, its consent summary.
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/contacts/7') return { data: contact } as never;
+      return { data: [] } as never;
+    });
+    const remove = vi.spyOn(api, 'delete').mockResolvedValue({ data: { messages: 3, conversations: 1 } } as never);
+
+    renderScreen(<ContactDrawer contactId={7} onClose={() => {}} />, '/contacts');
+
+    const button = await screen.findByRole('button', { name: 'Erase messages' });
+    fireEvent.click(button);
+
+    // The sentence that decides it: invoices stay, with the name they were
+    // issued under.
+    expect(await screen.findByText(/What it keeps/i)).toBeTruthy();
+    expect(screen.getByText(/invoice is a tax record/i)).toBeTruthy();
+
+    const confirm = screen
+      .getAllByRole('button', { name: 'Erase messages' })
+      .find((node) => node.getAttribute('role') !== 'menuitem');
+    if (!confirm) throw new Error('the dialog has no confirm button');
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(remove).toHaveBeenCalled());
+    const [url, options] = remove.mock.calls[remove.mock.calls.length - 1] as [
+      string,
+      { headers: Record<string, string> },
+    ];
+    expect(url).toBe('/privacy/customers/7');
+    expect(options.headers['X-Confirm-Password']).toBe('harness_password');
+  });
+});

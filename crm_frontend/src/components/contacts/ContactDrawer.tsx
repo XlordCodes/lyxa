@@ -169,6 +169,7 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                                 </ul>
                             )}
                         </div>
+                        {contact ? <EraseMessages contact={contact} /> : null}
                         {contact ? <DeleteCustomer contact={contact} onDeleted={onClose} /> : null}
                     </ListState>
                     )}
@@ -188,6 +189,110 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
  * read that in the same place they read that it cannot be undone, not discover a
  * quote with no customer a week later.
  */
+/**
+ * Erasing a customer's messages, from the customer's own screen.
+ *
+ * This is a legal obligation rather than a feature: the DPDP Act gives a person
+ * the right to have their data erased, and until this existed the product could
+ * only honour it through curl. It erases messages, conversations and the notes
+ * built from them; it does not erase the customer record or their invoices,
+ * because an invoice is a tax record - and the dialog says both, in that order,
+ * because the second half is the part people are surprised by.
+ */
+function EraseMessages({ contact }: { contact: ContactDetail }) {
+    const [open, setOpen] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    const [pending, setPending] = useState(false)
+    const [done, setDone] = useState<number | null>(null)
+
+    const erase = async () => {
+        setError(null)
+        const password = await askForPassword(`Erase ${contact.name}'s messages`)
+        if (!password) return
+        setPending(true)
+        try {
+            const response = await api.delete(`/privacy/customers/${contact.id}`, {
+                headers: passwordHeaders(password),
+            })
+            const counts = response.data || {}
+            const removed = Object.values(counts).reduce<number>(
+                (total, value) => total + (typeof value === 'number' ? value : 0),
+                0,
+            )
+            setDone(removed)
+            toast.success(
+                removed === 0
+                    ? `Nothing was left to erase for ${contact.name}.`
+                    : `${removed} row${removed === 1 ? '' : 's'} erased for ${contact.name}.`,
+            )
+            setOpen(false)
+        } catch (caught) {
+            setError(errorMessage(caught) || 'Could not erase this customer\'s messages.')
+        } finally {
+            setPending(false)
+        }
+    }
+
+    return (
+        <div className="mt-6 border-t border-line pt-4">
+            <h4 className="text-micro font-medium text-ink-3">Erase this customer&apos;s messages</h4>
+            <p className="mt-2 text-micro text-ink-2">
+                Their invoices stay: a tax record, kept with the name they were issued under.
+            </p>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => {
+                    setError(null)
+                    setOpen(true)
+                }}
+            >
+                Erase messages
+            </Button>
+            {done !== null ? (
+                <p role="status" className="mt-2 text-micro text-ink-2">
+                    {done === 0 ? 'Nothing was left to erase.' : `${done} rows erased.`}
+                </p>
+            ) : null}
+
+            <Dialog open={open} onOpenChange={(isOpen) => (isOpen ? undefined : setOpen(false))}>
+                <DialogContent className="sm:max-w-[460px]">
+                    <DialogHeader>
+                        <DialogTitle>Erase {contact.name}&apos;s messages?</DialogTitle>
+                        <DialogDescription>This cannot be undone.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2 py-3 text-body text-ink-2">
+                        <p>
+                            What this erases: every message this workspace holds for them - the conversations, the
+                            message text, and the summaries and notes built from them.
+                        </p>
+                        <p>
+                            What it keeps: the customer record, and their invoices and payments. An invoice is a tax
+                            record, and it keeps the name it was issued under, so the money side still reads correctly
+                            after the messages are gone.
+                        </p>
+                        {error ? (
+                            <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                {error}
+                            </p>
+                        ) : null}
+                    </div>
+                    <DialogFooter className="gap-2">
+                        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                            Keep the messages
+                        </Button>
+                        <Button type="button" onClick={erase} disabled={pending}>
+                            {pending ? 'Erasing…' : 'Erase messages'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </div>
+    )
+}
+
 function DeleteCustomer({ contact, onDeleted }: { contact: ContactDetail; onDeleted: () => void }) {
     const [open, setOpen] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -242,11 +347,11 @@ function DeleteCustomer({ contact, onDeleted }: { contact: ContactDetail; onDele
                         the whole of it: what survives, and what would stop the
                         delete. The panel above keeps one line. */}
                     <div className="space-y-2 py-3 text-body text-ink-2">
-                        <p>What stays: their tasks and quotes, with nobody attached, and their consent history.</p>
                         <p>
-                            What stops you: an invoice in their name, or an active invoice schedule. Void or reassign
-                            those first.
+                            What stays: their invoices, kept with the name they were issued under, and their tasks,
+                            quotes and consent history.
                         </p>
+                        <p>What stops you: an active invoice schedule. Stop or reassign that first.</p>
                         {error ? (
                             <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
                                 {error}
