@@ -204,6 +204,10 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
     const [error, setError] = useState<string | null>(null)
     const [pending, setPending] = useState(false)
     const [done, setDone] = useState<string | null>(null)
+    // A call that removed nothing is not a success and not a failure: there is
+    // simply nothing on that number. It is said plainly, and the action goes
+    // away because pressing it again can only do the same thing.
+    const [nothingOn, setNothingOn] = useState<string | null>(null)
 
     const erase = async () => {
         setError(null)
@@ -228,8 +232,17 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
                 named(counts.bulk_messages, 'campaign message', 'campaign messages'),
                 named(counts.legacy_messages, 'older message', 'older messages'),
             ].filter((part): part is string => Boolean(part))
-            const sentence = parts.length > 0 ? parts.join(', ') : 'nothing'
+            if (parts.length === 0) {
+                // Neutral register, and the action is taken away: this is the
+                // answer to "did it work", not a warning.
+                setNothingOn(response.data?.phone || contact.phone || null)
+                setDone(null)
+                setOpen(false)
+                return
+            }
+            const sentence = parts.join(', ')
             setDone(sentence)
+            setNothingOn(null)
             toast.success(`Erased for ${contact.name}: ${sentence}.`)
             setOpen(false)
         } catch (caught) {
@@ -245,21 +258,29 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
             <p className="mt-2 text-micro text-ink-2">
                 Their invoices stay: a tax record, kept with the name they were issued under.
             </p>
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-2"
-                onClick={() => {
-                    setError(null)
-                    setOpen(true)
-                }}
-            >
-                Erase messages
-            </Button>
+            {nothingOn === null ? (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => {
+                        setError(null)
+                        setOpen(true)
+                    }}
+                >
+                    Erase messages
+                </Button>
+            ) : null}
             {done !== null ? (
                 <p role="status" className="mt-2 text-micro text-ink-2">
                     Erased: {done}.
+                </p>
+            ) : null}
+            {nothingOn !== null ? (
+                <p role="status" className="mt-2 text-micro text-ink-2">
+                    Nothing was erased: this workspace holds no messages, conversations or tasks
+                    for {nothingOn}.
                 </p>
             ) : null}
 

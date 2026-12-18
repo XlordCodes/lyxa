@@ -209,9 +209,22 @@ class ChatService:
             self.db.refresh(msg)
 
             # 3. Trigger Async AI Pipelines via Celery
-            # Returns immediately so Webhook/API doesn't hang
+            # Returns immediately so Webhook/API doesn't hang.
+            #
+            # The row is already committed at this point, so a broker that is
+            # down must not undo it or report the save as failed: the message is
+            # stored and only the AI pass is missing. It is logged against the
+            # message id so the gap is findable, and the caller is told the truth
+            # - the message was saved.
             if message_type == "text":
-                process_message_ai.delay(msg.id)
+                try:
+                    process_message_ai.delay(msg.id)
+                except Exception as enqueue_error:  # broker down, queue unreachable
+                    logger.error(
+                        "Message %s saved, but the AI pass could not be queued: %s",
+                        msg.id,
+                        enqueue_error,
+                    )
 
             return msg
 
