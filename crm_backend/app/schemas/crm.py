@@ -316,10 +316,11 @@ class DealReopen(BaseModel):
     Where a closed deal goes back to.
 
     Only an open stage: reopening means leaving won or lost, and a request that
-    names one of those is asking to stay closed.
+    names one of those is asking to stay closed. Omitted means the stage the
+    deal was in before it closed, which the close wrote down in the trail.
     """
 
-    stage: DealStage = "negotiation"
+    stage: Optional[DealStage] = None
 
     @field_validator("stage")
     @classmethod

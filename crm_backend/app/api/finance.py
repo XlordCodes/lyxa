@@ -278,7 +278,27 @@ def get_invoice(
     """
     invoice = service.get_invoice(current_user.tenant_id, invoice_id)
     role = current_user.role.name if current_user.role else None
-    return invoice_view(role, invoice)
+    try:
+        return invoice_view(role, invoice)
+    except ValidationError as exc:
+        # The same refusal the register gives, on the route a person reaches by
+        # opening the row the register pointed at. It answered the scrubbed 500
+        # until this existed, which is the one answer that cannot say which row
+        # or why - the register beside it names the invoice and this did not.
+        logger.error(
+            "invoice %s in workspace %s cannot be serialized: %s",
+            invoice.id,
+            current_user.tenant_id,
+            exc,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Invoice #{invoice.id} cannot be read: its stored data does not "
+                "match what this screen expects. The invoice still exists and still "
+                "counts in the totals."
+            ),
+        ) from exc
 
 @router.post("/invoices/{invoice_id}/send-email", response_model=InvoiceEmailedOut)
 def email_issued_invoice(

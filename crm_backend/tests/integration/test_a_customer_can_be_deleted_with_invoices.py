@@ -162,3 +162,35 @@ async def test_the_register_still_shows_an_invoice_whose_customer_is_gone(
     assert rows[0]["contact_id"] is None
     assert rows[0]["contact_name"] == name
     assert int(listing.headers["x-total-count"]) == len(listing.json())
+
+
+async def test_opening_an_invoice_that_cannot_be_read_says_which_one(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, monkeypatch
+):
+    """
+    The route a person reaches by opening the row the register named.
+
+    It answered the scrubbed 500 - "something went wrong on our side" - which
+    cannot say which invoice or why, while the register beside it names both.
+    """
+    from app.api import finance as finance_api
+    from pydantic import ValidationError
+
+    me = make_workspace_user()
+    contact = _customer(db_session, me.tenant_id, me.id)
+    invoice = _invoice(db_session, me.tenant_id, contact.id)
+
+    def explode(role, row):
+        raise ValidationError.from_exception_data(
+            "InvoiceResponse",
+            [{"type": "int_type", "loc": ("contact_id",), "input": None}],
+        )
+
+    monkeypatch.setattr(finance_api, "invoice_view", explode)
+
+    response = await client.get(f"/v1/api/finance/invoices/{invoice.id}", headers=headers_for(me))
+
+    assert response.status_code == 409, response.text
+    body = response.text
+    assert str(invoice.id) in body, "the refusal does not name the invoice"
+    assert "cannot be read" in body

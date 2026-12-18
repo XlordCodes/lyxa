@@ -334,3 +334,36 @@ async def test_the_policy_hides_another_workspaces_closed_deal_and_its_trail(
         "the app role read another workspace's audit row with its own tenant set: "
         f"{hidden_trail}. Row level security is not enforcing the policy."
     )
+
+
+async def test_reopening_without_a_stage_goes_back_where_it_was(
+    client: AsyncClient, auth_headers, db_session, test_user
+):
+    """
+    The close records where the deal came from; reopening reads it back.
+
+    Defaulting to a fixed stage would move a deal somebody closed by mistake out
+    of the column it belonged in, which is the kind of quiet help that costs
+    more than it saves.
+    """
+    lead = _lead(db_session, test_user.tenant_id, test_user.id)
+    db_session.add(lead)
+    db_session.commit()
+    db_session.refresh(lead)
+
+    deal = await client.post(
+        "/v1/api/deals/",
+        json={"lead_id": lead.id, "value_cents": 500000, "stage": "proposal"},
+        headers=auth_headers,
+    )
+    assert deal.status_code in (200, 201), deal.text
+    deal_id = deal.json()["id"]
+
+    closed = await client.post(
+        f"/v1/api/deals/{deal_id}/close", json={"outcome": "won"}, headers=auth_headers
+    )
+    assert closed.status_code == 200, closed.text
+
+    reopened = await client.post(f"/v1/api/deals/{deal_id}/reopen", json={}, headers=auth_headers)
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["stage"] == "proposal", reopened.text

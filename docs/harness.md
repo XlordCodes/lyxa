@@ -74,3 +74,8 @@ rules, learned the hard way in one night:
 - The browser step runs against the built bundle, so a dev-only regression in
   Vite's dev server would not show up.
 - The API runs on one worker, so nothing here covers a multi-process race.
+- The build stamp catches staleness and careless reuse, not someone with write
+  access to `dist` who also edits the stamp. The manifest in
+  `dist/build-stamp.json` proves the bundle is the one this source built; it is
+  not signed, so it cannot prove the bundle is the one this source built *and
+  nobody edited both*. The answer to that person is code review, not a hash.
