@@ -116,6 +116,17 @@ frontend_source_hash() {
   )
 }
 
+dist_manifest() {
+  # What the bundle actually is, not what it was built from. The source hash
+  # proves the inputs have not moved; this proves the output is the output.
+  # build-stamp.json is left out because it is the file being written.
+  (
+    cd "$FRONTEND" || exit 1
+    find dist -type f ! -name build-stamp.json -print0 2>/dev/null \
+      | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1
+  )
+}
+
 stamp_field() {
   # stamp_field <file> <field>
   sed -n "s/.*\"$2\": *\"\([^\"]*\)\".*/\1/p" "$1" 2>/dev/null
@@ -176,7 +187,17 @@ if [ "${HARNESS_REUSE_BUILD:-0}" = "1" ] && [ -f "$FRONTEND/dist/index.html" ]; 
   BUILT_HASH="$(stamp_field "$STAMP" source_hash)"
   BUILT_SHA="$(stamp_field "$STAMP" sha)"
   BUILT_AT="$(stamp_field "$STAMP" built_at)"
+  BUILT_MANIFEST="$(stamp_field "$STAMP" dist_manifest)"
   echo "   reusing the build from $BUILT_SHA built at $BUILT_AT (this checkout is $HEAD_SHA)"
+  # The bundle itself, not just its inputs. A hand-edited dist that passes the
+  # phases would otherwise be served and reported as this source.
+  NOW_MANIFEST="$(dist_manifest)"
+  if [ -n "$BUILT_MANIFEST" ] && [ "$BUILT_MANIFEST" != "$NOW_MANIFEST" ]; then
+    fail "the built bundle has changed since it was built: dist does not match the manifest in $STAMP. Rebuild with HARNESS_REUSE_BUILD=0."
+  fi
+  if [ -z "$BUILT_MANIFEST" ]; then
+    fail "the stamp has no bundle manifest, so nothing can say the dist is the one it built. Rebuild with HARNESS_REUSE_BUILD=0."
+  fi
   if [ "$BUILT_HASH" != "$NOW_HASH" ]; then
     # Say which fact moved. Two shas in a line that claims a sha is the problem
     # invites the wrong reading when only a file changed.
@@ -189,8 +210,8 @@ if [ "${HARNESS_REUSE_BUILD:-0}" = "1" ] && [ -f "$FRONTEND/dist/index.html" ]; 
 else
   ( cd "$FRONTEND" && VITE_API_URL="http://127.0.0.1:$API_PORT/v1/api" npm run build ) >"$LOG_DIR/build.log" 2>&1 \
     || { tail -20 "$LOG_DIR/build.log"; fail "vite build"; }
-  printf '{"sha": "%s", "built_at": "%s", "source_hash": "%s"}\n' \
-    "$HEAD_SHA" "$(date -Is)" "$(frontend_source_hash)" >"$STAMP"
+  printf '{"sha": "%s", "built_at": "%s", "source_hash": "%s", "dist_manifest": "%s"}\n' \
+    "$HEAD_SHA" "$(date -Is)" "$(frontend_source_hash)" "$(dist_manifest)" >"$STAMP"
   echo "   built from $HEAD_SHA at $(date -Is); stamp written to dist/build-stamp.json"
 fi
 
