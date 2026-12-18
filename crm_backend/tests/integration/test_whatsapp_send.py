@@ -174,3 +174,50 @@ async def test_a_number_that_is_not_on_whatsapp_is_refused_in_our_words(
     assert "+918023456789" in detail
     assert "not on WhatsApp" in detail
     assert "call them" in detail
+
+
+async def test_a_500_from_the_provider_says_the_message_may_have_gone(
+    client, auth_headers, test_workspace, db_session, monkeypatch
+):
+    """
+    The true sentence for an uncertain send, not the generic one.
+
+    A provider 500 can arrive after the provider already accepted the message, so
+    "something went wrong on our side, nothing you did caused it" is a lie about
+    a message that may be on its way. The route's own sentence is allowed through
+    the 500 body now.
+    """
+    from app.models.auth import User
+    from app.models.crm import Contact
+    from app.services.chat_service import ChatService
+    from app.integrations.whatsapp_client import whatsapp_client
+
+    tenant, _roles = test_workspace
+    tenant.wa_phone_number_id = "1234567890"
+    tenant.wa_access_token = "test-token"
+    db_session.add(tenant)
+    db_session.commit()
+
+    owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
+    db_session.add(
+        Contact(tenant_id=tenant.id, name="Uncertain", phone="+919444285543", owner_id=owner.id)
+    )
+    db_session.commit()
+    ChatService(db_session).save_incoming(tenant.id, "+919444285543", "hello?")
+
+    async def boom(**kwargs):
+        raise RuntimeError("connection reset after the request was written")
+
+    monkeypatch.setattr(whatsapp_client, "send_text_message", boom)
+
+    res = await client.post(
+        "/v1/api/whatsapp/send-text",
+        json={"to_number": "+919444285543", "message": "hello"},
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 500, res.text
+    body = res.json()
+    text = body.get("detail") or body.get("error", {}).get("message", "")
+    assert "could not confirm the WhatsApp message was sent" in text, body
+    assert "Nothing you did caused it" not in text

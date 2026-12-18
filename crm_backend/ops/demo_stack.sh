@@ -28,6 +28,13 @@ APP_DB_PASSWORD=${APP_DB_PASSWORD:-crm_app_ci_password}
 ADMIN_EMAIL=${ADMIN_EMAIL:-admin@example.com}
 ADMIN_PASSWORD=${ADMIN_PASSWORD:-harness_local_password_1}
 RUN_DIR=/tmp/demo-stack
+# The API needs the same secrets the tests use. Without them uvicorn refuses to
+# start and the failure reads like "the API did not answer", which is true and
+# useless - so take them from the environment file when it is there.
+if [ -f /tmp/testenv.sh ]; then . /tmp/testenv.sh; fi
+# PIL is built for 3.11 and lives outside the venv's site-packages; the API
+# imports it through file_store, so without this the process dies on import.
+export PYTHONPATH="${PYTHONPATH:-/tmp/piltarget}"
 mkdir -p "$RUN_DIR"
 
 step() { echo "== $*"; }
@@ -84,11 +91,28 @@ PY
   # The harness refuses to reuse a bundle it cannot attribute. A hand-built dist
   # without this file cost a run its verdict once, so the stamp is written here
   # in the same shape run_harness.sh writes it, and its absence is fatal.
-  ( cd "$FRONTEND" && sha="$(git -C "$REPO_ROOT" rev-parse --short HEAD)" && \
-    manifest="$(find dist -type f ! -name build-stamp.json -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1)" && \
+  # The stamp is written the way ops/harness/run_harness.sh writes it: the sha,
+  # a hash of the SOURCE the bundle came from, and a manifest of the bundle
+  # itself. Putting the bundle hash in source_hash (as this did) made a bundle
+  # this script had just built look stale to a harness run that reused it.
+  ( cd "$FRONTEND" || exit 1
+    sha="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
+    source_hash="$(
+      {
+        find src public -type f -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum
+        sha256sum index.html package.json package-lock.json \
+          vite.config.ts vitest.config.ts tsconfig.json tsconfig.app.json \
+          tsconfig.node.json 2>/dev/null
+        for env_file in .env .env.local .env.development .env.development.local \
+          .env.production .env.production.local; do
+          [ -f "$env_file" ] && sha256sum "$env_file"
+        done
+      } | sha256sum | cut -d" " -f1
+    )"
+    manifest="$(find dist -type f ! -name build-stamp.json -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1)"
     printf '{"sha": "%s", "built_at": "%s", "source_hash": "%s", "dist_manifest": "%s"}\n' \
-      "$sha" "$(date -Is)" "$manifest" "$manifest" > dist/build-stamp.json ) \
-    || die "writing dist/build-stamp.json"
+      "$sha" "$(date -Is)" "$source_hash" "$manifest" > dist/build-stamp.json
+  ) || die "writing dist/build-stamp.json"
   [ -f "$FRONTEND/dist/build-stamp.json" ] || die "dist/build-stamp.json is missing after the build"
 
   step "api on :$API_PORT"
@@ -96,7 +120,7 @@ PY
   ( cd "$BACKEND" && \
     BACKEND_CORS_ORIGINS="[\"http://localhost:$WEB_PORT\",\"http://127.0.0.1:$WEB_PORT\"]" \
     DATABASE_URL="postgresql://postgres@/$DB?host=/tmp" \
-    FILE_STORAGE_ALLOW_UNMOUNTED=true ENFORCE_DB_ROLE_SAFETY=false PYTHONPATH="$BACKEND" \
+    FILE_STORAGE_ALLOW_UNMOUNTED=true ENFORCE_DB_ROLE_SAFETY=false PYTHONPATH="$BACKEND:/tmp/piltarget" \
     setsid nohup "$PYTHON" -m uvicorn app.main:app --port "$API_PORT" --log-level warning \
       >"$RUN_DIR/uvicorn.log" 2>&1 & )
 

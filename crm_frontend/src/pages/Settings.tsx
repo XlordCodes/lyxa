@@ -330,7 +330,9 @@ export default function Settings() {
             the sidebar on a 640 screen - so the labels ran into each other and the
             last two spilled past the card. Three columns until there is room, and
             the height follows the rows instead of staying at one row's h-9. */}
-        <TabsList className="grid h-auto! w-full grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-7">
+        {/* Three across at 640, not seven: a seven-column grid at that width clipped
+              "Workspace" and hid the fact that the row continued. */}
+        <TabsList className="grid h-auto! w-full grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
@@ -370,7 +372,11 @@ export default function Settings() {
                   {profileForm.formState.errors.phone_number && <p className="text-sm text-red-500">{profileForm.formState.errors.phone_number.message}</p>}
                 </div>
               </CardContent>
-              <CardFooter className="flex flex-col items-end gap-2 pt-0">
+              {/* The button sat on the Phone Number field's bottom-right corner at
+                  640: the footer started flush against the content. It gets its own
+                  row under the field now, full width at that size, right-aligned
+                  where there is room. */}
+              <CardFooter className="mt-2 flex flex-col items-stretch gap-2 pt-4 sm:items-end">
                 {profileError ? (
                   <p role="alert" className="w-full rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-left text-body text-ink">
                     {profileError}

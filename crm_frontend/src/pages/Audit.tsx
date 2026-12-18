@@ -94,7 +94,7 @@ export function Audit() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-8">
-      <div className="mb-8 flex items-end justify-between gap-4">
+      <div className="mb-8 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Audit trail</h1>
           <p className="text-[13px] font-medium tracking-tight text-ink-3">

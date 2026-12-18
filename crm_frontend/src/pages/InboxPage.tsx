@@ -760,6 +760,29 @@ export function InboxPage() {
                                                     : 'bg-ink text-ink-inverse'
                                             }`}>
                                                 <p className="whitespace-pre-wrap" data-message-body>{msg.text}</p>
+
+                                                {/* A message the provider did not confirm is not a
+                                                    delivered one. It looked exactly like a sent bubble
+                                                    until somebody read the JSON, which is the defect this
+                                                    whole program is about - the API said "unconfirmed"
+                                                    and the screen said nothing. */}
+                                                {!isCustomer && !msg.message_id && (
+                                                    <div className="mt-1.5 flex flex-wrap items-center gap-2 border-t border-white/25 pt-1.5 text-micro">
+                                                        <span className="text-white/90">
+                                                            Not confirmed: WhatsApp did not confirm this was sent.
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setMessageInput(msg.text)
+
+                                                            }}
+                                                            className="rounded-sm border border-white/40 px-1.5 py-0.5 font-medium text-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                                                        >
+                                                            Send again
+                                                        </button>
+                                                    </div>
+                                                )}
                                                 
                                                 {/* Sentiment: tint plus word, never colour alone */}
                                                 {isCustomer && msg.sentiment && (

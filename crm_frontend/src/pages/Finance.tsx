@@ -455,12 +455,14 @@ export function Finance() {
 
     return (
         <div className="p-8 max-w-7xl mx-auto w-full">
-            <div className="flex justify-between items-end mb-8">
+            {/* Same rule as the shared PageHeader: below md the actions go under
+                the title instead of squeezing it into a column. */}
+            <div className="mb-8 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-ink tracking-tight mb-2">Finance</h1>
                     <p className="text-ink-3 text-[13px] font-medium tracking-tight">Manage invoices and payments.</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <ExportButton kind="invoices" filters={invoiceExportFilters()} />
                 <RoleGuard allowedRoles={['admin', 'manager']}>
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>

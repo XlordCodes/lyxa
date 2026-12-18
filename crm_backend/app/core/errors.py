@@ -88,6 +88,11 @@ SAFE_500_MESSAGES = frozenset({
     "The import failed and nothing was applied.",
     "The delete failed and nothing was applied.",
     "The update failed and nothing was applied.",
+    # A send the provider may already have accepted is the opposite case: the
+    # true sentence is that we do not know, and replacing it with "nothing you
+    # did caused it" would be a lie about a message that may be on its way.
+    "We could not confirm the WhatsApp message was sent. "
+    "Check the conversation before resending.",
 })
 
 # What a 500 tells the caller when there is nothing specific and true to say.

@@ -106,11 +106,11 @@ async def test_a_role_from_another_workspace_is_refused_and_names_this_workspace
         headers=auth_headers,
     )
     assert res.status_code == 400, res.text
-    assert "another workspace" in res.text
+    assert "not available in this workspace" in res.text
     assert "admin, member, viewer" in res.text
 
 
-async def test_a_role_id_that_does_not_exist_says_which_ones_do(
+async def test_a_role_id_that_does_not_exist_is_answered_without_claiming_a_fact_about_it(
     client: AsyncClient, db_session, test_user, auth_headers
 ):
     res = await client.post(
@@ -123,5 +123,10 @@ async def test_a_role_id_that_does_not_exist_says_which_ones_do(
         headers=auth_headers,
     )
     assert res.status_code == 400, res.text
-    assert "no role with id 999999" in res.text
+    # Under RLS a role from another workspace is invisible here, so "no such
+    # role" and "not yours" look identical. The sentence answers the question
+    # that was asked - can I use this id here - and does not claim the id does
+    # not exist, because it may exist in somebody else's workspace.
+    assert "not available in this workspace" in res.text
+    assert "no role with id" not in res.text
     assert "admin, member, viewer" in res.text
