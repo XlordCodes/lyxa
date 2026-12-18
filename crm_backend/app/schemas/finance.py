@@ -104,6 +104,10 @@ class PaymentCreate(PaymentBase):
 # --- OUTPUT MODELS (Responses) ---
 
 class InvoiceItemResponse(InvoiceItemBase):
+    # Redeclared without the write constraints: a line stored with a zero price
+    # is the database's business, and the invoice list has to render it.
+    quantity: Decimal
+    unit_price: Decimal
     id: int
     invoice_id: int
 
@@ -121,6 +125,7 @@ class InvoiceItemResponse(InvoiceItemBase):
     model_config = ConfigDict(from_attributes=True)
 
 class PaymentResponse(PaymentBase):
+    amount: Decimal
     id: int
     invoice_id: int
     payment_date: datetime

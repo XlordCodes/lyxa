@@ -68,7 +68,14 @@ class StockTransactionResponse(BaseModel):
 class ProductResponse(ProductBase):
     """
     Full product details including current stock level.
+
+    The write constraints are redeclared away here: a product stored with a
+    two-character SKU or a zero price is what the database holds, and a list that
+    refuses to render it is a list nobody can use to fix it.
     """
+    sku: str
+    name: str
+    price: Decimal
     id: int
     tenant_id: int
     
