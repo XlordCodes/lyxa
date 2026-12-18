@@ -16,10 +16,52 @@ import logging
 
 logging.disable(logging.WARNING)
 
-from ops.gen_write_routes import served_routes  # noqa: E402
-
+from app.main import app  # noqa: E402
 
 ALL_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
+
+
+def served_routes(routes=None, prefix: str = "", seen=None):
+    """
+    Yield (method, full_path) for everything mounted, whatever its method.
+
+    Its own walk rather than the one in gen_write_routes: that one yields write
+    methods only, and reusing it here listed a route table with every GET
+    missing - which made this file claim the app did not serve
+    /exports/jobs/{id} while the app served it, the same "fact about a reading"
+    both files exist to avoid.
+    """
+    if seen is None:
+        seen = set()
+    if routes is None:
+        routes = app.routes
+    for route in routes:
+        if id(route) in seen:
+            continue
+        seen.add(id(route))
+
+        methods = getattr(route, "methods", None)
+        if methods:
+            for method in sorted(methods):
+                if method in ALL_METHODS:
+                    yield method, prefix + route.path
+            continue
+
+        context = getattr(route, "include_context", None)
+        child = (
+            getattr(route, "original_router", None)
+            or getattr(route, "router", None)
+            or getattr(route, "app", None)
+        )
+        children = getattr(child, "routes", None) if child is not None else None
+        if children:
+            yield from served_routes(
+                children,
+                prefix
+                + (getattr(route, "path", "") or "")
+                + (getattr(context, "prefix", "") or ""),
+                seen,
+            )
 
 HEADER = """# Every route this app serves, any method, generated from app.routes - what is
 # actually mounted, not from the OpenAPI schema.
@@ -29,13 +71,7 @@ HEADER = """# Every route this app serves, any method, generated from app.routes
 
 
 def all_routes() -> list[str]:
-    from app.main import app  # noqa: F401  imported for served_routes()
-
-    out = set()
-    for route, method, path in served_routes():
-        if method in ALL_METHODS:
-            out.add(f"{method} {path}")
-    return sorted(out)
+    return sorted({f"{method} {path}" for method, path in served_routes()})
 
 
 if __name__ == "__main__":
