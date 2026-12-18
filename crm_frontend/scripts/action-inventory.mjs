@@ -63,6 +63,54 @@ function parse(file) {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 }
 
+const FILE_CACHE = new Map();
+
+function parsed(file) {
+  if (!FILE_CACHE.has(file)) FILE_CACHE.set(file, parse(file));
+  return FILE_CACHE.get(file);
+}
+
+/** Names this file imports, mapped to the file they come from. */
+function importMap(sf, file) {
+  const out = new Map();
+  for (const statement of sf.statements) {
+    if (!ts.isImportDeclaration(statement) || !statement.moduleSpecifier) continue;
+    const spec = statement.moduleSpecifier.text;
+    let target = null;
+    if (spec.startsWith('@/')) target = path.join(SRC, spec.slice(2));
+    else if (spec.startsWith('.')) target = path.resolve(path.dirname(file), spec);
+    if (!target) continue;
+    for (const candidate of [`${target}.ts`, `${target}.tsx`, path.join(target, 'index.ts'), path.join(target, 'index.tsx')]) {
+      if (fs.existsSync(candidate)) { target = candidate; break; }
+    }
+    if (!fs.existsSync(target)) continue;
+    const clause = statement.importClause;
+    if (!clause || !clause.namedBindings || !ts.isNamedImports(clause.namedBindings)) continue;
+    for (const element of clause.namedBindings.elements) {
+      out.set((element.name && element.name.text) || element.propertyName.text, target);
+    }
+  }
+  return out;
+}
+
+/** The body of a function exported from another module, by name. */
+function importedFunction(file, name) {
+  const sf = parsed(file);
+  let found = null;
+  const visit = (node) => {
+    if (ts.isFunctionDeclaration(node) && node.name && node.name.text === name && node.body) {
+      found = node.body;
+    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name
+        && node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))) {
+      found = node.initializer.body;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found;
+}
+
 /** Function-like nodes declared in this file, by name, so a handler can be followed. */
 function localFunctions(sf) {
   const found = new Map();
@@ -82,8 +130,57 @@ function localFunctions(sf) {
   return found;
 }
 
+/**
+ * The React Query hooks declared in this file, by variable name.
+ *
+ * This app puts the request inside a useMutation or useQuery config and calls
+ * the hook from the handler, so the api call is one hop past the handler -
+ * which is where a resolver that stops at the handler files a working button as
+ * "does nothing".
+ */
+function localHooks(sf, imports = new Map()) {
+  const found = new Map();
+  const HOOKS = new Set(['useMutation', 'useQuery', 'useInfiniteQuery']);
+  const FUNCTION_KEYS = new Set(['mutationFn', 'queryFn']);
+  const visit = (node) => {
+    // const create = useCreateInvoice(): the hook itself is imported, so the
+    // request lives in another module. Remember where it came from.
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer
+        && ts.isCallExpression(node.initializer)
+        && ts.isIdentifier(node.initializer.expression)
+        && imports.has(node.initializer.expression.text)) {
+      found.set(node.name.text, {
+        __importedFile: imports.get(node.initializer.expression.text),
+        __importedFn: node.initializer.expression.text,
+      });
+    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer
+        && ts.isCallExpression(node.initializer)
+        && ts.isIdentifier(node.initializer.expression)
+        && HOOKS.has(node.initializer.expression.text)) {
+      const config = node.initializer.arguments[0];
+      if (config && ts.isObjectLiteralExpression(config)) {
+        for (const property of config.properties) {
+          if (!ts.isPropertyAssignment(property)) continue;
+          const key = property.name.getText();
+          if (!FUNCTION_KEYS.has(key)) continue;
+          const value = property.initializer;
+          if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
+            found.set(node.name.text, value.body);
+          } else if (ts.isIdentifier(value)) {
+            found.set(node.name.text, value);
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found;
+}
+
 /** The api.<verb>('path') calls inside one handler body, following one level of local calls. */
-function endpointsIn(node, functions, depth = 0) {
+function endpointsIn(node, functions, depth = 0, hooks = new Map(), imports = new Map()) {
   const calls = [];
   const followed = new Set();
   const visit = (child) => {
@@ -101,7 +198,66 @@ function endpointsIn(node, functions, depth = 0) {
       if (ts.isIdentifier(callee) && functions.has(callee.name) && depth < 2
           && !followed.has(callee.name)) {
         followed.add(callee.name);
-        calls.push(...endpointsIn(functions.get(callee.name), functions, depth + 1));
+        calls.push(...endpointsIn(functions.get(callee.name), functions, depth + 1, hooks, imports));
+      }
+      // mutation.mutate(), query.refetch(): the request lives in the hook config
+      if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
+          && hooks.has(callee.expression.text) && depth < 2
+          && !followed.has(callee.expression.text)) {
+        followed.add(callee.expression.text);
+        const body = hooks.get(callee.expression.text);
+        if (body && body.__importedFile) {
+          const targetSf = parsed(body.__importedFile);
+          const targetBody = importedFunction(body.__importedFile, body.__importedFn);
+          if (targetBody) {
+            calls.push(...endpointsIn(
+              targetBody,
+              localFunctions(targetSf),
+              depth + 1,
+              localHooks(targetSf, importMap(targetSf, body.__importedFile)),
+              importMap(targetSf, body.__importedFile),
+            ));
+          }
+        } else if (ts.isIdentifier(body) && functions.has(body.text)) {
+          calls.push(...endpointsIn(functions.get(body.text), functions, depth + 1, hooks, imports));
+        } else {
+          calls.push(...endpointsIn(body, functions, depth + 1, hooks, imports));
+        }
+      }
+      // the same, for a hook imported from '@/hooks/useSomething'
+      if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
+          && imports.has(callee.expression.text) && depth < 2
+          && !followed.has(callee.expression.text)) {
+        followed.add(callee.expression.text);
+        const target = imports.get(callee.expression.text);
+        const body = importedFunction(target, callee.expression.text);
+        if (body) {
+          const targetSf = parsed(target);
+          calls.push(...endpointsIn(
+            body,
+            localFunctions(targetSf),
+            depth + 1,
+            localHooks(targetSf, importMap(targetSf, target)),
+            importMap(targetSf, target),
+          ));
+        }
+      }
+      // a handler that is itself an imported function
+      if (ts.isIdentifier(callee) && imports.has(callee.name) && depth < 2
+          && !followed.has(callee.name)) {
+        followed.add(callee.name);
+        const target = imports.get(callee.name);
+        const body = importedFunction(target, callee.name);
+        if (body) {
+          const targetSf = parsed(target);
+          calls.push(...endpointsIn(
+            body,
+            localFunctions(targetSf),
+            depth + 1,
+            localHooks(targetSf, importMap(targetSf, target)),
+            importMap(targetSf, target),
+          ));
+        }
       }
     }
     ts.forEachChild(child, visit);
@@ -111,11 +267,13 @@ function endpointsIn(node, functions, depth = 0) {
 }
 
 function templatePath(node) {
-  let out = '';
+  // `${id}` is a path segment, so the placeholder goes where the expression
+  // was: before the literal that follows it, not after.
+  let out = node.head.text;
   for (const part of node.templateSpans) {
-    out += part.literal.text + '{param}';
+    out += '{param}' + part.literal.text;
   }
-  return node.head.text + out;
+  return out;
 }
 
 function attr(node, name) {
@@ -150,6 +308,19 @@ function labelOf(node, element) {
   return stringAttr(node, 'aria-label') || stringAttr(node, 'title') || null;
 }
 
+/** field.onChange, this.retry: a method reference rather than a function. */
+function isObjectMethod(handler) {
+  const expr = handler.initializer && handler.initializer.expression;
+  return Boolean(expr && ts.isPropertyAccessExpression(expr));
+}
+
+/** A handler attribute that is a call wrapping a local function, like handleSubmit(save). */
+function isWrapperCall(handler, functions) {
+  const expr = handler.initializer && handler.initializer.expression;
+  if (!expr || !ts.isCallExpression(expr)) return false;
+  return expr.arguments.some((arg) => ts.isIdentifier(arg) && functions.has(arg.text));
+}
+
 function handlerOf(node) {
   return attr(node, 'onClick') || attr(node, 'onSubmit') || attr(node, 'onChange');
 }
@@ -164,7 +335,10 @@ function handlerName(node) {
 }
 
 function normalise(path) {
-  return path.replace(/\{[^}]*\}/g, '{param}').replace(/\/+$/, '');
+  // A query string is not part of the route: the same route serves
+  // /leads/7/convert whether or not value_cents is passed.
+  const withoutQuery = path.split('?')[0];
+  return withoutQuery.replace(/\{[^}]*\}/g, '{param}').replace(/\/+$/, '');
 }
 
 function matchesRoute(verb, frontendPath, routes) {
@@ -198,6 +372,8 @@ export function build() {
   for (const file of sourceFiles(SRC)) {
     const sf = parse(file);
     const functions = localFunctions(sf);
+    const imports = importMap(sf, file);
+    const hooks = localHooks(sf, imports);
     const rel = path.relative(FRONTEND, file);
 
     const visit = (node) => {
@@ -210,16 +386,31 @@ export function build() {
           const label = labelOf(node, element) || name || tag;
           const record = { file: rel, tag, label, handler: name, endpoints: [], verdict: null, reason: null };
 
-          if (name === null) {
+          if (isWrapperCall(handler, functions)) {
+            // handleSubmit(save) and register('name'): a call that wraps the
+            // real handler. Following its arguments is the difference between
+            // reading the form and declaring every form in the app unfollowable.
+            const expr = handler.initializer.expression;
+            record.endpoints = expr.arguments
+              .filter((arg) => ts.isIdentifier(arg) && functions.has(arg.text))
+              .flatMap((arg) => endpointsIn(functions.get(arg.text), functions, 0, hooks, imports));
+            record.verdict = record.endpoints.length ? 'acts' : 'local';
+            record.reason = record.verdict === 'local' ? 'a form or handler wrapper around a local function' : null;
+          } else if (name === null && isObjectMethod(handler)) {
+            // field.onChange, this.retry: a method bound to a form field or a
+            // component, not a request. It changes what is on the screen.
+            record.verdict = 'local';
+            record.reason = 'binds an object method, not a request';
+          } else if (name === null) {
             record.verdict = 'unresolved';
             record.reason = `the ${handler.name.getText()} attribute is not an expression this file can follow`;
           } else if (name === 'inline') {
             const expr = handler.initializer.expression;
             const body = ts.isArrowFunction(expr) || ts.isFunctionExpression(expr) ? expr.body : expr;
-            record.endpoints = endpointsIn(body, functions);
+            record.endpoints = endpointsIn(body, functions, 0, hooks, imports);
             record.verdict = record.endpoints.length ? 'acts' : 'local';
           } else if (functions.has(name)) {
-            record.endpoints = endpointsIn(functions.get(name), functions);
+            record.endpoints = endpointsIn(functions.get(name), functions, 0, hooks, imports);
             record.verdict = record.endpoints.length ? 'acts' : 'local';
           } else {
             record.verdict = 'unresolved';
