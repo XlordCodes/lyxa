@@ -372,7 +372,11 @@ export default function Settings() {
                   {profileForm.formState.errors.phone_number && <p className="text-sm text-red-500">{profileForm.formState.errors.phone_number.message}</p>}
                 </div>
               </CardContent>
-              <CardFooter className="flex flex-col items-end gap-2 pt-0">
+              {/* The button sat on the Phone Number field's bottom-right corner at
+                  640: the footer started flush against the content. It gets its own
+                  row under the field now, full width at that size, right-aligned
+                  where there is room. */}
+              <CardFooter className="mt-2 flex flex-col items-stretch gap-2 pt-4 sm:items-end">
                 {profileError ? (
                   <p role="alert" className="w-full rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-left text-body text-ink">
                     {profileError}
