@@ -99,6 +99,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PATCH | `/v1/api/companies/{company_id}` | admin, member |
 | PATCH | `/v1/api/deals/{deal_id}` | admin, member |
 | PATCH | `/v1/api/finance/dunning` | admin, member |
+| PATCH | `/v1/api/finance/invoices/{invoice_id}/customer` | admin, member |
 | PATCH | `/v1/api/finance/recurring-invoices/{schedule_id}` | admin, member |
 | PATCH | `/v1/api/leads/bulk-update` | admin, member |
 | PATCH | `/v1/api/leads/{lead_id}` | admin, member |

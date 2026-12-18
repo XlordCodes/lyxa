@@ -24,6 +24,7 @@ DELETE /v1/api/segments/{segment_id}
 PATCH /v1/api/companies/{company_id}
 PATCH /v1/api/deals/{deal_id}
 PATCH /v1/api/finance/dunning
+PATCH /v1/api/finance/invoices/{invoice_id}/customer
 PATCH /v1/api/finance/recurring-invoices/{schedule_id}
 PATCH /v1/api/leads/bulk-update
 PATCH /v1/api/leads/{lead_id}
