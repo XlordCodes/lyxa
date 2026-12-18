@@ -173,15 +173,41 @@ async def test_a_missing_counter_allows_the_export(
     limit guards against, and the failure is logged either way.
     """
     limit(1)
-    # The helper answers None when the cache cannot be reached; that is the
-    # state this test is about, so it is the helper that is replaced rather than
-    # the client underneath it, which a live Redis would simply rebuild.
+    # Both ends of the counter are replaced, not just the one that counts: the
+    # guard reads the counter before it builds anything and counts it after, and
+    # stubbing only the write left the read talking to a live Redis - which is
+    # how this test came to depend on whatever a neighbouring test had left in
+    # the cache.
     monkeypatch.setattr(export_guard, "increment_counter_sync", lambda key, ttl: None)
+    monkeypatch.setattr(export_guard, "get_counter_sync", lambda key: None)
     me = make_workspace_user()
 
     for _ in range(2):
         res = await client.get("/v1/api/contacts/export", headers=headers_for(me))
         assert res.status_code == 200, res.text
+
+
+async def test_the_counter_it_reads_is_what_decides(
+    client: AsyncClient, make_workspace_user, headers_for, limit, monkeypatch
+):
+    """
+    The refusal comes from the read, not the write.
+
+    Same request, same limit, and the only difference is what the counter read
+    answers: nothing counted allows the export, a full counter refuses it. This
+    is the assertion that would have caught the read being uncontrolled.
+    """
+    limit(1)
+    me = make_workspace_user()
+    monkeypatch.setattr(export_guard, "increment_counter_sync", lambda key, ttl: None)
+
+    monkeypatch.setattr(export_guard, "get_counter_sync", lambda key: 0)
+    allowed = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+    assert allowed.status_code == 200, allowed.text
+
+    monkeypatch.setattr(export_guard, "get_counter_sync", lambda key: 1)
+    refused = await client.get("/v1/api/contacts/export", headers=headers_for(me))
+    assert refused.status_code == 429, refused.text
 
 
 def test_the_counter_key_is_one_per_workspace_per_hour():
