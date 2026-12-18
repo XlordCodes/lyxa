@@ -108,6 +108,11 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # Turns the reminder sweep on or off for the workspace. Same: a boolean and
     # an audit row, no amount and no ledger entry.
     ("PATCH", "/v1/api/finance/dunning"),
+    # Moves an invoice to another customer in the same workspace. It changes
+    # whose the invoice is and writes an audit row; the total, the payments and
+    # the ledger entries are untouched, which is what makes the customer delete
+    # safe to follow - the money record does not move when the name does.
+    ("PATCH", "/v1/api/finance/invoices/{invoice_id}/customer"),
     # Sends the attached document to the customer. It reads the invoice, uploads
     # a file and writes a chat message; it changes no amount, no payment, no
     # ledger entry and no invoice status.
