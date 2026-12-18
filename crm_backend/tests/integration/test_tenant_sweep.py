@@ -183,6 +183,9 @@ BODY_FOR = {
     # body reaches the handler: the question is which workspace the deal belongs
     # to, not which way it ended.
     ("POST", "/v1/api/deals/{deal_id}/close"): {},
+    # Reassigning names the customer to move the invoice to. The sweep points it
+    # at a contact in the other workspace, which is the question worth asking.
+    ("PATCH", "/v1/api/finance/invoices/{invoice_id}/customer"): {"contact_id": 0},
     # Multipart, not JSON: the sweep only needs the route to be reachable, and a
     # missing file part is answered before any workspace is consulted.
     ("POST", "/v1/api/files"): {"file": "sweep"},

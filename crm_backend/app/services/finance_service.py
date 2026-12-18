@@ -154,6 +154,57 @@ class FinanceService:
             raise HTTPException(status_code=404, detail="Invoice not found")
         return self._with_contact_names([invoice])[0]
 
+    def reassign_invoice(
+        self, tenant_id: int, invoice_id: int, contact_id: int, actor_id: Optional[int] = None
+    ):
+        """
+        Move an invoice to another customer in the same workspace.
+
+        The customer delete refuses while invoices are in their name and tells
+        the person to reassign them - and there was no way to do that, so the
+        sentence pointed at a door that was not there. This is the door. The
+        serial, the amounts and the payments stay with the invoice; only whose
+        it is changes, and the trail says so.
+        """
+        from app.models.crm import Contact
+        from app.models.finance import Invoice
+
+        invoice = (
+            self.db.query(Invoice)
+            .filter(Invoice.id == invoice_id, Invoice.tenant_id == tenant_id)
+            .first()
+        )
+        if invoice is None:
+            return None
+        if invoice.cancelled_at is not None:
+            raise Refusal(
+                "This invoice was voided, and a voided invoice stays with the customer "
+                "it was voided for."
+            )
+        contact = (
+            self.db.query(Contact)
+            .filter(Contact.id == contact_id, Contact.tenant_id == tenant_id)
+            .first()
+        )
+        if contact is None:
+            # Another workspace's customer answers like one that never existed.
+            raise Refusal("No such customer in this workspace.")
+        before = invoice.contact_id
+        if before == contact.id:
+            raise Refusal("This invoice already belongs to that customer.")
+        invoice.contact_id = contact.id
+        AuditService(self.db).log_event(
+            actor_id=actor_id,
+            entity="Invoice",
+            entity_id=invoice.id,
+            action="reassign",
+            changes={"contact_id": {"old": before, "new": contact.id}},
+            tenant_id=tenant_id,
+        )
+        self.db.commit()
+        self.db.refresh(invoice)
+        return invoice
+
     def void_invoice(
         self, tenant_id: int, invoice_id: int, *, reason: str, actor_id: Optional[int] = None
     ) -> Invoice:

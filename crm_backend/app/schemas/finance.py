@@ -324,6 +324,18 @@ class IssueLineIn(BaseModel):
         return digits
 
 
+class InvoiceCustomerIn(BaseModel):
+    """The customer an invoice is moved to.
+
+    Reassigning is how the delete refusal's instruction - "reassign them" - is
+    actually carried out, so it has to exist as an action of its own.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    contact_id: int
+
+
 class InvoiceIssueIn(BaseModel):
     """What it takes to issue an invoice: who it is for, and what is on it."""
 

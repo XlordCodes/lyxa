@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 # --- Core Imports ---
 from app.database import get_db
-from app.core.errors import internal_error
+from app.core.errors import Refusal, internal_error
 from app.core.reauth import CONFIRM_HEADER, require_password
 from app.models.auth import User
 from app.models.finance import Invoice, InvoiceHistory
@@ -39,6 +39,7 @@ from app.schemas.finance import (
     InvoiceDocumentIn,
     InvoiceDocumentSendIn,
     InvoiceDocumentSent,
+    InvoiceCustomerIn,
     InvoiceResponse,
     PaymentCreate,
     InvoiceSummaryResponse,
@@ -327,6 +328,30 @@ def discard_draft(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+
+@router.patch("/invoices/{invoice_id}/customer", response_model=InvoiceResponse)
+def reassign_invoice(
+    invoice_id: int,
+    payload: InvoiceCustomerIn,
+    service: FinanceService = Depends(get_service),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Move an invoice to another customer in the workspace.
+
+    The customer delete says "Void or reassign them before deleting the customer".
+    Until this route existed the second half of that sentence pointed at nothing.
+    """
+    try:
+        invoice = service.reassign_invoice(
+            current_user.tenant_id, invoice_id, payload.contact_id, actor_id=current_user.id
+        )
+    except Refusal as refused:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
+    if invoice is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    return invoice
 
 
 @router.post("/invoices/{invoice_id}/void", response_model=InvoiceResponse)
