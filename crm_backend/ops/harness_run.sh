@@ -38,6 +38,12 @@ start() {
   setsid nohup bash -c '
     verdict="'"$VERDICT"'"; log="'"$LOG"'"; repo="'"$REPO"'"; phases="'"$PHASES"'"
     echo $$ > "'"$PIDFILE"'"
+    # The phases need the same environment the tests do: without it every phase
+    # fails in ten seconds for want of ENCRYPTION_KEY and the rest, which looks
+    # exactly like five red phases and is not.
+    [ -f /tmp/testenv.sh ] && . /tmp/testenv.sh
+    unset PYTHONPATH; export PYTHONPATH=/tmp/piltarget
+    export PYTHON=${PYTHON:-/tmp/venv311/bin/python}
     failed=""
     reuse="${REUSE:-0}"
     for phase in $phases; do
