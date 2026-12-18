@@ -20,6 +20,13 @@ from typing import Optional
 
 _DIGITS = re.compile(r"\D")
 
+#: What separates one number from another when somebody pastes two into a field.
+_TWO_NUMBERS = re.compile(r"[,/;&]|\band\b", re.IGNORECASE)
+#: Runs of six or more digits: two of them are two numbers, not one.
+_LONG_DIGIT_RUNS = re.compile(r"\d{6,}")
+#: Everything a phone number may contain. Anything else is not a number.
+_NOT_PHONE = re.compile(r"[^\d\s\-.()\[\]+]")
+
 
 #: The country a bare national number belongs to. India today; a workspace
 #: setting when there is one, which is why every caller passes it through.
@@ -39,10 +46,17 @@ def canonical_phone(value: Optional[str], country_code: str = DEFAULT_COUNTRY_CO
     One canonical shape, computed once and stored: "+<country><national>".
 
     The shapes that arrive are the shapes people type: a bare ten-digit mobile,
-    the same with a leading zero, a country code with or without a plus, spaces,
-    dashes, brackets, and a "00" international prefix. All of them are the same
-    person, and treating them as different strings split one customer into two
-    histories - one of which is the only one an erasure finds.
+    the same with a leading zero, a country code with or without a plus, a plus
+    with a trunk zero still on it ("+098..."), spaces, dashes, brackets, and a
+    "00" international prefix. All of them are one person, and treating them as
+    different strings split one customer into two histories - one of which is
+    the only one an erasure finds.
+
+    The order is fixed, because the last bug was an order: separators, then at
+    most one leading plus, then trunk zeros, then the country code. A plus must
+    not skip the trunk-zero step - "+09822222222" is a plus followed by a trunk
+    zero, not a country code beginning with zero, and reading it the other way
+    stored a number nothing could ever match.
 
     Raises PhoneRefused with a sentence that says what to type instead, rather
     than storing something a later match cannot find.
@@ -51,42 +65,72 @@ def canonical_phone(value: Optional[str], country_code: str = DEFAULT_COUNTRY_CO
         raise PhoneRefused("A phone number is needed.")
 
     raw = str(value).strip()
+    if not raw:
+        raise PhoneRefused("That does not contain a phone number.")
+
+    # Two numbers pasted into one field. Checked before anything is stripped,
+    # because concatenating them produces a number that looks plausible and
+    # belongs to nobody.
+    if _TWO_NUMBERS.search(raw):
+        groups = _LONG_DIGIT_RUNS.findall(raw)
+        if len(groups) > 1:
+            raise PhoneRefused(
+                "That looks like two numbers. A contact has one phone number - "
+                "save the second one on its own record."
+            )
+        raise PhoneRefused(
+            "A phone number is digits, spaces, dashes, brackets and one leading plus."
+        )
+
+    if raw.count("+") > 1:
+        raise PhoneRefused(
+            "A phone number has one country-code plus at most - that has several."
+        )
+    if _NOT_PHONE.search(raw):
+        raise PhoneRefused(
+            "A phone number is digits, spaces, dashes, brackets and one leading plus."
+        )
+
+    had_plus = raw.startswith("+")
     digits = _DIGITS.sub("", raw)
+
+    # The trunk zero, whether or not there is a plus in front of it. A leading
+    # zero is never part of a national number; it is the prefix that says "this
+    # is a local number", and it can sit after a plus as easily as before one.
+    digits = digits.lstrip("0")
+    # A "00" international prefix is two trunk zeros, already gone. Kept here as
+    # a statement of the rule rather than a branch that can never be taken.
+
     if not digits:
         raise PhoneRefused("That does not contain a phone number.")
 
-    had_plus = raw.startswith("+")
-    if digits.startswith("00"):
-        # The international prefix: 00 91 ... is +91 ...
-        digits = digits[2:]
-        had_plus = True
-
-    if had_plus:
-        national = digits
-        # A plus with the country code attached, or a plus with a national
-        # number and no country: resolve both to one shape.
-        if national.startswith(country_code) and len(national) > 10:
-            national = national[len(country_code):]
-            return f"+{country_code}{national}"
-        if len(national) == 10:
-            return f"+{country_code}{national}"
-        return f"+{national}"
-
-    # No plus: a leading zero is a national trunk prefix, not a digit of the
-    # number. "09600000001" and "9600000001" are the same person.
-    while digits.startswith("0"):
-        digits = digits[1:]
-
-    if len(digits) == 10:
-        return f"+{country_code}{digits}"
+    if len(digits) < 7 or len(digits) > 15:
+        raise PhoneRefused(
+            f"That is {len(digits)} digits. A phone number has between 7 and 15, "
+            f"including the country code - type it as +{country_code} and the ten digits."
+        )
 
     if digits.startswith(country_code) and len(digits) > 10:
+        return f"+{digits}"
+    if len(digits) == 10:
+        return f"+{country_code}{digits}"
+    if had_plus:
+        # Another country's number, kept as it was written: this workspace does
+        # not message it, and guessing at its country would invent a number.
         return f"+{digits}"
 
     raise PhoneRefused(
         "That is not a phone number this workspace can message. Type it with the "
         f"country code, for example +{country_code} and the ten digits."
     )
+
+
+def _resolves_to(value: str, canonical: str) -> bool:
+    """Whether this spelling is the same number, without raising."""
+    try:
+        return canonical_phone(value) == canonical
+    except PhoneRefused:
+        return False
 
 
 def normalise_phone(value: Optional[str]) -> Optional[str]:
@@ -140,40 +184,51 @@ def phone_forms(value: Optional[str]) -> set[str]:
     that asks for one shape finds nothing and reports success. A query that asks
     for every shape finds the person either way.
 
-    A value that is not a number contributes only itself, so a search never
-    widens onto somebody else's row.
+    The family is generated from the canonical value and then filtered by the
+    canonicaliser itself, so it cannot drift from what the door writes - the
+    last version built it by hand and left out "+09822222222", which is exactly
+    a value the door produced.
+
+    A value that is not a number comes back as itself and its digits, so a
+    search on it finds only what was actually stored under it.
     """
     if value is None:
         return set()
+
     raw = str(value).strip()
-    forms: set[str] = {raw} if raw else set()
-    digits = _DIGITS.sub("", raw)
-    if digits:
-        forms.add(digits)
-        if digits.startswith("00"):
-            forms.add(digits[2:])
-        # A trunk zero in front of a national number: "09600000001" and
-        # "9600000001" are one person, and both spellings are in play.
-        stripped = digits.lstrip("0")
-        if stripped:
-            forms.add(stripped)
-    canonical = normalise_phone(raw)
-    if canonical:
-        # The family of spellings one mobile number is written in: with the
-        # plus, as bare international digits, with the international prefix,
-        # as a national number, and as a national number with its trunk zero.
-        forms.add(canonical)
-        international = canonical.lstrip("+")
-        forms.add(international)
-        forms.add("00" + international)
-        national = (
-            international[len(DEFAULT_COUNTRY_CODE):]
-            if international.startswith(DEFAULT_COUNTRY_CODE) and len(international) > len(DEFAULT_COUNTRY_CODE)
-            else international
-        )
-        forms.add(national)
-        forms.add("0" + national)
-    return forms
+    if not raw:
+        return set()
+
+    try:
+        canonical = canonical_phone(raw)
+    except PhoneRefused:
+        digits = _DIGITS.sub("", raw)
+        forms = {raw}
+        if digits:
+            forms.add(digits)
+            forms.add(f"+{digits}")
+        return forms
+
+    international = canonical.lstrip("+")
+    national = (
+        international[len(DEFAULT_COUNTRY_CODE):]
+        if international.startswith(DEFAULT_COUNTRY_CODE)
+        else international
+    )
+
+    candidates = {
+        canonical,
+        international,
+        f"00{international}",
+        national,
+        f"0{national}",
+        f"+{national}",
+        f"+0{national}",
+        raw,
+    }
+    # Every member has to canonicalise to the same number; anything that does
+    # not is somebody else's number and has no place in this family.
+    return {form for form in candidates if form and _resolves_to(form, canonical)}
 
 
 def wa_recipient(value: Optional[str]) -> str:

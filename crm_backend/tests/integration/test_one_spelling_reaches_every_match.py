@@ -17,6 +17,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import text
 
 from app.models.chat import ChatMessage, Conversation
 from app.models.crm import Contact
@@ -24,6 +25,7 @@ from app.services import followup_queue
 from app.services.activity_service import ActivityService
 from app.services.consent_service import ConsentService
 from app.services.import_service import review
+from app.services.erasure_service import ErasureService
 from app.services.retrieval_service import RetrievalService
 
 #: The number the person actually has, and the shape the old webhook stored.
@@ -185,3 +187,37 @@ def test_the_fallback_search_finds_the_thread_stored_another_way(db_session):
     rows = RetrievalService(db_session)._text_search(tenant.id, "order", contact.id, 5)
 
     assert any("where is my order" in row[3] for row in rows), rows
+
+
+def test_an_erasure_finds_every_spelling_the_messages_arrived_in(db_session):
+    """
+    The guarantee the whole fix exists for.
+
+    A customer's messages arrived over months in three shapes, because the door
+    used to store what was typed. An erasure that searched one shape found one
+    conversation, deleted it, and reported success - while the rest of that
+    person's history stayed. It now searches every shape the canonicaliser can
+    produce, which is the same family the door writes.
+    """
+    tenant = _workspace(db_session)
+    contact = _contact(db_session, tenant.id)
+    now = datetime.now(timezone.utc)
+
+    _thread(db_session, tenant.id, "+919600000001", now - timedelta(days=9), text="first")
+    _thread(db_session, tenant.id, "09600000001", now - timedelta(days=6), text="second")
+    _thread(db_session, tenant.id, "+09600000001", now - timedelta(days=3), text="third")
+
+    result = ErasureService(db_session).erase_customer(tenant.id, contact.id)
+
+    assert result.messages == 3, result.as_dict()
+    assert result.conversations == 3, result.as_dict()
+    left = db_session.execute(
+        text("SELECT customer_number FROM conversations WHERE tenant_id = :t"),
+        {"t": tenant.id},
+    ).fetchall()
+    assert left == []
+    left_messages = db_session.execute(
+        text("SELECT from_number FROM chat_messages WHERE tenant_id = :t"),
+        {"t": tenant.id},
+    ).fetchall()
+    assert left_messages == []

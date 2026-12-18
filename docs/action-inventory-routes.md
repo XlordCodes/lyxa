@@ -1,0 +1,29 @@
+# What is queued, what landed, what was refused
+
+One line per item, so neither the person asking nor the person building has to
+reconstruct the queue from a chat thread. `queued` means it was asked for and is
+not on the tree; `landed` names the merge that carries it; `refused` says why,
+in words somebody can disagree with.
+
+The route table itself lands with the action-inventory branch. This file is the
+list of work items, and it is edited in the same commit as the work, not
+afterwards.
+
+| Item | Asked | Status |
+| --- | --- | --- |
+| Phone numbers: one canonical value at the door, every match through it | 10:46 | landed, #356 (`cac2ef9`) |
+| Phone numbers: the "+0" family, idempotence and the two-numbers refusal | 13:16 | landed, #357 |
+| Erasure: a zero-row result refuses, names the number and says which of the two causes it was | 10:46 | queued |
+| Erasure: the dialog discloses that tasks written from the conversation go with it | 10:46 | queued |
+| Erasure: prove `reply_suggestions` are removed; say what cannot be proved about `ai_calls` and file-stored media | 10:46 | queued |
+| Contact marked as not-on-WhatsApp when the only number is a landline, shown in the Inbox and the send dialog | 11:37 | queued |
+| Message idempotency: an `Idempotency-Key` on `POST /v1/api/messages`, wired through `app/services/idempotency.py` | 10:46 | queued |
+| Message save must not claim "Nothing was changed" when the broker is down | 10:46 | queued |
+| Reopen must not 500 on a stage the product no longer has | 10:46 | queued |
+| The deals board's total comes from the same source Reports uses, or the board says it is a page | 11:36 | queued |
+| Recurring retainer schedules get a real test: a run, a next run in the past, an edit between runs, the refusal path | 11:36 | queued |
+| Delete `POST /activities/paste` and record where the capability lives | 10:30 | queued |
+| The gate refuses to continue when the sha or the tracked tree moves under a run | 10:30 | queued |
+| Send a template from the Inbox composer (branch `feature/send-a-template`) | earlier | queued, built and ungated |
+| Pay link: revoke is final, a fresh link beside it, no expiry and no auto-close, driven in the browser | earlier | queued |
+| The action inventory itself: context hop, allowlist reasons, planted-control red proof, wired into the gate | earlier | queued, built on `action-inventory` |
