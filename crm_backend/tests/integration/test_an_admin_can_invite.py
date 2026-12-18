@@ -130,3 +130,57 @@ async def test_a_role_id_that_does_not_exist_is_answered_without_claiming_a_fact
     assert "not available in this workspace" in res.text
     assert "no role with id" not in res.text
     assert "admin, member, viewer" in res.text
+
+
+async def test_an_admin_can_withdraw_an_invitation_and_the_link_stops_working(
+    client: AsyncClient, db_session, test_user, auth_headers
+):
+    """
+    Revoke, and the link that was sent stops working.
+
+    The team card says it manages invitations; until this existed the only thing
+    an admin could do with a mis-sent link was resend it, which mints another.
+    """
+    from app.services import invite as invite_service
+
+    role = _admin_role(db_session, test_user.tenant_id)
+    email = f"withdrawn_{uuid.uuid4().hex[:8]}@example.com"
+    token, row = invite_service.mint(
+        db_session, tenant_id=test_user.tenant_id, email=email, role_id=role.id
+    )
+
+    revoked = await client.delete(f"/v1/api/auth/users/invites/{row.id}", headers=auth_headers)
+    assert revoked.status_code == 200, revoked.text
+    assert revoked.json()["revoked"] is True
+
+    # The link the person holds no longer works.
+    accepted = await client.post(
+        "/v1/api/auth/invite/accept",
+        json={"token": token, "name": "Withdrawn Person", "password": "Str0ng!Passw0rd9"},
+    )
+    assert accepted.status_code in (400, 404), accepted.text
+    assert "no longer usable" in accepted.text or "no longer open" in accepted.text
+
+    # And it is not offered again as something to resend.
+    open_invites = await client.get("/v1/api/auth/users/invites", headers=auth_headers)
+    assert open_invites.status_code == 200, open_invites.text
+    assert all(i["id"] != row.id for i in open_invites.json())
+
+
+async def test_withdrawing_an_invitation_twice_says_there_is_nothing_to_withdraw(
+    client: AsyncClient, db_session, test_user, auth_headers
+):
+    from app.services import invite as invite_service
+
+    role = _admin_role(db_session, test_user.tenant_id)
+    token, row = invite_service.mint(
+        db_session,
+        tenant_id=test_user.tenant_id,
+        email=f"twice_{uuid.uuid4().hex[:8]}@example.com",
+        role_id=role.id,
+    )
+    first = await client.delete(f"/v1/api/auth/users/invites/{row.id}", headers=auth_headers)
+    assert first.status_code == 200, first.text
+    second = await client.delete(f"/v1/api/auth/users/invites/{row.id}", headers=auth_headers)
+    assert second.status_code == 404, second.text
+    assert "nothing to withdraw" in second.json()["detail"]

@@ -515,6 +515,53 @@ async def resend_invite(
         "expires_at": fresh.expires_at,
     }
 
+@router.delete("/users/invites/{invite_id}")
+def revoke_invite(
+    invite_id: int,
+    current_user: models.User = Depends(require_admin()),
+    db: Session = Depends(database.get_db),
+):
+    """
+    Withdraw an invitation nobody has accepted.
+
+    The card says "Manage workspace users and invitations", and until this route
+    existed the only thing an admin could do with a link they had mis-sent was
+    resend it - which mints another one. An invitation that has been accepted is
+    a user, and the thing to do with a user is remove them; this is only for the
+    link that is still waiting.
+
+    The token stops working the moment this returns: the accept path looks only
+    at invitations that are still open, and this closes this one.
+    """
+    from app.models.invite import Invite
+    from app.services.audit_service import AuditService
+    from datetime import datetime, timezone
+
+    row = (
+        db.query(Invite)
+        .filter(Invite.id == invite_id, Invite.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if row is None or row.used_at is not None:
+        raise HTTPException(
+            status_code=404,
+            detail="That invitation is no longer open, so there is nothing to withdraw.",
+        )
+
+    row.used_at = datetime.now(timezone.utc)
+    AuditService(db).log_event(
+        actor_id=current_user.id,
+        entity="Invite",
+        entity_id=row.id,
+        action="revoke",
+        changes={"email": {"old": row.email, "new": None}},
+        tenant_id=current_user.tenant_id,
+    )
+    db.commit()
+
+    return {"revoked": True, "invite_id": row.id}
+
+
 # --- API ENDPOINTS ---
 
 @router.post("/register", response_model=schemas.User, status_code=status.HTTP_201_CREATED)
