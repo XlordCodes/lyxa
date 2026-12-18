@@ -64,6 +64,10 @@ export default function Deals() {
     // Deleting a deal is irreversible, so it asks first. A trash icon that
     // removes a record on one click is a mistake waiting for a mis-click.
     const [pendingDelete, setPendingDelete] = useState<DealOut | null>(null);
+    // Closing a deal ends it: the value is frozen and only an audited reopen
+    // undoes it. A drag into Won is a gesture, not a decision, so it asks - and
+    // the question names the deal and the amount, so the answer is informed.
+    const [pendingClose, setPendingClose] = useState<{ deal: DealOut; outcome: DealStage } | null>(null);
     // Which deal's tasks are open. A deal has no detail screen yet, so the row
     // carries the way in rather than the row being the way in.
     const [tasksDeal, setTasksDeal] = useState<DealOut | null>(null);
@@ -123,14 +127,34 @@ export default function Deals() {
         },
     });
 
+    const closeDeal = useMutation({
+        mutationFn: async ({ id, outcome }: { id: number; outcome: DealStage }) => {
+            const response = await api.post(`/deals/${id}/close`, { outcome });
+            return response.data as DealOut;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['deals'] });
+            toast.success('Deal closed');
+        },
+        onError: (error: unknown) => {
+            toast.error(apiErrorMessage(error, 'The deal was not closed'));
+        },
+    });
+
     const onDragEnd = useCallback((result: DropResult) => {
         const { destination, source, draggableId } = result;
         if (!destination) return;
         if (destination.droppableId === source.droppableId) return;
         const id = Number(draggableId);
         if (!Number.isFinite(id)) return;
-        moveStage.mutate({ id, stage: destination.droppableId as DealStage });
-    }, [moveStage]);
+        const stage = destination.droppableId as DealStage;
+        const deal = localDeals.find((row) => row.id === id);
+        if ((stage === 'won' || stage === 'lost') && deal) {
+            setPendingClose({ deal, outcome: stage });
+            return;
+        }
+        moveStage.mutate({ id, stage });
+    }, [localDeals, moveStage]);
 
     const byStage = useMemo(() => {
         const map: Record<string, DealOut[]> = {};
@@ -290,7 +314,13 @@ export default function Deals() {
                                     <td className="px-6 py-3">
                                         <StageSelect
                                             value={(deal.stage ?? 'new') as DealStage}
-                                            onChange={(stage) => moveStage.mutate({ id: deal.id, stage })}
+                                            onChange={(stage) => {
+                                                if (stage === 'won' || stage === 'lost') {
+                                                    setPendingClose({ deal, outcome: stage });
+                                                    return;
+                                                }
+                                                moveStage.mutate({ id: deal.id, stage });
+                                            }}
                                         />
                                     </td>
                                     <td className="px-6 py-3 text-ink">{formatMoneyFromCents(deal.value_cents, currency)}</td>
@@ -332,6 +362,37 @@ export default function Deals() {
                     <DialogFooter className="gap-2">
                         <Button variant="ghost" onClick={() => setTasksDeal(null)} className="h-9">
                             Close
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={pendingClose !== null} onOpenChange={(open) => !open && setPendingClose(null)}>
+                <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="text-ink">
+                            {pendingClose?.outcome === 'lost' ? 'Mark this deal lost?' : 'Mark this deal won?'}
+                        </DialogTitle>
+                        <DialogDescription className="text-ink-3">
+                            {pendingClose
+                                ? `${pendingClose.deal.lead_name || `Lead #${pendingClose.deal.lead_id}`} closes at ${formatMoneyFromCents(pendingClose.deal.value_cents, currency)}. A closed deal cannot be edited; reopening it is its own action, and both are written to the trail.`
+                                : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button variant="ghost" onClick={() => setPendingClose(null)} className="h-9">
+                            Keep it open
+                        </Button>
+                        <Button
+                            onClick={() => {
+                                if (!pendingClose) return;
+                                closeDeal.mutate({ id: pendingClose.deal.id, outcome: pendingClose.outcome });
+                                setPendingClose(null);
+                            }}
+                            disabled={closeDeal.isPending}
+                            className="h-9"
+                        >
+                            {pendingClose?.outcome === 'lost' ? 'Mark lost' : 'Mark won'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

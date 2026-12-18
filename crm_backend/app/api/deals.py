@@ -17,7 +17,7 @@ from app.database import get_db
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer
 from app.core.reauth import CONFIRM_HEADER, require_password
-from app.schemas.crm import DealCreate, DealOut, DealReopen, DealUpdate
+from app.schemas.crm import DealClose, DealCreate, DealOut, DealReopen, DealUpdate
 from app.api.pagination import set_total
 from app.services.deal_service import DealService
 
@@ -103,6 +103,30 @@ def update_deal(
     except Refusal as refused:
         # A closed deal is finished: the sentence says so and names the action
         # that would reopen it, rather than accepting a change nobody meant.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
+    if deal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
+    return deal
+
+
+@router.post("/{deal_id}/close", response_model=DealOut)
+def close_deal(
+    deal_id: int,
+    payload: DealClose,
+    service: DealService = Depends(get_service),
+    current_user: User = Depends(require_member())
+):
+    """
+    End a deal as an action of its own, and write down what it closed at.
+
+    The board may still ask for this with a drag, but the request names the
+    action and the trail records a close rather than a field that moved.
+    """
+    try:
+        deal = service.close_deal(
+            current_user.tenant_id, deal_id, actor_id=current_user.id, outcome=payload.outcome
+        )
+    except Refusal as refused:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
     if deal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deal not found")
