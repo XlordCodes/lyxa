@@ -16,6 +16,10 @@ from app.repos.deal_repo import DealRepo
 
 #: A deal in one of these is finished. Editing it is reopening it.
 CLOSED_STAGES = ("won", "lost")
+#: The stages a deal can be moved back into. A trail can name a stage this
+#: product no longer has - a rename, a legacy row - and handing that to the
+#: UPDATE is a 500 on the check constraint rather than a reopen.
+OPEN_STAGES = ("new", "qualified", "proposal", "negotiation")
 
 
 def _label(deal) -> str:
@@ -225,7 +229,11 @@ class DealService:
         )
         if row and isinstance(row.changes, dict):
             previous = (row.changes.get("stage") or {}).get("old")
-            if previous and previous not in CLOSED_STAGES:
+            # Only a stage this product can still hold. A trail naming
+            # "contacted" - a stage from before a rename - used to reach the
+            # UPDATE and 500 on the check constraint; the reopen now falls back
+            # rather than failing on a word.
+            if previous in OPEN_STAGES:
                 return previous
         return "negotiation"
 

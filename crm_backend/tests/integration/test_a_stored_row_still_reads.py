@@ -94,3 +94,66 @@ async def test_a_product_row_with_values_the_form_would_refuse_still_reads(
 
     listing = await client.get("/v1/api/inventory/products", headers=auth_headers)
     assert listing.status_code == 200, listing.text
+
+
+async def test_an_activity_row_with_a_channel_the_form_would_refuse_still_reads(
+    client: AsyncClient, db_session, auth_headers, test_user
+):
+    """
+    An activity captured by a channel this product no longer knows.
+
+    The capture form accepts a fixed set of channels; the column is text, so a
+    row from an import or from a channel that was removed still sits there. The
+    list must answer 200 for it - the alternative is a workspace whose activity
+    feed dies because one old row names a channel nobody uses now.
+    """
+    db_session.execute(
+        text(
+            "INSERT INTO activities (tenant_id, channel, direction, body, occurred_at, created_at) "
+            "VALUES (:t, 'carrier-pigeon', 'inbound', '', now(), now())"
+        ),
+        {"t": test_user.tenant_id},
+    )
+    db_session.commit()
+
+    listing = await client.get("/v1/api/activities", headers=auth_headers)
+    assert listing.status_code == 200, listing.text
+
+
+async def test_an_audit_row_naming_an_entity_we_no_longer_have_still_reads(
+    client: AsyncClient, db_session, auth_headers, test_user
+):
+    """The audit feed is a record. A row about a table we dropped must still list."""
+    from app.models.audit import AuditLog
+
+    db_session.add(
+        AuditLog(
+            tenant_id=test_user.tenant_id,
+            entity="RetiredThing",
+            entity_id=1,
+            action="archive",
+            changes={"note": {"old": None, "new": "gone"}},
+            created_at=datetime.now(timezone.utc),
+        )
+    )
+    db_session.commit()
+
+    listing = await client.get("/v1/api/audit/logs", headers=auth_headers)
+    assert listing.status_code == 200, listing.text
+
+
+async def test_a_notification_with_no_link_and_no_body_still_reads(
+    client: AsyncClient, db_session, auth_headers, test_user
+):
+    """A notification written by an older task carries neither; it must still list."""
+    db_session.execute(
+        text(
+            "INSERT INTO notifications (tenant_id, user_id, kind, title, body, link, created_at) "
+            "VALUES (:t, :u, 'retainer_due', '', NULL, NULL, now())"
+        ),
+        {"t": test_user.tenant_id, "u": test_user.id},
+    )
+    db_session.commit()
+
+    listing = await client.get("/v1/api/notifications", headers=auth_headers)
+    assert listing.status_code == 200, listing.text

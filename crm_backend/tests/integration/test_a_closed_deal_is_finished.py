@@ -367,3 +367,53 @@ async def test_reopening_without_a_stage_goes_back_where_it_was(
     reopened = await client.post(f"/v1/api/deals/{deal_id}/reopen", json={}, headers=auth_headers)
     assert reopened.status_code == 200, reopened.text
     assert reopened.json()["stage"] == "proposal", reopened.text
+
+
+async def test_reopening_a_deal_whose_trail_names_a_stage_we_no_longer_have(
+    client: AsyncClient, auth_headers, db_session, test_user
+):
+    """
+    A stage from before a rename must not become a 500.
+
+    The trail is a record of what happened, and what happened can name a stage
+    this product no longer has. Handing that word to the UPDATE fails on the
+    check constraint, so the reopen falls back to negotiation instead - the deal
+    is open again, which is what the person asked for.
+    """
+    from app.models.audit import AuditLog
+    from datetime import datetime, timezone
+
+    lead = _lead(db_session, test_user.tenant_id, test_user.id)
+    db_session.add(lead)
+    db_session.commit()
+    db_session.refresh(lead)
+
+    deal = await client.post(
+        "/v1/api/deals/",
+        json={"lead_id": lead.id, "value_cents": 500000, "stage": "proposal"},
+        headers=auth_headers,
+    )
+    assert deal.status_code in (200, 201), deal.text
+    deal_id = deal.json()["id"]
+
+    closed = await client.post(
+        f"/v1/api/deals/{deal_id}/close", json={"outcome": "lost"}, headers=auth_headers
+    )
+    assert closed.status_code == 200, closed.text
+
+    # A close row that names a stage nobody can hold any more.
+    db_session.add(
+        AuditLog(
+            tenant_id=test_user.tenant_id,
+            entity="Deal",
+            entity_id=deal_id,
+            action="close",
+            changes={"stage": {"old": "contacted", "new": "lost"}},
+            created_at=datetime.now(timezone.utc),
+        )
+    )
+    db_session.commit()
+
+    reopened = await client.post(f"/v1/api/deals/{deal_id}/reopen", json={}, headers=auth_headers)
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["stage"] == "negotiation", reopened.text
