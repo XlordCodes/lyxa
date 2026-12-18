@@ -169,13 +169,19 @@ class DealService:
         self.db.commit()
         return self._with_lead_names([updated])[0]
 
-    def reopen(self, tenant_id: int, deal_id: int, actor_id=None, stage: str = "negotiation"):
+    def reopen(self, tenant_id: int, deal_id: int, actor_id=None, stage: str = None):
         """
         Put a closed deal back in the pipeline, on purpose.
 
         This is the only way a won or lost deal changes again, and it is audited
         as its own action, so the trail says somebody reopened it rather than
         showing a value that quietly moved.
+
+        With no stage named, the deal goes back where it was before it closed.
+        That is not a guess: closing writes the stage it came from into the
+        trail, so the answer is already recorded - and defaulting to a fixed
+        stage instead would move a deal somebody closed by mistake out of the
+        column it belonged in.
         """
         deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
         if not deal:
@@ -185,6 +191,8 @@ class DealService:
                 f"Deal {_label(deal)} is {deal.stage}, so it is already open. "
                 "Edit it, or move it to a stage on the board."
             )
+        if stage is None:
+            stage = self._stage_before_close(tenant_id, deal.id)
         if stage in CLOSED_STAGES:
             raise Refusal(f"{stage} is a closed stage. Reopening means leaving one.")
 
@@ -193,6 +201,33 @@ class DealService:
         self._audit(tenant_id, updated, actor_id, "reopen", before, {"stage": updated.stage})
         self.db.commit()
         return self._with_lead_names([updated])[0]
+
+    def _stage_before_close(self, tenant_id: int, deal_id: int) -> str:
+        """
+        Where this deal was before it closed, from its own close row.
+
+        Falls back to negotiation only when there is no close row to read - a
+        deal closed before the trail recorded one - and says so by returning a
+        stage that is open rather than by failing the reopen.
+        """
+        from app.models.audit import AuditLog
+
+        row = (
+            self.db.query(AuditLog)
+            .filter(
+                AuditLog.tenant_id == tenant_id,
+                AuditLog.entity == "Deal",
+                AuditLog.entity_id == deal_id,
+                AuditLog.action == "close",
+            )
+            .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+            .first()
+        )
+        if row and isinstance(row.changes, dict):
+            previous = (row.changes.get("stage") or {}).get("old")
+            if previous and previous not in CLOSED_STAGES:
+                return previous
+        return "negotiation"
 
     def close_deal(self, tenant_id: int, deal_id: int, actor_id=None, outcome: str = "won"):
         """

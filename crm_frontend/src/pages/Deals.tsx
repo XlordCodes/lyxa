@@ -141,6 +141,22 @@ export default function Deals() {
         },
     });
 
+    const reopenDeal = useMutation({
+        mutationFn: async (id: number) => {
+            // No stage named: the server reads back the stage the close wrote
+            // down, so a deal closed by mistake returns to the column it was in.
+            const response = await api.post(`/deals/${id}/reopen`, {});
+            return response.data as DealOut;
+        },
+        onSuccess: (updated) => {
+            queryClient.invalidateQueries({ queryKey: ['deals'] });
+            toast.success(`Deal ${updated.id} reopened in ${updated.stage}`);
+        },
+        onError: (error: unknown) => {
+            toast.error(apiErrorMessage(error, 'The deal was not reopened'));
+        },
+    });
+
     const onDragEnd = useCallback((result: DropResult) => {
         const { destination, source, draggableId } = result;
         if (!destination) return;
@@ -279,7 +295,13 @@ export default function Deals() {
                                                                 {...dragProvided.draggableProps}
                                                                 {...dragProvided.dragHandleProps}
                                                             >
-                                                                <DealCard deal={deal} currency={currency} isDragging={dragSnapshot.isDragging} />
+                                                                <DealCard
+                                                                    deal={deal}
+                                                                    currency={currency}
+                                                                    isDragging={dragSnapshot.isDragging}
+                                                                    onReopen={() => reopenDeal.mutate(deal.id)}
+                                                                    reopening={reopenDeal.isPending}
+                                                                />
                                                             </div>
                                                         )}
                                                     </Draggable>
@@ -319,20 +341,35 @@ export default function Deals() {
                                         )}
                                     </td>
                                     <td className="px-6 py-3">
-                                        <StageSelect
-                                            value={(deal.stage ?? 'new') as DealStage}
-                                            onChange={(stage) => {
-                                                if (stage === 'won' || stage === 'lost') {
-                                                    if (deal.stage === 'won' || deal.stage === 'lost') {
-                                                        toast.error(`This deal is already ${deal.stage}. Reopen it first.`);
+                                        {deal.stage === 'won' || deal.stage === 'lost' ? (
+                                            // A closed deal is not moved by a dropdown: every
+                                            // pick would be refused. It says where it is and
+                                            // offers the one action that can succeed.
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-[11px] font-semibold uppercase text-ink-2">
+                                                    {deal.stage}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => reopenDeal.mutate(deal.id)}
+                                                    disabled={reopenDeal.isPending}
+                                                    className="rounded-sm border border-line px-2 py-0.5 text-[11px] font-medium text-ink-2 hover:bg-sunken hover:text-ink disabled:opacity-50"
+                                                >
+                                                    Reopen
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <StageSelect
+                                                value={(deal.stage ?? 'new') as DealStage}
+                                                onChange={(stage) => {
+                                                    if (stage === 'won' || stage === 'lost') {
+                                                        setPendingClose({ deal, outcome: stage });
                                                         return;
                                                     }
-                                                    setPendingClose({ deal, outcome: stage });
-                                                    return;
-                                                }
-                                                moveStage.mutate({ id: deal.id, stage });
-                                            }}
-                                        />
+                                                    moveStage.mutate({ id: deal.id, stage });
+                                                }}
+                                            />
+                                        )}
                                     </td>
                                     <td className="px-6 py-3 text-ink">{formatMoneyFromCents(deal.value_cents, currency)}</td>
                                     <td className="px-6 py-3 text-right">
@@ -445,7 +482,20 @@ export default function Deals() {
     );
 }
 
-function DealCard({ deal, currency, isDragging }: { deal: DealOut; currency: string; isDragging: boolean }) {
+function DealCard({
+    deal,
+    currency,
+    isDragging,
+    onReopen,
+    reopening,
+}: {
+    deal: DealOut;
+    currency: string;
+    isDragging: boolean;
+    onReopen: () => void;
+    reopening: boolean;
+}) {
+    const closed = deal.stage === 'won' || deal.stage === 'lost';
     return (
         <Card className={`gap-0 border-line bg-panel py-0 ${isDragging ? 'shadow-e2' : 'shadow-e1'}`}>
             <CardContent className="flex flex-col gap-0.5 p-3">
@@ -462,6 +512,18 @@ function DealCard({ deal, currency, isDragging }: { deal: DealOut; currency: str
                     </span>
                     <span className="text-micro font-normal text-ink-4">#{deal.id}</span>
                 </div>
+                {closed ? (
+                    // Dragging a closed card is refused, so the card offers the
+                    // action that works instead of a gesture that cannot.
+                    <button
+                        type="button"
+                        onClick={onReopen}
+                        disabled={reopening}
+                        className="mt-1.5 self-start rounded-sm border border-line px-2 py-0.5 text-[11px] font-medium text-ink-2 hover:bg-sunken hover:text-ink disabled:opacity-50"
+                    >
+                        Reopen
+                    </button>
+                ) : null}
             </CardContent>
         </Card>
     );

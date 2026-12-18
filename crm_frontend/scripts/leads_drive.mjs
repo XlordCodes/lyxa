@@ -333,6 +333,55 @@ if (!layout) {
   }
 }
 
+// Reopening: the close dialog promises "reopening it is its own action" and the
+// board now offers it. The stage it returns to is the one the close recorded, so
+// the check is the stage on the API and both rows in the trail.
+const closedCard = await page.evaluate(() => {
+  const button = [...document.querySelectorAll('button')].find(
+    (node) => node.innerText.trim() === 'Reopen',
+  );
+  if (!button) return null;
+  const box = button.getBoundingClientRect();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+});
+if (!closedCard) {
+  problems.push('a closed deal offers no Reopen action on the board');
+} else {
+  await page.mouse.click(closedCard.x, closedCard.y);
+  await sleep(3000);
+  await shot(page, '12b-reopened');
+  const reopened = await page.evaluate(async ({ id, bearer, api }) => {
+    const deals = await fetch(`${api}/v1/api/deals/?limit=200`, {
+      headers: { Authorization: `Bearer ${bearer}` },
+    }).then((response) => response.json()).catch(() => null);
+    const items = Array.isArray(deals) ? deals : deals?.items || [];
+    const deal = items.find((row) => String(row.id) === String(id));
+    const trail = await fetch(`${api}/v1/api/audit/logs?entity=Deal&limit=50`, {
+      headers: { Authorization: `Bearer ${bearer}` },
+    }).then((response) => response.json()).catch(() => null);
+    const rows = Array.isArray(trail) ? trail : [];
+    return {
+      stage: deal ? deal.stage : null,
+      actions: rows.filter((row) => String(row.entity_id) === String(id)).map((row) => row.action),
+    };
+  }, { id: dealId, bearer: pageToken, api: API });
+  if (reopened.stage === 'won' || reopened.stage === 'lost' || reopened.stage === null) {
+    problems.push(`reopening left the deal in ${reopened.stage}`);
+  }
+  if (!reopened.actions.includes('reopen')) {
+    problems.push(`the trail has no reopen row: ${JSON.stringify(reopened.actions)}`);
+  }
+  if (!reopened.actions.includes('close')) {
+    problems.push(`the reopen lost the close row: ${JSON.stringify(reopened.actions)}`);
+  }
+  // The action is gone once the deal is open again: a control that stays is a
+  // control that will be pressed and refused.
+  const stillOffered = await page.evaluate(() =>
+    [...document.querySelectorAll('button')].some((node) => node.innerText.trim() === 'Reopen'),
+  );
+  if (stillOffered) problems.push('an open deal still offers Reopen');
+}
+
 // Deleting the deal: the row's trash, the question, then the password, then the
 // record. A delete that leaves no row is the same failure as a delete that comes
 // back, so the check reads the trail rather than the toast.
