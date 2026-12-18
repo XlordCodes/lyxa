@@ -239,12 +239,16 @@ async def test_an_unknown_sort_column_falls_back_instead_of_reaching_the_databas
         assert len(res.json()) == 2
 
 
-async def test_a_customer_with_invoices_is_not_deleted(client: AsyncClient, auth_headers, db_session, test_user):
+async def test_a_customer_with_invoices_is_deleted_and_the_invoice_stays(
+    client: AsyncClient, auth_headers, db_session, test_user
+):
     """
-    Deleting a customer who has an invoice used to fail inside the commit with a
-    database error, which the person saw as "something went wrong on our side".
-    The invoice names its customer and that column is required, so the honest
-    answer is a 409 that says what is in the way.
+    Deleting a customer who has an invoice used to be refused, and the refusal
+    told the person to void or reassign the invoices first. That is right for a
+    business decision and wrong for a person asking to be forgotten: the invoice
+    is a money record, so it stays and keeps the name it was issued under, and
+    the customer goes. See test_a_customer_can_be_deleted_with_invoices.py for
+    the snapshot, the dunning sweep and the export.
     """
     from decimal import Decimal
 
@@ -260,21 +264,25 @@ async def test_a_customer_with_invoices_is_not_deleted(client: AsyncClient, auth
     db_session.add(contact)
     db_session.commit()
     db_session.refresh(contact)
-    db_session.add(
-        Invoice(
-            tenant_id=test_user.tenant_id,
-            contact_id=contact.id,
-            total_amount=Decimal("250.00"),
-            status="draft",
-        )
+    invoice = Invoice(
+        tenant_id=test_user.tenant_id,
+        contact_id=contact.id,
+        total_amount=Decimal("250.00"),
+        status="draft",
     )
+    db_session.add(invoice)
     db_session.commit()
+    invoice_id = invoice.id
+    contact_id = contact.id
 
-    res = await client.delete(f"/v1/api/contacts/{contact.id}", headers=confirmed(auth_headers))
+    res = await client.delete(f"/v1/api/contacts/{contact_id}", headers=confirmed(auth_headers))
 
-    assert res.status_code == 409
-    assert "1 invoice" in res.json()["detail"]
-    assert db_session.query(Contact).filter(Contact.id == contact.id).first() is not None
+    assert res.status_code in (200, 204), res.text
+    db_session.expire_all()
+    assert db_session.query(Contact).filter(Contact.id == contact_id).first() is None
+    kept = db_session.query(Invoice).filter(Invoice.id == invoice_id).one()
+    assert kept.contact_id is None
+    assert kept.recipient_name == "Has Invoices"
 
 
 async def test_a_contact_records_where_it_came_from(client: AsyncClient, auth_headers, db_session):
