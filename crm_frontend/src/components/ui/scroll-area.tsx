@@ -21,6 +21,11 @@ function ScrollArea({
         {children}
       </ScrollAreaPrimitive.Viewport>
       <ScrollBar />
+      {/* A table inside a ScrollArea clipped its last column at narrow widths,
+          because the viewport owned the overflow and only a vertical bar was
+          drawn. The horizontal bar is part of the component now, so no page has
+          to remember it. */}
+      <ScrollBar orientation="horizontal" />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   )
