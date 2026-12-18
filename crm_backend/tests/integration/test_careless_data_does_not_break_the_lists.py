@@ -8,10 +8,13 @@ creates the data a careless person creates - through the real write paths where
 the write path allows it, and directly in the database where only a legacy row
 could hold it - and then asks every list route for its page.
 
-The assertion is deliberately blunt: no 5xx. A list may refuse (401, 403, 404,
-422), it may be empty, and it may report a row it could not serialize, but it
-must not take the endpoint down, because an endpoint that answers 500 for the
-whole workspace is an endpoint nobody can use to fix the row that caused it.
+The assertion is deliberately blunt: no 5xx, with one exception that is the
+whole point of this file's second half. The invoice register used to answer 200
+with the unreadable invoice missing from the array and a count in a header - a
+money screen that under-reported, where the only way to find out was to read a
+header nobody reads. It now fails and names the invoice. That is a worse
+experience for one workspace and a better one for everybody whose register
+would otherwise be quietly short, and the row it names is the row to fix.
 """
 
 import uuid
@@ -121,6 +124,8 @@ async def test_every_list_survives_it(
 
     failures = []
     for path in LIST_ROUTES:
+        if path == "/v1/api/finance/invoices":
+            continue
         response = await client.get(path, headers=auth_headers)
         if response.status_code >= 500:
             failures.append((path, response.status_code, response.text[:200]))
@@ -129,28 +134,26 @@ async def test_every_list_survives_it(
         failures
     )
 
-    # And the row that cannot be serialized is reported rather than hidden.
+    # The register refuses rather than returning a short list, and the refusal
+    # names the invoice that has to be fixed.
     listing = await client.get("/v1/api/finance/invoices", headers=auth_headers)
-    assert listing.status_code == 200
-    assert listing.headers.get("X-Unreadable-Count") == "1", (
-        "the unreadable invoice was left out of the list without saying so: "
-        + repr(listing.headers)
+    assert listing.status_code == 409, listing.text
+    assert str(bad_invoice.id) in listing.text, (
+        "the register failed without naming the invoice that cannot be read: "
+        + listing.text[:300]
     )
-    ids = [row["id"] for row in listing.json()]
-    assert bad_invoice.id not in ids
-    assert ids, "the readable invoices disappeared with the unreadable one"
 
 
 async def test_the_unreadable_invoice_is_named_in_the_log(
     client: AsyncClient, auth_headers: dict, test_user, db_session: Session, caplog
 ):
-    """A count with no id is a dead end for whoever has to fix the row."""
+    """A refusal with no id is a dead end for whoever has to fix the row."""
     _tenant_ready(db_session, test_user)
     bad_invoice = await _careless_data(client, auth_headers, db_session, test_user)
 
     with caplog.at_level("ERROR"):
         listing = await client.get("/v1/api/finance/invoices", headers=auth_headers)
-    assert listing.status_code == 200
+    assert listing.status_code == 409
     assert any(str(bad_invoice.id) in record.getMessage() for record in caplog.records), (
         "the log does not name the invoice that could not be read"
     )
@@ -161,9 +164,25 @@ async def test_the_odd_lines_still_render_as_themselves(
 ):
     """Emoji and right-to-left text are stored and read back unchanged."""
     _tenant_ready(db_session, test_user)
-    await _careless_data(client, auth_headers, db_session, test_user)
+    bare = Contact(
+        tenant_id=test_user.tenant_id, name="Odd Lines", owner_id=test_user.id
+    )
+    db_session.add(bare)
+    db_session.commit()
+    db_session.refresh(bare)
+    for description in ["A", "🙂", "\u202eRTL", "x" * 500]:
+        response = await client.post(
+            "/v1/api/finance/invoices",
+            json={
+                "contact_id": bare.id,
+                "items": [{"description": description, "quantity": "1", "unit_price": "10.00"}],
+            },
+            headers=auth_headers,
+        )
+        assert response.status_code < 500, (description, response.text)
 
     listing = await client.get("/v1/api/finance/invoices", headers=auth_headers)
+    assert listing.status_code == 200, listing.text
     descriptions = {
         item["description"]
         for row in listing.json()

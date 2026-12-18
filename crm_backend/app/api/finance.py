@@ -45,7 +45,7 @@ from app.schemas.finance import (
     InvoiceSummaryResponse,
     invoice_view,
 )
-from app.api.pagination import set_total, set_unreadable
+from app.api.pagination import set_total
 from app.services import file_store
 from app.services.email_service import EmailSuppressed
 from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
@@ -234,27 +234,34 @@ def list_invoices(
     set_total(response, service.count_invoices(current_user.tenant_id))
     role = current_user.role.name if current_user.role else None
 
-    # One row that cannot be serialized must not take the page with it. Before
-    # this, a single invoice whose stored line failed the response schema made
-    # this endpoint answer 500 for the whole workspace - and the row could not be
-    # fixed from inside the product, because the only way to reach it was the
-    # list that no longer loaded. The rows that can be read are returned, the
-    # rest are counted for the screen and named in the log.
+    # A row that cannot be read is not dropped from this list. It used to be,
+    # with a count in a header and a line in the log - and the result was a
+    # register that answered 200 with fewer invoices than its own X-Total-Count
+    # said, which is a money screen that under-reports. Whoever noticed had to
+    # read a header to find out. The honest answer is to fail, naming the row,
+    # so the invoice can be found and fixed instead of quietly missing.
     rows = []
-    unreadable = 0
     for invoice in service.list_invoices(current_user.tenant_id, skip, limit):
         try:
             rows.append(invoice_view(role, invoice))
         except ValidationError as exc:
-            unreadable += 1
             logger.error(
-                "invoice %s in workspace %s cannot be serialized and was left out of the "
-                "list: %s",
+                "invoice %s in workspace %s cannot be serialized: %s",
                 invoice.id,
                 current_user.tenant_id,
                 exc,
             )
-    set_unreadable(response, unreadable)
+            # 409, not 500: a 500 body is scrubbed to one fixed sentence so a
+            # provider's text cannot leak through it, and a refusal that cannot
+            # name the invoice is the same dead end as a count in a header.
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Invoice #{invoice.id} cannot be read: its stored data does not "
+                    "match what the invoice register expects. Nothing is missing - the "
+                    "register refuses to show the rest without it."
+                ),
+            ) from exc
     return rows
 
 @router.get(
