@@ -132,3 +132,33 @@ async def test_the_invoice_export_still_names_a_deleted_customer(
     assert any(row[column] == name for row in dataset_rows), (
         "the export lost the customer's name from an invoice that kept it"
     )
+
+
+async def test_the_register_still_shows_an_invoice_whose_customer_is_gone(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    The register is where the money is counted, so the row has to be there.
+
+    It was not: the response model still required contact_id, so the row failed
+    to serialize and the list dropped it while X-Total-Count still counted it -
+    200 with one invoice missing. A screen that under-reports money is worse
+    than one that refuses.
+    """
+    me = make_workspace_user()
+    contact = _customer(db_session, me.tenant_id, me.id)
+    invoice = _invoice(db_session, me.tenant_id, contact.id)
+    name = contact.name
+    await client.delete(f"/v1/api/contacts/{contact.id}", headers=confirmed(headers_for(me)))
+
+    one = await client.get(f"/v1/api/finance/invoices/{invoice.id}", headers=headers_for(me))
+    assert one.status_code == 200, one.text
+    assert one.json()["contact_id"] is None
+
+    listing = await client.get("/v1/api/finance/invoices", headers=headers_for(me))
+    assert listing.status_code == 200, listing.text
+    rows = [row for row in listing.json() if row["id"] == invoice.id]
+    assert rows, "the register left out an invoice that still exists"
+    assert rows[0]["contact_id"] is None
+    assert rows[0]["contact_name"] == name
+    assert int(listing.headers["x-total-count"]) == len(listing.json())

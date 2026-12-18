@@ -130,19 +130,25 @@ class FinanceService:
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="System error")
 
     def _with_contact_names(self, invoices: List[Invoice]) -> List[Invoice]:
-        """Attach each invoice's contact name, so a list can say who it is for."""
+        """
+        Attach each invoice's contact name, so a list can say who it is for.
+
+        An invoice whose customer has been deleted keeps the name it was issued
+        under in recipient_name, and that is the name to show: the register must
+        not print a blank where the money came from.
+        """
         from app.models.crm import Contact
 
         ids = {inv.contact_id for inv in invoices if inv.contact_id}
-        if not ids:
-            return invoices
-        names = dict(
-            self.db.query(Contact.id, Contact.name)
-            .filter(Contact.id.in_(ids), Contact.tenant_id == invoices[0].tenant_id)
-            .all()
-        )
+        names = {}
+        if ids:
+            names = dict(
+                self.db.query(Contact.id, Contact.name)
+                .filter(Contact.id.in_(ids), Contact.tenant_id == invoices[0].tenant_id)
+                .all()
+            )
         for inv in invoices:
-            inv.contact_name = names.get(inv.contact_id)
+            inv.contact_name = names.get(inv.contact_id) or inv.recipient_name
         return invoices
 
     def get_invoice(self, tenant_id: int, invoice_id: int) -> Invoice:

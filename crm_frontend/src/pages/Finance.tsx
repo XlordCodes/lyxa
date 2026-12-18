@@ -60,10 +60,6 @@ export function Finance() {
     const { data, isLoading, isError, error, isFetching, refetch } = useInvoices(page, pageSize);
     const invoices = data?.items ?? [];
     const total = data?.total ?? 0;
-    // Invoices the server could not read. They are left out of the array, so
-    // without this line the list would simply be short and nobody would know
-    // to look.
-    const unreadable = data?.unreadable ?? 0;
     const status = isLoading ? 'loading' : isError ? 'error' : invoices.length === 0 ? 'empty' : 'ready';
     const createInvoice = useCreateInvoice()
     const recordPayment = useRecordPayment()
@@ -654,17 +650,6 @@ export function Finance() {
             <div className="mb-6">
                 <RecurringCard />
             </div>
-
-            {unreadable > 0 ? (
-                <p
-                    role="status"
-                    className="mb-2 rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink"
-                >
-                    {unreadable === 1
-                        ? '1 invoice could not be shown because its stored data cannot be read. It still exists and still counts in the totals, and its id is in the server log.'
-                        : `${unreadable} invoices could not be shown because their stored data cannot be read. They still exist and still count in the totals, and their ids are in the server log.`}
-                </p>
-            ) : null}
 
             <div className="flex flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
                 <ListState

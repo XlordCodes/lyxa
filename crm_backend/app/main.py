@@ -131,8 +131,17 @@ async def lifespan(app: FastAPI):
         )
 
     yield
-    
+
     logger.info("🛑 Application shutdown: Cleaning up resources.")
+    # The cache's client belongs to the loop that served requests; closing it
+    # here is the one place that can await, and a client left open holds a
+    # socket the process never gets back.
+    try:
+        from app.core.cache import redis_client
+
+        await redis_client.aclose()
+    except Exception as exc:  # shutdown must not fail on the cache
+        logger.warning("Cache close on shutdown failed: %s", exc)
 
 # --- APP INIT ---
 # The interactive docs are a map of every route, parameter and schema, served

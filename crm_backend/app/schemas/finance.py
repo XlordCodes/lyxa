@@ -134,7 +134,11 @@ class InvoiceResponse(BaseModel):
     """
     id: int
     tenant_id: int
-    contact_id: int
+    #: Null once the customer has been deleted: the invoice outlives them and
+    #: keeps their name in recipient_name. A required int here made the response
+    #: model reject the very row the migration allows, which answered 500 on a
+    #: real invoice.
+    contact_id: Optional[int] = None
     # Who the invoice is for. The list used to print the raw id, which is a
     # number nobody recognises. Falls back to null when the contact is gone.
     contact_name: Optional[str] = None
@@ -227,7 +231,8 @@ class InvoiceSummaryResponse(BaseModel):
 
     id: int
     tenant_id: int
-    contact_id: int
+    #: Null once the customer has been deleted, the same as InvoiceResponse.
+    contact_id: Optional[int] = None
     contact_name: Optional[str] = None
 
     currency: str

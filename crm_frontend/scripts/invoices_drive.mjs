@@ -157,6 +157,51 @@ if (!setup.invoice?.id) {
 }
 
 
+// The register after a customer is deleted: the invoice stays, and the screen
+// says who it was for. The API half of this was 500 on the row and 200 with the
+// row missing; a person's screen is what this checks.
+const orphan = await page.evaluate(async ({ api, bearer, password }) => {
+  const auth = { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' };
+  const stamp = Date.now();
+  const makeCustomer = (name) =>
+    fetch(`${api}/v1/api/contacts`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ name, email: `${name.toLowerCase().replace(/\W+/g, '')}${stamp}@example.com` }),
+    }).then((r) => r.json());
+  const customer = await makeCustomer('Leaving Soon');
+  if (!customer?.id) return { error: `could not create the customer: ${JSON.stringify(customer)}` };
+  const invoice = await fetch(`${api}/v1/api/finance/invoices`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({
+      contact_id: customer.id,
+      items: [{ description: 'Orphan check', quantity: '1', unit_price: '100.00' }],
+    }),
+  }).then((r) => r.json());
+  if (!invoice?.id) return { error: `could not create the invoice: ${JSON.stringify(invoice)}` };
+  const removed = await fetch(`${api}/v1/api/contacts/${customer.id}`, {
+    method: 'DELETE',
+    headers: { ...auth, 'X-Confirm-Password': password },
+  });
+  return { customerId: customer.id, name: customer.name, invoiceId: invoice.id, deleteStatus: removed.status };
+}, { api: API, bearer: pageToken, password: PASSWORD });
+
+if (orphan.error) {
+  problems.push(orphan.error);
+} else {
+  if (orphan.deleteStatus >= 400) {
+    problems.push(`deleting a customer with an invoice answered ${orphan.deleteStatus}`);
+  }
+  await page.goto(`${WEB}/finance`, { waitUntil: 'networkidle2' });
+  await sleep(2500);
+  await shot(page, '18-register-after-delete');
+  const onScreen = await page.evaluate((name) => document.body.innerText.includes(name), orphan.name);
+  if (!onScreen) {
+    problems.push(`the register does not show the invoice of the deleted customer ${orphan.name}`);
+  }
+}
+
 await browser.close();
 if (problems.length) {
   console.error('\nPROBLEMS');
