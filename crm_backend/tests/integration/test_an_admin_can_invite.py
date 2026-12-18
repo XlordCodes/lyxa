@@ -48,6 +48,39 @@ async def test_an_admin_invites_a_second_person_and_they_can_sign_in(
     assert sign_in.json()["access_token"]
 
 
+async def test_an_invited_person_is_not_asked_to_confirm_an_address_nobody_wrote_to(
+    client: AsyncClient, db_session, test_user, auth_headers
+):
+    """
+    The first thing an invited teammate saw was "Confirm your email address",
+    with a button that could not work: the account was made with a temporary
+    password and no confirmation mail was ever sent. An admin typed the address
+    and vouched for it, so it is confirmed.
+    """
+    role = _admin_role(db_session, test_user.tenant_id)
+    email = f"vouched_{uuid.uuid4().hex[:8]}@example.com"
+
+    res = await client.post(
+        "/v1/api/auth/users/invite",
+        json={"name": "Vouched Person", "email": email, "role_id": role.id},
+        headers=auth_headers,
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["user"]["email_verified"] is True, res.json()
+
+    sign_in = await client.post(
+        "/v1/api/auth/token",
+        data={"username": email, "password": res.json()["temporary_password"]},
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert sign_in.status_code == 200, sign_in.text
+    me = await client.get(
+        "/v1/api/auth/users/me",
+        headers={"Authorization": f"Bearer {sign_in.json()['access_token']}"},
+    )
+    assert me.json().get("email_verified") is True, me.text
+
+
 async def test_a_role_from_another_workspace_is_refused_and_names_this_workspaces_roles(
     client: AsyncClient, db_session, test_user, auth_headers
 ):

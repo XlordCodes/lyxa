@@ -24,6 +24,8 @@ afterwards.
 | National shape enforced and no silent coercion of a bare number into the workspace's country | 13:58 | landed, #361 - a bare ten-digit number starting 1-5 is refused unless it was written as a landline (country code or trunk zero) |
 | One label list ("Call:" as well as "Mob:"); a plus must not change the reading of the same digits; "ext" with no digits gets the extension sentence | 13:58 | landed, #361 |
 | The erasure no-op reads in the neutral register with the action taken away, not as a red failure | 13:58 | queued |
+| The team list's role control read "Membermember" and its email column was covered by it | 16:02 | landed, #363 - the label was rendered twice; the table's columns now have their own widths at 1440. Still clipping at 640: the Role column is outside the viewport and the table does not scroll sideways yet |
+| An invited person was told to confirm an address nobody wrote to | 16:02 | landed, #363 - an admin typed the address and vouched for it, so the account is created confirmed |
 | An admin's invite refusal names the roles this workspace can invite as | 15:52 | landed, #362 - "Role not found in this workspace" left the admin with nothing to act on. The invite path itself works with a workspace role id, as owner and as the app role; the 400 comes from a role id that is another workspace's |
 | A send that fails because the number is not on WhatsApp says so, names the number, and offers a different number or a call | 15:52 | landed, #362 - Meta's own sentence no longer reaches the person; it stays in the log |
 | A 2xx with no message id is not a sent message | 15:55 | landed, #362 - answers 202 "unconfirmed" with a sentence, and keeps the row so it can be resent |

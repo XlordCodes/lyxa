@@ -542,18 +542,21 @@ export default function Settings() {
                     <Table>
                        <TableHeader>
                          <TableRow>
-                           <TableHead>Name</TableHead>
-                           <TableHead>Email</TableHead>
-                           <TableHead>Role</TableHead>
-                           <TableHead>Joined</TableHead>
-                           <TableHead className="w-[70px]"></TableHead>
+                           <TableHead className="w-[22%]">Name</TableHead>
+                           <TableHead className="w-[32%]">Email</TableHead>
+                           <TableHead className="w-[190px]">Role</TableHead>
+                           <TableHead className="w-[120px]">Joined</TableHead>
+                           <TableHead className="w-[56px]"></TableHead>
                          </TableRow>
                        </TableHeader>
                        <TableBody>
                          {tenantUsers?.map((teamUser) => (
                            <TableRow key={teamUser.id}>
                              <TableCell className="font-medium">{teamUser.name}</TableCell>
-                             <TableCell>{teamUser.email}</TableCell>
+                             {/* The address gets its own column and is allowed to
+                                 wrap: a control sitting on top of it made the row
+                                 read as garbled on a 1440 screen. */}
+                             <TableCell className="break-all text-ink-2">{teamUser.email}</TableCell>
                              <TableCell className="capitalize">
                                {teamUser.id !== user?.id && user?.role_name?.toLowerCase() === 'admin' ? (
                                  <Select
@@ -574,8 +577,15 @@ export default function Settings() {
                                    }}
                                    disabled={updateUserRoleMutation.isPending}
                                  >
-                                   <SelectTrigger className="w-[120px] h-8 text-xs capitalize">
-                                     <SelectValue />
+                                   {/* The label is written here rather than through
+                                       SelectValue, which rendered the selected item's
+                                       text twice ("Membermember") and made the control
+                                       read as garbled on a 1440 screen. Wide enough for
+                                       "member" and "viewer" beside the chevron. */}
+                                   <SelectTrigger className="h-8 w-[150px] text-xs">
+                                     <span className="truncate capitalize">
+                                       {teamUser.role_name || 'member'}
+                                     </span>
                                    </SelectTrigger>
                                    <SelectContent>
                                      {roles?.map((role) => (
