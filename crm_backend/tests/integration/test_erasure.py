@@ -307,3 +307,54 @@ async def test_deleting_one_message_takes_its_vector_with_it(
     assert (
         db_session.query(Embedding).filter(Embedding.source_id == message_id).count() == 0
     ), "the vector outlived the message it was built from"
+
+
+async def test_a_successful_erasure_leaves_the_audit_row_it_promises(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    The trail is the evidence the erasure ran.
+
+    The route wrote the audit row after the service had committed, and nothing
+    committed after it, so the row was rolled back: a workspace that had erased a
+    customer's history had no record that it had. This reads the row back from
+    the database rather than trusting the response.
+    """
+    me = make_workspace_user()
+    target, _, _ = _customer(db_session, me, "Audited", "+919400000009")
+
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
+    assert res.status_code == 200, res.text
+
+    db_session.expire_all()
+    rows = (
+        db_session.query(AuditLog)
+        .filter(
+            AuditLog.tenant_id == me.tenant_id,
+            AuditLog.entity == "Contact",
+            AuditLog.entity_id == target.id,
+            AuditLog.action == "erase_messages",
+        )
+        .all()
+    )
+    assert len(rows) == 1, [row.action for row in rows]
+    assert rows[0].meta["phone_searched"] == "+919400000009"
+    assert rows[0].meta["removed"]["messages"] == 2
+
+
+async def test_a_refused_erasure_writes_no_audit_row(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """A refusal leaves the workspace exactly as it was, including the trail."""
+    me = make_workspace_user()
+    target, _, _ = _customer(db_session, me, "No Trace", "+919400000010")
+    first = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
+    assert first.status_code == 200
+
+    before = db_session.query(AuditLog).filter(AuditLog.tenant_id == me.tenant_id).count()
+    second = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
+    assert second.status_code == 409, second.text
+
+    db_session.expire_all()
+    after = db_session.query(AuditLog).filter(AuditLog.tenant_id == me.tenant_id).count()
+    assert after == before, "a refused erasure wrote an audit row"

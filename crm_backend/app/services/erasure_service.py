@@ -45,6 +45,7 @@ from app.models.crm import Contact
 from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
 from app.models.extensions import MessageStatus, ReplySuggestion
 from app.models.task import Task
+from app.services.audit_service import AuditService
 
 
 @dataclass
@@ -93,9 +94,17 @@ class ErasureService:
             return []
         return [row[0] for row in query.all()]
 
-    def erase_customer(self, tenant_id: int, contact_id: int) -> ErasureResult:
+    def erase_customer(
+        self, tenant_id: int, contact_id: int, actor_id: Optional[int] = None
+    ) -> ErasureResult:
         """
-        Erase one customer's messages in this workspace.
+        Erase one customer's messages in this workspace, and record that it happened.
+
+        The audit row is written here, in the same transaction as the deletion,
+        because it was written by the route after this method committed - and
+        nothing commits after it, so the row was rolled back and a privacy
+        control that had run left no evidence it ever ran. One unit of work:
+        either the erasure and its record both exist, or neither does.
 
         Raises ValueError when the contact is not this workspace's, so a caller
         naming another tenant's contact gets the same answer as one naming an id
@@ -238,6 +247,21 @@ class ErasureService:
                 f"{contact.phone}.",
                 status_code=409,
             )
+
+        AuditService(self.db).log_event(
+            actor_id=actor_id,
+            entity="Contact",
+            entity_id=contact.id,
+            action="erase_messages",
+            changes={},
+            meta={
+                "reason": "customer erasure request",
+                "phone_searched": number,
+                "numbers_searched": numbers,
+                "removed": result.as_dict(),
+            },
+            tenant_id=tenant_id,
+        )
 
         self.db.commit()
         return result

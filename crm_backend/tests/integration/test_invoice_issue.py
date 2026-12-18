@@ -291,3 +291,39 @@ async def test_a_line_the_answer_cannot_serialise_leaves_no_invoice_and_no_seria
     assert db_session.query(Invoice).filter(Invoice.tenant_id == me.tenant_id).count() == 0
     after = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
     assert after.next_invoice_serial == serial_before, "a refused issue must not burn a serial"
+
+
+async def test_issuing_an_invoice_leaves_a_row_saying_it_was_issued(
+    db_session, make_workspace_user
+):
+    """
+    The trail says the invoice was issued, not only that it was drafted.
+
+    Until this, the only audit row an issued invoice had was the "create" from
+    its draft: a money document that exists with nothing recording the act that
+    put it in the books. Read back from the database, because the point is the
+    row, not the answer.
+    """
+    from app.models.audit import AuditLog
+
+    me = make_workspace_user()
+    _workspace(db_session, me)
+    contact = _contact(db_session, me)
+
+    invoice = invoice_issue.issue(
+        db_session, me.tenant_id, contact.id, _lines(), actor_id=me.id, now=MOMENT
+    )
+
+    rows = (
+        db_session.query(AuditLog)
+        .filter(
+            AuditLog.tenant_id == me.tenant_id,
+            AuditLog.entity == "Invoice",
+            AuditLog.entity_id == invoice.id,
+            AuditLog.action == "issue",
+        )
+        .all()
+    )
+    assert len(rows) == 1, [row.action for row in rows]
+    assert rows[0].actor_id == me.id
+    assert rows[0].changes["number"] == invoice.invoice_number
