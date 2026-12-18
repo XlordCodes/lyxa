@@ -27,8 +27,13 @@ class Invoice(Base):
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, index=True, nullable=False)
     
-    # Link to CRM Contact
-    contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=False, index=True)
+    # Link to CRM Contact. Nullable because a customer can be deleted while
+    # their invoices stay: the invoice is a money record and keeps the name it
+    # was issued under in recipient_name, so the delete does not have to invent a
+    # customer to hold the history.
+    contact_id = Column(
+        Integer, ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     
     # Financials (Using Numeric for money is safer than Float/Int)
     total_amount = Column(Numeric(10, 2), nullable=False)

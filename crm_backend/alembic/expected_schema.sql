@@ -1334,7 +1334,7 @@ ALTER SEQUENCE public.invoice_schedules_id_seq OWNED BY public.invoice_schedules
 CREATE TABLE public.invoices (
     id integer NOT NULL,
     tenant_id integer NOT NULL,
-    contact_id integer NOT NULL,
+    contact_id integer,
     total_amount numeric(10,2) NOT NULL,
     currency character varying(3),
     status character varying,
@@ -5019,7 +5019,7 @@ ALTER TABLE ONLY public.invoice_schedules
 --
 
 ALTER TABLE ONLY public.invoices
-    ADD CONSTRAINT invoices_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id);
+    ADD CONSTRAINT invoices_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
 
 
 --

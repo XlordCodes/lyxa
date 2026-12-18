@@ -529,6 +529,15 @@ def issue_draft(
             + ", so it cannot be issued twice."
         )
 
+    if invoice.contact_id is None:
+        # The customer was deleted and the invoice stayed, as it must: an invoice
+        # is a money record. There is nobody to issue it to, and saying "no
+        # contact with id None" would be the product talking to itself.
+        raise IssueRefused(
+            "This invoice's customer was deleted, so there is no one to issue it to. "
+            "Move it to a customer first."
+        )
+
     # A draft can only have payments if they were recorded before the payment
     # path refused drafts. Issuing on top of that would leave a document with
     # money against it that never had a serial, which is the state this whole

@@ -247,24 +247,22 @@ class ContactService:
             Lead.contact_id == contact_id, Lead.tenant_id == tenant_id
         ).update({Lead.contact_id: None}, synchronize_session=False)
 
-        # An invoice names the customer it is for, and that column is required:
-        # deleting the contact used to fail inside the commit with a database
-        # error, which reached the person as "something went wrong on our side".
-        # Say what is in the way instead. Nothing is deleted, and the money
-        # record keeps its owner.
+        # An invoice is a money record and outlives the customer. The row keeps
+        # the name it was issued under, so the customer goes and the invoice
+        # stays with that name on it; the reference is detached by the foreign
+        # key (ON DELETE SET NULL, migration 0066). This used to be refused with
+        # "Void or reassign them", which asked the person to invent a customer to
+        # hold somebody else's history.
         from app.models.finance import Invoice
 
         invoices = (
             self.db.query(Invoice)
             .filter(Invoice.contact_id == contact_id, Invoice.tenant_id == tenant_id)
-            .count()
+            .all()
         )
-        if invoices:
-            self.db.rollback()
-            raise Refusal(
-                f"This customer has {invoices} invoice{'s' if invoices != 1 else ''} in their name. "
-                "Void or reassign them before deleting the customer."
-            )
+        for invoice in invoices:
+            if not invoice.recipient_name:
+                invoice.recipient_name = contact.name
 
         # The row goes; the trail keeps that it existed and what it was.
         AuditService(self.db).log_event(
