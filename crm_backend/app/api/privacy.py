@@ -24,7 +24,6 @@ from app.database import get_db
 from app.core.permissions import require_admin
 from app.core.reauth import CONFIRM_HEADER, require_password
 from app.models.auth import User
-from app.services.audit_service import AuditService
 from app.services.erasure_service import ErasureService
 
 router = APIRouter()
@@ -49,7 +48,9 @@ def erase_customer(
     require_password(current_user, confirm_password)
     service = ErasureService(db)
     try:
-        result = service.erase_customer(current_user.tenant_id, contact_id)
+        result = service.erase_customer(
+            current_user.tenant_id, contact_id, actor_id=current_user.id
+        )
     except Refusal as refusal:
         # A refusal carries its own sentence and status: "no number on this
         # record" and "nothing belongs to this number" are 409s with the number
@@ -61,18 +62,10 @@ def erase_customer(
             detail="Contact not found",
         )
 
-    AuditService(db).log_event(
-        actor_id=current_user.id,
-        entity="Contact",
-        entity_id=contact_id,
-        action="erase_messages",
-        changes={},
-        meta={
-            "reason": "customer erasure request",
-            "removed": result.as_dict(),
-        },
-        tenant_id=current_user.tenant_id,
-    )
+    # The audit row is written inside ErasureService, in the same transaction as
+    # the deletion. It used to be written here, after that service had already
+    # committed, and get_db closes without a commit - so the row was rolled back
+    # and a workspace that had erased a customer's history had no record of it.
 
     return {
         "status": "erased",

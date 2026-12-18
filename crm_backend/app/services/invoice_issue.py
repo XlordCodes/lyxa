@@ -45,6 +45,7 @@ from sqlalchemy.orm import Session
 from app.models.crm import Contact
 from app.models.finance import Invoice, InvoiceItem, LedgerEntry
 from app.models.tenant import Tenant
+from app.services.audit_service import AuditService
 from app.services.gst_states import STATE_NAMES
 
 logger = logging.getLogger(__name__)
@@ -406,6 +407,22 @@ def _finish(
 ) -> Invoice:
     if tenant.first_invoice_issued_at is None:
         tenant.first_invoice_issued_at = moment
+
+    # The record of issuing, written in the same transaction as the invoice. An
+    # invoice that exists with no row saying it was issued is a money problem:
+    # the books hold a document nothing accounts for.
+    AuditService(db).log_event(
+        actor_id=actor_id,
+        entity="Invoice",
+        entity_id=invoice.id,
+        action="issue",
+        changes={
+            "number": invoice.invoice_number,
+            "total": str(invoice.total_amount),
+            "currency": invoice.currency,
+        },
+        tenant_id=tenant_id,
+    )
 
     # A caller that has to serialise the result first passes commit=False and
     # commits itself once that has succeeded. Otherwise a failure while building

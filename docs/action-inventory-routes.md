@@ -17,6 +17,12 @@ afterwards.
 | Erasure: a zero-row result refuses, names the number and says which of the two causes it was | 10:46 | landed, #358 |
 | Erasure: the dialog discloses that tasks written from the conversation go with it | 10:46 | landed, #358 |
 | Erasure: prove `reply_suggestions` are removed; say what cannot be proved about `ai_calls` and file-stored media | 10:46 | queued - `reply_suggestions` is proven; `ai_calls` and file-stored media are the open half |
+| Erasure: the audit row must survive the request that wrote it | 13:58 | landed, #359 - the row was written by the route after the service committed, so it was rolled back |
+| Issuing an invoice writes an audit row | 13:58 | landed, #359 - the only row an issued invoice had was the create from its draft |
+| A read model does not enforce a write rule: separate the shapes across the tree, proven by a bad stored value in every constrained column | 13:58 | queued |
+| National shape enforced and no silent coercion of a bare number into the workspace's country | 13:58 | queued |
+| One label list ("Call:" as well as "Mob:"); a plus must not change the reading of the same digits; "ext" with no digits gets the extension sentence | 13:58 | queued |
+| The erasure no-op reads in the neutral register with the action taken away, not as a red failure | 13:58 | queued |
 | Contact marked as not-on-WhatsApp when the only number is a landline, shown in the Inbox and the send dialog | 11:37 | queued |
 | Message idempotency: an `Idempotency-Key` on `POST /v1/api/messages`, wired through `app/services/idempotency.py` | 10:46 | queued |
 | Message save must not claim "Nothing was changed" when the broker is down | 10:46 | queued |
