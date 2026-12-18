@@ -26,63 +26,14 @@ from sqlalchemy import text
 pytestmark = pytest.mark.asyncio
 
 
-def _workspace(db_session):
-    from app.core.roles import seed_workspace_roles
-    from app.models.tenant import Tenant
-
-    tenant = Tenant(name=f"Stored {uuid.uuid4().hex[:6]}", currency="INR")
-    db_session.add(tenant)
-    db_session.commit()
-    db_session.refresh(tenant)
-    seed_workspace_roles(db_session, tenant.id)
-    return tenant
-
-
-def _user(db_session, tenant):
-    from app.authentication.hashing import hash_password
-    from app.core.roles import ROLE_ADMIN
-    from app.models.auth import User
-    from app.models.auth import Role
-
-    role = db_session.query(Role).filter(Role.tenant_id == tenant.id, Role.name == ROLE_ADMIN).one()
-    user = User(
-        email=f"stored_{uuid.uuid4().hex[:8]}@example.com",
-        hashed_password=hash_password("SecurePass123!"),
-        name="Stored Admin",
-        tenant_id=tenant.id,
-        role_id=role.id,
-    )
-    db_session.add(user)
-    db_session.commit()
-    db_session.refresh(user)
-    return user
-
-
-@pytest.fixture
-def stored(app_role_client, mock_celery_tasks):
-    client, owner_session = app_role_client
-    tenant = _workspace(owner_session)
-    user = _user(owner_session, tenant)
-    return client, owner_session, tenant, user
-
-
-@pytest.fixture
-def client(stored):
-    return stored[0]
-
-
-@pytest.fixture
-def db_session(stored):
-    return stored[1]
-
-
-@pytest.fixture
-def auth_headers(stored, headers_for):
-    return headers_for(stored[3])
+# The rows go through the ordinary test session, whose commits are savepoints and
+# roll back at the end of the test. The first version used the app-role fixture,
+# which commits for real - and an empty-name contact left behind made a
+# cross-tenant RLS test fail on a set it expects to hold exactly two names.
 
 
 async def test_a_contact_row_with_values_the_form_would_refuse_still_reads(
-    client: AsyncClient, db_session, auth_headers, stored
+    client: AsyncClient, db_session, auth_headers, test_user
 ):
     """
     Empty name, malformed email, bad GSTIN, a phone that is not a number.
@@ -91,13 +42,13 @@ async def test_a_contact_row_with_values_the_form_would_refuse_still_reads(
     are about presence, not shape - and every one of them used to be enforced by
     ContactOut, which turned one legacy row into a 500 on the whole list.
     """
-    tenant = stored[2]
+    tenant = test_user
     db_session.execute(
         text(
             "INSERT INTO contacts (tenant_id, name, email, phone, gstin, created_at) "
             "VALUES (:t, '', 'not-an-email', '+910000000011', 'NOTAGSTIN', now())"
         ),
-        {"t": tenant.id},
+        {"t": tenant.tenant_id},
     )
     db_session.commit()
 
@@ -111,15 +62,15 @@ async def test_a_contact_row_with_values_the_form_would_refuse_still_reads(
 
 
 async def test_a_lead_row_with_values_the_form_would_refuse_still_reads(
-    client: AsyncClient, db_session, auth_headers, stored
+    client: AsyncClient, db_session, auth_headers, test_user
 ):
-    tenant = stored[2]
+    tenant = test_user
     db_session.execute(
         text(
             "INSERT INTO leads (tenant_id, name, email, phone, status, created_at) "
             "VALUES (:t, '', 'not-an-email', '+910000000011', 'new', now())"
         ),
-        {"t": tenant.id},
+        {"t": tenant.tenant_id},
     )
     db_session.commit()
 
@@ -128,16 +79,16 @@ async def test_a_lead_row_with_values_the_form_would_refuse_still_reads(
 
 
 async def test_a_product_row_with_values_the_form_would_refuse_still_reads(
-    client: AsyncClient, db_session, auth_headers, stored
+    client: AsyncClient, db_session, auth_headers, test_user
 ):
     """A two-character SKU and a zero price are storable and must still list."""
-    tenant = stored[2]
+    tenant = test_user
     db_session.execute(
         text(
             "INSERT INTO products (tenant_id, sku, name, price, stock, reorder_point, created_at) "
             "VALUES (:t, 'AB', 'X', 0, 0, 0, now())"
         ),
-        {"t": tenant.id},
+        {"t": tenant.tenant_id},
     )
     db_session.commit()
 
