@@ -149,7 +149,10 @@ async def test_the_same_number_in_two_shapes_is_one_thread(
     tenant.wa_phone_number_id = "9876543210"
     db_session.commit()
 
-    digits = f"91{uuid.uuid4().int}"[:12]
+    # A real shape: an Indian mobile is +91 and ten digits starting 6-9. The
+    # old fixture cut a uuid down to twelve characters, which produced numbers
+    # (and landlines) the door now refuses - nothing could have matched them.
+    digits = f"9198{uuid.uuid4().int % 10**8:08d}"
     with_plus = f"+{digits}"
 
     # 1. Inbound, the way the webhook delivers it: no plus.

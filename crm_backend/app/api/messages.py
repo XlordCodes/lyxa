@@ -67,10 +67,10 @@ class MessageIn(BaseModel):
         canonical form and the message goes into that person's conversation, or
         it is refused with a sentence that says what to type instead.
         """
-        from app.core.phones import PhoneRefused, canonical_phone
+        from app.core.phones import PhoneRefused, mobile_phone
 
         try:
-            return canonical_phone(value)
+            return mobile_phone(value)
         except PhoneRefused as refused:
             raise ValueError(str(refused))
     

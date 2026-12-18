@@ -159,7 +159,7 @@ async def test_the_same_person_written_four_ways_is_one_contact(
     assert [row[0] for row in rows] == [SAME_PERSON_CANONICAL]
 
 
-async def test_a_number_that_is_not_one_is_refused_with_a_sentence(
+async def test_a_landline_is_refused_where_a_message_is_written(
     client: AsyncClient, auth_headers
 ):
     """A landline cannot be messaged, so it is refused where it is typed."""

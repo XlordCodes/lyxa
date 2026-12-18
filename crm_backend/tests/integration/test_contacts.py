@@ -124,7 +124,10 @@ async def test_create_duplicate_phone_fails(client: AsyncClient, auth_headers):
     # Second creation -> Should Fail (400 Bad Request)
     res2 = await client.post("/v1/api/contacts", json=payload_2, headers=auth_headers)
     assert res2.status_code == 400
-    assert "already exists" in res2.text or "integrity error" in res2.text.lower()
+    # The sentence names the record it collided with, because "already exists"
+    # leaves the person holding a form with no way to find it.
+    assert "already has User One" in res2.text
+    assert phone in res2.text
 
 async def test_get_contacts_pagination(client: AsyncClient, auth_headers):
     """

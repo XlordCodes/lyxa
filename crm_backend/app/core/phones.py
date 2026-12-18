@@ -67,20 +67,8 @@ def canonical_phone(value: Optional[str], country_code: str = DEFAULT_COUNTRY_CO
         # number and no country: resolve both to one shape.
         if national.startswith(country_code) and len(national) > 10:
             national = national[len(country_code):]
-            if len(national) == 10 and national[0] not in _MOBILE_FIRST_DIGITS:
-                raise PhoneRefused(
-                    "That looks like a landline. A mobile number is needed, because "
-                    "WhatsApp messages go to a phone - type it with the country code, "
-                    f"for example +{country_code} and the ten digits."
-                )
             return f"+{country_code}{national}"
         if len(national) == 10:
-            if national[0] not in _MOBILE_FIRST_DIGITS:
-                raise PhoneRefused(
-                    "That looks like a landline. A mobile number is needed, because "
-                    "WhatsApp messages go to a phone - type it with the country code, "
-                    f"for example +{country_code} and the ten digits."
-                )
             return f"+{country_code}{national}"
         return f"+{national}"
 
@@ -90,12 +78,6 @@ def canonical_phone(value: Optional[str], country_code: str = DEFAULT_COUNTRY_CO
         digits = digits[1:]
 
     if len(digits) == 10:
-        if digits[0] not in _MOBILE_FIRST_DIGITS:
-            raise PhoneRefused(
-                "That looks like a landline. A mobile number is needed, because "
-                "WhatsApp messages go to a phone - type it with the country code, "
-                f"for example +{country_code} and the ten digits."
-            )
         return f"+{country_code}{digits}"
 
     if digits.startswith(country_code) and len(digits) > 10:
@@ -124,6 +106,29 @@ def normalise_phone(value: Optional[str]) -> Optional[str]:
     except PhoneRefused:
         digits = _DIGITS.sub("", str(value))
         return f"+{digits}" if digits else value
+
+
+def mobile_phone(value: Optional[str], country_code: str = DEFAULT_COUNTRY_CODE) -> str:
+    """
+    The canonical number, and one a WhatsApp message can reach.
+
+    A contact record holds the number the customer gave, landline or not: a
+    workspace that cannot write down a landline cannot record that customer at
+    all. What cannot happen is a message sent to one - Meta refuses it, and the
+    person on the other end never hears anything - so the send door asks for
+    this, and says why in a sentence.
+    """
+    canonical = canonical_phone(value, country_code)
+    national = canonical.lstrip("+")
+    if national.startswith(country_code):
+        national = national[len(country_code):]
+    if len(national) == 10 and national[0] not in _MOBILE_FIRST_DIGITS:
+        raise PhoneRefused(
+            "That looks like a landline. A mobile number is needed, because "
+            "WhatsApp messages go to a phone - type it with the country code, "
+            f"for example +{country_code} and the ten digits."
+        )
+    return canonical
 
 
 def phone_forms(value: Optional[str]) -> set[str]:

@@ -37,7 +37,7 @@ def _workspace(db, make_workspace_user, label: str):
     now = datetime.now(timezone.utc)
 
     contact = Contact(
-        tenant_id=user.tenant_id, name=f"{label} Customer", phone=f"+91900000{label[:2]}", owner_id=user.id
+        tenant_id=user.tenant_id, name=f"{label} Customer", phone=f"+919000000{ord(label[0]) % 10}{ord(label[1]) % 10}{ord(label[2]) % 10}", owner_id=user.id
     )
     db.add(contact)
     db.commit()

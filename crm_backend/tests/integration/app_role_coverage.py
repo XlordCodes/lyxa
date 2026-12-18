@@ -79,6 +79,12 @@ CONVERTED = {
         "test_the_policy_hides_another_workspaces_customer reads another "
         "workspace's contact on an ordinary app-role session and requires zero"
     ),
+    "test_one_number_one_spelling.py": (
+        "the file shadows client, db_session and auth_headers with app-role "
+        "versions, so the auditor's four spellings go through POST "
+        "/v1/api/messages and the contact door under the policy, and each test "
+        "reads the rows back to prove one customer rather than one answer"
+    ),
     "test_contacts.py": (
         "the file shadows client, db_session, test_user and auth_headers with "
         "app-role versions, so all ten contacts tests run under the policy, and "

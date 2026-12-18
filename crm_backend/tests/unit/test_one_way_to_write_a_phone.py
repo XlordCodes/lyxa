@@ -9,7 +9,7 @@ that says what to type instead.
 """
 import pytest
 
-from app.core.phones import PhoneRefused, canonical_phone, normalise_phone
+from app.core.phones import PhoneRefused, canonical_phone, mobile_phone, normalise_phone
 
 #: Every shape the auditor typed, and the one number each of them is.
 SAME_NUMBER = [
@@ -39,9 +39,17 @@ def test_one_leading_zero_does_not_make_a_second_person(typed):
 
 
 @pytest.mark.parametrize("typed", ["04412345678", "044 1234 5678", "+914412345678"])
-def test_a_landline_is_refused_with_a_reason(typed):
+def test_a_landline_is_recorded_but_cannot_be_messaged(typed):
+    """
+    A customer with a landline is still a customer.
+
+    The contact door keeps the number - a workspace that cannot write down a
+    landline cannot record that person at all - and the send door refuses it,
+    because Meta will not deliver to one and the customer would hear nothing.
+    """
+    assert canonical_phone(typed) == "+914412345678"
     with pytest.raises(PhoneRefused) as refused:
-        canonical_phone(typed)
+        mobile_phone(typed)
     assert "landline" in str(refused.value)
     assert "country code" in str(refused.value)
 

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 # --- Core Imports ---
 from app.database import get_db
 from app.core.errors import Refusal, internal_error
-from app.core.phones import PhoneRefused, canonical_phone
+from app.core.phones import PhoneRefused, mobile_phone
 from app.core.reauth import CONFIRM_HEADER, require_password
 from app.models.auth import User
 from app.models.finance import Invoice, InvoiceHistory
@@ -614,7 +614,7 @@ async def send_invoice_document(
         # differently from the conversation is a customer the workspace already
         # messaged and is about to message again.
         try:
-            to_number = canonical_phone(typed)
+            to_number = mobile_phone(typed)
         except PhoneRefused as refused:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(refused)
