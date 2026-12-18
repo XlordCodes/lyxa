@@ -84,7 +84,49 @@ class ContactService:
             
         except IntegrityError:
             self.db.rollback()
-            raise Refusal("Contact with this phone or email already exists.")
+            raise self._duplicate_refusal(tenant_id, data.phone, data.email)
+
+    def _duplicate_refusal(self, tenant_id: int, phone, email) -> Refusal:
+        """
+        Why the second record cannot be written, naming the first.
+
+        "Contact with this phone or email already exists" leaves the person
+        holding a form with no way to find the record they just collided with,
+        and the collision is the whole point: this number is one customer and
+        the workspace already has them. Say who, and on what number.
+        """
+        from app.core.phones import phone_forms
+
+        if phone:
+            existing = (
+                self.db.query(Contact)
+                .filter(
+                    Contact.tenant_id == tenant_id,
+                    Contact.phone.in_(phone_forms(phone)),
+                )
+                .order_by(Contact.id.asc())
+                .first()
+            )
+            if existing is not None:
+                return Refusal(
+                    f"This workspace already has {existing.name} on {existing.phone}. "
+                    "Open that contact rather than adding a second one for the same person."
+                )
+        if email:
+            existing = (
+                self.db.query(Contact)
+                .filter(
+                    Contact.tenant_id == tenant_id,
+                    func.lower(Contact.email) == str(email).strip().lower(),
+                )
+                .first()
+            )
+            if existing is not None:
+                return Refusal(
+                    f"This workspace already has {existing.name} on {existing.email}. "
+                    "Open that contact rather than adding a second one for the same person."
+                )
+        return Refusal("Contact with this phone or email already exists.")
 
     @staticmethod
     def _search_filter(q: Optional[str]):
@@ -230,7 +272,9 @@ class ContactService:
             return contact
         except IntegrityError:
             self.db.rollback()
-            raise Refusal("Update conflict: Email/Phone already in use.")
+            raise self._duplicate_refusal(
+                tenant_id, update_data.get("phone"), update_data.get("email")
+            )
 
     async def delete_contact(self, contact_id: int, tenant_id: int, actor_id: Optional[int] = None):
         """

@@ -18,6 +18,7 @@ from app.core.permissions import require_member, require_viewer
 from app.core.roles import ROLE_VIEWER
 from app.models.crm import Contact
 from app.models.finance import Invoice
+from app.core.phones import normalise_phone
 from app.database import get_db
 from app.models.auth import Role, User
 from app.models.chat import Conversation
@@ -214,7 +215,8 @@ def assign_conversation(
 
 
 def _phone_key(value: Optional[str]) -> str:
-    return "".join(ch for ch in (value or "") if ch.isdigit())
+    """One spelling of the number: see app.core.phones.canonical_phone."""
+    return normalise_phone(value) or ""
 
 
 @router.get("/conversations/{cid}/invoices", response_model=List[SendableInvoice])

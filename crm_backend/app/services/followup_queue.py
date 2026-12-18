@@ -28,6 +28,8 @@ from typing import Dict, List, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.phones import normalise_phone
+
 from app.models.chat import ChatMessage, Conversation
 from app.models.crm import Contact
 from app.core.invoice_status import OWED_STATUSES
@@ -86,8 +88,15 @@ def _days(seconds: float) -> str:
 
 
 def _phone_key(value: Optional[str]) -> str:
-    """Digits only, so +91 90000 00001 and 919000000001 are the same person."""
-    return "".join(ch for ch in (value or "") if ch.isdigit())
+    """
+    One spelling, so every way of writing the number is the same person.
+
+    This stripped everything but the digits, which made "+91 90000 00001" and
+    "919000000001" agree but left "09000000001" - the same mobile with the trunk
+    zero still on it - as a different customer. The canonical form knows about
+    trunk zeros, so it is the one used everywhere.
+    """
+    return normalise_phone(value) or ""
 
 
 def _last_message(db: Session, tenant_id: int, conversation_id: int) -> Optional[ChatMessage]:

@@ -18,6 +18,7 @@ list twice cannot quietly double the workspace.
 import re
 from typing import Any, Dict, Iterable, List, Optional
 
+from app.core.phones import normalise_phone, phone_forms
 from app.services.audit_service import AuditService
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -114,7 +115,9 @@ def _contact_key(values: Dict[str, str]) -> List[str]:
     if values.get("email"):
         keys.append(f"email:{values['email'].lower()}")
     if values.get("phone"):
-        keys.append(f"phone:{_digits(values['phone'])}")
+        # Canonical, so a file row typed "09600000001" is recognised as the
+        # contact already held as "+919600000001" instead of imported twice.
+        keys.append(f"phone:{normalise_phone(values['phone']) or _digits(values['phone'])}")
     return keys
 
 
@@ -140,7 +143,8 @@ def _existing_index(db: Session, tenant_id: int, entity: str) -> Dict[str, int]:
             if email:
                 index.setdefault(f"email:{email.lower()}", contact_id)
             if phone:
-                index.setdefault(f"phone:{_digits(phone)}", contact_id)
+                for spelling in phone_forms(phone):
+                    index.setdefault(f"phone:{spelling}", contact_id)
     elif entity == "deals":
         for deal_id, lead_id, value_cents, stage in db.query(
             Deal.id, Deal.lead_id, Deal.value_cents, Deal.stage

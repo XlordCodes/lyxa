@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 # Import Event Bus Bridge
 from app.core.event_bus import event_bus
+from app.core.phones import phone_forms
 from datetime import datetime
 
 # Import Models, Schemas, and Events
@@ -175,7 +176,14 @@ class LeadService:
             return {"created": 0, "duplicates": 0, "received": 0}
 
         emails = {lead.email.lower() for lead in leads_data if lead.email}
-        phones = {lead.phone for lead in leads_data if lead.phone}
+        # Canonical, so a row typed "09600000001" is the same lead as
+        # "+919600000001" and the import does not add a second one.
+        phones = {
+            number
+            for lead in leads_data
+            if lead.phone
+            for number in phone_forms(lead.phone)
+        }
 
         existing = set()
         if emails or phones:
@@ -193,7 +201,8 @@ class LeadService:
                 if email:
                     existing.add(("email", email.lower()))
                 if phone:
-                    existing.add(("phone", phone))
+                    for number in phone_forms(phone):
+                        existing.add(("phone", number))
 
         seen = set()
         new_leads = []
@@ -204,7 +213,10 @@ class LeadService:
             if lead.email:
                 keys.add(("email", lead.email.lower()))
             if lead.phone:
-                keys.add(("phone", lead.phone))
+                # The same canonical key the existing rows were indexed under,
+                # so a duplicate written in another spelling is still seen.
+                for number in phone_forms(lead.phone):
+                    keys.add(("phone", number))
             if keys & existing or keys & seen:
                 duplicates += 1
                 continue

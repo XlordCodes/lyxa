@@ -200,16 +200,16 @@ class ConsentService:
         both the normalised spelling and the raw one are matched, the same way
         find_contact does it one number at a time.
         """
-        from app.core.phones import normalise_phone
+        from app.core.phones import normalise_phone, phone_forms
 
         wanted = set()
         for number in numbers:
             if not number:
                 continue
-            wanted.add(number)
-            normalised = normalise_phone(number)
-            if normalised:
-                wanted.add(normalised)
+            # Every spelling the stored row may hold: a contact written before
+            # the door canonicalised carries whatever was typed, and a consent
+            # check that misses it answers "no consent" for a person who gave it.
+            wanted |= phone_forms(number)
         if not wanted:
             return {}
 
@@ -221,14 +221,17 @@ class ConsentService:
         )
         by_phone: Dict[str, Contact] = {}
         for contact in rows:
+            # Under the spelling it was stored as and under the canonical one,
+            # so a row written before the door canonicalised is still found by
+            # the number as it arrives.
             by_phone.setdefault(contact.phone, contact)
+            by_phone.setdefault(normalise_phone(contact.phone), contact)
 
         found: Dict[str, Optional[object]] = {}
         for number in numbers:
             if not number:
                 continue
-            normalised = normalise_phone(number)
-            found[number] = by_phone.get(normalised) or by_phone.get(number)
+            found[number] = by_phone.get(normalise_phone(number)) or by_phone.get(number)
         return found
 
     def _regranted_after(self, tenant_id: int, contact_id: int, revoked: ConsentEvent) -> bool:
@@ -266,19 +269,20 @@ class ConsentService:
 
     def find_contact(self, tenant_id: int, number: str) -> Optional[Contact]:
         """The contact behind a phone number, if this workspace has one."""
-        from app.core.phones import normalise_phone
+        from app.core.phones import normalise_phone, phone_forms
 
         normalised = normalise_phone(number) if number else None
         if not normalised:
             return None
         # Contacts created before phone normalisation hold whatever was typed,
-        # so both spellings are looked for: the normalised one and the raw one.
+        # so every spelling is looked for rather than the one that was guessed.
         return (
             self.db.query(Contact)
             .filter(
                 Contact.tenant_id == tenant_id,
-                Contact.phone.in_({normalised, number}),
+                Contact.phone.in_(phone_forms(number)),
             )
+            .order_by(Contact.id.asc())
             .first()
         )
 

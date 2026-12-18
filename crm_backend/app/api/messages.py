@@ -57,14 +57,22 @@ class MessageIn(BaseModel):
     @field_validator("from_number")
     @classmethod
     def _valid_number(cls, value: str) -> str:
-        """A phone number, not a paragraph. The column is free text."""
-        cleaned = value.strip()
-        digits = cleaned[1:] if cleaned.startswith("+") else cleaned
-        if not digits.isdigit() or not 6 <= len(digits) <= 20:
-            raise ValueError(
-                "Enter a phone number as 6 to 20 digits, optionally starting with +."
-            )
-        return cleaned
+        """
+        One spelling of the number, computed here rather than stored as typed.
+
+        This checked the shape of what was typed and stored it unchanged, so
+        "91 96000 00001" was refused with "Some fields need fixing" while
+        "919600000001" and "+919600000001" opened two different threads for one
+        person, and "09600000001" opened a third. The number is resolved to one
+        canonical form and the message goes into that person's conversation, or
+        it is refused with a sentence that says what to type instead.
+        """
+        from app.core.phones import PhoneRefused, mobile_phone
+
+        try:
+            return mobile_phone(value)
+        except PhoneRefused as refused:
+            raise ValueError(str(refused))
     
     # Note: We do not accept 'contact_id' directly anymore. 
     # The system automatically links messages to a Conversation based on 'from_number'.

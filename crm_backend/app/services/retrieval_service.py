@@ -42,6 +42,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
+from app.core.phones import normalise_phone, phone_forms
 from app.models.activity import Activity
 from app.models.chat import ChatMessage, Conversation, Message
 from app.models.crm import Contact
@@ -138,7 +139,9 @@ class RetrievalService:
             .filter(Contact.id == contact_id, Contact.tenant_id == tenant_id)
             .first()
         )
-        return row[0] if row else None
+        # Canonical: the conversation's number is compared with this, and a
+        # stored spelling that differs by a plus is the same customer.
+        return normalise_phone(row[0]) if row and row[0] else None
 
     def _hydrate(
         self, tenant_id: int, hits: List[Tuple[str, int, float]], contact_id: Optional[int], limit: int
@@ -178,7 +181,7 @@ class RetrievalService:
                 if contact_id:
                     query = query.join(
                         Conversation, ChatMessage.conversation_id == Conversation.id
-                    ).filter(Conversation.customer_number == phone)
+                    ).filter(Conversation.customer_number.in_(phone_forms(phone)))
                 for chat in query.all():
                     found[(SOURCE_CHAT_MESSAGE, chat.id)] = [
                         _stamp(chat.created_at),
@@ -220,7 +223,7 @@ class RetrievalService:
             if phone:
                 chat_query = chat_query.join(
                     Conversation, ChatMessage.conversation_id == Conversation.id
-                ).filter(Conversation.customer_number == phone)
+                ).filter(Conversation.customer_number.in_(phone_forms(phone)))
             else:
                 chat_query = chat_query.filter(ChatMessage.id == -1)
         for chat in chat_query.order_by(ChatMessage.created_at.desc()).limit(limit + 1).all():
