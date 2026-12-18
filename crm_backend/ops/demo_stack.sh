@@ -28,6 +28,13 @@ APP_DB_PASSWORD=${APP_DB_PASSWORD:-crm_app_ci_password}
 ADMIN_EMAIL=${ADMIN_EMAIL:-admin@example.com}
 ADMIN_PASSWORD=${ADMIN_PASSWORD:-harness_local_password_1}
 RUN_DIR=/tmp/demo-stack
+# The API needs the same secrets the tests use. Without them uvicorn refuses to
+# start and the failure reads like "the API did not answer", which is true and
+# useless - so take them from the environment file when it is there.
+if [ -f /tmp/testenv.sh ]; then . /tmp/testenv.sh; fi
+# PIL is built for 3.11 and lives outside the venv's site-packages; the API
+# imports it through file_store, so without this the process dies on import.
+export PYTHONPATH="${PYTHONPATH:-/tmp/piltarget}"
 mkdir -p "$RUN_DIR"
 
 step() { echo "== $*"; }
@@ -113,7 +120,7 @@ PY
   ( cd "$BACKEND" && \
     BACKEND_CORS_ORIGINS="[\"http://localhost:$WEB_PORT\",\"http://127.0.0.1:$WEB_PORT\"]" \
     DATABASE_URL="postgresql://postgres@/$DB?host=/tmp" \
-    FILE_STORAGE_ALLOW_UNMOUNTED=true ENFORCE_DB_ROLE_SAFETY=false PYTHONPATH="$BACKEND" \
+    FILE_STORAGE_ALLOW_UNMOUNTED=true ENFORCE_DB_ROLE_SAFETY=false PYTHONPATH="$BACKEND:/tmp/piltarget" \
     setsid nohup "$PYTHON" -m uvicorn app.main:app --port "$API_PORT" --log-level warning \
       >"$RUN_DIR/uvicorn.log" 2>&1 & )
 

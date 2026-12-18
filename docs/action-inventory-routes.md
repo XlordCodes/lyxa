@@ -33,6 +33,8 @@ afterwards.
 | The invite refusal said "There is no role with id 4" for a role that exists in another workspace | 19:23 | landed - "That role is not available in this workspace", which is true whether the id is missing or somebody else's |
 | ops/demo_stack.sh wrote the bundle hash into source_hash | 19:23 | landed - the stamp now carries the source hash the harness computes, so a demo build is not refused as stale |
 | ops/harness_run.sh status could read "running" for a runner that had died | 19:23 | landed - every state carries a time, and status says whether the verdict can still change |
+| The thread showed an unconfirmed message as an ordinary delivered bubble | 19:31 | landed - the bubble says "Not confirmed: WhatsApp did not confirm this was sent" with Send again; a confirmed message beside it renders plainly (screenshot) |
+| ops/demo_stack.sh could not start the API | 19:31 | landed - it sources /tmp/testenv.sh and puts /tmp/piltarget on PYTHONPATH, so the secrets and PIL are there; the stack comes up end to end now |
 | An invited person was told to confirm an address nobody wrote to | 16:02 | landed, #363 - an admin typed the address and vouched for it, so the account is created confirmed |
 | An admin's invite refusal names the roles this workspace can invite as | 15:52 | landed, #362 - "Role not found in this workspace" left the admin with nothing to act on. The invite path itself works with a workspace role id, as owner and as the app role; the 400 comes from a role id that is another workspace's |
 | A send that fails because the number is not on WhatsApp says so, names the number, and offers a different number or a call | 15:52 | landed, #362 - Meta's own sentence no longer reaches the person; it stays in the log |
