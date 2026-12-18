@@ -24,6 +24,7 @@ PUBLIC_ROUTES = {
     ("GET", "/metrics"),
     ("GET", "/ops/health"),
     ("GET", "/ops/ready"),
+    ("GET", "/ops/limits"),
     ("POST", "/v1/api/auth/register"),
     # The signup screen has to show which version of the terms it is asking
     # someone to accept before that person has an account, so this one is

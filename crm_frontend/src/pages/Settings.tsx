@@ -539,21 +539,28 @@ export default function Settings() {
                   emptyBody="Invite a teammate with the button above. They get a temporary password and the role you pick."
                 >
                   <ScrollArea className="h-[400px]">
-                    <Table>
+                    {/* A member row is four facts and a control. Below the
+                        breakpoint the table clipped its Role column, which is the
+                        control somebody came here to use, so the same rows are
+                        stacked as blocks instead. */}
+                    <Table className="hidden md:table">
                        <TableHeader>
                          <TableRow>
-                           <TableHead>Name</TableHead>
-                           <TableHead>Email</TableHead>
-                           <TableHead>Role</TableHead>
-                           <TableHead>Joined</TableHead>
-                           <TableHead className="w-[70px]"></TableHead>
+                           <TableHead className="w-[22%]">Name</TableHead>
+                           <TableHead className="w-[32%]">Email</TableHead>
+                           <TableHead className="w-[190px]">Role</TableHead>
+                           <TableHead className="w-[120px]">Joined</TableHead>
+                           <TableHead className="w-[56px]"></TableHead>
                          </TableRow>
                        </TableHeader>
                        <TableBody>
                          {tenantUsers?.map((teamUser) => (
                            <TableRow key={teamUser.id}>
                              <TableCell className="font-medium">{teamUser.name}</TableCell>
-                             <TableCell>{teamUser.email}</TableCell>
+                             {/* The address gets its own column and is allowed to
+                                 wrap: a control sitting on top of it made the row
+                                 read as garbled on a 1440 screen. */}
+                             <TableCell className="break-all text-ink-2">{teamUser.email}</TableCell>
                              <TableCell className="capitalize">
                                {teamUser.id !== user?.id && user?.role_name?.toLowerCase() === 'admin' ? (
                                  <Select
@@ -574,8 +581,15 @@ export default function Settings() {
                                    }}
                                    disabled={updateUserRoleMutation.isPending}
                                  >
-                                   <SelectTrigger className="w-[120px] h-8 text-xs capitalize">
-                                     <SelectValue />
+                                   {/* The label is written here rather than through
+                                       SelectValue, which rendered the selected item's
+                                       text twice ("Membermember") and made the control
+                                       read as garbled on a 1440 screen. Wide enough for
+                                       "member" and "viewer" beside the chevron. */}
+                                   <SelectTrigger className="h-8 w-[150px] text-xs">
+                                     <span className="truncate capitalize">
+                                       {teamUser.role_name || 'member'}
+                                     </span>
                                    </SelectTrigger>
                                    <SelectContent>
                                      {roles?.map((role) => (
@@ -606,6 +620,60 @@ export default function Settings() {
                          ))}
                        </TableBody>
                     </Table>
+                    <ul className="divide-y divide-line md:hidden">
+                      {tenantUsers?.map((teamUser) => (
+                        <li key={`stacked-${teamUser.id}`} className="py-3">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="font-medium">{teamUser.name}</span>
+                            <span className="text-micro text-ink-3">{formatDate(teamUser.created_at)}</span>
+                          </div>
+                          <div className="break-all text-micro text-ink-2">{teamUser.email}</div>
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            {teamUser.id !== user?.id && user?.role_name?.toLowerCase() === 'admin' ? (
+                              <Select
+                                defaultValue={teamUser.role_name || 'member'}
+                                onValueChange={async (value) => {
+                                  const password = await askForPassword(
+                                    `Change ${teamUser.name || 'this user'}'s role to ${value}`,
+                                  )
+                                  if (!password) return
+                                  try {
+                                    await updateUserRoleMutation.mutateAsync({ user_id: teamUser.id, role_name: value, password })
+                                    toast.success(`Role updated to ${value}`)
+                                  } catch (error) {
+                                    toast.error(apiErrorDetail(error) || 'Failed to update role')
+                                  }
+                                }}
+                                disabled={updateUserRoleMutation.isPending}
+                              >
+                                <SelectTrigger className="h-8 w-[150px] text-xs">
+                                  <span className="truncate capitalize">{teamUser.role_name || 'member'}</span>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {roles?.map((role) => (
+                                    <SelectItem key={role.id} value={role.name.toLowerCase()} className="capitalize">
+                                      {role.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <span className="capitalize text-micro">{teamUser.role_name || 'member'}</span>
+                            )}
+                            {teamUser.id !== user?.id && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setDeleteConfirmOpen(teamUser.id)}
+                                className="text-ink-3 hover:text-risk hover:bg-risk-quiet"
+                              >
+                                Remove
+                              </Button>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   </ScrollArea>
                 </ListState>
                 {/* Two rules a person hits here and cannot see: their own row has

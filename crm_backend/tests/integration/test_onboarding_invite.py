@@ -123,4 +123,5 @@ async def test_another_workspaces_role_cannot_be_invited_into_this_one(client, d
         headers=second_headers,
     )
     assert res.status_code == 400
-    assert "not found in this workspace" in res.json()["detail"].lower()
+    assert "belongs to another workspace" in res.json()["detail"].lower()
+    assert "admin, member, viewer" in res.json()["detail"].lower()

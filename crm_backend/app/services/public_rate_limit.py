@@ -25,6 +25,17 @@ logger = logging.getLogger(__name__)
 
 KEY_PREFIX = "public:limit"
 
+#: How often the request limiter has allowed something it could not count, and
+#: when it last did. A control that stops controlling in silence is the defect
+#: this product keeps finding; the number is on /ops/limits so an operator sees
+#: it without reading the log.
+_unavailable = {"events": 0, "last": None}
+
+
+def unavailable_report() -> dict:
+    """What the limiter could not count, for the ops surface."""
+    return dict(_unavailable)
+
 
 def hourly_limit() -> int:
     """How many of these one network, or one account, may ask for in an hour."""
@@ -46,8 +57,14 @@ async def check(scope: str, value: str, *, limit: Optional[int] = None) -> None:
     Count one use and refuse past the ceiling.
 
     ``scope`` is what is being counted ("ip" or "email"), ``value`` is who.
+
+    Fails open: this counter is spam control, and refusing every password reset
+    because a cache blipped would lock a workspace out at the moment it most
+    needs in. Failing open is loud - a log line and a number on /ops/limits.
     """
-    await _count(scope, value, hourly_limit() if limit is None else limit)
+    await _count(
+        scope, value, hourly_limit() if limit is None else limit, fail_closed=False
+    )
 
 
 async def check_attempt(scope: str, value: str, *, limit: Optional[int] = None) -> None:
@@ -58,8 +75,14 @@ async def check_attempt(scope: str, value: str, *, limit: Optional[int] = None) 
     "how much mail may this network cause" but "how many guesses does this
     network get". A caller who has spent the request quota has done no harm
     yet; a caller on their sixth wrong reset link is guessing.
+
+    Fails closed. A limiter that evaporates with the cache is not a limiter, and
+    what this one guards is somebody guessing at a secret: the cost of refusing
+    is a wait, the cost of allowing is a guessed account.
     """
-    await _count(scope, value, attempt_limit() if limit is None else limit)
+    await _count(
+        scope, value, attempt_limit() if limit is None else limit, fail_closed=True
+    )
 
 
 async def clear(scope: str, value: str) -> None:
@@ -74,15 +97,31 @@ async def clear(scope: str, value: str) -> None:
     await invalidate_cache(window_key(scope, value))
 
 
-async def _count(scope: str, value: str, ceiling: int) -> None:
+async def _count(scope: str, value: str, ceiling: int, *, fail_closed: bool) -> None:
     if ceiling <= 0 or not value:
         return
 
     used = await increment_counter(window_key(scope, value), 3600)
     if used is None:
-        # Redis is unavailable. The limit cannot be counted, and refusing every
-        # request because a cache blipped is worse than the flood it guards.
-        logger.warning("public rate limit unavailable; allowing one request")
+        if fail_closed:
+            # Guessing at a secret with the counter gone is the one case where
+            # "we cannot tell" has to mean no.
+            logger.error(
+                "reset attempt limiter unavailable; refusing the attempt (%s)", scope
+            )
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "We cannot check how many attempts are left right now, so this "
+                    "link cannot be used. Try again in a little while."
+                ),
+            )
+        # Spam control, not a secret: allow it, and say so where an operator looks.
+        _unavailable["events"] += 1
+        _unavailable["last"] = datetime.now(timezone.utc).isoformat()
+        logger.warning(
+            "public rate limit unavailable; allowing one request (%s)", scope
+        )
         return
     if used > ceiling:
         raise HTTPException(

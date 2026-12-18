@@ -98,6 +98,7 @@ def invite_user(db: Session, tenant_id: int, invite_data: schemas.UserInvite) ->
     """
     import secrets
     import string
+    from datetime import datetime, timezone
     
     # Generate secure 12 character temporary password
     alphabet = string.ascii_letters + string.digits + "!@#$%^&*"
@@ -120,7 +121,12 @@ def invite_user(db: Session, tenant_id: int, invite_data: schemas.UserInvite) ->
         email=invite_data.email,
         tenant_id=tenant_id,
         role_id=invite_data.role_id,
-        hashed_password=hashed_password
+        hashed_password=hashed_password,
+        # An admin typed this address and vouched for it, and there is no
+        # confirmation mail to send: the first thing an invited person saw was a
+        # banner demanding they confirm an address nobody had written to. The
+        # address is as confirmed as it will ever be, so it says so.
+        email_verified_at=datetime.now(timezone.utc),
     )
     
     db.add(user)

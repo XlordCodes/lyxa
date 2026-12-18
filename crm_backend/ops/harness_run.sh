@@ -1,0 +1,81 @@
+#!/bin/bash
+# The five harness phases, detached, so no run has to sit inside a call waiting
+# for one of them.
+#
+# A phase takes two to four minutes and a call is capped at about two, so running
+# them in the foreground meant a full pass never fitted in a run that also gated
+# - and five commits sat unmerged for a day because of it. This starts the work,
+# writes a pidfile, and returns at once. Any later run reads the verdict:
+#
+#   /tmp/harness-verdict.txt
+#     running <phase>    a phase is in progress
+#     green              all five phases passed
+#     red <phases>       these phases failed; each log is /tmp/harness-<phase>.log
+#
+# Usage:
+#   ops/harness_run.sh start            start the five phases in order
+#   ops/harness_run.sh status           print the verdict file, and whether the pid is alive
+#   ops/harness_run.sh stop             kill the run
+#
+# Environment: HARNESS_REPO (default the repository this script is in),
+# PHASES (default "sweep flows screens invoices leads"), REUSE=1 to reuse a build.
+set -u
+
+VERDICT=${HARNESS_VERDICT:-/tmp/harness-verdict.txt}
+PIDFILE=${HARNESS_PIDFILE:-/tmp/harness-run.pid}
+LOG=${HARNESS_LOG:-/tmp/harness-all.log}
+REPO=${HARNESS_REPO:-$(cd "$(dirname "$0")/../.." && pwd)}
+PHASES=${PHASES:-"sweep flows screens invoices leads"}
+
+start() {
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    echo "already running: pid $(cat "$PIDFILE"), verdict $(cat "$VERDICT" 2>/dev/null)"
+    return 0
+  fi
+  : > "$LOG"
+  echo "running start" > "$VERDICT"
+  # A subshell of a detached shell: the caller returns and the phases keep going.
+  setsid nohup bash -c '
+    verdict="'"$VERDICT"'"; log="'"$LOG"'"; repo="'"$REPO"'"; phases="'"$PHASES"'"
+    echo $$ > "'"$PIDFILE"'"
+    failed=""
+    reuse="${REUSE:-0}"
+    for phase in $phases; do
+      echo "running $phase" > "$verdict"
+      echo "=== phase $phase $(date +%H:%M:%S)" >> "$log"
+      HARNESS_REPO="$repo" REUSE="$reuse" HARNESS_PHASE="$phase" bash "$repo/crm_backend/ops/harness/run_harness.sh" >> "$log" 2>&1
+      code=$?
+      echo "=== phase $phase exit $code" >> "$log"
+      [ "$code" -ne 0 ] && failed="$failed $phase"
+      reuse=1
+    done
+    if [ -n "$failed" ]; then echo "red$failed" > "$verdict"; else echo "green" > "$verdict"; fi
+    echo "done $(date +%H:%M:%S)" >> "$log"
+  ' > /dev/null 2>&1 &
+  echo "started: verdict $VERDICT, log $LOG"
+}
+
+status() {
+  echo "verdict: $(cat "$VERDICT" 2>/dev/null || echo none)"
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    echo "running: pid $(cat "$PIDFILE")"
+  else
+    echo "not running"
+  fi
+}
+
+stop() {
+  if [ -f "$PIDFILE" ]; then
+    kill "$(cat "$PIDFILE")" 2>/dev/null && echo "stopped $(cat "$PIDFILE")" || echo "nothing to stop"
+    rm -f "$PIDFILE"
+  else
+    echo "no pidfile"
+  fi
+}
+
+case "${1:-status}" in
+  start) start ;;
+  status) status ;;
+  stop) stop ;;
+  *) echo "usage: $0 start|status|stop" >&2; exit 2 ;;
+esac

@@ -11,6 +11,7 @@ import { ContactsTable } from '@/components/contacts/ContactsTable';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ExportButton } from '@/components/export/ExportButton';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { contactExportFilters } from '@/lib/exportFilters';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
@@ -91,12 +92,11 @@ export function Contacts() {
 
     return (
         <div className="flex-1 space-y-8 max-w-7xl mx-auto w-full px-8 py-8">
-            <div className="flex items-center justify-between mb-8">
-                <div>
-                    <h1 className="text-2xl font-semibold text-ink tracking-tight">Contacts Directory</h1>
-                    <p className="text-sm text-ink-3 mt-1">Manage all your external customers and partners.</p>
-                </div>
-                <div className="flex items-center gap-2">
+            <PageHeader
+              title="Contacts Directory"
+              description="Manage all your external customers and partners."
+              actions={
+                <>
                     <ExportButton kind="contacts" filters={contactExportFilters(debouncedSearch)} />
                 <RoleGuard allowedRoles={['admin', 'manager', 'staff']}>
                     <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
@@ -156,8 +156,9 @@ export function Contacts() {
                     </SheetContent>
                 </Sheet>
                 </RoleGuard>
-                </div>
-            </div>
+                </>
+              }
+            />
 
             <div className="flex min-h-[500px] flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
                 <ListState

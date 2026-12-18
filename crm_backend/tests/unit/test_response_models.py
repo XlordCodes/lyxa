@@ -23,6 +23,7 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("GET", "/metrics"): "prometheus text, not JSON",
     ("GET", "/ops/health"): "infrastructure probe",
     ("GET", "/ops/ready"): "infrastructure probe",
+    ("GET", "/ops/limits"): "infrastructure probe",
     ("GET", "/v1/api/contacts/export"): "file download",
     ("GET", "/v1/api/files/{file_id}"): "file download",
     ("GET", "/v1/api/leads/export"): "file download",

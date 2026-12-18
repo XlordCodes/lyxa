@@ -265,11 +265,37 @@ def _role_in_workspace(db: Session, role_id: int, tenant_id: int):
     The role this invite names, if this workspace may use it.
 
     A role is a workspace-scoped grant, so an id from another workspace is not
-    assignable here even though the row exists.
+    assignable here even though the row exists - and "Role not found in this
+    workspace" told the person nothing about which ids would have worked, which
+    is the dead end an admin reported. The refusal names the roles this workspace
+    can invite somebody as, so the next attempt can be right.
     """
+    available = [
+        role.name
+        for role in db.query(models.Role)
+        .filter(models.Role.tenant_id.in_([tenant_id]))
+        .order_by(models.Role.id)
+        .all()
+    ]
+    choices = ", ".join(available) if available else "admin, member or viewer"
+
     role = db.query(models.Role).filter(models.Role.id == role_id).first()
-    if role is None or role.tenant_id not in (None, tenant_id):
-        raise HTTPException(status_code=400, detail="Role not found in this workspace.")
+    if role is None:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"There is no role with id {role_id}. This workspace can invite somebody "
+                f"as {choices}."
+            ),
+        )
+    if role.tenant_id not in (None, tenant_id):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Role {role_id} belongs to another workspace. This workspace can invite "
+                f"somebody as {choices}."
+            ),
+        )
     return role
 
 
