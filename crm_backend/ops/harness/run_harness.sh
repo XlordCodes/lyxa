@@ -228,6 +228,12 @@ run_phase() {
       echo "== screens"
       ( cd "$FRONTEND" && node scripts/click_through.mjs ) || status=1
       ;;
+    invoices)
+      # The invoice actions a screen alone cannot prove: moving an invoice to
+      # another customer, and the trail row it leaves.
+      echo "== the invoice actions"
+      ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/invoices" node scripts/invoices_drive.mjs ) || status=1
+      ;;
     leads)
       # The flows a screen alone cannot prove: a form that saves, an action that
       # asks before it fires, and a search result that lands on the record it
@@ -235,12 +241,12 @@ run_phase() {
       echo "== the leads flow"
       ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/leads" node scripts/leads_drive.mjs ) || status=1
       ;;
-    *) fail "unknown HARNESS_PHASE $1 (sweep, flows, screens, leads, all)" ;;
+    *) fail "unknown HARNESS_PHASE $1 (sweep, flows, screens, invoices, leads, all)" ;;
   esac
 }
 
 if [ "$PHASE" = "all" ]; then
-  for one in sweep flows screens leads; do run_phase "$one"; done
+  for one in sweep flows screens invoices leads; do run_phase "$one"; done
 else
   run_phase "$PHASE"
 fi

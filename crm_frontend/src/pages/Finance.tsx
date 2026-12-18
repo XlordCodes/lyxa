@@ -9,6 +9,7 @@ import { Pagination } from "@/components/ui/pagination"
 import { useCreateInvoice } from "@/hooks/useCreateInvoice"
 import { useRecordPayment } from "@/hooks/useRecordPayment"
 import { useVoidInvoice } from "@/hooks/useVoidInvoice"
+import { useReassignInvoice } from "@/hooks/useReassignInvoice"
 import { useIssueDraftInvoice } from "@/hooks/useIssueDraftInvoice"
 import { useDiscardDraftInvoice } from "@/hooks/useDiscardDraftInvoice"
 import { askForPassword } from "@/lib/confirm-password"
@@ -22,7 +23,7 @@ import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, FileCheck, Trash2 } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, FileCheck, Trash2, Users } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { DunningCard } from "@/components/finance/DunningCard"
@@ -95,6 +96,15 @@ export function Finance() {
     // without a reason is a number that vanishes with no explanation, so the
     // reason is required here exactly as the server requires it.
     const [voidingInvoice, setVoidingInvoice] = useState<InvoiceResponse | null>(null)
+    // Moving an invoice to another customer. This is the control the customer
+    // delete's refusal assumes exists: "Void or reassign them".
+    const [movingInvoice, setMovingInvoice] = useState<InvoiceResponse | null>(null)
+    const [moveQuery, setMoveQuery] = useState("")
+    const [moveTarget, setMoveTarget] = useState<{ id: number; name: string } | null>(null)
+    const [moveError, setMoveError] = useState<string | null>(null)
+    const reassignInvoice = useReassignInvoice()
+    const moveSearch = useContacts(1, 6, moveQuery)
+    const moveMatches = moveSearch.data?.items ?? []
     const [voidReason, setVoidReason] = useState("")
     const [voidError, setVoidError] = useState<string | null>(null)
 
@@ -846,6 +856,20 @@ export function Finance() {
                                                             Void invoice
                                                         </DropdownMenuItem>
                                                     ) : null}
+                                                    {inv.status !== 'void' ? (
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setMovingInvoice(inv)
+                                                                setMoveTarget(null)
+                                                                setMoveQuery("")
+                                                                setMoveError(null)
+                                                            }}
+                                                            className="text-[13px] cursor-pointer"
+                                                        >
+                                                            <Users className="w-3.5 h-3.5" />
+                                                            Move to another customer
+                                                        </DropdownMenuItem>
+                                                    ) : null}
                                                     {inv.invoice_number ? (
                                                         <DropdownMenuItem
                                                             onClick={() => {
@@ -1135,6 +1159,99 @@ export function Finance() {
                             </Button>
                             <Button type="submit" disabled={voidInvoice.isPending || voidReason.trim().length < 3}>
                                 {voidInvoice.isPending ? "Voiding..." : "Void invoice"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!movingInvoice} onOpenChange={(open) => (open ? null : setMovingInvoice(null))}>
+                <DialogContent className="sm:max-w-[460px]">
+                    <DialogHeader>
+                        <DialogTitle>Move to another customer</DialogTitle>
+                        <DialogDescription>
+                            {movingInvoice
+                                ? `${movingInvoice.invoice_number ?? `#${movingInvoice.id}`} moves to the customer you pick. The amount, the payments and the books stay with the invoice; the trail records who it belonged to.`
+                                : null}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            if (!movingInvoice || !moveTarget) return
+                            setMoveError(null)
+                            reassignInvoice.mutate(
+                                { invoice_id: movingInvoice.id, contact_id: moveTarget.id },
+                                {
+                                    onSuccess: () => {
+                                        toast.success(`Invoice ${movingInvoice.invoice_number ?? movingInvoice.id} moved to ${moveTarget.name}.`)
+                                        setMovingInvoice(null)
+                                    },
+                                    onError: (error: unknown) => setMoveError(errorMessage(error) || "The invoice was not moved"),
+                                },
+                            )
+                        }}
+                    >
+                        <div className="space-y-2 py-4">
+                            {moveTarget ? (
+                                <div className="flex items-center justify-between rounded-md border border-line px-3 py-2">
+                                    <span className="text-[13px] text-ink">{moveTarget.name}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setMoveTarget(null)}
+                                        className="text-[12px] text-ink-3 hover:text-ink"
+                                    >
+                                        Change
+                                    </button>
+                                </div>
+                            ) : (
+                                <>
+                                    <Input
+                                        id="move-customer-search"
+                                        placeholder="Search contacts by name, email or phone"
+                                        value={moveQuery}
+                                        onChange={(e) => setMoveQuery(e.target.value)}
+                                        className="h-9 border-line-strong focus-visible:ring-zinc-900 text-[13px]"
+                                    />
+                                    {moveMatches.length > 0 ? (
+                                        <ul className="max-h-44 overflow-y-auto rounded-md border border-line">
+                                            {moveMatches
+                                                .filter((c) => c.id !== movingInvoice?.contact_id)
+                                                .map((c) => (
+                                                    <li key={c.id}>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setMoveTarget({ id: c.id, name: c.name })
+                                                                setMoveQuery("")
+                                                            }}
+                                                            className="w-full px-3 py-2 text-left text-[13px] text-ink hover:bg-panel-alt"
+                                                        >
+                                                            {c.name}
+                                                            {c.email ? <span className="ml-2 text-ink-3">{c.email}</span> : null}
+                                                        </button>
+                                                    </li>
+                                                ))}
+                                        </ul>
+                                    ) : (
+                                        <p className="text-[12px] text-ink-3">
+                                            No other customer matches. Add one on the Contacts screen first.
+                                        </p>
+                                    )}
+                                </>
+                            )}
+                            {moveError ? (
+                                <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                    {moveError}
+                                </p>
+                            ) : null}
+                        </div>
+                        <DialogFooter className="gap-2">
+                            <Button type="button" variant="ghost" onClick={() => setMovingInvoice(null)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={!moveTarget || reassignInvoice.isPending}>
+                                {reassignInvoice.isPending ? "Moving..." : "Move invoice"}
                             </Button>
                         </DialogFooter>
                     </form>
