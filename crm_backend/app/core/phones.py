@@ -27,13 +27,17 @@ _LONG_DIGIT_RUNS = re.compile(r"\d{6,}")
 #: Everything a phone number may contain. Anything else is not a number.
 _NOT_PHONE = re.compile(r"[^\d\s\-.()\[\]+]")
 #: An extension, in the shapes people type after a number.
-_EXTENSION = re.compile(r"\b(?:ext\.?|extension|x)\s*\d{1,6}\b|#\s*\d{1,6}\b", re.IGNORECASE)
+_EXTENSION = re.compile(
+    r"\b(?:ext\.?|extension|x)\s*\d{0,6}\b|#\s*\d{0,6}\b", re.IGNORECASE
+)
 #: A label in front of the number: "Mob:", "Work:", "Mobile:", "Phone:".
-_LABEL = re.compile(r"^\s*(?:tel|telephone|phone|mobile|mob|work|home|office|cell|whatsapp|fax)\s*[:\-]\s*", re.IGNORECASE)
+_LABEL_WORDS = (
+    "tel|telephone|phone|ph|mobile|mob|cell|call|work|home|office|whatsapp|fax|landline"
+)
+_LABEL = re.compile(rf"^\s*(?:{_LABEL_WORDS})\s*[:\-]\s*", re.IGNORECASE)
 #: The same label after it, in brackets: "98222 22222 (work)".
 _TRAILING_LABEL = re.compile(
-    r"\s*[\[(]\s*(?:tel|phone|mobile|mob|work|home|office|cell|whatsapp|fax)\s*[\])]\s*$",
-    re.IGNORECASE,
+    rf"\s*[\[(]\s*(?:{_LABEL_WORDS})\s*[\])]\s*$", re.IGNORECASE
 )
 
 
@@ -150,31 +154,52 @@ def _readings(kind: str, digits: str, country_code: str) -> set[str]:
     """
     Every number this reading of the digits could be.
 
-    Both readings are offered whenever both are conceivable, because which one
-    is right is decided by which one is a valid number - not by the order they
-    are tried. A national number that happens to begin with the country code
+    Both readings are offered whenever both are conceivable, because which one is
+    right is decided by which one is a valid number - not by the order they are
+    tried. A national number that happens to begin with the country code
     ("9197012952") is the case that made this necessary: reading the leading 91
-    as a country code leaves eight digits, and only the other reading is a
-    number at all.
+    as a country code leaves eight digits, and only the other reading is a number
+    at all.
     """
+    had_trunk_zero = digits.startswith("0")
     stripped = digits.lstrip("0")
     found: set[str] = set()
 
     if stripped.startswith(country_code):
         national = stripped[len(country_code):].lstrip("0")
-        if len(national) == 10:
+        if _is_indian_national(national, written_as_landline=True):
             found.add(f"+{country_code}{national}")
-    elif kind == "international" and len(stripped) != 10 and 7 <= len(stripped) <= 15:
-        # Another country's number, kept as it was written. This workspace does
-        # not message it; guessing at its national shape would invent a number.
-        found.add(f"+{stripped}")
+    elif kind == "international":
+        # Another country's number, kept as it was written - but not when the
+        # digits are a length an Indian number has, because then the plus has
+        # changed the answer for a number the same digits give without it.
+        if len(stripped) not in (9, 10) and 7 <= len(stripped) <= 15:
+            found.add(f"+{stripped}")
 
-    if len(stripped) == 10:
-        # The digits are the national number itself, with no country code in
-        # front of them - which is what a plus and a bare national number means.
+    if len(stripped) == 10 and _is_indian_national(
+        stripped, written_as_landline=had_trunk_zero
+    ):
         found.add(f"+{country_code}{stripped}")
 
     return found
+
+
+def _is_indian_national(national: str, written_as_landline: bool) -> bool:
+    """
+    Whether these ten digits are an Indian number, and which kind.
+
+    A mobile is ten digits starting 6-9: that is every Indian mobile, and no
+    landline. A landline is a ten-digit number starting 1-5, but only when it was
+    written as one - with the country code, or with the trunk zero in front of
+    the STD code. A bare ten-digit number starting 1-5 is as likely to be another
+    country's number typed without its code ("4155552671"), and turning that into
+    an Indian number is the coercion this exists to stop.
+    """
+    if len(national) != 10:
+        return False
+    if national[0] in _MOBILE_FIRST_DIGITS:
+        return True
+    return written_as_landline
 
 
 def _strip_label(value: str) -> str:

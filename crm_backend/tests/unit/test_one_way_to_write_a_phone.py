@@ -205,3 +205,49 @@ def test_what_is_not_exactly_one_number_is_refused(typed):
     with pytest.raises(PhoneRefused) as refused:
         canonical_phone(typed)
     assert str(refused.value).strip()
+
+
+# --- The national shape -----------------------------------------------------
+#
+# A workspace is in a country. A bare number that does not validate in that
+# country is refused, not naturalised: turning "4155552671" into +914155552671
+# put a second contact beside the same person's +14155552671.
+
+
+@pytest.mark.parametrize("typed", ["1234567890", "4155552671", "4412345678", "123456"])
+def test_a_bare_number_that_is_not_an_indian_mobile_is_refused(typed):
+    with pytest.raises(PhoneRefused) as refused:
+        canonical_phone(typed)
+    assert "country code" in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    "typed,expected",
+    [
+        ("9822222222", "+919822222222"),          # mobile, no country code needed
+        ("+914412345678", "+914412345678"),        # a landline written as one
+        ("04412345678", "+914412345678"),          # the trunk zero in front of the STD code
+    ],
+)
+def test_a_mobile_or_a_landline_written_as_one_is_accepted(typed, expected):
+    assert canonical_phone(typed) == expected
+
+
+@pytest.mark.parametrize("typed", ["+0970129521", "0970129521"])
+def test_the_plus_does_not_change_the_answer_for_the_same_digits(typed):
+    """Nine digits is not an Indian number either way, and not a foreign one by default."""
+    with pytest.raises(PhoneRefused):
+        canonical_phone(typed)
+
+
+@pytest.mark.parametrize(
+    "typed", ["Call: +91 98222 22222", "Ph: 98222 22222", "Tel: 98222 22222"]
+)
+def test_one_label_list_so_every_label_behaves_the_same(typed):
+    assert canonical_phone(typed) == "+919822222222"
+
+
+def test_an_extension_with_no_digits_is_still_an_extension():
+    with pytest.raises(PhoneRefused) as refused:
+        canonical_phone("9197012952 ext")
+    assert "extension" in str(refused.value)
