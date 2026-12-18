@@ -16,7 +16,6 @@ import { askForPassword } from "@/lib/confirm-password"
 import { errorMessage } from "@/lib/pagination"
 import api from "@/lib/api"
 import { toast } from "sonner"
-import { useSendInvoiceEmail } from "@/hooks/useSendInvoiceEmail"
 import { useAttachInvoiceDocument, useSendInvoiceDocument } from "@/hooks/useInvoiceDocument"
 import { useWorkspaceCurrency } from "@/hooks/useWorkspaceCurrency"
 import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
@@ -258,7 +257,6 @@ export function Finance() {
             }
         )
     }
-    const sendEmail = useSendInvoiceEmail()
     // A new invoice is issued in the workspace currency unless someone types
     // another code. The invoice keeps whatever code it was issued with.
     const workspaceCurrency = useWorkspaceCurrency()
@@ -289,7 +287,7 @@ export function Finance() {
     // What the queue has actually done with this email. "Queued" is not an
     // outcome; the worker's answer is.
     const [emailOutcome, setEmailOutcome] = useState<
-        { state: "queued" | "sent" | "failed" | "unknown"; message?: string } | null
+        { state: "sending" | "sent" | "failed"; message?: string } | null
     >(null)
     const pendingInvoiceId = pendingInvoice?.id ?? null
 
@@ -338,71 +336,33 @@ export function Finance() {
         setEmailDialogOpen(true)
     }
 
-    // The queue answers straight away; the worker answers a moment later. Ask it
-    // a few times rather than calling a queued job "sent", which is what put a
-    // delivery claim on screen for mail that never left.
-    const waitForEmailOutcome = async (jobId: number) => {
-        for (let attempt = 0; attempt < 8; attempt += 1) {
-            await new Promise((resolve) => setTimeout(resolve, 1000))
-            try {
-                const response = await api.get(`/email/queue/${jobId}`)
-                const jobStatus = response.data?.status
-                if (jobStatus === "sent") return { state: "sent" as const }
-                if (jobStatus === "failed") {
-                    return {
-                        state: "failed" as const,
-                        message: response.data?.last_error || "The email provider rejected this message.",
-                    }
-                }
-            } catch {
-                // A failed poll is not a failed send; keep waiting for the worker.
-            }
-        }
-        return { state: "unknown" as const }
-    }
-
     const handleConfirmSendEmail = async () => {
         if (!emailRecipient.trim() || !pendingInvoice) return
-        setEmailOutcome({ state: "queued", message: "Queued. Waiting for the result…" })
+        setEmailOutcome({ state: "sending" })
 
         try {
-            // The template renders these three fields. Sending only the id left
-            // the customer, the amount and the due date blank in the email.
-            const queued = await sendEmail.mutateAsync({
+            // The invoice's own route, because it sends the invoice: the PDF is
+            // rendered from the row at send time and attached, the subject
+            // names the document, and a voided or unissued invoice is refused
+            // in words. The generic queue route sends a template with no
+            // attachment, which is a customer receiving "here is your invoice"
+            // and no invoice.
+            const response = await api.post(`/finance/invoices/${pendingInvoice.id}/send-email`, {
                 to_email: emailRecipient.trim(),
-                subject: `Invoice #${pendingInvoice.id}`,
-                template_name: "invoice_email.html",
-                context: {
-                    invoice_id: pendingInvoice.id,
-                    name: emailRecipient.trim(),
-                    amount_due: formatCurrency(pendingInvoice.total_amount, pendingInvoice.currency),
-                    due_date: pendingInvoice.due_date
-                        ? formatDate(pendingInvoice.due_date)
-                        : "On receipt",
-                },
             })
-            const outcome = await waitForEmailOutcome(queued.job_id)
-            setEmailOutcome(outcome)
-            if (outcome.state === "sent") {
-                toast.success(`Invoice emailed to ${emailRecipient.trim()}`)
-                setEmailDialogOpen(false)
-                setPendingInvoice(null)
-                setEmailRecipient("")
-            } else if (outcome.state === "failed") {
-                // The dialog stays open so the sentence is next to the field,
-                // not in a toast that disappears.
-                toast.error(`Email not sent: ${outcome.message}`)
-            } else {
-                toast.message("Email queued. Delivery has not been confirmed yet.")
-                setEmailDialogOpen(false)
-                setPendingInvoice(null)
-                setEmailRecipient("")
-            }
-            // The row carries the outcome now, so refresh it either way.
+            const sentTo = response.data?.sent_to || emailRecipient.trim()
+            setEmailOutcome({ state: "sent", message: `Sent to ${sentTo}` })
+            toast.success(`Invoice emailed to ${sentTo}`)
+            setEmailDialogOpen(false)
+            setPendingInvoice(null)
+            setEmailRecipient("")
             refetch()
-        } catch {
-            setEmailOutcome(null)
-            // Handled globally by the hook's onError
+        } catch (error) {
+            // The dialog stays open so the sentence is next to the field, not in
+            // a toast that disappears.
+            const message = errorMessage(error)
+            setEmailOutcome({ state: "failed", message })
+            toast.error(`Email not sent: ${message}`)
         }
     }
 
@@ -1294,10 +1254,10 @@ export function Finance() {
                             </Button>
                             <Button
                                 type="submit"
-                                disabled={sendEmail.isPending || !emailRecipient.trim()}
+                                disabled={emailOutcome?.state === "sending" || !emailRecipient.trim()}
                                 className="bg-ink hover:bg-slate-800 text-white rounded-md shadow-none h-10"
                             >
-                                {sendEmail.isPending || emailOutcome?.state === "queued" ? "Sending…" : "Send"}
+                                {emailOutcome?.state === "sending" ? "Sending…" : "Send"}
                             </Button>
                         </DialogFooter>
                     </form>

@@ -202,6 +202,59 @@ if (orphan.error) {
   }
 }
 
+// "Send via Email" sends the invoice, not a template about it. The screen used
+// to queue a template with no attachment, so the customer got an email saying
+// "here is your invoice" with no invoice. What is asserted is the request the
+// page makes, because the harness has no mail provider to deliver one.
+await page.goto(`${WEB}/finance`, { waitUntil: 'networkidle2' });
+await sleep(2500);
+const sendRequests = [];
+page.on('request', (request) => {
+  const url = request.url();
+  if (url.includes('/send-email')) sendRequests.push(url);
+});
+
+const sendOpened = await page.evaluate(() => {
+  const triggers = [...document.querySelectorAll('button')].filter((node) =>
+    /^Actions for invoice/.test(node.getAttribute('aria-label') || ''),
+  );
+  if (!triggers.length) return false;
+  const box = triggers[0].getBoundingClientRect();
+  triggers[0].dataset.driverBox = `${box.x + box.width / 2},${box.y + box.height / 2}`;
+  return true;
+});
+if (!sendOpened) {
+  problems.push('the register has no invoice actions menu to send from');
+} else {
+  const box = await page.evaluate(() => {
+    const trigger = [...document.querySelectorAll('button')].find(
+      (node) => /^Actions for invoice/.test(node.getAttribute('aria-label') || ''),
+    );
+    const [x, y] = trigger.dataset.driverBox.split(',').map(Number);
+    return { x, y };
+  });
+  await page.mouse.click(box.x, box.y);
+  await sleep(700);
+  if (!(await clickText(page, 'Send via Email'))) {
+    problems.push('the invoice actions menu has no "Send via Email"');
+  } else {
+    await sleep(700);
+    await shot(page, '19-send-email-dialog');
+    await page.type('#email-recipient', 'buyer@example.com', { delay: 20 });
+    if (!(await clickText(page, 'Send'))) problems.push('the email dialog has no Send button');
+    await sleep(2500);
+    await shot(page, '20-email-request');
+    const invoiceSend = sendRequests.find((url) => /\/finance\/invoices\/\d+\/send-email/.test(url));
+    const queuedSend = sendRequests.find((url) => /\/email\/send-email/.test(url));
+    if (!invoiceSend) {
+      problems.push(`"Send via Email" did not call the invoice route: ${JSON.stringify(sendRequests)}`);
+    }
+    if (queuedSend) {
+      problems.push('"Send via Email" still queues a template instead of sending the document');
+    }
+  }
+}
+
 await browser.close();
 if (problems.length) {
   console.error('\nPROBLEMS');
