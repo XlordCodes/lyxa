@@ -304,9 +304,46 @@ function labelOf(node, element) {
     }
   }
   const text = parts.join(' ').replace(/\s+/g, ' ').trim();
-  if (text) return text.slice(0, 80);
+  // "{…}" is not a label: the control's words are in an expression, so the
+  // name a person reads has to come from somewhere that actually has words.
+  const readable = /[A-Za-z]/.test(text) ? text : null;
+  if (readable) return readable.slice(0, 80);
   return stringAttr(node, 'aria-label') || stringAttr(node, 'title') || null;
 }
+
+/**
+ * Names called in a handler that come from another module.
+ *
+ * A handler that only sets local state is provably local: nothing it does can
+ * reach the network. A handler that calls an imported function is not - the
+ * body is somewhere else, and "Sign out everywhere" that calls a helper which
+ * does nothing is exactly the shape of the bug this file exists to catch. So
+ * that second kind needs a written reason and the first does not.
+ */
+function importedCalls(node, imports, functions) {
+  const names = new Set();
+  const visit = (child) => {
+    if (ts.isCallExpression(child) && ts.isIdentifier(child.expression)) {
+      const name = child.expression.text;
+      const isLocal = functions.has(name);
+      const isSetter = /^set[A-Z]/.test(name);
+      if (!isLocal && !isSetter && !BUILTINS.has(name)) names.add(name);
+    }
+    ts.forEachChild(child, visit);
+  };
+  visit(node);
+  return [...names];
+}
+
+// Language and library calls that cannot be a request. `fetch` is deliberately
+// not here: a raw fetch is exactly the thing this file is looking for.
+const BUILTINS = new Set([
+  'String', 'Number', 'Boolean', 'BigInt', 'parseInt', 'parseFloat', 'isNaN',
+  'Date', 'Math', 'JSON', 'Object', 'Array', 'Map', 'Set', 'Promise', 'Error',
+  'encodeURIComponent', 'decodeURIComponent', 'structuredClone', 'require',
+  'console', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+  'confirm', 'alert', 'prompt', 'requestAnimationFrame', 'queueMicrotask',
+]);
 
 /** field.onChange, this.retry: a method reference rather than a function. */
 function isObjectMethod(handler) {
@@ -383,8 +420,11 @@ export function build() {
         if (handler) {
           const name = handlerName(handler);
           const element = ts.isJsxOpeningElement(node) ? node.parent : null;
-          const label = labelOf(node, element) || name || tag;
-          const record = { file: rel, tag, label, handler: name, endpoints: [], verdict: null, reason: null };
+          const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+          const label = labelOf(node, element)
+            || (name && name !== 'inline' ? name : null)
+            || `${tag} at line ${line}`;
+          const record = { file: rel, line, tag, label, handler: name, endpoints: [], verdict: null, reason: null };
 
           if (isWrapperCall(handler, functions)) {
             // handleSubmit(save) and register('name'): a call that wraps the
@@ -432,8 +472,24 @@ export function build() {
             }
           } else {
             const key = `${rel}|${record.label}`;
-            if (!allow[key]) {
-              problems.push({ ...record, problem: 'no endpoint and no written reason' });
+            const body = name === 'inline'
+              ? (ts.isArrowFunction(handler.initializer.expression)
+                  || ts.isFunctionExpression(handler.initializer.expression)
+                  ? handler.initializer.expression.body : null)
+              : functions.get(name);
+            const outside = body ? importedCalls(body, imports, functions) : [];
+            record.calls = outside;
+            if (!outside.length) {
+              // Only local state and local functions: nothing here can reach
+              // the network, so it needs no entry.
+              record.verdict = 'local-ui';
+              record.reason = 'changes only what is on the screen';
+            } else if (!allow[key]) {
+              record.verdict = 'local-unverified';
+              problems.push({
+                ...record,
+                problem: `calls ${outside.join(', ')} and reaches no endpoint this file can see`,
+              });
             } else {
               record.reason = allow[key];
             }
