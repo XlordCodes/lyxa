@@ -183,6 +183,24 @@ class UserInviteResponse(BaseModel):
     expires_at: Optional[datetime] = None
 
 
+class OpenInvite(BaseModel):
+    """
+    An invitation nobody has accepted yet.
+
+    It carries the id because that is what a resend names, and the email because
+    that is what an admin recognises. The token is not here and never is: only
+    its hash is stored.
+    """
+
+    id: int
+    email: str
+    role_name: Optional[str] = None
+    expires_at: datetime
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class TokenData(BaseModel):
     """
     Data embedded in the JWT payload.

@@ -402,6 +402,46 @@ async def invite_user(
     }
 
 
+@router.get("/users/invites", response_model=list[schemas.OpenInvite])
+def open_invites(
+    current_user: models.User = Depends(require_admin()),
+    db: Session = Depends(database.get_db),
+):
+    """
+    The invitations nobody has accepted yet, for this workspace.
+
+    A resend needs an invite id, and without this there was no way to get one
+    from inside the product: an admin whose invitation was lost or filtered
+    could see the seat was taken and could do nothing about it. Expired rows are
+    left out - a link that has already died is not something to resend, it is
+    something to replace - and used rows are left out because those are people.
+    """
+    from app.models.invite import Invite
+
+    now = datetime.now(timezone.utc)
+    rows = (
+        db.query(Invite)
+        .filter(
+            Invite.tenant_id == current_user.tenant_id,
+            Invite.used_at.is_(None),
+            Invite.expires_at > now,
+        )
+        .order_by(Invite.created_at.desc())
+        .all()
+    )
+    roles = {role.id: role.name for role in db.query(models.Role).all()}
+    return [
+        schemas.OpenInvite(
+            id=row.id,
+            email=row.email,
+            role_name=roles.get(row.role_id),
+            expires_at=row.expires_at,
+            created_at=row.created_at,
+        )
+        for row in rows
+    ]
+
+
 @router.post(
     "/users/invite/{invite_id}/resend",
     response_model=schemas.UserInviteResponse,
