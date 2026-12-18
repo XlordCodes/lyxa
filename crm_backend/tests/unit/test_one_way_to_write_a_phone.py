@@ -79,26 +79,32 @@ def test_matching_never_raises_and_never_invents_a_match():
 
 # --- The invariants ---------------------------------------------------------
 #
-# The auditor found the hole by typing "+09822222222": a plus was read as "this
-# already has a country code", so the trunk zero stayed, and the value the door
-# wrote was not in the family the match looked for. Fixing that one string would
-# leave the next spelling to be found the same way, so these are properties over
-# a generated corpus rather than a list of cases.
+# Two bugs in a row came from a fixed order of stripping: a plus skipped the
+# trunk zero, then the trunk zero ran before the country code was known. Each
+# fix moved the hole one spelling along, so these are properties over a
+# generated corpus, and the corpus contains the spellings that broke.
 
 
 def _spellings(national: str, country: str = "91") -> list[str]:
-    """Every way one number is written, including the ones that broke."""
+    """Every way one number is written, including every way that broke."""
     return [
         national,
         f"0{national}",
+        f"0{national[:5]} {national[5:]}",
         f"{country}{national}",
+        f"{country}0{national}",
+        f"{country} {national}",
         f"+{country}{national}",
-        f"+0{country}{national}",
-        f"00{country}{national}",
         f"+{country} {national[:5]} {national[5:]}",
+        f"+0{country}{national}",
+        f"0{country}{national}",
+        f"00{country}{national}",
+        f"00 {country} {national}",
+        f"+0{national}",
         f"{country}-{national}",
-        f"+0 {national[:5]} {national[5:]}",
         f"({national[:5]}) {national[5:]}",
+        f"Mob: +{country} {national[:5]} {national[5:]}",
+        f"{national[:5]} {national[5:]} (work)",
     ]
 
 
@@ -116,9 +122,8 @@ def test_canonicalising_twice_changes_nothing():
     """
     Idempotence, over every shape of a few hundred numbers.
 
-    This is the property the "+0" bug broke in spirit: a value the door writes
-    has to be a value the door accepts unchanged, or the second pass through it
-    invents a different number.
+    A value the door writes has to be a value the door accepts unchanged, or the
+    second pass through it invents a different number.
     """
     for national, typed in _corpus():
         once = canonical_phone(typed)
@@ -126,21 +131,34 @@ def test_canonicalising_twice_changes_nothing():
         assert once == f"+91{national}", f"{typed!r} resolved to {once!r}"
 
 
-def test_every_spelling_in_the_family_is_the_same_number():
+def test_every_spelling_of_one_number_resolves_to_exactly_one_value():
+    """
+    One number, one canonical value - for every spelling in the corpus.
+
+    Grouped by the number, so a spelling that resolves to a *different* value
+    fails here and names itself rather than needing to be found by hand.
+    """
+    seen: dict[str, set[str]] = {}
+    for national, typed in _corpus():
+        seen.setdefault(national, set()).add(canonical_phone(typed))
+    wrong = {number: values for number, values in seen.items() if values != {f"+91{number}"}}
+    assert not wrong, f"spellings disagree: {list(wrong.items())[:3]}"
+
+
+def test_the_family_is_the_same_number_every_time():
     """
     phone_forms() contains the canonical value and only values that resolve back
     to it.
 
-    The last version built the family by hand and left out "+09822222222", which
-    is exactly what canonical_phone produced for a number typed with a plus and
-    a trunk zero - so the duplicate check could not see the row the door had
-    just written.
+    It is generated from the canonical value and filtered by the canonicaliser,
+    so it cannot drift from what the door writes - the hand-written version left
+    out "+09822222222", which is exactly what the door produced for a plus and a
+    trunk zero.
     """
     for national, typed in _corpus():
         canonical = canonical_phone(typed)
         forms = phone_forms(typed)
         assert canonical in forms, f"{typed!r}: {canonical!r} missing from {forms}"
-        assert canonical_phone(typed) in forms
         for form in forms:
             assert canonical_phone(form) == canonical, (
                 f"{typed!r}: {form!r} is in the family but resolves to "
@@ -153,32 +171,37 @@ def test_every_spelling_in_the_family_is_the_same_number():
     [
         ("+09822222222", "+919822222222"),
         ("+0 98222 22222", "+919822222222"),
+        ("9109822222222", "+919822222222"),
+        ("91 09822222222", "+919822222222"),
         ("+0091 98222 22222", "+919822222222"),
         ("09822222222", "+919822222222"),
-        ("+91 98222 22222", "+919822222222"),
+        ("0919811111111", "+919811111111"),
+        ("0091 98222 22222", "+919822222222"),
     ],
 )
-def test_a_plus_does_not_skip_the_trunk_zero(typed, expected):
-    """The auditor's case: a plus followed by a trunk zero is not a country code."""
+def test_the_three_bugs_stay_fixed(typed, expected):
+    """The spellings that each produced a wrong number: plus-then-trunk-zero,
+    the trunk zero behind the country code, and the 00 prefix."""
     assert canonical_phone(typed) == expected
-    assert typed in phone_forms(expected) or canonical_phone(typed) in phone_forms(expected)
 
 
 @pytest.mark.parametrize(
     "typed",
     [
-        "+0 1234",                       # a plus, a trunk zero and four digits
-        "9123456789 / 9123456780",       # two numbers pasted into one field
+        "+0 1234",                       # too short to be a number
+        "9123456789 / 9123456780",       # two numbers in one field
         "+91 91234 56789, +91 91234 56780",
         "9123456789 and 9123456780",
         "++919811111111",                # two pluses
-        "9811111111 ext 4",              # not a number
+        "9811111111 ext 4",              # an extension, said rather than dropped
         "98111O11111",                   # a letter in the middle
-        "123456",                        # too short
-        "+919811111111111111",           # too long
+        "123456",
+        "+919811111111111111",
+        "+91 98222 2222",                # nine digits: nobody has this number
+        "+9198222222222",                # eleven digits
     ],
 )
-def test_what_is_not_one_phone_number_is_refused(typed):
+def test_what_is_not_exactly_one_number_is_refused(typed):
     with pytest.raises(PhoneRefused) as refused:
         canonical_phone(typed)
     assert str(refused.value).strip()

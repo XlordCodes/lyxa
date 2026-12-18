@@ -19,6 +19,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Header
 from sqlalchemy.orm import Session
 
+from app.core.errors import Refusal
 from app.database import get_db
 from app.core.permissions import require_admin
 from app.core.reauth import CONFIRM_HEADER, require_password
@@ -49,6 +50,11 @@ def erase_customer(
     service = ErasureService(db)
     try:
         result = service.erase_customer(current_user.tenant_id, contact_id)
+    except Refusal as refusal:
+        # A refusal carries its own sentence and status: "no number on this
+        # record" and "nothing belongs to this number" are 409s with the number
+        # in them, and neither is the 404 a missing contact gets.
+        raise HTTPException(status_code=refusal.status_code, detail=refusal.message)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

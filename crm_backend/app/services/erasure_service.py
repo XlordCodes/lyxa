@@ -22,12 +22,18 @@ consequences across the CRM that belong to whoever runs the workspace. Say so
 rather than deciding it here; ``delete_contact`` already exists for that step.
 
 Every call writes an audit log entry with the counts, so the tenant can show the
-erasure happened. A second call finds nothing and says so, which is the
-behaviour an operator retrying a failed request needs.
+erasure happened.
+
+A call that removes nothing is a refusal, not a success. "Nothing was left to
+erase" was a sentence that made two very different situations look the same: a
+customer whose messages were already erased, and a search that looked for a
+number this workspace never stored. The second is the one that matters - a
+person told their data is gone when it is not - so the refusal names the number
+it searched and says which of the two it was.
 """
 
 from app.core.errors import Refusal
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -38,6 +44,7 @@ from app.models.chat import ChatMessage, Conversation, Message
 from app.models.crm import Contact
 from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
 from app.models.extensions import MessageStatus, ReplySuggestion
+from app.models.task import Task
 
 
 @dataclass
@@ -46,6 +53,9 @@ class ErasureResult:
 
     contact_id: int
     phone: Optional[str]
+    #: Every spelling the search covered, so the answer can say what was looked
+    #: for rather than what happened to be found.
+    numbers: list = field(default_factory=list)
     messages: int = 0
     conversations: int = 0
     statuses: int = 0
@@ -53,6 +63,11 @@ class ErasureResult:
     embeddings: int = 0
     bulk_messages: int = 0
     legacy_messages: int = 0
+    #: Tasks written from the conversations that went. They are deleted with
+    #: their conversation by the foreign key, deliberately: a task to call
+    #: somebody back about a conversation that no longer exists is a dead end
+    #: with a name on it. Counted here so the sentence can say so.
+    tasks: int = 0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -92,15 +107,26 @@ class ErasureService:
             .first()
         )
         if contact is None:
-            raise Refusal("Contact not found")
+            raise Refusal("Contact not found", status_code=404)
 
-        number = normalise_phone(contact.phone) if contact.phone else None
+        if not (contact.phone or "").strip():
+            # No number is not the same as no messages. The search is by number,
+            # so this customer's history cannot be found at all until the number
+            # they wrote in from is on the record.
+            raise Refusal(
+                f"{contact.name} has no phone number on their record, so there is "
+                "nothing to search for. Messages are found by the number they came "
+                "from: add that number to the customer and erase again.",
+                status_code=409,
+            )
+
+        number = normalise_phone(contact.phone)
         # Every spelling the stored rows may hold: rows written before the door
         # canonicalised are still this customer's messages, and an erasure that
         # searches one spelling leaves the other one behind.
-        numbers = sorted(phone_forms(contact.phone)) if contact.phone else []
+        numbers = sorted(phone_forms(contact.phone))
 
-        result = ErasureResult(contact_id=contact.id, phone=number)
+        result = ErasureResult(contact_id=contact.id, phone=number, numbers=numbers)
         message_ids = self._message_ids(tenant_id, numbers)
 
         if message_ids:
@@ -133,6 +159,29 @@ class ErasureService:
             )
 
         if numbers:
+            conversation_ids = [
+                row[0]
+                for row in self.db.query(Conversation.id)
+                .filter(
+                    Conversation.tenant_id == tenant_id,
+                    Conversation.customer_number.in_(numbers),
+                )
+                .all()
+            ]
+            if conversation_ids:
+                # Deleted here rather than left to the foreign key, because the
+                # count is part of what the person is told. The cascade would
+                # remove them either way; not counting them would have the
+                # answer say less than what happened.
+                result.tasks = (
+                    self.db.query(Task)
+                    .filter(
+                        Task.tenant_id == tenant_id,
+                        Task.conversation_id.in_(conversation_ids),
+                    )
+                    .delete(synchronize_session=False)
+                )
+
             result.conversations = (
                 self.db.query(Conversation)
                 .filter(
@@ -165,6 +214,29 @@ class ErasureService:
                     (Message.contact_id == contact.id) | (Message.from_number.in_(numbers)),
                 )
                 .delete(synchronize_session=False)
+            )
+
+        removed = (
+            result.messages
+            + result.conversations
+            + result.statuses
+            + result.suggestions
+            + result.embeddings
+            + result.bulk_messages
+            + result.legacy_messages
+            + result.tasks
+        )
+        if removed == 0:
+            # Nothing was removed, so nothing is committed: the refusal leaves
+            # the workspace exactly as it was rather than writing an audit row
+            # that says an erasure happened.
+            self.db.rollback()
+            raise Refusal(
+                f"No conversations or messages in this workspace belong to {number}. "
+                "Nothing was erased. If their messages came in from a different "
+                "number, that is the number to search - the customer's record shows "
+                f"{contact.phone}.",
+                status_code=409,
             )
 
         self.db.commit()

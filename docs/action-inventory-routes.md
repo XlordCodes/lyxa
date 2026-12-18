@@ -13,9 +13,10 @@ afterwards.
 | --- | --- | --- |
 | Phone numbers: one canonical value at the door, every match through it | 10:46 | landed, #356 (`cac2ef9`) |
 | Phone numbers: the "+0" family, idempotence and the two-numbers refusal | 13:16 | landed, #357 |
-| Erasure: a zero-row result refuses, names the number and says which of the two causes it was | 10:46 | queued |
-| Erasure: the dialog discloses that tasks written from the conversation go with it | 10:46 | queued |
-| Erasure: prove `reply_suggestions` are removed; say what cannot be proved about `ai_calls` and file-stored media | 10:46 | queued |
+| Phone numbers: parse by interpretation instead of stripping in order; national shape enforced; labels and extensions | 13:32 | landed, #358 - third pass on the same function, after "91 0<NAT>" kept the trunk zero behind the country code |
+| Erasure: a zero-row result refuses, names the number and says which of the two causes it was | 10:46 | landed, #358 |
+| Erasure: the dialog discloses that tasks written from the conversation go with it | 10:46 | landed, #358 |
+| Erasure: prove `reply_suggestions` are removed; say what cannot be proved about `ai_calls` and file-stored media | 10:46 | queued - `reply_suggestions` is proven; `ai_calls` and file-stored media are the open half |
 | Contact marked as not-on-WhatsApp when the only number is a landline, shown in the Inbox and the send dialog | 11:37 | queued |
 | Message idempotency: an `Idempotency-Key` on `POST /v1/api/messages`, wired through `app/services/idempotency.py` | 10:46 | queued |
 | Message save must not claim "Nothing was changed" when the broker is down | 10:46 | queued |

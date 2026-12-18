@@ -155,18 +155,98 @@ async def test_the_erasure_is_recorded_in_the_audit_log(
     assert log.meta["removed"]["suggestions"] == 1
 
 
-async def test_erasing_twice_finds_nothing_the_second_time(
+async def test_erasing_twice_refuses_the_second_time_and_names_the_number(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
+    """
+    A second erasure is a refusal, not a quiet success.
+
+    "Nothing was left to erase" made an already-erased customer and a search
+    that never found anything look the same, and only one of those is safe to
+    tell somebody whose data may still be here. The sentence names the number it
+    searched so the person can see what was looked for.
+    """
     me = make_workspace_user()
     target, _, _ = _customer(db_session, me, "Twice", "+919400000004")
 
     first = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
     second = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
 
-    assert first.status_code == 200 and second.status_code == 200
-    assert second.json()["removed"]["messages"] == 0
-    assert second.json()["removed"]["conversations"] == 0
+    assert first.status_code == 200, first.text
+    assert second.status_code == 409, second.text
+    assert "+919400000004" in second.text
+    assert "Nothing was erased" in second.text
+
+
+async def test_a_customer_with_no_number_is_refused_for_that_reason(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    No number on the record is a different sentence from no messages on the
+    number. The search is by number; without one there is nothing to search, and
+    saying "nothing was left to erase" would blame the data for a missing field.
+    """
+    me = make_workspace_user()
+    target = Contact(tenant_id=me.tenant_id, name="No Number", phone=None, owner_id=me.id)
+    db_session.add(target)
+    db_session.commit()
+    db_session.refresh(target)
+
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
+
+    assert res.status_code == 409, res.text
+    assert "no phone number" in res.text
+    assert "add that number" in res.text
+
+
+async def test_tasks_written_from_the_conversation_go_with_it_and_are_counted(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    A task about a conversation that no longer exists is a dead end with a name
+    on it, so it is deleted with the conversation - and the answer says how many,
+    because the dialog has to disclose it.
+    """
+    from app.models.task import Task
+
+    me = make_workspace_user()
+    target, convo, _ = _customer(db_session, me, "Tasked", "+919400000007")
+    conversation_id = convo.id
+    for title in ("call them back", "send the price list"):
+        db_session.add(
+            Task(
+                tenant_id=me.tenant_id,
+                owner_id=me.id,
+                title=title,
+                conversation_id=conversation_id,
+                status="open",
+            )
+        )
+    db_session.commit()
+
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
+
+    assert res.status_code == 200, res.text
+    assert res.json()["removed"]["tasks"] == 2, res.text
+    db_session.expire_all()
+    assert db_session.query(Task).filter(Task.conversation_id == conversation_id).count() == 0
+
+
+async def test_the_answer_names_the_parts_it_erased(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """The counts the dialog reads are per table, so the sentence can name them."""
+    me = make_workspace_user()
+    target, _, _ = _customer(db_session, me, "Counted", "+919400000008")
+
+    res = await client.delete(f"/v1/api/privacy/customers/{target.id}", headers=confirmed(headers_for(me)))
+
+    assert res.status_code == 200, res.text
+    removed = res.json()["removed"]
+    assert removed["messages"] == 2
+    assert removed["conversations"] == 1
+    assert removed["suggestions"] == 1
+    assert removed["numbers"] and "+919400000008" in removed["numbers"]
 
 
 async def test_a_member_cannot_erase(
