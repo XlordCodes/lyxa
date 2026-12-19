@@ -56,6 +56,7 @@ from app.services import send_throttle
 from app.services.idempotency import IdempotencyConflict, complete, release, reserve
 from app.services.whatsapp_gate import (
     note_the_number,
+    note_the_number_on,
     require_consent,
     require_open_window,
     send_refusal,
@@ -669,6 +670,11 @@ async def send_invoice_document(
         convo.last_message_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(msg)
+
+        # The document was accepted, so the number is on WhatsApp. Recorded here
+        # for the same reason the inbox records an inbound message: it is what
+        # turns the warning off once the number is fixed.
+        note_the_number_on(db, current_user.tenant_id, to_number)
 
         answer = InvoiceDocumentSent(
             status="sent",
