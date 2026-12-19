@@ -367,6 +367,55 @@ async def test_a_retry_with_the_same_key_sends_one_document(
     assert send.await_count == 1, "the customer got the invoice once"
 
 
+async def test_a_number_not_on_whatsapp_is_refused_in_our_words_and_noted(
+    client, auth_headers, db_session, tenant_with_credentials, customer, provider
+):
+    """
+    The class: a surface that shows the transport's words instead of the
+    product's.
+
+    This route passed Meta's own text through - "(#131026) Message
+    undeliverable" - which names neither the number nor what to do about it,
+    and it recorded nothing, so the one dialog that had just proved the number
+    cannot receive was the one that did not write it down. It now answers in the
+    product's sentence and notes the fact on the customer record, so the next
+    send warns before the button.
+    """
+    from app.integrations.whatsapp_client import WhatsAppAPIError
+    from app.models.crm import Contact
+
+    upload, send = provider
+    send.side_effect = WhatsAppAPIError(
+        "(#131026) Message undeliverable", code=131026, status_code=400
+    )
+    invoice = await _invoice_with_document(
+        client, db_session, auth_headers, tenant_with_credentials.id, customer.id
+    )
+
+    res = await client.post(
+        f"/v1/api/finance/invoices/{invoice.id}/send-document",
+        json={},
+        headers=auth_headers,
+    )
+
+    assert res.status_code == 400, res.text
+    sentence = res.json()["detail"]
+    assert "is not on WhatsApp" in sentence, sentence
+    assert customer.phone in sentence, sentence
+    assert "131026" not in sentence, "Meta's code is not a sentence a person reads"
+
+    db_session.expire_all()
+    noted = db_session.query(Contact).filter(Contact.id == customer.id).one()
+    assert noted.whatsapp_state == "not_on"
+
+    # And the invoice carries it, which is how the dialog warns next time.
+    listed = await client.get(
+        f"/v1/api/finance/invoices/{invoice.id}", headers=auth_headers
+    )
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["contact_whatsapp_state"] == "not_on", listed.text
+
+
 async def test_an_invoice_we_issued_is_rendered_and_sent(
     client, auth_headers, db_session, tenant_with_credentials, customer, provider, monkeypatch
 ):

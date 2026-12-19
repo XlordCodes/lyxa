@@ -423,8 +423,11 @@ export function Finance() {
             refetch()
         } catch (error) {
             // A refusal is the answer here: no document, no number, no consent,
-            // or the window is closed. Show the server's sentence.
-            setSendError(error instanceof Error ? error.message : String(error))
+            // the window is closed, or the number is not on WhatsApp. Show the
+            // server's sentence. error.message here was axios's own words -
+            // "Request failed with status code 400" - which told the person
+            // nothing and hid the sentence the server had written for them.
+            setSendError(errorMessage(error))
         }
     }
 
@@ -1384,6 +1387,21 @@ export function Finance() {
                                     placeholder="Leave empty for this invoice's customer"
                                     className="h-9 text-[13px]"
                                 />
+                                {/* The customer record carries what WhatsApp last
+                                    said about the number. A number known not to be
+                                    on WhatsApp is the one case where this document
+                                    cannot arrive, so it is said here, before the
+                                    button. A warning rather than a block: the fact
+                                    was learned at some past moment, and sending to a
+                                    number that has since been fixed is allowed. */}
+                                {sendingInvoice?.contact_whatsapp_state === 'not_on' &&
+                                !sendToNumber.trim() ? (
+                                    <p role="status" className="text-micro text-risk" data-not-on-whatsapp>
+                                        {sendingInvoice.contact_phone ?? 'This customer'}{' '}
+                                        is not on WhatsApp, so this invoice will not arrive. Check
+                                        the number, or send it by email instead.
+                                    </p>
+                                ) : null}
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="send-caption">Message (optional)</Label>

@@ -1,27 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AxiosError } from 'axios';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { ProductCreate, ProductResponse } from '@/types/inventory';
-
-interface ApiErrorResponse {
-    detail: string | Array<{ msg: string }>;
-}
+import { errorMessage } from '@/lib/pagination';
 
 function extractErrorMessage(error: unknown): string {
-    if (error instanceof AxiosError && error.response?.data) {
-        const data = error.response.data as ApiErrorResponse;
-        if (typeof data.detail === 'string') {
-            return data.detail;
-        }
-        if (Array.isArray(data.detail)) {
-            return data.detail.map(d => d.msg).join(', ');
-        }
-    }
-    if (error instanceof Error) {
-        return error.message;
-    }
-    return 'Unexpected error';
+    // The shared reader, not a private one: it knows the app's error envelope
+    // ({error: {message}}), the field list a 422 carries, and the difference
+    // between a timeout and a refusal. The private copy here read only `detail`,
+    // so a 400 from an envelope route surfaced as "Request failed with status
+    // code 400" - axios's words instead of the server's sentence.
+    return errorMessage(error);
 }
 
 interface ProductContext {

@@ -142,6 +142,12 @@ class InvoiceResponse(BaseModel):
     # Who the invoice is for. The list used to print the raw id, which is a
     # number nobody recognises. Falls back to null when the contact is gone.
     contact_name: Optional[str] = None
+    # The number a send would go to, and what WhatsApp last said about it. The
+    # send dialog needs both before it sends: a number known not to be on
+    # WhatsApp is the one case where the invoice cannot arrive, and the person
+    # sending should hear it before the button rather than after the failure.
+    contact_phone: Optional[str] = None
+    contact_whatsapp_state: Optional[str] = None
     
     total_amount: Decimal
     currency: str

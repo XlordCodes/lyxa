@@ -54,7 +54,12 @@ from app.services.finance_service import FinanceService
 from app.services import gst_summary, invoice_email, invoice_issue
 from app.services import send_throttle
 from app.services.idempotency import IdempotencyConflict, complete, release, reserve
-from app.services.whatsapp_gate import require_consent, require_open_window
+from app.services.whatsapp_gate import (
+    note_the_number,
+    require_consent,
+    require_open_window,
+    send_refusal,
+)
 
 # Initialize Router
 router = APIRouter()
@@ -681,9 +686,19 @@ async def send_invoice_document(
         raise
     except WhatsAppAPIError as e:
         logger.warning("WhatsApp refused the invoice document: %s (code %s)", e.message, e.code)
+        # The refusal is also a fact about the number when it is 131026, and this
+        # dialog is the surface that just learned it: record it so the next send
+        # warns before it tries rather than failing the same way again.
+        note_the_number(db, current_user.tenant_id, to_number, e)
         release(db, current_user.tenant_id, idempotency_key)
         if e.status_code is not None and 400 <= e.status_code < 500:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=e.message)
+            # Meta's own text ("(#131026) Message undeliverable") names neither
+            # the number nor what to do, so the dialog shows the product's
+            # sentence instead. The provider's words stay in the log above.
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=send_refusal(to_number, e),
+            )
         raise internal_error("send invoice document", e, message=WHATSAPP_UNCERTAIN)
     except Exception as e:
         logger.error("WhatsApp invoice document error: %s", str(e))

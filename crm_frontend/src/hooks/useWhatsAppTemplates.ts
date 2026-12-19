@@ -8,29 +8,19 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AxiosError } from 'axios';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import {
+import { errorMessage } from '@/lib/pagination';
   TemplateSyncResult,
   WhatsAppTemplate,
   WhatsAppTemplateCreate,
 } from '@/types/whatsappTemplates';
 
 export function templateErrorMessage(error: unknown): string {
-  if (error instanceof AxiosError && error.response?.data) {
-    const data = error.response.data as { detail?: string | Array<{ msg: string }> };
-    if (typeof data.detail === 'string') {
-      return data.detail;
-    }
-    if (Array.isArray(data.detail)) {
-      return data.detail.map((d) => d.msg).join(', ');
-    }
-  }
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return 'Unexpected error';
+  // The shared reader, so a template the server refused reads as the server's
+  // sentence rather than axios's "Request failed with status code 400".
+  return errorMessage(error);
 }
 
 export function useWhatsAppTemplates() {
