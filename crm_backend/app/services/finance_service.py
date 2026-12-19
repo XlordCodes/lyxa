@@ -131,7 +131,7 @@ class FinanceService:
 
     def _with_contact_names(self, invoices: List[Invoice]) -> List[Invoice]:
         """
-        Attach each invoice's contact name, so a list can say who it is for.
+        Attach each invoice's contact name, and the number a send would use.
 
         An invoice whose customer has been deleted keeps the name it was issued
         under in recipient_name, and that is the name to show: the register must
@@ -140,15 +140,24 @@ class FinanceService:
         from app.models.crm import Contact
 
         ids = {inv.contact_id for inv in invoices if inv.contact_id}
-        names = {}
+        rows = {}
         if ids:
-            names = dict(
-                self.db.query(Contact.id, Contact.name)
+            rows = {
+                row.id: row
+                for row in self.db.query(
+                    Contact.id, Contact.name, Contact.phone, Contact.whatsapp_state
+                )
                 .filter(Contact.id.in_(ids), Contact.tenant_id == invoices[0].tenant_id)
                 .all()
-            )
+            }
         for inv in invoices:
-            inv.contact_name = names.get(inv.contact_id) or inv.recipient_name
+            contact = rows.get(inv.contact_id)
+            inv.contact_name = (contact.name if contact else None) or inv.recipient_name
+            # The send dialog reads these two to warn before it tries. Null when
+            # the customer is gone or has no number, which is a different answer
+            # from "not on WhatsApp" and is shown as no warning.
+            inv.contact_phone = contact.phone if contact else None
+            inv.contact_whatsapp_state = contact.whatsapp_state if contact else None
         return invoices
 
     def get_invoice(self, tenant_id: int, invoice_id: int) -> Invoice:

@@ -46,42 +46,10 @@ WHATSAPP_UNCERTAIN = (
 
 #: Meta's code for a message it could not deliver because the recipient has no
 #: WhatsApp account on that number. Everything else is Meta's own vocabulary, and
-#: the person sending does not read Meta's vocabulary - they read ours.
-NOT_ON_WHATSAPP = 131026
-
-
-def _send_refusal(number: str, error) -> str:
-    """
-    What to tell the person whose message did not go.
-
-    Meta's text ("(#131026) Message undeliverable") names neither the number nor
-    what to do about it, and it used to be passed straight through as the
-    answer. The sentence names the number, says whether the number can receive a
-    WhatsApp message at all, and offers the two things that help: a different
-    number, or a call. Meta's own text stays in the log for whoever debugs it.
-    """
-    if error.code == NOT_ON_WHATSAPP:
-        return (
-            f"{number} is not on WhatsApp, so nothing was delivered. Check the number, "
-            "use a different one, or call them instead."
-        )
-    return (
-        f"WhatsApp would not deliver to {number}. Check the number, use a different "
-        "one, or call them instead."
-    )
-
-def _note_the_number(db: Session, tenant_id: int, number: str, error) -> None:
-    """
-    Record what the provider said about the number, on the customer record.
-
-    A 131026 is the only refusal that is a fact about the recipient rather than
-    about this message: the number has no WhatsApp account. Written here so the
-    inbox and the next send dialog can read it instead of each learning it by
-    failing. Anything else is about the message, and is not recorded as anything
-    about the person.
-    """
-    if error.code == NOT_ON_WHATSAPP:
-        whatsapp_gate.record_whatsapp_state(db, tenant_id, number, whatsapp_gate.WHATSAPP_NOT_ON)
+#: the person sending does not read Meta's vocabulary - they read ours. The
+#: refusal sentence and the note on the customer record live in whatsapp_gate so
+#: every sending route says the same thing.
+NOT_ON_WHATSAPP = whatsapp_gate.NOT_ON_WHATSAPP
 
 
 router = APIRouter()
@@ -114,9 +82,11 @@ def _require_consent(db: Session, tenant_id: int, to_number: str, purpose: str) 
 from app.services.whatsapp_gate import (  # noqa: E402
     CUSTOMER_SERVICE_WINDOW,
     WINDOW_CLOSED,
+    note_the_number as _note_the_number,
     require_consent as _require_consent,
     require_consent_for_free_text as _require_consent_for_free_text,
     require_open_window as _require_open_window,
+    send_refusal as _send_refusal,
 )
 
 logger = logging.getLogger(__name__)

@@ -14,9 +14,9 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AxiosError } from 'axios';
 import { toast } from 'sonner';
 import api from '@/lib/api';
+import { errorMessage } from '@/lib/pagination';
 
 export interface WorkspaceModule {
   name: string;
@@ -57,12 +57,9 @@ export function useModuleEnabled(name: string): boolean {
 }
 
 function moduleErrorMessage(error: unknown): string {
-  if (error instanceof AxiosError && error.response?.data) {
-    const detail = (error.response.data as { detail?: unknown }).detail;
-    if (typeof detail === 'string') return detail;
-  }
-  if (error instanceof Error) return error.message;
-  return 'Unexpected error';
+  // The shared reader, so a refusal shows the server's sentence rather than
+  // axios's "Request failed with status code 400".
+  return errorMessage(error);
 }
 
 export function useUpdateModule() {

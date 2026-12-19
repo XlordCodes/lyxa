@@ -44,6 +44,10 @@ export interface InvoiceResponse {
     contact_id: number;
     // Who the invoice is for, from the server. Null when the contact is gone.
     contact_name?: string | null;
+    // The number a send would use and what WhatsApp last said about it, so the
+    // send dialog can warn before the button instead of after the failure.
+    contact_phone?: string | null;
+    contact_whatsapp_state?: string | null;
     total_amount: number;
     currency: string;
     status: string;

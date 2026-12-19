@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { toast } from 'sonner';
 import { LeadCreate } from '@/types/crm';
+import { errorMessage } from '@/lib/pagination';
 
 export function useBulkImportLeads() {
     const queryClient = useQueryClient();
@@ -29,7 +30,9 @@ export function useBulkImportLeads() {
             }
         },
         onError: (err) => {
-            toast.error(err.message || 'Failed to import leads');
+            // The server's sentence, not axios's. An import refused for a reason
+            // the person can fix is only useful if the reason is on screen.
+            toast.error(errorMessage(err));
         }
     });
 }

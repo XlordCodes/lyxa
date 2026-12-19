@@ -124,3 +124,44 @@ def record_whatsapp_state(
     if commit:
         db.commit()
     return contact
+
+
+#: Meta's code for a message it could not deliver because the recipient has no
+#: WhatsApp account on that number. Everything else it says is about this
+#: message; this one is about the person.
+NOT_ON_WHATSAPP = 131026
+
+
+def send_refusal(number: str, error) -> str:
+    """
+    What to tell the person whose message did not go.
+
+    Meta's text ("(#131026) Message undeliverable") names neither the number nor
+    what to do about it, and every route that sends used to have its own answer -
+    the inbox had this sentence and the invoice document passed Meta's through.
+    One refusal, one sentence. Meta's own text stays in the log for whoever
+    debugs it.
+    """
+    if getattr(error, "code", None) == NOT_ON_WHATSAPP:
+        return (
+            f"{number} is not on WhatsApp, so nothing was delivered. Check the number, "
+            "use a different one, or call them instead."
+        )
+    return (
+        f"WhatsApp would not deliver to {number}. Check the number, use a different "
+        "one, or call them instead."
+    )
+
+
+def note_the_number(db: Session, tenant_id: int, number: str, error) -> None:
+    """
+    Record what the provider said about the number, on the customer record.
+
+    A 131026 is the only refusal that is a fact about the recipient rather than
+    about this message: the number has no WhatsApp account. Written here so every
+    send that learns it writes it down, and the next dialog can warn instead of
+    failing again. Anything else is about the message, and is not recorded as
+    anything about the person.
+    """
+    if getattr(error, "code", None) == NOT_ON_WHATSAPP:
+        record_whatsapp_state(db, tenant_id, number, WHATSAPP_NOT_ON)

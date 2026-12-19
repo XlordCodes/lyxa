@@ -555,6 +555,11 @@ export function InboxPage() {
                             {threadInvoices.length > 0 && (
                                 <select
                                     aria-label="Send an invoice into this chat"
+                                    title={
+                                        whatsappState === 'not_on'
+                                            ? 'This number is not on WhatsApp, so a message sent here will not arrive.'
+                                            : undefined
+                                    }
                                     value=""
                                     disabled={sendInvoice.isPending}
                                     onChange={(event) => {
@@ -657,6 +662,18 @@ export function InboxPage() {
                                 <label htmlFor="invoice-caption" className="text-micro text-ink-3">
                                     What the customer reads with {pendingInvoice.invoice_number}
                                 </label>
+                                {/* The invoice send is a second way a message leaves this
+                                    thread, so it says the same thing the composer does: a
+                                    number known not to be on WhatsApp will not receive this.
+                                    A warning rather than a block, because the fact was
+                                    learned at some past moment and this attempt is what
+                                    refreshes it. */}
+                                {whatsappState === 'not_on' ? (
+                                    <p className="mt-1 text-micro text-risk" data-not-on-whatsapp>
+                                        This number is not on WhatsApp, so an invoice sent here will
+                                        not arrive. Check the number, or send it by email instead.
+                                    </p>
+                                ) : null}
                                 <div className="mt-1 flex items-center gap-2">
                                     <input
                                         id="invoice-caption"
