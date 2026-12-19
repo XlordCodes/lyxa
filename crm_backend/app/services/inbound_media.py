@@ -286,7 +286,14 @@ def stored_keys(db: Session, tenant_id: int, message_ids: Iterable[int]) -> list
 
 def erase_for_messages(db: Session, tenant_id: int, message_ids: Iterable[int]) -> int:
     """
-    Remove the files these messages carried, and count them.
+    Remove the files these messages carried, and answer with how many were
+    actually on the volume.
+
+    A file and a row are not the same count: a message can carry a row that says
+    the file was too large to keep, or that it could not be fetched. Those rows
+    are removed with the messages, but they were never files this workspace held,
+    so counting them would put a number in front of a person that they cannot
+    check against anything.
 
     Called inside the erasure's transaction, before it commits. The files go
     before the commit on purpose: if the commit fails, this workspace has lost a
@@ -301,13 +308,14 @@ def erase_for_messages(db: Session, tenant_id: int, message_ids: Iterable[int]) 
         return 0
 
     keys = stored_keys(db, tenant_id, ids)
-    removed = (
-        db.query(MessageMedia)
-        .filter(MessageMedia.tenant_id == tenant_id, MessageMedia.message_id.in_(ids))
-        .delete(synchronize_session=False)
-    )
+    db.query(MessageMedia).filter(
+        MessageMedia.tenant_id == tenant_id, MessageMedia.message_id.in_(ids)
+    ).delete(synchronize_session=False)
+
+    removed = 0
     for key in keys:
-        media_store.delete(key)
+        if media_store.delete(key):
+            removed += 1
     return removed
 
 

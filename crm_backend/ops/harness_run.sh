@@ -27,8 +27,27 @@ LOG=${HARNESS_LOG:-/tmp/harness-all.log}
 REPO=${HARNESS_REPO:-$(cd "$(dirname "$0")/../.." && pwd)}
 PHASES=${PHASES:-"sweep flows screens invoices leads"}
 
+#: Is the process that wrote this pidfile still there?
+#
+# `kill -0` is not the answer on its own: a process that has exited but has not
+# been reaped still answers it, with state Z. A runner that died with a paused
+# machine leaves exactly that behind, and `start` then refuses to start with
+# "already running" while the verdict file says whatever the dead run last wrote.
+# Both callers below ask this instead.
+runner_is_alive() {
+  local pid state
+  pid="$1"
+  [ -n "$pid" ] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  state=$(ps -o stat= -p "$pid" 2>/dev/null | tr -d '[:space:]')
+  case "$state" in
+    ""|Z*) return 1 ;;
+  esac
+  return 0
+}
+
 start() {
-  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+  if [ -f "$PIDFILE" ] && runner_is_alive "$(cat "$PIDFILE")"; then
     echo "already running: pid $(cat "$PIDFILE"), verdict $(cat "$VERDICT" 2>/dev/null)"
     return 0
   fi
@@ -67,7 +86,7 @@ status() {
   # a time is not evidence of anything - every state carries one now.
   verdict="$(cat "$VERDICT" 2>/dev/null || echo "none")"
   echo "verdict: $verdict"
-  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+  if [ -f "$PIDFILE" ] && runner_is_alive "$(cat "$PIDFILE")"; then
     echo "live: pid $(cat "$PIDFILE") - the verdict can still change"
   else
     echo "live: no runner - this verdict is final for the phases it names"
