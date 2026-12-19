@@ -232,6 +232,10 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
                 named(counts.conversations, 'conversation', 'conversations'),
                 named(counts.tasks, 'task', 'tasks'),
                 named(counts.suggestions, 'drafted reply', 'drafted replies'),
+                // The questions they were asked about, cleared in the assistant's
+                // own record: the answer the assistant gave stays, the words that
+                // named the customer do not.
+                named(counts.ai_calls, 'assistant question', 'assistant questions'),
                 named(counts.bulk_messages, 'campaign message', 'campaign messages'),
                 named(counts.legacy_messages, 'older message', 'older messages'),
             ].filter((part): part is string => Boolean(part))

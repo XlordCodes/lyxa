@@ -14,6 +14,9 @@ What it removes, for one customer of one workspace:
 - ``embeddings`` rows for those messages
 - ``bulk_messages`` addressed to that number
 - rows in the legacy ``messages`` table
+- the personal half of any ``ai_calls`` row whose question or arguments named
+  that number: the question, the arguments and the error text are cleared, and
+  the row keeps its audit half
 
 What it deliberately leaves, and why: the contact record itself, and the deals,
 leads and invoices that point at it. Those are the business's records of its own
@@ -34,11 +37,14 @@ it searched and says which of the two it was.
 
 from app.core.errors import Refusal
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 from typing import Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.phones import normalise_phone, phone_forms
+from app.models.ai_call import AiCall
 from app.models.bulk import BulkJob, BulkMessage
 from app.models.chat import ChatMessage, Conversation, Message
 from app.models.crm import Contact
@@ -75,6 +81,11 @@ class ErasureResult:
     #: too large to keep had a row and no bytes, and counting it would put a
     #: number in the sentence that nobody can check.
     files: int = 0
+    #: Assistant calls whose question or arguments named this customer, and whose
+    #: personal half was cleared. The row is kept: it is the record of what the
+    #: assistant was asked and what it answered with, and the audit half of it
+    #: holds no customer. Counted so the answer can say the questions went too.
+    ai_calls: int = 0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -99,6 +110,63 @@ class ErasureService:
         else:
             return []
         return [row[0] for row in query.all()]
+
+    def _clear_assistant_questions(self, tenant_id: int, numbers: list[str]) -> int:
+        """
+        Clear the personal half of every assistant call that named this customer.
+
+        The assistant panel answers questions about the workspace's own records,
+        so a question about a customer carries that customer's number in the
+        text the person typed and in the arguments the model asked for. Those
+        two columns, and the error text, are exactly the personal half the
+        retention job clears at the end of the workspace's window. An erasure
+        clears them now instead of later; the row itself stays, because the
+        audit half - function, outcome, row count, latency, cost - is what makes
+        an answer traceable and it names no customer.
+
+        The match is by number in every spelling the rows may hold, so a
+        question about somebody else's number is not touched. A row is counted
+        only when it had something to clear, which keeps the number in the
+        answer one a person can check.
+        """
+        forms = {number for number in numbers if number}
+        if not forms:
+            return 0
+
+        fragments = set()
+        for number in forms:
+            fragments.add(number)
+            # The national form, because a person types 9444285541 as often as
+            # +919444285541, and the stored question is what they typed.
+            fragments.add(number.lstrip("+"))
+
+        candidates = (
+            self.db.query(AiCall)
+            .filter(
+                AiCall.tenant_id == tenant_id,
+                AiCall.personal_expired_at.is_(None),
+                or_(AiCall.question.isnot(None), AiCall.arguments.isnot(None)),
+            )
+            .all()
+        )
+
+        now = datetime.now(timezone.utc)
+        cleared = 0
+        for call in candidates:
+            # The arguments are JSONB; the question is text. Both are searched
+            # as text, because the number can be in either.
+            haystack = f"{call.question or ''} {call.arguments or ''}"
+            if not any(fragment in haystack for fragment in fragments):
+                continue
+            call.question = None
+            call.arguments = None
+            call.error = None
+            call.personal_expired_at = now
+            cleared += 1
+
+        if cleared:
+            self.db.flush()
+        return cleared
 
     def erase_customer(
         self, tenant_id: int, contact_id: int, actor_id: Optional[int] = None
@@ -250,6 +318,8 @@ class ErasureService:
                 .delete(synchronize_session=False)
             )
 
+            result.ai_calls = self._clear_assistant_questions(tenant_id, numbers)
+
         removed = (
             result.messages
             + result.conversations
@@ -260,6 +330,7 @@ class ErasureService:
             + result.legacy_messages
             + result.tasks
             + result.files
+            + result.ai_calls
         )
         if removed == 0:
             # Nothing was removed, so nothing is committed: the refusal leaves

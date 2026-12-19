@@ -33,7 +33,7 @@ from app.models.message_media import MessageMedia
 from app.models.tenant import Tenant
 from app.services import inbound_media
 from app.services.erasure_service import ErasureService
-from app.services.media_store import VolumeMediaStore
+from app.services.media_store import MediaStoreError, VolumeMediaStore
 from app.tasks.retention_tasks import prune_workspace
 
 pytestmark = pytest.mark.asyncio
@@ -1172,3 +1172,106 @@ def _text_webhook(tenant, from_number, wamid, body="hello"):
                           "type": "text", "text": {"body": body}}],
         }}]}],
     }
+
+async def test_erasing_a_customer_removes_the_bytes_and_not_only_the_rows(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """
+    The class: a count about rows being read as a promise about files.
+
+    The erasure answers with a number of files removed, and the sentence it
+    builds that number from says the files were actually on the volume and are
+    now gone. Every test around it checked rows - the media row, the message row
+    - and a row is not a file. A delete that forgot the volume would have left
+    the customer's photo on disk while the workspace told them everything about
+    them was erased, and every one of those tests would still have passed.
+
+    So this reads the file back before the erasure and expects the store to
+    refuse it afterwards. It is the only assertion here that can tell the two
+    apart.
+    """
+    graph.add("media-bytes-1", content=PNG, mime_type="image/png")
+    contact = Contact(tenant_id=workspace.id, name="Asha Rao", phone="+919999999999")
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+
+    payload = _webhook(
+        workspace,
+        kind="image",
+        media_id="media-bytes-1",
+        mime_type="image/png",
+        wamid="wamid.bytes.1",
+    )
+    await _post(client, payload, monkeypatch)
+    row = _media_row(db_session, workspace, "wamid.bytes.1")
+    inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    key = (
+        db_session.query(MessageMedia.storage_key)
+        .filter(
+            MessageMedia.tenant_id == workspace.id,
+            MessageMedia.message_id == row.message_id,
+        )
+        .scalar()
+    )
+    assert key, "the file was fetched but nothing points at it on the volume"
+    assert store.read(key) == PNG, "the file is not on the volume before the erasure"
+
+    result = ErasureService(db_session).erase_customer(workspace.id, contact.id)
+
+    assert result.files == 1, result
+    with pytest.raises(MediaStoreError):
+        store.read(key)
+
+async def test_a_key_with_no_file_behind_it_is_not_counted_as_a_file_removed(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """
+    The class again, one step further in: the number is about the volume.
+
+    delete() answers "it is gone" for a file that was never there, which is right
+    for its own job and wrong to count. A row whose file had already been lost
+    from the volume - a restore that missed it, a disk that filled - was reported
+    as a file removed, so the sentence said a photo had been deleted when the
+    workspace never had it to delete. The row still goes; the number now counts
+    only what the volume actually held.
+    """
+    graph.add("media-gone-1", content=PNG, mime_type="image/png")
+    contact = Contact(tenant_id=workspace.id, name="Asha Rao", phone="+919999999999")
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+
+    payload = _webhook(
+        workspace,
+        kind="image",
+        media_id="media-gone-1",
+        mime_type="image/png",
+        wamid="wamid.gone.1",
+    )
+    await _post(client, payload, monkeypatch)
+    row = _media_row(db_session, workspace, "wamid.gone.1")
+    inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    key = (
+        db_session.query(MessageMedia.storage_key)
+        .filter(
+            MessageMedia.tenant_id == workspace.id,
+            MessageMedia.message_id == row.message_id,
+        )
+        .scalar()
+    )
+    assert key and store.read(key) == PNG
+
+    # The volume loses the file behind the row's back.
+    store.delete(key)
+    assert not store.exists(key)
+
+    result = ErasureService(db_session).erase_customer(workspace.id, contact.id)
+
+    assert result.files == 0, "a file that was not on the volume was counted as removed"
+    assert result.messages == 1, result
+    assert (
+        db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
+    )

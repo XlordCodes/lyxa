@@ -383,7 +383,14 @@ def erase_for_messages(db: Session, tenant_id: int, message_ids: Iterable[int]) 
 
     removed = 0
     for key in keys:
-        if media_store.delete(key):
+        # Asked before the delete, because delete() answers "it is gone" for a
+        # file that was never there as well. The number in the answer is meant
+        # to be one a person can check against the volume, so a key with no file
+        # behind it is not counted - the row is still removed, it just never was
+        # a file this workspace held.
+        present = media_store.exists(key)
+        media_store.delete(key)
+        if present:
             removed += 1
     return removed
 
