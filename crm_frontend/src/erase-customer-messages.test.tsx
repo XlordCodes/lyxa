@@ -82,7 +82,7 @@ describe('erasing a customer\'s messages', () => {
         status: 'erased',
         contact_id: 7,
         phone: '+919000000007',
-        removed: { messages: 3, conversations: 1, tasks: 2 },
+        removed: { messages: 3, conversations: 1, tasks: 2, ai_calls: 2 },
       },
     } as never);
 
@@ -112,7 +112,12 @@ describe('erasing a customer\'s messages', () => {
     expect(url).toBe('/privacy/customers/7');
     expect(options.headers['X-Confirm-Password']).toBe('harness_password');
 
-    // Named, not summed: the sentence says what went, including the tasks.
-    expect(await screen.findByText(/3 messages, 1 conversation, 2 tasks/i)).toBeTruthy();
+    // Named, not summed: the sentence says what went, including the tasks and
+    // the questions asked of the assistant that named this customer.
+    expect(
+      await screen.findByText(
+        /3 messages, 1 conversation, 2 tasks, 2 assistant questions/i,
+      ),
+    ).toBeTruthy();
   });
 });

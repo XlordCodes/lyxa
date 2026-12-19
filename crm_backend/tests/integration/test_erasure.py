@@ -16,6 +16,7 @@ import pytest
 from tests.conftest import confirmed
 from httpx import AsyncClient
 
+from app.models.ai_call import AiCall
 from app.models.audit import AuditLog
 from app.models.bulk import BulkJob, BulkMessage
 from app.models.chat import ChatMessage, Conversation, Message
@@ -358,3 +359,78 @@ async def test_a_refused_erasure_writes_no_audit_row(
     db_session.expire_all()
     after = db_session.query(AuditLog).filter(AuditLog.tenant_id == me.tenant_id).count()
     assert after == before, "a refused erasure wrote an audit row"
+
+async def test_erasing_a_customer_clears_the_assistant_questions_that_named_them(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    The class: an erasure that leaves the person's words in another table.
+
+    The assistant panel answers questions about the workspace's own records, so
+    "what did this number last ask about" puts the customer's number in the
+    question that was typed and in the arguments the model asked for. Those rows
+    were never erased: the messages went and the question that quoted them
+    stayed, in a table the same workspace can read back. The personal half goes
+    with the erasure now, and the audit half stays, because that is the half
+    that makes an answer traceable and it names no customer.
+    """
+    me = make_workspace_user()
+    target, convo, messages = _customer(db_session, me, "Erase Me", "+919400000005")
+    target_id = target.id
+
+    by_question = AiCall(
+        tenant_id=me.tenant_id,
+        user_id=me.id,
+        question="what did +919400000005 last ask about?",
+        function_name="search_messages",
+        arguments={"phone": "+919400000005"},
+        row_count=2,
+        outcome="answered",
+        model="test-model",
+        latency_ms=120,
+        cost_paise=7,
+        error="upstream said 500",
+    )
+    # The same number without the country code, which is how a person types it.
+    by_arguments = AiCall(
+        tenant_id=me.tenant_id,
+        user_id=me.id,
+        question="show the last order",
+        function_name="orders_for_customer",
+        arguments={"number": "9400000005"},
+        row_count=1,
+        outcome="answered",
+    )
+    somebody_else = AiCall(
+        tenant_id=me.tenant_id,
+        user_id=me.id,
+        question="what did +919400000077 ask about?",
+        function_name="search_messages",
+        arguments={"phone": "+919400000077"},
+        row_count=0,
+        outcome="empty",
+    )
+    db_session.add_all([by_question, by_arguments, somebody_else])
+    db_session.commit()
+
+    res = await client.delete(
+        f"/v1/api/privacy/customers/{target_id}", headers=confirmed(headers_for(me))
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["removed"]["ai_calls"] == 2, res.json()["removed"]
+
+    for row in (by_question, by_arguments):
+        db_session.refresh(row)
+        assert row.question is None, "the question outlived the customer it named"
+        assert row.arguments is None, "the arguments outlived the customer they named"
+        assert row.error is None
+        assert row.personal_expired_at is not None
+        # The audit half is untouched: it is what makes the answer traceable.
+        assert row.function_name is not None
+        assert row.outcome == "answered"
+        assert row.row_count is not None
+
+    db_session.refresh(somebody_else)
+    assert somebody_else.question == "what did +919400000077 ask about?"
+    assert somebody_else.arguments == {"phone": "+919400000077"}
+    assert somebody_else.personal_expired_at is None

@@ -106,6 +106,10 @@ class VolumeMediaStore:
         except OSError as exc:
             raise MediaStoreError(f"the file is not on the volume: {exc}") from exc
 
+    def exists(self, key: str) -> bool:
+        """Whether the file is on the volume right now."""
+        return self._path_for(key).is_file()
+
     def delete(self, key: str) -> bool:
         """
         Remove the file. True when it is gone, including when it was already.
