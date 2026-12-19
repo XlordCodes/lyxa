@@ -31,6 +31,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { askForPassword, passwordHeaders } from "@/lib/confirm-password";
+import { ScrollableTable } from '@/components/ui/scrollable-table'
 
 const COLUMNS: { id: DealStage; label: string; rule: string }[] = [
     { id: 'new', label: 'New', rule: 'bg-data-2' },
@@ -337,7 +338,7 @@ export default function Deals() {
                     </div>
                 </DragDropContext>
             ) : (
-                <div className="overflow-auto rounded-md border border-line bg-panel">
+                <ScrollableTable label="Deals table, scrollable" className="rounded-md border border-line bg-panel">
                     <table className="w-full text-sm">
                         <thead className="bg-canvas">
                             <tr className="border-b border-line">
@@ -415,7 +416,7 @@ export default function Deals() {
                             ))}
                         </tbody>
                     </table>
-                </div>
+                </ScrollableTable>
             )}
 
             <Dialog open={tasksDeal !== null} onOpenChange={(open) => !open && setTasksDeal(null)}>

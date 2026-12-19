@@ -52,6 +52,7 @@ import {
     DialogTitle,
     DialogFooter,
 } from "@/components/ui/dialog"
+import { ScrollableTable } from "@/components/ui/scrollable-table"
 
 export function Finance() {
     const [page, setPage] = useState(1);
@@ -681,12 +682,7 @@ export function Finance() {
                     the reader had to reach them by tabbing to a control that
                     did not exist. tabIndex makes the scroller itself a stop,
                     and the ring says so when it is. */}
-                <div
-                    className="overflow-x-auto rounded-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                    tabIndex={0}
-                    role="region"
-                    aria-label="Invoice table, scrollable"
-                >
+                <ScrollableTable label="Invoice table, scrollable" className="rounded-sm">
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
@@ -910,7 +906,7 @@ export function Finance() {
                             ))}
                     </tbody>
                 </table>
-                </div>
+                </ScrollableTable>
                 </ListState>
                 {!isError && total > 0 ? (
                     <Pagination

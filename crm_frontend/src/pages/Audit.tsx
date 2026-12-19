@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { AuditLogOut } from '@/types/audit';
+import { ScrollableTable } from '@/components/ui/scrollable-table'
 
 /** How many rows one step of the window adds. */
 const PAGE = 50;
@@ -138,7 +139,7 @@ export function Audit() {
         onRetry={() => query.refetch()}
         retrying={query.isFetching}
       >
-        <div className="overflow-hidden rounded-md border border-line">
+        <ScrollableTable label="Audit trail, scrollable" className="rounded-md border border-line">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-panel-alt">
@@ -181,7 +182,7 @@ export function Audit() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
 
         <div className="mt-3 flex items-center justify-between">
           <p className="text-micro text-ink-3">
