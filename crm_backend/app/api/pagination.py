@@ -10,6 +10,13 @@ so ``skip + len(rows) < total`` always means "there is another page".
 from fastapi import Response
 
 TOTAL_HEADER = "X-Total-Count"
+# The same filters, summed instead of counted. A screen that shows a total for a
+# list it only partly loaded needs this: adding up the rows it happens to have is
+# a smaller number than the truth, printed where nothing says it is partial.
+TOTAL_VALUE_HEADER = "X-Total-Value-Cents"
 
 def set_total(response: Response, total: int) -> None:
     response.headers[TOTAL_HEADER] = str(total)
+
+def set_total_value(response: Response, cents: int) -> None:
+    response.headers[TOTAL_VALUE_HEADER] = str(int(cents))

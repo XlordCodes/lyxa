@@ -1,11 +1,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { DealOut } from '@/types/crm';
-import { DEFAULT_PAGE_SIZE, readTotal } from '@/lib/pagination';
+import { DEFAULT_PAGE_SIZE, readTotal, readTotalValue } from '@/lib/pagination';
 
 export interface PagedDeals {
     items: DealOut[];
     total: number;
+    /**
+     * The value of every deal the filters match, in cents, from the server.
+     * Null when the server did not answer it, so a screen can say it does not
+     * know rather than adding up the page it happens to hold.
+     */
+    totalValueCents: number | null;
 }
 
 export interface DealScope {
@@ -34,7 +40,11 @@ export function useDeals(
         queryFn: async (): Promise<PagedDeals> => {
             const response = await api.get<DealOut[]>(`/deals/?${params.toString()}`);
             const items = response.data || [];
-            return { items, total: readTotal(response.headers, items.length) };
+            return {
+                items,
+                total: readTotal(response.headers, items.length),
+                totalValueCents: readTotalValue(response.headers),
+            };
         },
         placeholderData: keepPreviousData,
         staleTime: 1000 * 60 * 5,

@@ -23,6 +23,21 @@ export function readTotal(
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
 }
 
+/**
+ * The value of everything the same filters match, from X-Total-Value-Cents.
+ *
+ * Null when the header is absent, and that is deliberate: a caller with no
+ * server total has to decide what to say, and falling back to the sum of the
+ * loaded rows is exactly the wrong answer this exists to prevent.
+ */
+export function readTotalValue(headers: Record<string, unknown> | undefined): number | null {
+    const raw = headers?.['x-total-value-cents']
+    const parsed =
+        typeof raw === 'string' ? Number.parseInt(raw, 10) :
+        typeof raw === 'number' ? raw : Number.NaN
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+}
+
 export function pageCount(total: number, pageSize: number): number {
     return Math.max(1, Math.ceil(total / pageSize))
 }

@@ -89,6 +89,13 @@ class DealService:
             tenant_id=tenant_id, q=q, lead_id=lead_id, contact_id=contact_id
         )
 
+    def total_value(self, tenant_id: int, q: str | None = None,
+                    lead_id: int | None = None, contact_id: int | None = None) -> int:
+        """Value of every deal the list's filters match, in cents."""
+        return self.repo.sum_value(
+            tenant_id=tenant_id, q=q, lead_id=lead_id, contact_id=contact_id
+        )
+
 
     def create_deal(self, tenant_id: int, schema, seller_id: int):
         """

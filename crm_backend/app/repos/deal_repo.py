@@ -119,6 +119,20 @@ class DealRepo:
         query = self._apply_scope(query, lead_id=lead_id, contact_id=contact_id)
         return query.scalar() or 0
 
+    def sum_value(self, tenant_id: int, q=None, lead_id=None, contact_id=None) -> int:
+        """
+        The value of every deal the same filters match, not just one page.
+
+        One query beside the count, sharing _apply_search and _apply_scope, so a
+        total and a row count can never describe different sets.
+        """
+        query = self.db.query(func.coalesce(func.sum(Deal.value_cents), 0)).filter(
+            Deal.tenant_id == tenant_id
+        )
+        query = self._apply_search(query, q)
+        query = self._apply_scope(query, lead_id=lead_id, contact_id=contact_id)
+        return int(query.scalar() or 0)
+
     def update(self, deal: Deal, **fields) -> Deal:
         """Applies the fields that were given and commits. Read back by the caller."""
         for name, value in fields.items():

@@ -112,8 +112,14 @@ export function renderScreen(
   ui: ReactElement,
   route = '/',
   overrides: Array<[string, unknown]> = [],
+  // A whole adapter, for a screen whose answer is not just a body: a header the
+  // fixtures never carry (a total, a truncation flag) cannot be expressed as an
+  // override entry, and a test that cannot send the header cannot check what the
+  // screen does with it.
+  adapter?: typeof api.defaults.adapter,
 ) {
   installFixtures(overrides);
+  if (adapter) api.defaults.adapter = adapter;
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   });

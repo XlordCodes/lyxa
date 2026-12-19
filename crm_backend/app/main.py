@@ -226,6 +226,7 @@ app.add_middleware(
     # endpoint alone is replaced by this middleware.
     expose_headers=[
         "X-Total-Count",
+        "X-Total-Value-Cents",
         "X-Unreadable-Count",
         "Content-Disposition",
         "X-Export-Truncated",
