@@ -111,6 +111,7 @@ export function InboxPage() {
         hasNextPage: hasOlderMessages,
         fetchNextPage: loadOlderMessages,
         isFetchingNextPage: isLoadingOlder,
+        whatsappState,
     } = useMessages(selectedConvoId)
 
     // A search result names the message that matched, not just the thread, so
@@ -541,7 +542,14 @@ export function InboxPage() {
                         <div className="z-10 flex min-h-[42px] flex-wrap items-center justify-between gap-y-1 border-b border-line bg-panel px-3.5 py-1 lg:h-[42px] lg:flex-nowrap lg:py-0">
                             <div className="flex items-baseline gap-2">
                                 <h2 className="font-mono text-[12px] text-ink">{activeConvo.customer_number}</h2>
-                                <p className="text-micro font-normal text-ink-3">WhatsApp</p>
+                                {/* What the provider last said about this number. "Not on
+                                    WhatsApp" is a fact somebody can act on before they type,
+                                    not a surprise after a send fails. */}
+                                {whatsappState === 'not_on' ? (
+                                    <StatusPill tone="risk">Not on WhatsApp</StatusPill>
+                                ) : (
+                                    <p className="text-micro font-normal text-ink-3">WhatsApp</p>
+                                )}
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
                             {threadInvoices.length > 0 && (
@@ -956,7 +964,11 @@ export function InboxPage() {
                                         onChange={(e) => setMessageInput(e.target.value)}
                                         onKeyDown={handleKeyDown}
                                         disabled={!canSend || sendMessage.isPending}
-                                        placeholder={canSend ? "Type a message" : "Replies are off for this workspace"}
+                                        placeholder={
+                                            whatsappState === 'not_on'
+                                                ? 'This number is not on WhatsApp'
+                                                : canSend ? "Type a message" : "Replies are off for this workspace"
+                                        }
                                         aria-label="Reply to this contact"
                                         className="h-8 w-full rounded-sm border border-line-strong bg-panel px-2.5 pr-10 text-body text-ink placeholder:text-ink-3 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3"
                                     />

@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # Import the unified client we just created
 from app.integrations.whatsapp_client import WhatsAppAPIError, whatsapp_client
+from app.services import whatsapp_gate
 from app.core.errors import internal_error
 from app.core.permissions import require_member
 from app.services.consent_service import ConsentRefused, ConsentService
@@ -68,6 +69,20 @@ def _send_refusal(number: str, error) -> str:
         f"WhatsApp would not deliver to {number}. Check the number, use a different "
         "one, or call them instead."
     )
+
+def _note_the_number(db: Session, tenant_id: int, number: str, error) -> None:
+    """
+    Record what the provider said about the number, on the customer record.
+
+    A 131026 is the only refusal that is a fact about the recipient rather than
+    about this message: the number has no WhatsApp account. Written here so the
+    inbox and the next send dialog can read it instead of each learning it by
+    failing. Anything else is about the message, and is not recorded as anything
+    about the person.
+    """
+    if error.code == NOT_ON_WHATSAPP:
+        whatsapp_gate.record_whatsapp_state(db, tenant_id, number, whatsapp_gate.WHATSAPP_NOT_ON)
+
 
 router = APIRouter()
 
@@ -359,6 +374,7 @@ async def send_whatsapp_template(
         # Meta's own sentence, because it is the only thing that says what to
         # fix. A refusal is the caller's to correct; anything else is ours.
         logger.warning("WhatsApp refused the template send: %s (code %s)", e.message, e.code)
+        _note_the_number(db, current_user.tenant_id, payload.to_number, e)
         release(db, current_user.tenant_id, idempotency_key)
         if e.status_code is not None and 400 <= e.status_code < 500:
             raise HTTPException(
@@ -475,6 +491,7 @@ async def send_whatsapp_text(
         raise
     except WhatsAppAPIError as e:
         logger.warning("WhatsApp refused the text send: %s (code %s)", e.message, e.code)
+        _note_the_number(db, current_user.tenant_id, payload.to_number, e)
         release(db, current_user.tenant_id, idempotency_key)
         if e.status_code is not None and 400 <= e.status_code < 500:
             raise HTTPException(

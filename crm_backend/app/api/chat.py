@@ -13,6 +13,7 @@ from app.services import file_store
 from app.services.file_store import FileRefused
 from app.tasks.whatsapp_tasks import fetch_inbound_media
 from app.services.chat_service import ChatService
+from app.services.consent_service import ConsentService
 from app.models import Conversation, ChatMessage, User
 # Import the Auth Dependency to lock down the endpoints
 from app.core.permissions import require_member, require_viewer
@@ -84,6 +85,10 @@ class ChatPage(BaseModel):
 
     items: List[ChatMessageOut]
     next_before: Optional[int] = None
+    #: What the provider last said about this customer's number: 'on', 'not_on',
+    #: or null when nothing has said either way. Carried with the thread so the
+    #: header can warn before somebody types a message that cannot arrive.
+    whatsapp_state: Optional[str] = None
 
 
 @router.get("/conversations/{cid}", response_model=ChatPage)
@@ -110,9 +115,14 @@ def get_messages(
     rows, next_before = service.list_conversation(
         current_user.tenant_id, cid, limit=limit, before=before
     )
+
+    conversation = service.get_conversation(current_user.tenant_id, cid)
+    contact = ConsentService(db).find_contact(current_user.tenant_id, conversation.customer_number)
+
     return ChatPage(
         items=[ChatMessageOut.model_validate(row) for row in rows],
         next_before=next_before,
+        whatsapp_state=contact.whatsapp_state if contact is not None else None,
     )
 
 @router.get("/media/{media_id}")

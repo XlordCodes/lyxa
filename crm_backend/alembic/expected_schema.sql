@@ -615,7 +615,9 @@ CREATE TABLE public.contacts (
     billing_state_code character varying(2),
     billing_address text,
     shipping_state_code character varying(2),
-    shipping_address text
+    shipping_address text,
+    whatsapp_state character varying(16),
+    whatsapp_checked_at timestamp with time zone
 );
 
 ALTER TABLE ONLY public.contacts FORCE ROW LEVEL SECURITY;

@@ -5,6 +5,8 @@ import { ChatMessage } from '@/types/chat';
 export interface ChatPage {
     items: ChatMessage[];
     next_before: number | null;
+    /** 'on', 'not_on', or null when the provider has said nothing about the number. */
+    whatsapp_state?: string | null;
 }
 
 /*
@@ -26,7 +28,11 @@ export function useMessages(conversationId: number | null, limit = 50) {
             const response = await api.get(
                 `/chat/conversations/${conversationId}?${params.toString()}`
             );
-            return { items: response.data?.items ?? [], next_before: response.data?.next_before ?? null };
+            return {
+                items: response.data?.items ?? [],
+                next_before: response.data?.next_before ?? null,
+                whatsapp_state: response.data?.whatsapp_state ?? null,
+            };
         },
         getNextPageParam: (last: ChatPage) => last.next_before ?? undefined,
         enabled: !!conversationId,
@@ -34,6 +40,9 @@ export function useMessages(conversationId: number | null, limit = 50) {
     });
 
     const messages = (query.data?.pages ?? []).flatMap((page) => page.items);
+    // Every page carries the same answer about the number, so the newest page's
+    // is the one to read.
+    const whatsappState = query.data?.pages?.[0]?.whatsapp_state ?? null;
 
-    return { ...query, messages };
+    return { ...query, messages, whatsappState };
 }
