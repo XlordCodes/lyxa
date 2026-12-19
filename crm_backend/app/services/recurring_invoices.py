@@ -297,11 +297,29 @@ def run(
     today = today or datetime.now(timezone.utc).date()
     outcomes: List[Outcome] = []
     for schedule in due_schedules(db, tenant_id, today):
+        # Read before the try: a rollback expires the instance, and the outcome
+        # has to name the date the schedule was working on.
+        schedule_id, run_on = schedule.id, schedule.next_run_on
         try:
             outcomes.append(run_schedule(db, schedule, today=today, actor_id=actor_id))
         except Exception:  # noqa: BLE001 - one schedule must not stop the rest
-            logger.exception("recurring invoice failed for schedule %s", schedule.id)
+            logger.exception("recurring invoice failed for schedule %s", schedule_id)
             db.rollback()
+            # Counted, not only logged. These outcomes are what the nightly sweep
+            # adds up, and a schedule that threw reported as "failed: 0" says the
+            # workspace was billed when nobody was. The exception's own words stay
+            # in the log: they are ours, and a workspace has no use for them.
+            outcomes.append(
+                Outcome(
+                    schedule_id,
+                    run_on,
+                    FAILED,
+                    detail=(
+                        "This schedule could not be run. Nothing was charged for it, "
+                        "and the next run will try the same date again."
+                    ),
+                )
+            )
     return outcomes
 
 
