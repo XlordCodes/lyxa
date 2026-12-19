@@ -9,7 +9,7 @@ Delegates all business logic to ChatService to ensure AI processing (NLP/Embeddi
 
 from typing import List, Literal, Optional
 from datetime import datetime
-from fastapi import APIRouter, HTTPException, Depends, Query, status
+from fastapi import APIRouter, Header, HTTPException, Depends, Query, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -17,6 +17,7 @@ from app.database import get_db
 from app.core.errors import internal_error
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer
+from app.services import idempotency
 from app.services.chat_service import ChatService
 
 router = APIRouter()
@@ -141,9 +142,11 @@ def get_message(
 
 @router.post("/messages", response_model=MessageOut, status_code=status.HTTP_201_CREATED)
 def create_message(
-    message: MessageIn, 
+    message: MessageIn,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
     service: ChatService = Depends(get_service),
-    current_user: User = Depends(require_member())
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
 ):
     """
     Manually inject a message into the system.
@@ -153,14 +156,29 @@ def create_message(
     2. NLP analysis runs (Intent/Sentiment).
     3. Background Celery tasks are triggered (AI Embedding).
     """
+    # A retry with the same key is answered with the first message instead of
+    # writing a second one. Without a key the route behaves as it always did.
     try:
-        return service.save_incoming(
+        stored = idempotency.reserve(
+            db, current_user.tenant_id, idempotency_key, "POST /v1/api/messages", message.model_dump()
+        )
+    except idempotency.IdempotencyConflict as conflict:
+        raise HTTPException(status_code=409, detail=str(conflict))
+    if stored is not None:
+        return stored
+
+    try:
+        created = service.save_incoming(
             tenant_id=current_user.tenant_id,
             from_number=message.from_number,
             text=message.text,
             message_type=message.message_type
         )
+        answer = MessageOut.model_validate(created).model_dump(mode="json")
+        idempotency.complete(db, current_user.tenant_id, idempotency_key, 201, answer)
+        return created
     except Exception as e:
+        idempotency.release(db, current_user.tenant_id, idempotency_key)
         # The cause goes to the log under the request id, not to the caller.
         raise internal_error(
             "save incoming message",

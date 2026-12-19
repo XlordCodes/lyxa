@@ -221,3 +221,64 @@ async def test_a_500_from_the_provider_says_the_message_may_have_gone(
     text = body.get("detail") or body.get("error", {}).get("message", "")
     assert "could not confirm the WhatsApp message was sent" in text, body
     assert "Nothing you did caused it" not in text
+
+
+async def test_a_message_is_saved_even_when_the_broker_is_down(
+    client, auth_headers, test_workspace, db_session, monkeypatch
+):
+    """
+    The row is committed before the AI pass is queued, so a dead broker must not
+    turn a saved message into "Nothing was changed".
+
+    The old code let the enqueue failure escape: the handler answered 500 with a
+    sentence saying nothing had changed, and the message was in the database.
+    """
+    from app.models.chat import ChatMessage
+    from app.services import chat_service as chat_service_module
+
+    tenant, _roles = test_workspace
+
+    def broker_down(*args, **kwargs):
+        raise RuntimeError("Error 111 connecting to localhost:6379")
+
+    monkeypatch.setattr(chat_service_module.process_message_ai, "delay", broker_down)
+
+    res = await client.post(
+        "/v1/api/messages",
+        json={"from_number": "+919444285544", "text": "the broker is down", "message_type": "text"},
+        headers=auth_headers,
+    )
+    assert res.status_code == 201, res.text
+
+    stored = (
+        db_session.query(ChatMessage)
+        .filter(ChatMessage.tenant_id == tenant.id, ChatMessage.text == "the broker is down")
+        .count()
+    )
+    assert stored == 1
+
+
+async def test_a_retry_with_the_same_key_adds_no_second_message(
+    client, auth_headers, test_workspace, db_session
+):
+    """A retried manual message with the same Idempotency-Key is one message."""
+    from app.models.chat import ChatMessage
+
+    tenant, _roles = test_workspace
+    headers = dict(auth_headers)
+    headers["Idempotency-Key"] = "manual-message-retry-1"
+
+    body = {"from_number": "+919444285545", "text": "sent once", "message_type": "text"}
+    first = await client.post("/v1/api/messages", json=body, headers=headers)
+    second = await client.post("/v1/api/messages", json=body, headers=headers)
+
+    assert first.status_code == 201, first.text
+    assert second.status_code in (200, 201), second.text
+    assert first.json()["id"] == second.json()["id"]
+
+    stored = (
+        db_session.query(ChatMessage)
+        .filter(ChatMessage.tenant_id == tenant.id, ChatMessage.text == "sent once")
+        .count()
+    )
+    assert stored == 1
