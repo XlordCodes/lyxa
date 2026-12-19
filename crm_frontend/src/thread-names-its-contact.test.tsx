@@ -54,7 +54,9 @@ describe('the thread header', () => {
   it('says a number nobody owns is unknown, and offers to add them', async () => {
     renderScreen(<InboxPage />, '/inbox?thread=502', serveThreads([stranger]));
 
-    await waitFor(() => expect(screen.getAllByText('Unknown number').length).toBeGreaterThan(0));
+    // Both the header and the row say it: a bare number in the list read as a
+    // name the product had, while the row beside it said "Unknown number".
+    await waitFor(() => expect(screen.getAllByText('Unknown number').length).toBeGreaterThanOrEqual(2));
     const add = await screen.findByRole('link', { name: /add as contact/i });
     expect(add.getAttribute('href')).toBe('/contacts?phone=%2B919000000001');
   });
