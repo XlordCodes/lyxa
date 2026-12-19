@@ -13,6 +13,11 @@ export interface LeadOut {
     /** The contact this lead is, when someone linked one. Null means nobody did. */
     contact_id?: number | null;
     contact_name?: string | null;
+    /**
+     * Whether WhatsApp can reach this lead's number. False for a landline: the
+     * record keeps the number the customer gave, but nothing can be sent to it.
+     */
+    whatsapp_reachable?: boolean;
 }
 
 export interface LeadUpdate {
