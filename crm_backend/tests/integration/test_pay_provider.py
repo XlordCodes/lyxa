@@ -144,7 +144,11 @@ async def test_a_configured_workspace_offers_the_amount_still_due(app_role_clien
     body = (await client.get(f"/v1/api/pay/{token}")).text
 
     assert "Pay INR 10,000.00" in body
-    assert 'action="start"' in body
+    # The button posts to this token's own /start, not to a bare "start": the
+    # page URL has no trailing slash, so a relative action resolved to
+    # /v1/api/pay/start and the button answered 405. This assertion used to pin
+    # the broken value, which is how the defect survived a green suite.
+    assert f'action="/v1/api/pay/{token}/start"' in body
 
 
 async def test_starting_a_payment_orders_the_amount_due_in_paise(

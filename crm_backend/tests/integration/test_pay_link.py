@@ -219,3 +219,51 @@ async def test_a_token_for_another_workspace_invoice_finds_nothing(client: Async
     token = pay_link.make_token(mine.id, their_invoice.id)
     response = await client.get(f"/v1/api/pay/{token}")
     assert response.status_code == 404
+
+
+async def test_the_pay_button_posts_to_a_route_that_exists(
+    client: AsyncClient, db_session: Session, monkeypatch
+):
+    """The button on the page has to reach the route that starts a payment.
+
+    The class: a control whose target does not exist. The form's action was a
+    bare "start", which a browser resolves against the page's URL - and the pay
+    link has no trailing slash, so /v1/api/pay/<token> + "start" became
+    /v1/api/pay/start. That is not a route, so the one control a customer uses to
+    pay answered 405 in JSON. Every test of the checkout posted to the route
+    directly and never asked what the page's own button pointed at.
+
+    This reads the action out of the rendered page and posts to the path the
+    browser would use, so a form that points anywhere else fails here.
+    """
+    import re
+
+    from app.integrations import razorpay_client
+
+    tenant = _tenant(db_session)
+    # The page only draws the pay button when the workspace can take payment.
+    tenant.payments_provider = "razorpay"
+    tenant.payments_key_id = "rzp_test_FAKE_KEY_FOR_TESTS"
+    tenant.payments_key_secret = "FAKE_PROVIDER_SECRET_FOR_TESTS"
+    db_session.commit()
+    invoice = _invoice(db_session, tenant.id)
+    token = pay_link.make_token(tenant.id, invoice.id)
+
+    page = await client.get(f"/v1/api/pay/{token}")
+    assert page.status_code == 200, page.text
+    action = re.search(r'<form method="post" action="([^"]+)"', page.text)
+    assert action is not None, "the page has no pay form"
+    target = action.group(1)
+    assert target.endswith(f"/pay/{token}/start"), target
+
+    ordered = {}
+
+    def fake_order(**kwargs):
+        ordered.update(kwargs)
+        return {"id": "order_test_1", "amount": kwargs["amount_paise"], "currency": "INR"}
+
+    monkeypatch.setattr(razorpay_client, "create_order", fake_order)
+
+    posted = await client.post(f"/v1/api/pay/{token}/start")
+    assert posted.status_code == 200, posted.text
+    assert ordered.get("amount_paise") == 1180000
