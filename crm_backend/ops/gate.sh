@@ -124,6 +124,26 @@ if [ "$FRESH_DB" = 1 ] || [ ! -f "$STATE/migrated" ]; then
   touch "$STATE/migrated"
 fi
 
+# --- the frontend builds ----------------------------------------------------
+# The suite below is pytest, and pytest never loads a .tsx file. A TypeScript
+# break therefore passed this gate twice in one day and only the eight-minute
+# harness found it, which means this gate's green was claiming more than it
+# checked - a check measuring something adjacent to its claim, which is the
+# defect this file exists to stop making. The build is tens of seconds against
+# twenty minutes, so it belongs in the fast check rather than the slow one.
+FRONTEND=${GATE_FRONTEND:-$REPO/crm_frontend}
+if [ -f "$FRONTEND/package.json" ]; then
+  marker="$STATE/frontend.ok"
+  if [ ! -f "$marker" ]; then
+    echo "--- slice frontend: npm run build ---" >> "$LOG"
+    if ! ( cd "$FRONTEND" && npm run build ) >> "$LOG" 2>&1; then
+      verdict "VERDICT DONE RED $SHA 0 failed 0 passed: the frontend does not build (npm run build in crm_frontend, see $LOG)"
+      exit 1
+    fi
+    touch "$marker"
+  fi
+fi
+
 # --- the suite, in contiguous slices in file order --------------------------
 if [ -n "$PYTEST_ARGS" ]; then
   read -r -a FILES <<< "$PYTEST_ARGS"
