@@ -16,6 +16,7 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useAuditLogs } from '@/hooks/useAuditLogs';
+import type { AuditValue } from '@/types/audit';
 import { ListState } from '@/components/ui/list-state';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/dates';
@@ -42,13 +43,15 @@ function describeChange(changes: AuditLogOut['changes']): string {
   if (!changes || Object.keys(changes).length === 0) return '';
   const parts: string[] = [];
   for (const [field, value] of Object.entries(changes)) {
-    const pair = value as { old?: unknown; new?: unknown } | null;
+    const pair = value as { old?: AuditValue; new?: AuditValue } | null;
     if (pair && typeof pair === 'object' && ('old' in pair || 'new' in pair)) {
       const before = pair.old === null || pair.old === undefined ? 'nothing' : String(pair.old);
       const after = pair.new === null || pair.new === undefined ? 'nothing' : String(pair.new);
       parts.push(`${field}: ${before} → ${after}`);
     } else {
-      parts.push(`${field}: ${typeof value === 'string' ? value : JSON.stringify(value)}`);
+      // A plain column value rather than a pair: it is a scalar, so print it as
+      // one rather than serialising the whole change object.
+      parts.push(`${field}: ${value === null ? 'nothing' : String(value)}`);
     }
   }
   return parts.join(' · ');

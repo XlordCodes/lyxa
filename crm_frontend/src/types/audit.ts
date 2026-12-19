@@ -13,12 +13,19 @@ export interface AuditActor {
     email: string;
 }
 
+/** One value in a change: a column's value, or the before/after pair. */
+export type AuditValue = string | number | boolean | null;
+export type AuditChange = AuditValue | { old?: AuditValue; new?: AuditValue };
+
 export interface AuditLogOut {
+
     id: number;
     action: string;
     entity: string;
     entity_id: number | null;
-    changes: Record<string, unknown> | null;
+    // A field's old and new value, or a whole column's. The values are the JSON
+    // scalars a row holds, so a reader cannot treat one as an error object.
+    changes: Record<string, AuditChange> | null;
     meta: Record<string, unknown> | null;
     actor_id: number | null;
     actor: AuditActor | null;
