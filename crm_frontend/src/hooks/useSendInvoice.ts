@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { refreshAfterSend } from '@/lib/afterSend';
 
 export type SendableInvoice = {
     id: number;
@@ -70,8 +71,7 @@ export function useSendInvoice(conversationId: number | null) {
             return response.data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
-            queryClient.invalidateQueries({ queryKey: ['conversations'] });
+            refreshAfterSend(queryClient, { conversationId });
         },
     });
 }

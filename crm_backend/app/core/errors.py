@@ -24,6 +24,7 @@ trace, a query, or an internal message.
 """
 
 import logging
+from decimal import Decimal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
@@ -173,12 +174,20 @@ def _field_errors(exc: RequestValidationError) -> list[dict]:
         # The number the constraint is about, when there is one, so the sentence
         # a person reads can say it ("use 40 characters or fewer") instead of
         # Pydantic's own words ("String should have at most 40 characters").
-        # Only a plain int travels: Pydantic's ctx can carry exception objects,
-        # which are not JSON.
+        # Only a number travels: Pydantic's ctx can carry exception objects,
+        # which are not JSON. A Decimal is a number - Pydantic hands one for any
+        # Decimal field, which is every money column, so keeping only int and
+        # float dropped the limit on every price range and the sentence fell back
+        # to "this is too small".
         ctx = error.get("ctx") or {}
         for key in ("max_length", "min_length", "gt", "ge", "lt", "le"):
             value = ctx.get(key)
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if isinstance(value, bool):
+                continue
+            if isinstance(value, Decimal):
+                entry["limit"] = float(value) if value != value.to_integral_value() else int(value)
+                break
+            if isinstance(value, (int, float)):
                 entry["limit"] = value
                 break
         fields.append(entry)

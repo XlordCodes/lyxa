@@ -83,9 +83,15 @@ type FieldEntry = { field?: unknown; message?: unknown; type?: unknown; limit?: 
  */
 function serverProse(entry: FieldEntry): string {
     const raw = typeof entry?.message === 'string' ? entry.message.trim() : ''
-    const prose = raw.replace(/^Value error,\s*/i, '')
+    let prose = raw.replace(/^Value error,\s*/i, '')
     if (!prose) return 'needs a different value'
     if (/^(string|input|field|value) should\b/i.test(prose)) return 'needs a different value'
+    // Pydantic's own sentence is "Value is not a valid email address: An email
+    // address must have an @-sign." - the first clause is the model talking and
+    // the second is a sentence somebody wrote. Two colons in a row read like a
+    // typo, so keep the half a person can act on.
+    const afterColon = prose.split(': ').pop() ?? ''
+    if (prose.includes(': ') && afterColon.split(' ').length >= 3) prose = afterColon
     return prose.charAt(0).toLowerCase() + prose.slice(1)
 }
 

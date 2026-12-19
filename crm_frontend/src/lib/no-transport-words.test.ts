@@ -91,6 +91,12 @@ describe('the words a person reads when a request fails', () => {
         .forEach((line, index) => {
           if (!line.includes('eslint-disable')) return
           const where = `${rel}:${index + 1}: ${line.trim()}`
+          // A bare next-line disable names no rule and gives no reason: it turns
+          // off every rule on the next line, this one included.
+          if (/eslint-disable-next-line\s*(\*\/)?\s*$/.test(line.trim())) {
+            offenders.push(`${where} (names no rule and gives no reason)`)
+            return
+          }
           // A bare `/* eslint-disable */` switches off every rule in the file,
           // this one included, without ever naming it.
           if (/eslint-disable(?!-)/.test(line) && !line.includes('local/no-transport-words')) {
@@ -115,10 +121,20 @@ describe('the words a person reads when a request fails', () => {
   })
 
   it('cannot be switched off in the eslint config', () => {
-    // The other switch: an override in eslint.config.js setting the rule to
-    // 'off' for a path. One line, no comment anywhere, and the guard is gone for
-    // everything it matches.
+    // The other switches: an override setting the rule to 'off' for a path, and
+    // an ignores entry that means the file is never linted at all. The second is
+    // the worst shape of this hole, because nothing reports the missing report.
     const config = readFileSync(join(SRC, '..', 'eslint.config.js'), 'utf8')
     expect(config).not.toMatch(/local\/no-transport-words['"]?\s*:\s*['"]off['"]/)
+
+    const ignores = [...config.matchAll(/ignores:\s*\[([^\]]*)\]/g)]
+      .flatMap((match) => match[1].split(','))
+      .map((entry) => entry.trim().replace(/^['"]|['"]$/g, ''))
+      .filter(Boolean)
+    const hidesSource = ignores.filter((entry) => !/^(dist|node_modules)(\/|$)/.test(entry))
+    expect(
+      hidesSource,
+      'A global ignore hides a file from the rule entirely, so the rule never runs and this test never sees it.',
+    ).toEqual([])
   })
 })
