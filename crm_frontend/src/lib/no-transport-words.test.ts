@@ -14,9 +14,19 @@ import { describe, expect, it } from 'vitest'
  * leads, WhatsApp templates, modules, bulk import - because each module grew its
  * own reader that looked at `detail` and fell back to `error.message`.
  *
- * There is one reader, lib/pagination.ts errorMessage(). This test fails the
- * build if a module goes back to reading the transport's own words, so the
- * class cannot come back one module at a time.
+ * There is one reader, lib/pagination.ts errorMessage().
+ *
+ * THIS TEST IS THE CHEAP FIRST NET, NOT THE GUARD. It reads files as text, so it
+ * sees one spelling (`.message`) and misses the shapes a careful developer
+ * writes next - `err["message"]`, `(err as any).message`, `String(e)`, `${err}`
+ * in a template, or the same access behind a differently named variable. It also
+ * cannot see a file that does not parse, because reading text does not need a
+ * parser: the break that failed this branch's own build would pass here.
+ *
+ * The guard is the typed lint rule in eslint-rules/no-transport-words.js, run by
+ * `npm run lint` and by the gate's frontend slice. This test stays because it
+ * fails in a tenth of the time and names the file and line, which is the right
+ * first thing to read at 2am.
  */
 
 //: The reader itself, and the render-error boundary, whose errors are React's

@@ -32,6 +32,7 @@ const IS_DEV = import.meta.env.DEV
 
 function referenceFor(error: Error): string {
     let hash = 0
+                        {/* eslint-disable-next-line local/no-transport-words -- React's own render error, not a request a server answered; there is no envelope to read. */}
     const seed = `${error.name}:${error.message}`
     for (let i = 0; i < seed.length; i += 1) {
         hash = (hash * 31 + seed.charCodeAt(i)) | 0
@@ -126,6 +127,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                     </p>
                     {IS_DEV ? (
                         <pre className="mt-1 max-w-[560px] overflow-x-auto rounded-sm border border-line bg-panel px-3 py-2 text-left font-mono text-micro text-ink-3">
+                        {/* eslint-disable-next-line local/no-transport-words -- React's own render error, not a request a server answered; there is no envelope to read. */}
                             {error.message}
                         </pre>
                     ) : (
@@ -163,6 +165,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 </p>
                 {IS_DEV ? (
                     <pre className="mt-1 max-w-[520px] overflow-x-auto rounded-sm border border-line bg-panel px-3 py-2 text-left font-mono text-micro text-ink-3">
+                        {/* eslint-disable-next-line local/no-transport-words -- React's own render error, not a request a server answered; there is no envelope to read. */}
                         {error.message}
                     </pre>
                 ) : (

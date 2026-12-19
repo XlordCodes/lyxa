@@ -15,6 +15,7 @@ import { useApplyModuleProfile, useModules, useUpdateModule } from '@/hooks/useM
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatusPill } from '@/components/ui/status-pill';
+import { errorMessage } from '@/lib/pagination';
 
 export function ModulesCard() {
   const { data, isLoading, isError, error } = useModules();
@@ -35,7 +36,7 @@ export function ModulesCard() {
           <p className="text-[13px] text-ink-3">Loading…</p>
         ) : isError ? (
           <p role="alert" className="text-[13px] text-risk">
-            {(error as Error)?.message ?? 'Could not read the modules.'}
+            {errorMessage(error) || 'Could not read the modules.'}
           </p>
         ) : (
           <ul className="divide-y divide-line">

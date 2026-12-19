@@ -66,6 +66,34 @@ rules, learned the hard way in one night:
    by the next phase; if the evidence and the file disagree, the run you are
    reading is not the run you changed.
 
+## Measuring something adjacent to the claim
+
+Five times in one day a check was green while the thing it named was broken. The
+shape is always the same: the check reads a value near the claim instead of the
+claim, so it can pass while a person meets the defect. The fix is always the
+same too - make the cheap check do the thing the expensive one proves.
+
+1. **The gate was pytest and the claim was the product.** A TypeScript break
+   passed the gate and only the harness found it, because the harness builds the
+   frontend and pytest never loads a `.tsx` file. The gate now builds and lints
+   the frontend as its own slice, before the suite.
+2. **The route test asserted the handler and the claim was the screen.** A
+   response model changed and the dialog copy still said the old thing. Dialog
+   and toast copy is a behaviour claim no test reads: read it whenever behaviour
+   changes.
+3. **The suite ran on the owner connection and the claim was the app role.** Row
+   level security is bypassed there, so two public routes returning zero rows
+   were green. The harness calls every route as `crm_app`.
+4. **A mutation was pointed at a value nothing read.** Editing the config was
+   not editing the code path: print the value from inside the path that uses it.
+5. **A grep was the guard and the claim was that the class was dead.** The test
+   read files as text, so `err["message"]`, `(err as any).message`, `String(e)`
+   and `${err}` all walked past it, and it could not see a file that does not
+   parse at all. The guard is now a typed lint rule on the access rather than a
+   spelling of it, with no file-level exemption to smuggle a reader through; the
+   grep test stays as the fast first net, with a comment saying what it cannot
+   see.
+
 ## Known limits
 
 - The seed is one admin and one workspace. A screen that needs a deal or an

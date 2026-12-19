@@ -47,6 +47,11 @@ function singular(noun: string): string {
  * server's own message under response.data.detail; anything else is a network
  * or client error, and we say so rather than showing "[object Object]".
  */
+// This is the one function allowed to read the transport's own words: it is
+// what every other module calls instead of doing it themselves. The disables
+// below are per-line on purpose - a file-level exemption would let a second
+// reader grow here and be called from everywhere, which is how the eight
+// readers happened.
 export function errorMessage(error: unknown): string {
     const err = error as {
         response?: { status?: number; data?: { detail?: unknown } }
@@ -73,12 +78,38 @@ export function errorMessage(error: unknown): string {
     // part; the detail is the server's insides and stays in the server's logs.
     // 503 is the server saying, on purpose, which capability is missing. That
     // sentence is written for a person and is safe to show; a 500 is not.
-    const envelopeMessage = (err?.response?.data as { error?: { message?: unknown } } | undefined)?.error?.message
+    const envelope = (err?.response?.data as {
+        error?: {
+            message?: unknown
+            // Which field failed and why, in words. A 422 carries this, and its
+            // envelope message ("Some fields need fixing.") is a sentence that
+            // names nothing - the person still cannot tell which field to fix.
+            fields?: Array<{ field?: unknown; message?: unknown }>
+        }
+    } | undefined)?.error
+    const envelopeMessage = envelope?.message
     if (status === 503 && typeof envelopeMessage === 'string' && envelopeMessage.trim()) {
         return envelopeMessage
     }
     if (status && status >= 500) {
         return `The server failed with ${status}. Nothing was changed. Try again in a moment.`
+    }
+    const fieldList = Array.isArray(envelope?.fields) ? envelope.fields : []
+    if (fieldList.length > 0) {
+        // Name every field, whether or not the server had a sentence for it. A
+        // field with no message is still the answer to "which one?".
+        const parts = fieldList.map((entry) => {
+            const name =
+                typeof entry?.field === 'string' && entry.field.trim()
+                    ? entry.field.trim()
+                    : 'A field'
+            const why =
+                typeof entry?.message === 'string' && entry.message.trim()
+                    ? entry.message.trim()
+                    : 'needs a different value'
+            return `${name}: ${why.charAt(0).toLowerCase()}${why.slice(1)}`
+        })
+        return `Some fields need fixing. ${parts.join('. ')}.`
     }
     // The app's error envelope carries {error: {code, message}}; older routes
     // carry {detail}. Read both so a real message is never replaced by
