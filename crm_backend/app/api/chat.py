@@ -199,7 +199,7 @@ def retry_media_fetch(
         row = inbound_media.mark_queue_unavailable(db, current_user.tenant_id, row.id)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=inbound_media.QUEUE_UNAVAILABLE,
+            detail=row.detail or inbound_media.queue_unavailable_sentence(),
         )
 
     return MediaOut.model_validate(row)

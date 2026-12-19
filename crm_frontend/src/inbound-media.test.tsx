@@ -7,7 +7,7 @@
  * and renders as a message with no file, which reads as "nothing was sent".
  */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import api from '@/lib/api';
@@ -116,6 +116,28 @@ describe('the file a customer sent', () => {
     expect(screen.queryByText(/not available in this workspace/i)).toBeNull();
     const button = screen.getByRole('button', { name: /fetching/i }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
+  });
+
+  it('stops saying it is fetching once the wait stops being normal', async () => {
+    // A queue nothing consumes leaves the row pending forever. The cap is in the
+    // code rather than in somebody's head: past it the bubble says it is still
+    // fetching AND the button works again.
+    vi.useFakeTimers();
+    try {
+      renderWithClient(<MessageMediaBlock media={{ ...stored, state: 'pending', detail: null }} />);
+
+      expect(screen.getByRole('button', { name: /fetching/i })).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(46_000);
+      });
+
+      expect(screen.getByText(/still fetching the file/i)).toBeTruthy();
+      const button = screen.getByRole('button', { name: /try again/i }) as HTMLButtonElement;
+      expect(button.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says what the route said when the queue is down, not a generic failure', async () => {

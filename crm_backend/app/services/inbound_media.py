@@ -431,10 +431,38 @@ def retry_fetch(db: Session, tenant_id: int, media_id: int) -> MessageMedia:
 #: What the thread says when the queue itself is the thing that failed. The row
 #: goes back to failed rather than staying pending: a pending row nothing will
 #: ever pick up is worse than a failed one, because it looks like progress.
-QUEUE_UNAVAILABLE = (
-    "The file could not be asked for again just now, so nothing is being fetched. "
-    "Try again in a moment."
+#:
+#: Two sentences, because they are two different situations and one of them is
+#: not going to fix itself. "Try again in a moment" is true of a queue that is
+#: briefly busy and false of a queue that is not running at all - on the machine
+#: this was found on, there was no Redis, so the old sentence invited a retry
+#: that could never work.
+QUEUE_NOT_CONFIGURED = (
+    "This workspace has no queue set up, so files cannot be fetched. Ask whoever "
+    "runs this workspace to set one up - trying again will not help."
 )
+QUEUE_NOT_RUNNING = (
+    "The queue that fetches files is not running, so nothing is being fetched. "
+    "Trying again will work once it is back - ask whoever runs this workspace if "
+    "it stays down."
+)
+#: Kept for the callers that only want "the queue refused this".
+QUEUE_UNAVAILABLE = QUEUE_NOT_RUNNING
+
+
+def queue_unavailable_sentence() -> str:
+    """
+    Which of the two it is: no queue configured, or a queue that is not answering.
+
+    The broker URL is built from the settings, so "not configured" means there is
+    no host to reach at all. Everything else is a queue that exists and is down,
+    which is a different sentence and a different next step.
+    """
+    from app.core.config import settings
+
+    if not (settings.REDIS_HOST or "").strip():
+        return QUEUE_NOT_CONFIGURED
+    return QUEUE_NOT_RUNNING
 
 
 def mark_queue_unavailable(db: Session, tenant_id: int, media_id: int) -> MessageMedia:
@@ -452,7 +480,7 @@ def mark_queue_unavailable(db: Session, tenant_id: int, media_id: int) -> Messag
     )
     if row is None:
         raise LookupError("no file with that id in this workspace")
-    _mark(row, STATE_FAILED, QUEUE_UNAVAILABLE, db)
+    _mark(row, STATE_FAILED, queue_unavailable_sentence(), db)
     db.refresh(row)
     return row
 
