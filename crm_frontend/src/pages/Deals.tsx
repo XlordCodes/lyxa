@@ -294,13 +294,17 @@ export default function Deals() {
                                         <div className="flex items-center justify-between px-0.5 pt-1.5">
                                             <h2 className="text-body font-medium text-ink">{col.label}</h2>
                                             <span className="text-micro font-normal text-ink-3">
-                                                {byStage[col.id].length}
+                                                {partial
+                                                    ? `${byStage[col.id].length}+`
+                                                    : byStage[col.id].length}
                                             </span>
                                         </div>
                                         <div className="flex flex-col gap-3 flex-1">
                                             {byStage[col.id].length === 0 ? (
                                                 <div className="flex h-20 items-center justify-center rounded-md border border-dashed border-line">
-                                                    <span className="text-micro font-normal text-ink-3">Drop a deal here</span>
+                                                    <span className="text-micro font-normal text-ink-3">
+                                                        {partial ? 'None on this page' : 'Drop a deal here'}
+                                                    </span>
                                                 </div>
                                             ) : (
                                                 byStage[col.id].map((deal, index) => (

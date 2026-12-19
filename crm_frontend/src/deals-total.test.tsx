@@ -60,6 +60,22 @@ describe('the deals board total', () => {
     });
   });
 
+  it('marks a column count as a floor when the page is a page', async () => {
+    // The same class inside the board: a column header counting the cards it
+    // happens to hold reads as the number of deals in that stage. With 200 of
+    // 212 loaded it printed 200 next to New, and an empty column said "Drop a
+    // deal here" as though the stage were empty.
+    renderScreen(<Deals />, '/deals', [], servePartialPage);
+
+    await waitFor(() => {
+      const heading = screen.getByRole('heading', { name: /^new$/i });
+      const column = heading.closest('div')?.parentElement;
+      expect(column?.textContent).toMatch(/2\+/);
+    });
+    expect(screen.queryByText(/Drop a deal here/)).toBeNull();
+    expect(screen.getAllByText(/None on this page/).length).toBeGreaterThan(0);
+  });
+
   it('says the page is a page, so nobody reads the count as the pipeline', async () => {
     renderScreen(<Deals />, '/deals', [], servePartialPage);
 
