@@ -1,0 +1,10 @@
+{
+  "src/components/FollowupQueue.tsx|Try again": "Refetches the queue's own query. The request behind it is the list's, already inventoried here as the control that loads the queue.",
+  "src/components/FollowupQueue.tsx|button at line 104": "Calls the onOpenConversation prop. The control that supplies it is the page that renders the queue, and it is inventoried there.",
+  "src/components/auth/ConfirmPasswordDialog.tsx|Cancel": "Calls the answerPasswordPrompt prop, supplied by the session gate that renders the dialog. It closes the prompt and sends nothing.",
+  "src/components/contacts/ContactDrawer.tsx|Ask about this contact": "Dispatches the ask event that opens the assistant panel with this record in view. No request is made until a question is asked.",
+  "src/components/layout/Sidebar.tsx|Settings": "A route change to /settings. Nothing is sent; the screen it opens is inventoried on its own.",
+  "src/components/pipeline/LeadDrawer.tsx|Ask about this lead": "Dispatches the ask event that opens the assistant panel with this record in view. No request is made until a question is asked.",
+  "src/components/tasks/RecordTasks.tsx|Try again": "Refetches the tasks query after a failure. The request is the list's own, inventoried as the control that loads it.",
+  "src/pages/InboxPage.tsx|Send an invoice into this chat": "Fills the composer with the invoice caption. Nothing is sent: the composer's own send control is inventoried separately, and that is the one that reaches POST /messages."
+}
