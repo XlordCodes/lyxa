@@ -69,3 +69,24 @@ export function useInvoicePayLink() {
     },
   })
 }
+
+/**
+ * Call back every link sent for one invoice, and get the new one.
+ *
+ * The answer carries the replacement rather than making the caller ask again:
+ * a business cancels a link because it went to the wrong address, so the next
+ * thing it needs is the link for the right one. The invoices list is refetched
+ * because the row's link state is the invoice's, not this screen's.
+ */
+export function useRevokePayLink() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (invoiceId: number): Promise<string> => {
+      const { data } = await api.post(`/finance/invoices/${invoiceId}/pay-link/revoke`)
+      return data.url
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] })
+    },
+  })
+}

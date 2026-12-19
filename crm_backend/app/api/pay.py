@@ -26,7 +26,7 @@ from app.models.tenant import Tenant
 from app.services import payments_provider
 from app.services.finance_service import FinanceService
 from app.schemas.finance import PaymentCreate
-from app.services.pay_link import PayLinkError, amount_due, describe
+from app.services.pay_link import PayLinkError, PayLinkRevoked, amount_due, describe
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +126,13 @@ def pay_page(token: str, db: Session = Depends(get_identity_db)):
     """
     try:
         invoice, due = describe(db, token)
+    except PayLinkRevoked:
+        return _page(
+            "This payment link was cancelled",
+            "The business cancelled this link, so it cannot be used to pay any more.",
+            "Ask them to send a new link, or reply to the message you received.",
+            status_code=410,
+        )
     except PayLinkError:
         return _page(
             "This payment link is not valid",
@@ -200,6 +207,13 @@ def start_payment(token: str, db: Session = Depends(get_identity_db)):
     """
     try:
         invoice, due = describe(db, token)
+    except PayLinkRevoked:
+        return _page(
+            "This payment link was cancelled",
+            "The business cancelled this link, so it cannot be used to pay any more.",
+            "Ask them to send a new link, or reply to the message you received.",
+            status_code=410,
+        )
     except PayLinkError:
         return _page(
             "This payment link is not valid",
