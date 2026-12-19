@@ -36,7 +36,12 @@ def send_invoice_reminders() -> dict:
             try:
                 outcomes = dunning.run(db, tenant_id, now)
             except Exception:  # noqa: BLE001 - one workspace must not stop the rest
+                # Counted, not only logged. This is the number an operator reads
+                # to decide whether the night went well, and a workspace that
+                # threw reported as "failed: 0" says nobody needed chasing when
+                # in fact nobody was chased.
                 logger.exception("dunning failed for workspace %s", tenant_id)
+                failed += 1
                 continue
         for outcome in outcomes:
             if outcome.status == "sent":
