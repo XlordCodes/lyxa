@@ -112,10 +112,57 @@ describe('the file a customer sent', () => {
     // fetched, and the button vanished, which reads as a bubble that gave up.
     renderWithClient(<MessageMediaBlock media={{ ...stored, state: 'pending', detail: null }} />);
 
-    expect(screen.getByText(/fetching the file again/i)).toBeTruthy();
+    expect(screen.getByText(/fetching the file…/i)).toBeTruthy();
     expect(screen.queryByText(/not available in this workspace/i)).toBeNull();
     const button = screen.getByRole('button', { name: /fetching/i }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
+  });
+
+  it('does not call a first fetch a repeat', async () => {
+    // The class: copy that claims a repeat that did not happen. A customer's
+    // photo arriving for the first time said "Fetching the file again…", which
+    // tells the person watching that we already asked once and are asking a
+    // second time - a claim about our own behaviour that was not true. "Again"
+    // belongs on the fetch the reader asked for.
+    vi.spyOn(api, 'post').mockResolvedValue({ data: { state: 'pending' } } as never);
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { id: 12, state: 'pending', detail: null } } as never);
+
+    renderWithClient(<MessageMediaBlock media={{ ...stored, state: 'pending', detail: null }} />);
+
+    const first = screen.getByText(/fetching the file/i);
+    expect(first.textContent || '').not.toMatch(/again/i);
+  });
+
+  it('says again only after the reader asked again', async () => {
+    // The other half of the same class: the sentence has to change when the
+    // repeat is real, or the fix would be a different untrue claim. The thread
+    // is what turns the row back to pending, so the rerender here is the thread
+    // answering the retry.
+    vi.spyOn(api, 'post').mockResolvedValue({ data: { state: 'pending' } } as never);
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { id: 12, state: 'pending', detail: null } } as never);
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const failed = {
+      ...stored,
+      state: 'failed' as const,
+      detail: 'The file could not be retrieved from WhatsApp.',
+    };
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <MessageMediaBlock media={failed} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/chat/media/12/retry'));
+
+    rerender(
+      <QueryClientProvider client={client}>
+        <MessageMediaBlock media={{ ...stored, state: 'pending', detail: null }} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText(/fetching the file again/i)).toBeTruthy();
   });
 
   it('asks one row for its state while it is pending, not the whole thread', async () => {

@@ -50,6 +50,10 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
     // which is the fetch failing: this one is the file itself.
     const [broken, setBroken] = useState(false)
     const [saving, setSaving] = useState(false)
+    // Whether this row's fetch has been asked for a second time from this
+    // bubble. The pending sentence says "again" only when there was a first
+    // time, which a person knows because they pressed the button.
+    const [askedAgain, setAskedAgain] = useState(false)
 
     const shown = media.state === 'stored'
     const mime = (media.mime_type || '').toLowerCase()
@@ -137,6 +141,9 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
     useEffect(() => {
         if (media.state !== 'pending') {
             setCapPassed(false)
+            // The row stopped being pending, so a later pending state is a new
+            // fetch and not the continuation of the one that was asked again.
+            setAskedAgain(false)
             return
         }
         const timer = setTimeout(() => setCapPassed(true), PENDING_CAP_MS)
@@ -178,6 +185,7 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
 
     const tryAgain = async () => {
         setRetrying(true)
+        setAskedAgain(true)
         setLoadError(null)
         try {
             await api.post(`/chat/media/${media.id}/retry`)
@@ -208,7 +216,9 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
         const sentence = pending
             ? capPassed
                 ? 'Still fetching the file. It is taking longer than this normally does - you can ask again.'
-                : 'Fetching the file again…'
+                : askedAgain
+                  ? 'Fetching the file again…'
+                  : 'Fetching the file…'
             : media.detail || 'This file is not available in this workspace.'
         return (
             <div className="mt-1">
