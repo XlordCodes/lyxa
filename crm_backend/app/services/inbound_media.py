@@ -50,6 +50,7 @@ from app.models.message_media import (
     MessageMedia,
 )
 from app.services import file_store
+from app.services.file_store import FileRefused
 from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
 from app.services.media_store import MediaStoreError, media_store
 
@@ -385,6 +386,46 @@ def erase_for_messages(db: Session, tenant_id: int, message_ids: Iterable[int]) 
         if media_store.delete(key):
             removed += 1
     return removed
+
+
+def retry_fetch(db: Session, tenant_id: int, media_id: int) -> MessageMedia:
+    """
+    Put a file that could not be fetched back in the queue.
+
+    A fetch that failed on a bad minute is not a file that is gone: the provider
+    keeps a media id fetchable for seven days, so the sentence in the thread said
+    more than the product knew. This is the way back from it - the row goes to
+    pending and the same worker that would have fetched it on arrival is asked
+    again.
+
+    Refuses when there is nothing to retry, and says what the row is instead, so
+    the answer is not a 404 that reads as "your file does not exist".
+    """
+    row = (
+        db.query(MessageMedia)
+        .filter(MessageMedia.tenant_id == tenant_id, MessageMedia.id == media_id)
+        .first()
+    )
+    if row is None:
+        raise LookupError("no file with that id in this workspace")
+
+    if row.state == STATE_STORED:
+        raise FileRefused("That file is already here, so there is nothing to fetch.")
+    if row.state == STATE_TOO_LARGE:
+        raise FileRefused(
+            "That file was too large to keep. Fetching it again would fetch the same "
+            "size: ask the customer for a smaller copy."
+        )
+    if not row.provider_media_id:
+        raise FileRefused(
+            "WhatsApp never sent an id for that file, so there is nothing to ask it for."
+        )
+
+    row.state = STATE_PENDING
+    row.detail = None
+    db.commit()
+    db.refresh(row)
+    return row
 
 
 def open_for_read(db: Session, tenant_id: int, media_id: int) -> tuple[MessageMedia, bytes]:

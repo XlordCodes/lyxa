@@ -23,7 +23,7 @@ const SHOT_DIR = '/downloads/inbound-media'
     page.click('button[type=submit]'),
   ])
 
-  await page.goto('http://localhost:4173/inbox?thread=19', { waitUntil: 'networkidle2' })
+  await page.goto('http://localhost:4173/inbox?thread=20', { waitUntil: 'networkidle2' })
   await new Promise((r) => setTimeout(r, 3500))
 
   const image = await page.$('img[data-inbound-image]')
@@ -42,12 +42,12 @@ const SHOT_DIR = '/downloads/inbound-media'
   if (failed) console.log('failed says:', await page.evaluate((el) => el.textContent, failed))
   if (tooLarge) console.log('too large says:', await page.evaluate((el) => el.textContent, tooLarge))
 
-  await page.screenshot({ path: `${SHOT_DIR}/01-thread-media-1440.png`, fullPage: false })
+  await page.screenshot({ path: `${SHOT_DIR}/03-thread-opus-1440.png`, fullPage: false })
 
   // The thread at 640, where a bubble is narrow.
   await page.setViewport({ width: 640, height: 900 })
   await new Promise((r) => setTimeout(r, 900))
-  await page.screenshot({ path: `${SHOT_DIR}/02-thread-media-640.png` })
+  await page.screenshot({ path: `${SHOT_DIR}/04-thread-opus-640.png` })
 
   console.log('console problems:', problems.slice(0, 6))
   await browser.close()

@@ -7,7 +7,8 @@
  * and renders as a message with no file, which reads as "nothing was sent".
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import api from '@/lib/api';
 import { MessageMediaBlock } from '@/components/inbox/MessageMedia';
@@ -22,11 +23,16 @@ const stored = {
   detail: null,
 };
 
+function renderWithClient(ui: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
 describe('the file a customer sent', () => {
   it('shows a photo inline', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ data: new Blob(['x'], { type: 'image/jpeg' }) } as never);
 
-    render(<MessageMediaBlock media={stored} />);
+    renderWithClient(<MessageMediaBlock media={stored} />);
 
     await waitFor(() => {
       expect(screen.getByAltText(/photo the customer sent/i)).toBeTruthy();
@@ -37,7 +43,7 @@ describe('the file a customer sent', () => {
   it('plays a voice note', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ data: new Blob(['x'], { type: 'audio/ogg' }) } as never);
 
-    const { container } = render(
+    const { container } = renderWithClient(
       <MessageMediaBlock media={{ ...stored, kind: 'audio', mime_type: 'audio/ogg' }} />,
     );
 
@@ -49,7 +55,7 @@ describe('the file a customer sent', () => {
   });
 
   it('says a file could not be retrieved, in the sentence the API sent', () => {
-    render(
+    renderWithClient(
       <MessageMediaBlock
         media={{
           ...stored,
@@ -70,7 +76,7 @@ describe('the file a customer sent', () => {
     // and nothing else reads as "the product is broken", not "this file is".
     vi.spyOn(api, 'get').mockResolvedValue({ data: new Blob(['x'], { type: 'image/png' }) } as never);
 
-    const { container } = render(<MessageMediaBlock media={stored} />);
+    const { container } = renderWithClient(<MessageMediaBlock media={stored} />);
 
     await waitFor(() => expect(container.querySelector('img[data-inbound-image]')).toBeTruthy());
     const image = container.querySelector('img[data-inbound-image]') as HTMLImageElement;
@@ -83,10 +89,26 @@ describe('the file a customer sent', () => {
     expect(container.querySelector('img[data-inbound-image]')).toBeNull();
   });
 
+  it('offers Try again on a failed file, and asks the route', async () => {
+    // A failed fetch is not a lost file: the provider keeps a media id for seven
+    // days, so the bubble has to offer the way back.
+    vi.spyOn(api, 'post').mockResolvedValue({ data: { state: 'pending' } } as never);
+
+    renderWithClient(
+      <MessageMediaBlock
+        media={{ ...stored, state: 'failed', detail: 'The file could not be retrieved from WhatsApp.' }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/chat/media/12/retry'));
+  });
+
   it('names the download after the stored type, not the message kind', () => {
     // WhatsApp said audio; the bytes are a PNG. The label follows the bytes,
     // because the claim is the thing that was wrong.
-    render(
+    renderWithClient(
       <MessageMediaBlock
         media={{ ...stored, kind: 'audio', mime_type: 'image/png', byte_size: 1024 }}
       />,
@@ -100,7 +122,7 @@ describe('the file a customer sent', () => {
     // bytes are and said so. An <img> here is an empty frame with no reason.
     vi.spyOn(api, 'get').mockResolvedValue({ data: new Blob(['x']) } as never);
 
-    render(
+    renderWithClient(
       <MessageMediaBlock
         media={{
           ...stored,
@@ -117,7 +139,7 @@ describe('the file a customer sent', () => {
   });
 
   it('offers a document as a download named the way the customer named it', () => {
-    render(
+    renderWithClient(
       <MessageMediaBlock
         media={{
           ...stored,

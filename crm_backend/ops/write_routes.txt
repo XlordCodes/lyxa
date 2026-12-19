@@ -58,6 +58,7 @@ POST /v1/api/auth/users/invite/{invite_id}/resend
 POST /v1/api/billing/plan
 POST /v1/api/bulk/jobs
 POST /v1/api/campaigns
+POST /v1/api/chat/media/{media_id}/retry
 POST /v1/api/companies
 POST /v1/api/companies/{company_id}/contacts
 POST /v1/api/contacts

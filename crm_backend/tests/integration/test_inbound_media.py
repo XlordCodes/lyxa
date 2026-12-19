@@ -780,3 +780,217 @@ async def test_a_voice_note_declared_as_audio_ogg_is_recognised_as_ogg(
 
     assert stored.mime_type == "audio/ogg"
     assert stored.detail is None
+
+
+# ---------------------------------------------------------------------------
+# A file that could not be fetched can be asked for again
+# ---------------------------------------------------------------------------
+
+
+async def test_a_failed_file_can_be_asked_for_again(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for, mock_celery_tasks
+):
+    """
+    The class: a sentence that says more than the product knows.
+
+    "The file could not be retrieved" read as "it is gone", and the bubble offered
+    nothing - but a media id stays fetchable for seven days, so a download that
+    failed on a bad minute is retryable for most of a week. Try again re-queues
+    the fetch and the same row goes back through pending to stored.
+    """
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-retry-1", content=PNG, mime_type="image/png", download_status=500)
+
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-retry-1", mime_type="image/png", wamid="wamid.retry.1"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.retry.1")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    assert stored.state == "failed"
+    assert stored.detail
+
+    mock_celery_tasks["media"].reset_mock()
+
+    # The provider is healthy again when the retry runs.
+    graph.media["media-retry-1"]["download_status"] = 200
+
+    retried = await client.post(f"/v1/api/chat/media/{row.id}/retry", headers=headers_for(user))
+    assert retried.status_code == 202, retried.text
+    body = retried.json()
+    assert body["state"] == "pending"
+    assert body["detail"] is None
+    mock_celery_tasks["media"].assert_called_once_with(workspace.id, row.id)
+
+    db_session.expire_all()
+    again = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    assert again.state == "stored", again.detail
+    assert again.byte_size == len(PNG)
+
+
+async def test_trying_again_on_a_file_that_is_here_says_so(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    """A refusal that names what the row is instead of a 404 that reads as gone."""
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-retry-2", content=PNG, mime_type="image/png")
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-retry-2", mime_type="image/png", wamid="wamid.retry.2"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.retry.2")
+    inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    refused = await client.post(f"/v1/api/chat/media/{row.id}/retry", headers=headers_for(user))
+    assert refused.status_code == 409
+    assert "already here" in refused.json()["detail"]
+
+
+async def test_another_workspace_cannot_retry_this_file(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    owner = make_workspace_user(tenant_id=workspace.id)
+    stranger = make_workspace_user()
+    graph.add("media-retry-3", content=PNG, mime_type="image/png", download_status=500)
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-retry-3", mime_type="image/png", wamid="wamid.retry.3"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.retry.3")
+    inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    assert (await client.post(f"/v1/api/chat/media/{row.id}/retry", headers=headers_for(stranger))).status_code == 404
+    assert (await client.post(f"/v1/api/chat/media/{row.id}/retry", headers=headers_for(owner))).status_code == 202
+
+
+# ---------------------------------------------------------------------------
+# The queue path, with a real broker and a real worker
+# ---------------------------------------------------------------------------
+#
+# Every other proof in this file calls fetch_and_store directly, so webhook ->
+# delay -> worker had never run as a queue. It cannot run on a laptop here: the
+# Redis stand-in has no Lua, and Kombu's transport needs it for its visibility
+# timeout, so the worker dies on start with "unknown command 'EVALSHA'". CI runs a
+# real Redis service (see .github/workflows/ci.yml), so these two run there and
+# skip here rather than passing on a stand-in that proves nothing.
+
+
+def _broker_has_lua() -> bool:
+    """Whether the configured broker is a real Redis that can run Lua scripts."""
+    import redis as redis_lib
+
+    from app.core.config import settings
+
+    try:
+        client = redis_lib.Redis(
+            host=settings.REDIS_HOST,
+            port=settings.REDIS_PORT,
+            db=settings.REDIS_DB,
+            socket_connect_timeout=1,
+        )
+        client.execute_command("SCRIPT", "LOAD", "return 1")
+        return True
+    except Exception:
+        return False
+
+
+needs_a_real_broker = pytest.mark.skipif(
+    not _broker_has_lua(),
+    reason=(
+        "the configured broker cannot run Lua, so a Celery worker cannot start on it; "
+        "this runs in CI, where a real Redis is a service"
+    ),
+)
+
+
+async def _wait_for_state(db_session, row_id, wanted, seconds=20.0):
+    import asyncio
+
+    from app.models.message_media import MessageMedia
+
+    deadline = asyncio.get_event_loop().time() + seconds
+    while asyncio.get_event_loop().time() < deadline:
+        db_session.expire_all()
+        row = db_session.query(MessageMedia).filter(MessageMedia.id == row_id).first()
+        if row is not None and row.state == wanted:
+            return row
+        await asyncio.sleep(0.2)
+    db_session.expire_all()
+    return db_session.query(MessageMedia).filter(MessageMedia.id == row_id).first()
+
+
+@needs_a_real_broker
+async def test_a_webhook_reaches_a_worker_and_the_file_is_stored(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """The production path, once: the request queues it and a worker does it."""
+    from celery.contrib.testing.worker import start_worker
+
+    from app.core.celery_app import celery_app
+    from app.tasks.whatsapp_tasks import fetch_inbound_media
+
+    # The suite mocks every delay so no test reaches a broker. This one wants the
+    # broker, so the real publish goes back on for the length of the test.
+    monkeypatch.setattr(fetch_inbound_media, "delay", fetch_inbound_media.apply_async)
+
+    graph.add("media-queue-1", content=PNG, mime_type="image/png")
+
+    with start_worker(celery_app, pool="solo", perform_ping_check=False, loglevel="info"):
+        response = await _post(
+            client,
+            _webhook(workspace, kind="image", media_id="media-queue-1", mime_type="image/png", wamid="wamid.queue.1"),
+            monkeypatch,
+        )
+        assert response.status_code == 200, response.text
+
+        row = _media_row(db_session, workspace, "wamid.queue.1")
+        done = await _wait_for_state(db_session, row.id, "stored")
+
+    assert done is not None and done.state == "stored", getattr(done, "detail", None)
+    assert store.read(done.storage_key) == PNG
+
+
+@needs_a_real_broker
+async def test_a_task_whose_message_was_deleted_stores_nothing_and_does_not_retry(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    """
+    The tombstone's other half, inside the task rather than the handler.
+
+    A fetch queued before somebody deleted the message must not resurrect it, and
+    must not fail and be retried for ever: it finds no row, says so, and the task
+    completes.
+    """
+    from celery.contrib.testing.worker import start_worker
+
+    from app.core.celery_app import celery_app
+    from app.tasks.whatsapp_tasks import fetch_inbound_media
+
+    user = make_workspace_user(tenant_id=workspace.id)
+    monkeypatch.setattr(fetch_inbound_media, "delay", fetch_inbound_media.apply_async)
+    graph.add("media-queue-2", content=PNG, mime_type="image/png")
+
+    # Queued, and nothing is consuming the queue yet.
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-queue-2", mime_type="image/png", wamid="wamid.queue.2"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.queue.2")
+    message_id = row.message_id
+
+    deleted = await client.delete(f"/v1/api/messages/{message_id}", headers=headers_for(user))
+    assert deleted.status_code == 200, deleted.text
+
+    # Now the worker starts and finds the task waiting for a message that is gone.
+    with start_worker(celery_app, pool="solo", perform_ping_check=False, loglevel="info"):
+        import asyncio
+
+        await asyncio.sleep(3.0)
+
+    db_session.expire_all()
+    assert db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
+    assert sorted(p.name for p in (store.root / str(workspace.id)).glob("*")) == []
