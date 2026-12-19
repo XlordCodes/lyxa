@@ -132,7 +132,9 @@ async def test_a_token_cannot_read_another_workspaces_invoice(app_role_client):
     assert "not valid" in page.text.lower()
 
     # The honest token still names its own invoice.
-    tenant_id, invoice_id = pay_link.read_token(pay_link.make_token(mine.id, my_invoice.id))
+    tenant_id, invoice_id, _version = pay_link.read_token(
+        pay_link.make_token(mine.id, my_invoice.id)
+    )
     assert (tenant_id, invoice_id) == (mine.id, my_invoice.id)
 
 

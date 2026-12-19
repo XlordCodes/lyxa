@@ -73,6 +73,7 @@ POST /v1/api/finance/invoices
 POST /v1/api/finance/invoices/issue
 POST /v1/api/finance/invoices/{invoice_id}/chase
 POST /v1/api/finance/invoices/{invoice_id}/issue
+POST /v1/api/finance/invoices/{invoice_id}/pay-link/revoke
 POST /v1/api/finance/invoices/{invoice_id}/send-document
 POST /v1/api/finance/invoices/{invoice_id}/send-email
 POST /v1/api/finance/invoices/{invoice_id}/void

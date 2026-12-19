@@ -49,6 +49,12 @@ class Invoice(Base):
     last_email_error = Column(Text, nullable=True)
     last_emailed_at = Column(DateTime(timezone=True), nullable=True)
 
+    # Which pay link is live. The link is a signed token rather than a row, so
+    # the only way to call one back is to say which one the invoice still
+    # honours: the token carries this number, and cancelling a link increments
+    # it, which kills every link ever sent for this invoice at once.
+    pay_link_version = Column(Integer, nullable=False, default=0, server_default="0")
+
     # The invoice as the workspace's accounting tool issued it. This product
     # carries the document; it does not issue one, so it keeps no number of its
     # own and these three fields are what the document itself says.

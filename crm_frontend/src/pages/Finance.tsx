@@ -22,12 +22,12 @@ import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, FileCheck, Trash2, Users } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, Link2Off, FileCheck, Trash2, Users } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { DunningCard } from "@/components/finance/DunningCard"
 import { RecurringCard } from "@/components/finance/RecurringCard"
-import { useInvoicePayLink, usePaymentsProvider } from '@/hooks/usePaymentsProvider'
+import { useInvoicePayLink, usePaymentsProvider, useRevokePayLink } from '@/hooks/usePaymentsProvider'
 import { ExportButton } from "@/components/export/ExportButton"
 import { invoiceExportFilters } from "@/lib/exportFilters"
 import {
@@ -71,7 +71,11 @@ export function Finance() {
     // that answers 409 is an action that should not have been on the menu.
     const paymentsProvider = usePaymentsProvider()
     const payLink = useInvoicePayLink()
+    const revokePayLink = useRevokePayLink()
     const canTakePayment = paymentsProvider.data?.connected === true
+    // The invoice whose live pay link is being called back, and what went wrong.
+    const [revokingInvoice, setRevokingInvoice] = useState<InvoiceResponse | null>(null)
+    const [revokeError, setRevokeError] = useState<string | null>(null)
 
     const copyPayLink = async (invoiceId: number) => {
         try {
@@ -87,6 +91,26 @@ export function Finance() {
             toast.error(errorMessage(caught) || 'Could not build that pay link.')
         }
     }
+    // Cancelling a link and handing back the replacement in the same breath: the
+    // usual reason is that the link went to the wrong address, so the next thing
+    // wanted is the link for the right one.
+    const confirmRevokePayLink = async () => {
+        if (!revokingInvoice || revokePayLink.isPending) return
+        try {
+            const url = await revokePayLink.mutateAsync(revokingInvoice.id)
+            try {
+                await navigator.clipboard.writeText(url)
+                toast.success('Old pay link cancelled. The new one is copied.')
+            } catch {
+                window.prompt('Copy the new pay link', url)
+            }
+            setRevokingInvoice(null)
+            setRevokeError(null)
+        } catch (caught) {
+            setRevokeError(errorMessage(caught) || 'Could not cancel that pay link.')
+        }
+    }
+
     // The invoice being voided and the sentence that goes on the row. A void
     // without a reason is a number that vanishes with no explanation, so the
     // reason is required here exactly as the server requires it.
@@ -754,6 +778,18 @@ export function Finance() {
                                                         Copy pay link
                                                     </DropdownMenuItem>
                                                 ) : null}
+                                                {canTakePayment && inv.status !== 'paid' && inv.status !== 'cancelled' ? (
+                                                    <DropdownMenuItem
+                                                        onClick={() => {
+                                                            setRevokingInvoice(inv)
+                                                            setRevokeError(null)
+                                                        }}
+                                                        className="text-[13px] cursor-pointer"
+                                                    >
+                                                        <Link2Off className="w-3.5 h-3.5" />
+                                                        Cancel pay link
+                                                    </DropdownMenuItem>
+                                                ) : null}
                                                 <RoleGuard allowedRoles={['admin', 'manager']}>
                                                     <DropdownMenuItem
                                                         onClick={() => {
@@ -1069,6 +1105,52 @@ export function Finance() {
             {/* Void an invoice: the server could always do this and the only way
                 in was the API, so correcting a wrong invoice was a hand job. The
                 reason is required because the row keeps its serial and says why. */}
+            <Dialog
+                open={!!revokingInvoice}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setRevokingInvoice(null)
+                        setRevokeError(null)
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-[440px]">
+                    <DialogHeader>
+                        <DialogTitle>Cancel this pay link</DialogTitle>
+                        <DialogDescription>
+                            {revokingInvoice
+                                ? `Every pay link already sent for ${revokingInvoice.invoice_number ?? `#${revokingInvoice.id}`} stops working, including one a customer may already have open. You get a new link for the same invoice to send instead.`
+                                : null}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2 py-4">
+                        <p className="text-body text-ink-2">
+                            The invoice itself is unchanged: same amount, same customer, same number.
+                        </p>
+                        {revokeError ? (
+                            <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
+                                {revokeError}
+                            </p>
+                        ) : null}
+                    </div>
+                    <DialogFooter className="gap-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => {
+                                setRevokingInvoice(null)
+                                setRevokeError(null)
+                            }}
+                        >
+                            Keep the link
+                        </Button>
+                        <Button type="button" onClick={confirmRevokePayLink} disabled={revokePayLink.isPending}>
+                            {revokePayLink.isPending ? 'Cancelling...' : 'Cancel link and copy a new one'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <Dialog open={!!voidingInvoice} onOpenChange={(open) => (open ? null : closeVoidDialog())}>
                 <DialogContent className="sm:max-w-[420px]">
                     <DialogHeader>

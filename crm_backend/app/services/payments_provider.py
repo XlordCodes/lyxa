@@ -84,7 +84,9 @@ def pay_url(invoice: Invoice, tenant: Optional[Tenant]) -> Optional[str]:
     """
     if config_for(tenant) is None:
         return None
-    token = pay_link.make_token(invoice.tenant_id, invoice.id)
+    token = pay_link.make_token(
+        invoice.tenant_id, invoice.id, int(invoice.pay_link_version or 0)
+    )
     base = (settings.PUBLIC_BASE_URL or "").rstrip("/")
     return f"{base}/v1/api/pay/{token}"
 

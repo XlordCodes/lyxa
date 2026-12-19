@@ -128,10 +128,10 @@ async def test_an_edited_token_reads_as_an_invalid_link(client: AsyncClient, db_
     # a hole in the signature - but a test that relies on it fails one run in
     # several and blames the wrong thing.
     padded = token + "=" * (-len(token) % 4)
-    purpose, tenant_id, invoice_id, signature = base64.urlsafe_b64decode(padded).decode().split(".")
+    purpose, tenant_id, invoice_id, version, signature = base64.urlsafe_b64decode(padded).decode().split(".")
     forged = "0" * len(signature) if signature[0] != "0" else "1" * len(signature)
     tampered = base64.urlsafe_b64encode(
-        f"{purpose}.{tenant_id}.{invoice_id}.{forged}".encode()
+        f"{purpose}.{tenant_id}.{invoice_id}.{version}.{forged}".encode()
     ).decode().rstrip("=")
     assert tampered != token
 

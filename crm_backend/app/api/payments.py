@@ -180,6 +180,74 @@ def disconnect_provider(
     return _out(tenant)
 
 
+@router.post("/finance/invoices/{invoice_id}/pay-link/revoke", response_model=PayLinkOut)
+def revoke_invoice_pay_link(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Call back every pay link sent for this invoice, and hand back the new one.
+
+    The link is a signed token, not a row, so there is nothing to delete: the
+    invoice keeps a version number, the token carries it, and incrementing the
+    number is what makes every link already in somebody's inbox stop working.
+    The new link is returned in the same answer, because a business cancelling a
+    link almost always needs the replacement - sending one to the right address
+    is the usual reason for cancelling the one sent to the wrong one.
+
+    What this refuses, and why each refusal is a sentence rather than a silent
+    success: an invoice that is already paid has no link worth cancelling, and
+    telling somebody their link was cancelled when the money has arrived would
+    invite them to chase a customer who has already paid.
+    """
+    invoice = (
+        db.query(Invoice)
+        .filter(Invoice.id == invoice_id, Invoice.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if invoice is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+
+    tenant = _tenant(db, current_user.tenant_id)
+    if payments_provider.config_for(tenant) is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "This workspace has not connected a payment provider, so there are no pay "
+                "links to cancel. Connect Razorpay in Settings first."
+            ),
+        )
+    if invoice.status == "paid":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This invoice is already paid, so there is no pay link to cancel.",
+        )
+    if invoice.status == "cancelled":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This invoice was cancelled, so there is no pay link to cancel.",
+        )
+
+    old_version = int(invoice.pay_link_version or 0)
+    invoice.pay_link_version = old_version + 1
+    AuditService(db).log_event(
+        actor_id=current_user.id,
+        entity="Invoice",
+        entity_id=invoice.id,
+        action="pay_link_revoked",
+        changes={"pay_link_version": {"old": old_version, "new": invoice.pay_link_version}},
+        tenant_id=current_user.tenant_id,
+    )
+    db.commit()
+    db.refresh(invoice)
+    logger.info(
+        "pay link revoked",
+        extra={"tenant_id": tenant.id, "invoice_id": invoice.id, "version": invoice.pay_link_version},
+    )
+    return PayLinkOut(url=payments_provider.pay_url(invoice, tenant))
+
+
 @router.get("/finance/invoices/{invoice_id}/pay-link", response_model=PayLinkOut)
 def invoice_pay_link(
     invoice_id: int,

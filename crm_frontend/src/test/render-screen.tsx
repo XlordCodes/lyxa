@@ -85,11 +85,19 @@ export const adminUser: User = {
   workspace_currency: 'INR',
 };
 
-/** Answer every request from the captured fixtures instead of the network. */
-export function installFixtures() {
+/**
+ * Answer every request from the captured fixtures instead of the network.
+ *
+ * An override answers one prefix for this render only: a screen whose action
+ * depends on a workspace state the captured fixtures do not have (payment
+ * connected, for one) needs that state to test the action at all, and changing
+ * the shared fixture would quietly change every other screen test with it.
+ */
+export function installFixtures(overrides: Array<[string, unknown]> = []) {
+  const table = [...overrides, ...FIXTURES].sort((a, b) => b[0].length - a[0].length);
   api.defaults.adapter = async (config) => {
     const url = config.url ?? '';
-    const hit = FIXTURES.find(([prefix]) => url.startsWith(prefix));
+    const hit = table.find(([prefix]) => url.startsWith(prefix));
     return {
       data: hit ? hit[1] : [],
       status: 200,
@@ -100,8 +108,12 @@ export function installFixtures() {
   };
 }
 
-export function renderScreen(ui: ReactElement, route = '/') {
-  installFixtures();
+export function renderScreen(
+  ui: ReactElement,
+  route = '/',
+  overrides: Array<[string, unknown]> = [],
+) {
+  installFixtures(overrides);
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   });

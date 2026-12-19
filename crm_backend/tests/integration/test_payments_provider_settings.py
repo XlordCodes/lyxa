@@ -238,7 +238,7 @@ async def test_the_pay_link_names_one_invoice_in_one_workspace(
     assert link.status_code == 200, link.text
     url = link.json()["url"]
     token = url.rsplit("/", 1)[-1]
-    assert pay_link.read_token(token) == (me.tenant_id, invoice.id)
+    assert pay_link.read_token(token) == (me.tenant_id, invoice.id, 0)
 
     # Another workspace's invoice is not found, not linked.
     stranger = make_workspace_user(role="admin")
