@@ -82,7 +82,10 @@ class MessageMedia(Base):
     #: state is ``stored``.
     storage_key = Column(String(200), nullable=True, unique=True)
 
-    state = Column(String(16), nullable=False, default=STATE_PENDING)
+    # The server default is declared as well as the Python one: the migration
+    # writes it, and a row inserted by anything that is not this model - a
+    # migration, a backfill - must not land with no state at all.
+    state = Column(String(16), nullable=False, default=STATE_PENDING, server_default=STATE_PENDING)
     #: Why it is not stored, in a sentence a person can act on.
     detail = Column(Text, nullable=True)
 
