@@ -246,11 +246,13 @@ function endpointsIn(node, functions, depth = 0, hooks = new Map(), imports = ne
           : first && ts.isTemplateExpression(first) ? templatePath(first) : null;
         if (raw !== null) calls.push({ verb: callee.name.text.toUpperCase(), path: raw });
       }
-      // a local function called by name, followed once
-      if (ts.isIdentifier(callee) && functions.has(callee.name) && depth < 2
-          && !followed.has(callee.name)) {
-        followed.add(callee.name);
-        calls.push(...endpointsIn(functions.get(callee.name), functions, depth + 1, hooks, imports));
+      // a local function called by name, followed once. An Identifier carries
+      // its name in .text; .name is undefined on it, and reading that made every
+      // handler that calls a local helper look like a control that does nothing.
+      if (ts.isIdentifier(callee) && functions.has(callee.text) && depth < 2
+          && !followed.has(callee.text)) {
+        followed.add(callee.text);
+        calls.push(...endpointsIn(functions.get(callee.text), functions, depth + 1, hooks, imports));
       }
       // mutation.mutate(), query.refetch(): the request lives in the hook config
       if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
@@ -295,11 +297,11 @@ function endpointsIn(node, functions, depth = 0, hooks = new Map(), imports = ne
         }
       }
       // a handler that is itself an imported function
-      if (ts.isIdentifier(callee) && imports.has(callee.name) && depth < 2
-          && !followed.has(callee.name)) {
-        followed.add(callee.name);
-        const target = imports.get(callee.name);
-        const body = importedFunction(target, callee.name);
+      if (ts.isIdentifier(callee) && imports.has(callee.text) && depth < 2
+          && !followed.has(callee.text)) {
+        followed.add(callee.text);
+        const target = imports.get(callee.text);
+        const body = importedFunction(target, callee.text);
         if (body) {
           const targetSf = parsed(target);
           calls.push(...endpointsIn(
