@@ -66,7 +66,7 @@ export function Tasks() {
   const groups = groupTasks(tasks)
 
   return (
-    <div className="w-full px-4 py-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl p-8">
       <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Tasks</h1>

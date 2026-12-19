@@ -64,6 +64,37 @@ describe('the file a customer sent', () => {
     expect(screen.queryByAltText(/photo the customer sent/i)).toBeNull();
   });
 
+  it('says so when the browser cannot draw a file it was given', async () => {
+    // The bytes passed the sniff and still would not decode - a truncated
+    // upload, a codec this browser does not have. A broken frame with alt text
+    // and nothing else reads as "the product is broken", not "this file is".
+    vi.spyOn(api, 'get').mockResolvedValue({ data: new Blob(['x'], { type: 'image/png' }) } as never);
+
+    const { container } = render(<MessageMediaBlock media={stored} />);
+
+    await waitFor(() => expect(container.querySelector('img[data-inbound-image]')).toBeTruthy());
+    const image = container.querySelector('img[data-inbound-image]') as HTMLImageElement;
+    image.dispatchEvent(new Event('error'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/could not be shown\. Download it to check what it is/i)).toBeTruthy();
+    });
+    expect(screen.getByRole('button', { name: /download image/i })).toBeTruthy();
+    expect(container.querySelector('img[data-inbound-image]')).toBeNull();
+  });
+
+  it('names the download after the stored type, not the message kind', () => {
+    // WhatsApp said audio; the bytes are a PNG. The label follows the bytes,
+    // because the claim is the thing that was wrong.
+    render(
+      <MessageMediaBlock
+        media={{ ...stored, kind: 'audio', mime_type: 'image/png', byte_size: 1024 }}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /download image \(1 KB\)/i })).toBeTruthy();
+  });
+
   it('does not draw an image for a file whose bytes are not one', async () => {
     // A file that claimed to be a picture and is not: the API stored what the
     // bytes are and said so. An <img> here is an empty frame with no reason.

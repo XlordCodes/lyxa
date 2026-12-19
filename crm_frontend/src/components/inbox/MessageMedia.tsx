@@ -3,9 +3,15 @@
  *
  * A photo is shown, a voice note is playable, and a document or a video is a
  * download with the name the customer's file had. What is not shown is a
- * spinner for ever: a file this workspace does not have says so, in the sentence
- * the API sent with it, because "the customer sent a photo and it is not here"
- * is a fact somebody has to be able to see and act on.
+ * spinner for ever or an empty frame: a file this workspace does not have says
+ * so, in the sentence the API sent with it, and a file whose bytes will not draw
+ * says so too, because a decode can fail on the client for reasons the server
+ * cannot know - a truncated upload, a codec this browser does not have.
+ *
+ * Everything is named after the stored type, never after the message kind: the
+ * kind is what WhatsApp said the file was, and the whole reason this component
+ * asks the bytes is that the claim can be wrong. A picture stored as a picture
+ * is "Download image"; a file whose bytes are HTML is "Download file".
  *
  * The bytes come through the API with the reader's token, so they are fetched as
  * a blob and handed to an object URL. An <img src> pointing at the route would
@@ -23,22 +29,33 @@ function humanSize(bytes: number | null | undefined): string | null {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** What to call a file, from what it actually is. */
+function nounFor(mimeType: string, kind: string): string {
+    if (mimeType.startsWith('image/')) return 'image'
+    if (mimeType.startsWith('audio/')) return 'voice note'
+    if (mimeType.startsWith('video/')) return 'video'
+    if (mimeType === 'application/pdf') return 'document'
+    if (!mimeType || mimeType === 'application/octet-stream') return 'file'
+    return kind || 'file'
+}
+
 export function MessageMediaBlock({ media }: { media: MessageMedia }) {
     const [objectUrl, setObjectUrl] = useState<string | null>(null)
     const [loadError, setLoadError] = useState<string | null>(null)
+    // The browser was given bytes it could not draw. Distinct from loadError,
+    // which is the fetch failing: this one is the file itself.
+    const [broken, setBroken] = useState(false)
     const [saving, setSaving] = useState(false)
 
     const shown = media.state === 'stored'
-    // Inline only when the stored type really is a picture or a sound. A file
-    // whose bytes are not what WhatsApp said is stored as what it is, and an
-    // <img> pointed at it is an empty frame with no explanation.
     const mime = (media.mime_type || '').toLowerCase()
     const inline =
-        (media.kind === 'image' && mime.startsWith('image/')) ||
-        (media.kind === 'audio' && mime.startsWith('audio/'))
+        shown &&
+        ((media.kind === 'image' && mime.startsWith('image/')) ||
+            (media.kind === 'audio' && mime.startsWith('audio/')))
 
     useEffect(() => {
-        if (!shown || !inline) return
+        if (!inline || broken) return
         let cancelled = false
         let created: string | null = null
 
@@ -56,53 +73,7 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
             cancelled = true
             if (created) URL.revokeObjectURL(created)
         }
-    }, [media.id, media.kind, shown, inline])
-
-    if (!shown) {
-        // Not stored, and the reason is the API's sentence rather than a guess
-        // made here: "too large to keep" and "could not be retrieved" lead to
-        // different next steps.
-        return (
-            <p className="mt-1 max-w-[46ch] text-micro leading-4 opacity-90" data-media-state={media.state}>
-                {media.detail || 'This file is not available in this workspace.'}
-            </p>
-        )
-    }
-
-    if (inline && media.kind === 'image') {
-        return (
-            <div className="mt-1">
-                {objectUrl ? (
-                    <img
-                        src={objectUrl}
-                        alt="Photo the customer sent"
-                        className="max-h-72 w-auto max-w-full rounded-sm border border-line/40"
-                        data-inbound-image
-                    />
-                ) : (
-                    <p className="text-micro opacity-90">
-                        {loadError || 'Loading the photo…'}
-                    </p>
-                )}
-            </div>
-        )
-    }
-
-    if (inline && media.kind === 'audio') {
-        return (
-            <div className="mt-1">
-                {objectUrl ? (
-                    <audio controls src={objectUrl} className="max-w-full" data-inbound-audio>
-                        Your browser cannot play this voice note.
-                    </audio>
-                ) : (
-                    <p className="text-micro opacity-90">
-                        {loadError || 'Loading the voice note…'}
-                    </p>
-                )}
-            </div>
-        )
-    }
+    }, [media.id, inline, broken])
 
     const save = async () => {
         setSaving(true)
@@ -133,11 +104,11 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
         }
     }
 
-    return (
+    const downloadRow = (note?: string | null) => (
         <div className="mt-1">
-            {media.detail ? (
+            {note ? (
                 <p className="mb-1 max-w-[46ch] text-micro leading-4 opacity-90" data-media-note>
-                    {media.detail}
+                    {note}
                 </p>
             ) : null}
             <button
@@ -146,10 +117,74 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
                 disabled={saving}
                 className="rounded-sm border border-current/40 px-2 py-1 text-micro font-medium hover:bg-white/10 disabled:opacity-60"
             >
-                {saving ? 'Downloading…' : `Download ${media.filename || media.kind}`}
+                {saving ? 'Downloading…' : `Download ${media.filename || nounFor(mime, media.kind)}`}
                 {humanSize(media.byte_size) ? ` (${humanSize(media.byte_size)})` : ''}
             </button>
             {loadError ? <p className="mt-1 text-micro opacity-90">{loadError}</p> : null}
         </div>
     )
+
+    if (!shown) {
+        // Not stored, and the reason is the API's sentence rather than a guess
+        // made here: "too large to keep" and "could not be retrieved" lead to
+        // different next steps.
+        return (
+            <p className="mt-1 max-w-[46ch] text-micro leading-4 opacity-90" data-media-state={media.state}>
+                {media.detail || 'This file is not available in this workspace.'}
+            </p>
+        )
+    }
+
+    if (inline && media.kind === 'image' && !broken) {
+        return (
+            <div className="mt-1">
+                {objectUrl ? (
+                    <img
+                        src={objectUrl}
+                        alt="Photo the customer sent"
+                        className="max-h-72 w-auto max-w-full rounded-sm border border-line/40"
+                        data-inbound-image
+                        onError={() => {
+                            setBroken(true)
+                            setObjectUrl(null)
+                        }}
+                    />
+                ) : (
+                    <p className="text-micro opacity-90">{loadError || 'Loading the photo…'}</p>
+                )}
+            </div>
+        )
+    }
+
+    if (inline && media.kind === 'audio') {
+        return (
+            <div className="mt-1">
+                {objectUrl ? (
+                    <audio
+                        controls
+                        src={objectUrl}
+                        className="max-w-full"
+                        data-inbound-audio
+                        onError={() => {
+                            setBroken(true)
+                            setObjectUrl(null)
+                        }}
+                    >
+                        Your browser cannot play this voice note.
+                    </audio>
+                ) : (
+                    <p className="text-micro opacity-90">
+                        {broken ? 'This voice note could not be played. Download it to check what it is.' : loadError || 'Loading the voice note…'}
+                    </p>
+                )}
+                {broken ? downloadRow(null) : null}
+            </div>
+        )
+    }
+
+    // A file the browser could not draw, or one that was never going to be drawn.
+    const note = broken
+        ? 'This file could not be shown. Download it to check what it is.'
+        : media.detail
+    return downloadRow(note)
 }

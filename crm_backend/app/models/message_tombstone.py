@@ -45,6 +45,15 @@ class MessageTombstone(Base):
     #: sweep has none.
     deleted_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
+    #: One wamid per workspace, and the workspace is part of the key on purpose.
+    #:
+    #: A wamid is scoped to the business account that received it, so the same
+    #: string in two workspaces is two different messages that happen to share a
+    #: name. Keying on the wamid alone would let one workspace's delete silence
+    #: another workspace's delivery - a stranger's message dropped because
+    #: somebody else deleted theirs. Every lookup here is tenant-scoped for the
+    #: same reason, and the row level security policy enforces it again in the
+    #: database.
     __table_args__ = (
         UniqueConstraint("tenant_id", "wamid", name="uq_message_tombstones_tenant_wamid"),
     )
