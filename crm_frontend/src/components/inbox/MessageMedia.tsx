@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import api from '../../lib/api'
 import type { MessageMedia } from '../../types/chat'
+import { errorMessage } from '@/lib/pagination';
 
 function humanSize(bytes: number | null | undefined): string | null {
     if (typeof bytes !== 'number' || bytes <= 0) return null
@@ -136,8 +137,10 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
             // again rather than guessing here: the bubble turns into the photo
             // or the player when the fetch lands.
             await queryClient.invalidateQueries({ queryKey: ['messages'] })
-        } catch {
-            setLoadError('The file could not be asked for again.')
+        } catch (error) {
+            // The route's own sentence: a queue that is down says so, and says
+            // the file has not been asked for, rather than a generic failure.
+            setLoadError(errorMessage(error))
         } finally {
             setRetrying(false)
         }
@@ -148,22 +151,31 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
         // made here: "too large to keep" and "could not be retrieved" lead to
         // different next steps.
         const failed = media.state === 'failed'
+        // A fetch in flight has its own words. It used to fall through to the
+        // no-sentence fallback, so at the one moment a person is watching, the
+        // thread said the file was not available while it was being fetched -
+        // the sentence for a row that has nothing to say, shown for the row that
+        // had the most to say.
+        const pending = media.state === 'pending'
+        const sentence = pending
+            ? 'Fetching the file again…'
+            : media.detail || 'This file is not available in this workspace.'
         return (
             <div className="mt-1">
                 <p className="max-w-[46ch] text-micro leading-4 opacity-90" data-media-state={media.state}>
-                    {media.detail || 'This file is not available in this workspace.'}
+                    {sentence}
                 </p>
                 {/* A failed fetch is not a lost file: the provider keeps a media
                     id fetchable for seven days, so this asks again. */}
-                {failed ? (
+                {failed || pending ? (
                     <button
                         type="button"
                         onClick={tryAgain}
-                        disabled={retrying}
+                        disabled={retrying || pending}
                         className="mt-1 rounded-sm border border-current/40 px-2 py-1 text-micro font-medium hover:bg-white/10 disabled:opacity-60"
                         data-media-retry
                     >
-                        {retrying ? 'Asking WhatsApp again…' : 'Try again'}
+                        {pending ? 'Fetching…' : retrying ? 'Asking WhatsApp again…' : 'Try again'}
                     </button>
                 ) : null}
                 {loadError ? <p className="mt-1 text-micro opacity-90">{loadError}</p> : null}

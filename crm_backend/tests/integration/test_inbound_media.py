@@ -829,6 +829,49 @@ async def test_a_failed_file_can_be_asked_for_again(
     assert again.byte_size == len(PNG)
 
 
+async def test_a_queue_that_is_down_says_so_and_leaves_the_row_failed(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for, mock_celery_tasks
+):
+    """
+    The class: a route that reports success for work nothing will do.
+
+    With the broker down this route answered 202 with a success body and left the
+    row pending, and the only record was a log line - which is the exact lie its
+    own docstring said it avoided. A pending row nothing will ever pick up is
+    worse than a failed one, because it looks like progress and takes the button
+    away.
+    """
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-retry-4", content=PNG, mime_type="image/png", download_status=500)
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-retry-4", mime_type="image/png", wamid="wamid.retry.4"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.retry.4")
+    inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    mock_celery_tasks["media"].side_effect = RuntimeError("Error 111 connecting to 127.0.0.1:6379")
+
+    refused = await client.post(f"/v1/api/chat/media/{row.id}/retry", headers=headers_for(user))
+
+    assert refused.status_code == 503, refused.text
+    assert "Try again in a moment" in refused.json()["detail"], refused.text
+
+    db_session.expire_all()
+    after = db_session.query(type(row)).filter(type(row).id == row.id).one()
+    assert after.state == "failed", "a pending row nothing will pick up reads as progress"
+    assert "could not be asked for again" in (after.detail or "")
+
+    # And the button is still worth pressing: with the queue back, the same row
+    # goes through pending to stored.
+    mock_celery_tasks["media"].side_effect = None
+    graph.media["media-retry-4"]["download_status"] = 200
+    again = await client.post(f"/v1/api/chat/media/{row.id}/retry", headers=headers_for(user))
+    assert again.status_code == 202, again.text
+    assert again.json()["state"] == "pending"
+
+
 async def test_trying_again_on_a_file_that_is_here_says_so(
     client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
 ):
