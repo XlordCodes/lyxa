@@ -874,6 +874,46 @@ async def test_a_queue_that_is_down_says_so_and_leaves_the_row_failed(
     assert again.json()["state"] == "pending"
 
 
+async def test_the_state_route_answers_one_rows_state_and_nothing_else(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    """
+    The thread polls this while a fetch is in flight, so it answers one row's
+    state rather than the message list - and another workspace's id answers
+    exactly what an id that never existed answers.
+    """
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-state-1", content=PNG, mime_type="image/png", download_status=500)
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-state-1", mime_type="image/png", wamid="wamid.state.1"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.state.1")
+    inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    answered = await client.get(f"/v1/api/chat/media/{row.id}/state", headers=headers_for(user))
+
+    assert answered.status_code == 200, answered.text
+    body = answered.json()
+    assert body["id"] == row.id
+    assert body["state"] == "failed"
+    assert body["detail"]
+    # Nothing of the message, the customer or the file's bytes: one row's state.
+    assert set(body) == {"id", "state", "detail"}
+
+    # A stranger's token on this id is the same answer as an id that never was.
+    stranger = make_workspace_user()
+    stranger_answer = await client.get(
+        f"/v1/api/chat/media/{row.id}/state", headers=headers_for(stranger)
+    )
+    missing = await client.get("/v1/api/chat/media/99999999/state", headers=headers_for(stranger))
+    assert stranger_answer.status_code == missing.status_code == 404
+    # The same words, not the same body: each answer carries its own request id.
+    assert stranger_answer.json()["detail"] == missing.json()["detail"]
+    assert stranger_answer.json()["error"]["code"] == missing.json()["error"]["code"]
+
+
 async def test_trying_again_on_a_file_that_is_here_says_so(
     client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
 ):

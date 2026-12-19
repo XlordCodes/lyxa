@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { refreshAfterSend } from '@/lib/afterSend';
+import { refreshAfterRefusedSend, refreshAfterSend } from '@/lib/afterSend';
 
 export function useLeadMessages(phoneNumber: string | null) {
   return useQuery({
@@ -36,6 +36,15 @@ export function useSendWhatsApp() {
     onSuccess: (_, variables) => {
       // The send wrote a row, so the thread that shows it is now stale.
       refreshAfterSend(queryClient, {
+        conversationId: variables.conversationId,
+        toNumber: variables.to_number,
+      });
+    },
+    onError: (_, variables) => {
+      // A refusal can still be a fact about the number - a 131026 writes
+      // not_on on the customer - so the state the screen shows is refreshed
+      // even though nothing was sent.
+      refreshAfterRefusedSend(queryClient, {
         conversationId: variables.conversationId,
         toNumber: variables.to_number,
       });
