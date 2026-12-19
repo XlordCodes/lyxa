@@ -18,6 +18,7 @@
  * arrive without the Authorization header and fail as a broken image.
  */
 import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 
 import api from '../../lib/api'
 import type { MessageMedia } from '../../types/chat'
@@ -40,6 +41,8 @@ function nounFor(mimeType: string, kind: string): string {
 }
 
 export function MessageMediaBlock({ media }: { media: MessageMedia }) {
+    const queryClient = useQueryClient()
+    const [retrying, setRetrying] = useState(false)
     const [objectUrl, setObjectUrl] = useState<string | null>(null)
     const [loadError, setLoadError] = useState<string | null>(null)
     // The browser was given bytes it could not draw. Distinct from loadError,
@@ -124,14 +127,47 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
         </div>
     )
 
+    const tryAgain = async () => {
+        setRetrying(true)
+        setLoadError(null)
+        try {
+            await api.post(`/chat/media/${media.id}/retry`)
+            // The thread is the source of truth for the row's state, so ask it
+            // again rather than guessing here: the bubble turns into the photo
+            // or the player when the fetch lands.
+            await queryClient.invalidateQueries({ queryKey: ['messages'] })
+        } catch {
+            setLoadError('The file could not be asked for again.')
+        } finally {
+            setRetrying(false)
+        }
+    }
+
     if (!shown) {
         // Not stored, and the reason is the API's sentence rather than a guess
         // made here: "too large to keep" and "could not be retrieved" lead to
         // different next steps.
+        const failed = media.state === 'failed'
         return (
-            <p className="mt-1 max-w-[46ch] text-micro leading-4 opacity-90" data-media-state={media.state}>
-                {media.detail || 'This file is not available in this workspace.'}
-            </p>
+            <div className="mt-1">
+                <p className="max-w-[46ch] text-micro leading-4 opacity-90" data-media-state={media.state}>
+                    {media.detail || 'This file is not available in this workspace.'}
+                </p>
+                {/* A failed fetch is not a lost file: the provider keeps a media
+                    id fetchable for seven days, so this asks again. */}
+                {failed ? (
+                    <button
+                        type="button"
+                        onClick={tryAgain}
+                        disabled={retrying}
+                        className="mt-1 rounded-sm border border-current/40 px-2 py-1 text-micro font-medium hover:bg-white/10 disabled:opacity-60"
+                        data-media-retry
+                    >
+                        {retrying ? 'Asking WhatsApp again…' : 'Try again'}
+                    </button>
+                ) : null}
+                {loadError ? <p className="mt-1 text-micro opacity-90">{loadError}</p> : null}
+            </div>
         )
     }
 

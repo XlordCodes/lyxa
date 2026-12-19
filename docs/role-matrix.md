@@ -128,6 +128,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/billing/plan` | admin |
 | POST | `/v1/api/bulk/jobs` | admin, member |
 | POST | `/v1/api/campaigns` | admin, member |
+| POST | `/v1/api/chat/media/{media_id}/retry` | admin, member |
 | POST | `/v1/api/companies` | admin, member |
 | POST | `/v1/api/companies/{company_id}/contacts` | admin, member |
 | POST | `/v1/api/contacts` | admin, member |

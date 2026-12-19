@@ -1,20 +1,24 @@
 # --- app/api/chat.py ---
+import logging
 from datetime import datetime
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.database import get_db 
 from app.services import inbound_media
 from app.services import file_store
+from app.services.file_store import FileRefused
+from app.tasks.whatsapp_tasks import fetch_inbound_media
 from app.services.chat_service import ChatService
 from app.models import Conversation, ChatMessage, User
 # Import the Auth Dependency to lock down the endpoints
-from app.core.permissions import require_viewer
+from app.core.permissions import require_member, require_viewer
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 @router.get("/conversations")
 def list_conversations(
@@ -143,3 +147,39 @@ def download_media(
 
     headers["Content-Disposition"] = file_store.content_disposition(row.filename or "file")
     return Response(content=content, media_type="application/octet-stream", headers=headers)
+
+
+@router.post("/media/{media_id}/retry", response_model=MediaOut, status_code=status.HTTP_202_ACCEPTED)
+def retry_media_fetch(
+    media_id: int,
+    current_user: User = Depends(require_member()),
+    db: Session = Depends(get_db),
+):
+    """
+    Ask for a file again, because a fetch that failed is not a file that is gone.
+
+    The provider keeps a media id fetchable for seven days, so a download that
+    failed on a bad minute is retryable for most of a week. The row goes back to
+    pending and the worker is asked again; the thread shows the same bubble move
+    from "could not be retrieved" to the photo or the player.
+
+    A queue that is down does not turn this into a 500: the row is already
+    pending, the failure is logged, and the answer says the fetch is queued
+    rather than claiming it is done.
+    """
+    try:
+        row = inbound_media.retry_fetch(db, current_user.tenant_id, media_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except FileRefused as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+    try:
+        fetch_inbound_media.delay(current_user.tenant_id, row.id)
+    except Exception as exc:  # the queue is its own failure, not the request's
+        logger.error(
+            "Could not queue the retry for media %s in workspace %s: %s",
+            row.id, current_user.tenant_id, exc,
+        )
+
+    return MediaOut.model_validate(row)
