@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { InvoiceResponse } from '@/types/finance';
+import { refreshAfterSend } from '@/lib/afterSend';
 
 function extractErrorMessage(error: unknown): string {
     // The shared reader: it knows the app's error envelope, the field list a 422
@@ -97,9 +98,10 @@ export function useSendInvoiceDocument() {
             );
             return response.data;
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['invoices'] });
-            queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        onSuccess: (sent) => {
+            // The document landed in a thread as well as on the invoice, so the
+            // thread it landed in is stale too.
+            refreshAfterSend(queryClient, { toNumber: sent?.to_number ?? null });
         },
     });
 }

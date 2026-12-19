@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { refreshAfterSend } from '@/lib/afterSend';
 
 export function useLeadMessages(phoneNumber: string | null) {
   return useQuery({
@@ -34,11 +35,10 @@ export function useSendWhatsApp() {
     },
     onSuccess: (_, variables) => {
       // The send wrote a row, so the thread that shows it is now stale.
-      queryClient.invalidateQueries({ queryKey: ['messages', variables.to_number] });
-      if (variables.conversationId) {
-        queryClient.invalidateQueries({ queryKey: ['messages', variables.conversationId] });
-      }
-      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      refreshAfterSend(queryClient, {
+        conversationId: variables.conversationId,
+        toNumber: variables.to_number,
+      });
     },
   });
 }
