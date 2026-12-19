@@ -73,7 +73,7 @@ def test_search_with_no_provider_key_is_semantic_not_text(db_session, make_works
     invoice = _capture(db_session, user, contact, "We need the invoices corrected before we can pay.")
     _capture(db_session, user, contact, "Is the blue fabric back in stock?")
 
-    assert embed_missing(db_session, user.tenant_id) == 2
+    assert embed_missing(db_session, user.tenant_id).embedded == 2
 
     result = RetrievalService(db_session).search(user.tenant_id, "invoice")
 
@@ -135,7 +135,7 @@ def test_switching_model_re_embeds_the_source_with_the_new_one(
 
     _store(db_session, user.tenant_id, activity.id, FOREIGN_MODEL, activity.body)
 
-    assert embed_missing(db_session, user.tenant_id) == 1
+    assert embed_missing(db_session, user.tenant_id).embedded == 1
 
     rows = (
         db_session.query(Embedding)

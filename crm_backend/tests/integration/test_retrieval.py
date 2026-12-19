@@ -244,8 +244,8 @@ def test_the_backfill_embeds_new_sources_and_skips_embedded_ones(
     first = embed_missing(db_session, user.tenant_id, embed=lambda text: _vector(1.0))
     second = embed_missing(db_session, user.tenant_id, embed=lambda text: _vector(1.0))
 
-    assert first == 2
-    assert second == 0
+    assert first.embedded == 2
+    assert second.embedded == 0
     assert db_session.query(Embedding).filter(Embedding.tenant_id == user.tenant_id).count() == 2
 
 
@@ -258,4 +258,39 @@ def test_a_provider_failure_during_backfill_does_not_raise(db_session, make_work
     def _boom(text):
         raise RuntimeError("provider down")
 
-    assert embed_missing(db_session, user.tenant_id, embed=_boom) == 0
+    result = embed_missing(db_session, user.tenant_id, embed=_boom)
+    assert result.embedded == 0
+    assert result.skipped == 1
+
+
+def test_one_row_that_cannot_be_embedded_does_not_stall_the_rest(
+    db_session, make_workspace_user, stubbed_embedding
+):
+    """
+    A poison row costs one row, not the workspace's backlog.
+
+    The batch used to break on the first failure, so every row behind it in that
+    workspace waited for ever - and the task returned a number that looked fine,
+    which is why nobody could tell it had happened.
+    """
+    user, contact = _workspace(db_session, make_workspace_user, "Poison")
+    for body in ("First email.", "The one that cannot embed.", "Third email."):
+        ActivityService(db_session).capture(
+            tenant_id=user.tenant_id, channel="email", body=body, contact_id=contact.id
+        )
+
+    def _sometimes(text):
+        if "cannot embed" in text:
+            raise RuntimeError("the provider refused this text")
+        return _vector(1.0)
+
+    result = embed_missing(db_session, user.tenant_id, embed=_sometimes)
+
+    assert result.embedded == 2, "a row behind the bad one was never embedded"
+    assert result.skipped == 1
+    stored = (
+        db_session.query(Embedding)
+        .filter(Embedding.tenant_id == user.tenant_id, Embedding.source_type == SOURCE_ACTIVITY)
+        .count()
+    )
+    assert stored == 2

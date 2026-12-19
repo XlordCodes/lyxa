@@ -24,6 +24,7 @@ stop every other workspace's.
 
 import ipaddress
 import logging
+from dataclasses import dataclass
 import socket
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -121,7 +122,15 @@ def poll_one(session: Session, key: IngestKey, fetch=_fetch) -> int:
     return stored
 
 
-def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None) -> int:
+@dataclass
+class Embedded:
+    """What a batch did: how many rows got a vector, and how many could not."""
+
+    embedded: int = 0
+    skipped: int = 0
+
+
+def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None) -> Embedded:
     """
     Embed sources that have no vector from the active model yet.
 
@@ -152,7 +161,7 @@ def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None)
             return made
         return made, model, dims_for(model)
 
-    embedded = 0
+    embedded = skipped = 0
 
     def _pending(query_model, source_type):
         known = {
@@ -175,8 +184,13 @@ def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None)
         try:
             vector, made_model, made_dims = _vector(activity.body or activity.subject or "")
         except Exception as exc:
+            # Skipped, not fatal to the batch. A row whose text cannot be
+            # embedded used to break the loop, so every row behind it in this
+            # workspace waited for ever and the task still reported a number
+            # that looked fine.
             logger.warning("Embedding an activity failed: %s", type(exc).__name__)
-            break
+            skipped += 1
+            continue
         service.store_source_embedding(
             tenant_id=tenant_id,
             source_type=SOURCE_ACTIVITY,
@@ -196,7 +210,8 @@ def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None)
             vector, made_model, made_dims = _vector(chat.text or "")
         except Exception as exc:
             logger.warning("Embedding a chat message failed: %s", type(exc).__name__)
-            break
+            skipped += 1
+            continue
         service.store_source_embedding(
             tenant_id=tenant_id,
             source_type=SOURCE_CHAT_MESSAGE,
@@ -207,12 +222,17 @@ def embed_missing(session: Session, tenant_id: int, limit: int = 50, embed=None)
         )
         embedded += 1
 
-    return embedded
+    return Embedded(embedded=embedded, skipped=skipped)
 
 
 @celery_app.task(name="embed_missing_sources")
-def embed_missing_sources(per_workspace_limit: int = 50) -> int:
-    """Embed what has no vector yet, workspace by workspace."""
+def embed_missing_sources(per_workspace_limit: int = 50) -> dict:
+    """Embed what has no vector yet, workspace by workspace.
+
+    Returns what it embedded and what it had to skip: a row that cannot be
+    embedded is a thing somebody has to be able to see, not only a warning in
+    a log nobody reads at 3am.
+    """
     from sqlalchemy import distinct
 
     from app.models.activity import Activity
@@ -220,10 +240,12 @@ def embed_missing_sources(per_workspace_limit: int = 50) -> int:
     session = worker_session()
     try:
         tenants = {row[0] for row in session.query(distinct(Activity.tenant_id)).all()}
-        total = 0
+        embedded = skipped = 0
         for tenant_id in tenants:
-            total += embed_missing(session, tenant_id, limit=per_workspace_limit)
-        return total
+            result = embed_missing(session, tenant_id, limit=per_workspace_limit)
+            embedded += result.embedded
+            skipped += result.skipped
+        return {"embedded": embedded, "skipped": skipped}
     finally:
         session.close()
 
