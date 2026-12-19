@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { useAssignedConversations, useAssignConversation, useAssignees, type AssignFilter } from "@/hooks/useAssignment"
 import { defaultCaption, useSendInvoice, useThreadInvoices, type SendableInvoice } from "@/hooks/useSendInvoice"
 import { useSavedReplies, useSaveReply } from "@/hooks/useSavedReplies"
@@ -489,7 +489,14 @@ export function InboxPage() {
                                         className="min-w-0 flex-1 px-3.5 py-2.5 text-left"
                                     >
                                         <div className="mb-0.5 flex items-baseline justify-between gap-2">
-                                            <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number || "Unknown number"}</h3>
+                                            {convo.contact_name ? (
+                                                <span className="min-w-0 truncate">
+                                                    <h3 className="truncate text-[13px] font-medium text-ink">{convo.contact_name}</h3>
+                                                    <span className="truncate font-mono text-[11px] text-ink-3">{convo.customer_number}</span>
+                                                </span>
+                                            ) : (
+                                                <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number || "Unknown number"}</h3>
+                                            )}
                                             <span className="shrink-0 text-micro font-normal text-ink-3">
                                                 {convo.last_message_at
                                                     ? formatDistanceToNow(new Date(convo.last_message_at), { addSuffix: true })
@@ -540,8 +547,30 @@ export function InboxPage() {
                             measured document scrollWidth 892 against a 640 viewport
                             before this. From lg it is one 42px row again. */}
                         <div className="z-10 flex min-h-[42px] flex-wrap items-center justify-between gap-y-1 border-b border-line bg-panel px-3.5 py-1 lg:h-[42px] lg:flex-nowrap lg:py-0">
-                            <div className="flex items-baseline gap-2">
-                                <h2 className="font-mono text-[12px] text-ink">{activeConvo.customer_number}</h2>
+                            <div className="flex flex-wrap items-baseline gap-2">
+                                {/* Who this is, from the canonical phone rather than the
+                                    spelling the thread happens to carry. A number nobody
+                                    has saved is not a blank: it is a stranger, and the
+                                    way to turn one into a customer belongs here. */}
+                                {activeConvo.contact_name ? (
+                                    <Link
+                                        to={`/contacts?contact=${activeConvo.contact_id}`}
+                                        className="text-[13px] font-medium text-ink underline-offset-2 hover:underline"
+                                    >
+                                        {activeConvo.contact_name}
+                                    </Link>
+                                ) : (
+                                    <span className="text-[13px] font-medium text-ink-2">Unknown number</span>
+                                )}
+                                <h2 className="font-mono text-[11px] text-ink-3">{activeConvo.customer_number}</h2>
+                                {!activeConvo.contact_id && activeConvo.customer_number ? (
+                                    <Link
+                                        to={`/contacts?phone=${encodeURIComponent(activeConvo.customer_number)}`}
+                                        className="text-micro font-medium text-accent-ink underline-offset-2 hover:underline"
+                                    >
+                                        Add as contact
+                                    </Link>
+                                ) : null}
                                 {/* What the provider last said about this number. "Not on
                                     WhatsApp" is a fact somebody can act on before they type,
                                     not a surprise after a send fails. */}

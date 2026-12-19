@@ -22,7 +22,7 @@ from app.core.phones import normalise_phone
 from app.database import get_db
 from app.models.auth import Role, User
 from app.models.chat import Conversation
-from app.services import assignment
+from app.services import assignment, contact_identity
 
 router = APIRouter()
 
@@ -37,6 +37,10 @@ class ConversationRow(BaseModel):
     last_message_at: Optional[datetime] = None
     assigned_user_id: Optional[int] = None
     assigned_user_name: Optional[str] = None
+    #: The contact this number belongs to here, when one does. Both are null for
+    #: a number nobody has saved, which is the inbox's cue to offer adding them.
+    contact_id: Optional[int] = None
+    contact_name: Optional[str] = None
 
 
 class AssigneeRow(BaseModel):
@@ -107,6 +111,13 @@ def list_conversations(
         .all()
     ) if any(r.assigned_user_id for r in rows) else {}
 
+    # One lookup for the page rather than one per thread, so fifty threads cost
+    # one query and two lists of the same numbers cannot disagree about who they
+    # are.
+    identities = contact_identity.identities_for(
+        db, current_user.tenant_id, [row.customer_number for row in rows]
+    )
+
     return [
         ConversationRow(
             id=row.id,
@@ -114,6 +125,8 @@ def list_conversations(
             last_message_at=row.last_message_at,
             assigned_user_id=row.assigned_user_id,
             assigned_user_name=names.get(row.assigned_user_id),
+            contact_id=(contact_identity.identity_of(identities, row.customer_number) or (None, None))[0],
+            contact_name=(contact_identity.identity_of(identities, row.customer_number) or (None, None))[1],
         )
         for row in rows
     ]
