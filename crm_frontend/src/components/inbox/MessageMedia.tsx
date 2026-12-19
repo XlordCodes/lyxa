@@ -87,7 +87,7 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
                 responseType: 'blob',
                 timeout: 60000,
             })
-            const disposition = String(response.headers['content-disposition'] ?? '')
+            const disposition = (response.headers['content-disposition'] as string | undefined) ?? ''
             const name =
                 /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1] ??
                 /filename="?([^";]+)"?/.exec(disposition)?.[1] ??

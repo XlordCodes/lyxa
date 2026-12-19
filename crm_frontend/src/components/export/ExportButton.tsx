@@ -57,7 +57,7 @@ export function ExportButton({ kind, filters, label = 'Export CSV', className }:
             responseType: 'blob',
             timeout: 60000,
         });
-        const disposition = String(response.headers['content-disposition'] ?? '');
+        const disposition = (response.headers['content-disposition'] as string | undefined) ?? '';
         const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? `${kind}.csv`;
 
         const url = URL.createObjectURL(response.data as Blob);

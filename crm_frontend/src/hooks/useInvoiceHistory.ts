@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 
+/** What a column held at one moment: the shapes a money row's values take. */
+export type HistoryValue = string | number | boolean | null;
+
 /** One money change, as the database recorded it. */
 export interface InvoiceHistoryRow {
     id: number;
@@ -10,8 +13,12 @@ export interface InvoiceHistoryRow {
     changed_by: number | null;
     changed_by_name: string | null;
     changed_at: string;
-    before: Record<string, unknown> | null;
-    after: Record<string, unknown> | null;
+    // A snapshot of the row's columns as they were. The values are what a money
+    // column holds - a number, a numeric string, a flag, or null - so the type
+    // says that rather than `unknown`, which is what let every reader of it
+    // treat a value as possibly an error object.
+    before: Record<string, HistoryValue> | null;
+    after: Record<string, HistoryValue> | null;
 }
 
 /**

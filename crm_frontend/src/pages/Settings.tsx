@@ -42,6 +42,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { asText } from '@/lib/text';
 
 const workspaceSchema = z.object({
   currency: z
@@ -176,11 +177,11 @@ export default function Settings() {
     if (tenant?.currency) {
       workspaceForm.reset({
         currency: tenant.currency,
-        message_retention_days:
-          tenant.message_retention_days == null ? '' : String(tenant.message_retention_days),
-        activity_retention_days:
-          tenant.activity_retention_days == null ? '' : String(tenant.activity_retention_days),
-        ai_context_ttl_hours: String(tenant.ai_context_ttl_hours ?? 24),
+        // The tenant response is untyped, so these three are `any`. asText says
+        // what the form field needs without pretending to know more.
+        message_retention_days: asText(tenant.message_retention_days),
+        activity_retention_days: asText(tenant.activity_retention_days),
+        ai_context_ttl_hours: asText(tenant.ai_context_ttl_hours, '24'),
       })
     }
   }, [tenant?.currency, tenant?.message_retention_days, tenant?.activity_retention_days, tenant?.ai_context_ttl_hours, workspaceForm])
@@ -508,7 +509,7 @@ export default function Settings() {
                             <Label htmlFor="invite-role">Role</Label>
                             <Select 
                               onValueChange={(value) => inviteForm.setValue('role_id', parseInt(value))} 
-                              value={String(inviteForm.watch('role_id'))}
+                              value={asText(inviteForm.watch('role_id'))}
                             >
                               <SelectTrigger id="invite-role" className="w-full">
                                 <SelectValue placeholder="Select a role" />

@@ -121,16 +121,23 @@ export default {
       return caught.has(node.name)
     }
 
-    // The stringifying shapes fire on an Error, a cast from a transport value,
-    // or a caught value. They deliberately do NOT fire on every value typed any:
-    // this codebase renders untyped API data with String() and templates in
-    // eleven places (a header's filename, a retention number, a status change),
-    // and none of those can hold "Request failed with status code 400". Widening
-    // it to any-in-the-UI would either fail the build on ordinary display code
-    // or invite a cast on each one, which is the rule being talked out of the way
-    // rather than satisfied. The any-typed hole stays open and is named here.
+    // A value typed any is ordinary in this codebase and dangerous on a screen:
+    // `const err: any = e; String(err)` puts "Error: Request failed with status
+    // code 400" in front of a person, and a type annotation is not evidence that
+    // it cannot. So the stringifying shapes count any-typed values as transport
+    // values inside the UI paths, where a person reads the result.
+    //
+    // This was scoped narrower once, on the argument that String(someUnknownField)
+    // is ordinary code. It is - in a repository, and not on a screen. Widening it
+    // surfaced eleven places rendering untyped API data; each was typed at its
+    // source rather than cast, which is the point of the rule.
+    const UI = /[\\/](pages|components|hooks)[\\/]/
+    const inUi = UI.test(context.filename ?? context.getFilename?.() ?? '')
+
     function stringifiesTransport(node) {
-      return isErrorNamed(typeAt(node)) || castFromTransport(node) || isCaughtValue(node)
+      const type = typeAt(node)
+      if (isErrorNamed(type) || castFromTransport(node) || isCaughtValue(node)) return true
+      return inUi && isUnnamed(type)
     }
 
     function report(node) {

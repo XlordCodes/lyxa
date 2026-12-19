@@ -347,9 +347,10 @@ export function Finance() {
             // in words. The generic queue route sends a template with no
             // attachment, which is a customer receiving "here is your invoice"
             // and no invoice.
-            const response = await api.post(`/finance/invoices/${pendingInvoice.id}/send-email`, {
-                to_email: emailRecipient.trim(),
-            })
+            const response = await api.post<{ sent_to?: string }>(
+                `/finance/invoices/${pendingInvoice.id}/send-email`,
+                { to_email: emailRecipient.trim() },
+            )
             const sentTo = response.data?.sent_to || emailRecipient.trim()
             setEmailOutcome({ state: "sent", message: `Sent to ${sentTo}` })
             toast.success(`Invoice emailed to ${sentTo}`)

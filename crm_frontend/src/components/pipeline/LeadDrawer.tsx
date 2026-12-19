@@ -423,9 +423,11 @@ function getTimelineLabel(log: AuditLogOut): string {
     if (log.action === 'create') return 'Lead created';
 
     if (log.action === 'update') {
-        const changes = log.changes as Record<string, { old?: unknown; new?: unknown }> | null;
-        if (changes?.status) {
-            return `Status changed to "${String(changes.status.new)}"`;
+        const changes = log.changes;
+        const status = changes?.status;
+        if (status && typeof status === 'object' && 'new' in status) {
+            const next = status.new;
+            return `Status changed to "${next === null || next === undefined ? 'nothing' : String(next)}"`;
         }
         const fields = changes ? Object.keys(changes) : [];
         if (fields.length > 0) {
