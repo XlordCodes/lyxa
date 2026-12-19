@@ -189,10 +189,24 @@ export default function Deals() {
         return map;
     }, [localDeals]);
 
-    const total = useMemo(
+    // The pipeline's value comes from the server, which summed every deal the
+    // list's filters match. Summing localDeals answers a different question -
+    // what is on this page - and the difference is invisible until a pipeline
+    // has more deals than one page: then the header quietly reports less money
+    // than the business holds. The loaded rows are only a fallback for a server
+    // that did not answer the total, and when that happens the line says so.
+    const serverTotal = data?.totalValueCents ?? null;
+    const loadedTotal = useMemo(
         () => localDeals.reduce((sum, deal) => sum + (deal.value_cents ?? 0), 0),
         [localDeals],
     );
+    const total = serverTotal ?? loadedTotal;
+    const matching = data?.total ?? localDeals.length;
+    const partial = matching > localDeals.length;
+    const counting = partial
+        ? `${localDeals.length} of ${matching} deals`
+        : `${matching} ${matching === 1 ? 'deal' : 'deals'}`;
+    const worth = serverTotal === null ? ' worth what is loaded, ' : ' worth ';
 
     const status = isLoading ? 'loading' : isError ? 'error' : localDeals.length === 0 ? 'empty' : 'ready';
 
@@ -203,7 +217,8 @@ export default function Deals() {
                 <div>
                     <h1 className="text-2xl font-bold text-ink tracking-tight mb-2">Deals</h1>
                     <p className="text-ink-3 text-[13px] font-medium tracking-tight">
-                        {localDeals.length} {localDeals.length === 1 ? 'deal' : 'deals'} worth{' '}
+                        {counting}
+                        {worth}
                         {formatMoneyFromCents(total, currency)}
                     </p>
                 </div>

@@ -18,7 +18,7 @@ from app.models.auth import User
 from app.core.permissions import require_member, require_viewer
 from app.core.reauth import CONFIRM_HEADER, require_password
 from app.schemas.crm import DealClose, DealCreate, DealOut, DealReopen, DealUpdate
-from app.api.pagination import set_total
+from app.api.pagination import set_total, set_total_value
 from app.services.deal_service import DealService
 
 router = APIRouter()
@@ -48,6 +48,16 @@ def list_deals(
     set_total(
         response,
         service.count_deals(
+            tenant_id=current_user.tenant_id, q=q, lead_id=lead_id, contact_id=contact_id
+        ),
+    )
+    # The value of everything these filters match, not of the page below. The
+    # board shows a total for a pipeline it only partly loads, and a total it
+    # worked out from the rows it happened to fetch is a smaller number than the
+    # truth with nothing on screen saying so.
+    set_total_value(
+        response,
+        service.total_value(
             tenant_id=current_user.tenant_id, q=q, lead_id=lead_id, contact_id=contact_id
         ),
     )
