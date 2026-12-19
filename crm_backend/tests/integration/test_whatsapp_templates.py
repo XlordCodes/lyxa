@@ -53,7 +53,7 @@ def consented_customer(db_session, whatsapp_workspace, test_user):
     contact = Contact(
         tenant_id=whatsapp_workspace.id,
         name="Asha",
-        phone="+919444285541",
+        phone="+919000000001",
         owner_id=test_user.id,
     )
     db_session.add(contact)
@@ -341,7 +341,7 @@ async def test_a_rejected_template_cannot_be_sent(
 
     res = await client.post(
         "/v1/api/whatsapp/send-template",
-        json={"to": "+919444285541", "template_name": "order_dispatched"},
+        json={"to": "+919000000001", "template_name": "order_dispatched"},
         headers=auth_headers,
     )
 
@@ -363,7 +363,7 @@ async def test_an_approved_template_is_sent(
 
     res = await client.post(
         "/v1/api/whatsapp/send-template",
-        json={"to": "+919444285541", "template_name": "order_dispatched"},
+        json={"to": "+919000000001", "template_name": "order_dispatched"},
         headers=auth_headers,
     )
 
@@ -380,7 +380,7 @@ async def test_a_free_form_message_outside_the_window_is_refused(
 ):
     # They wrote in, but three days ago.
     message = ChatService(db_session).save_incoming(
-        whatsapp_workspace.id, "+919444285541", "Is the flat still available?"
+        whatsapp_workspace.id, "+919000000001", "Is the flat still available?"
     )
     message.created_at = datetime.now(timezone.utc) - timedelta(days=3)
     db_session.add(message)
@@ -391,7 +391,7 @@ async def test_a_free_form_message_outside_the_window_is_refused(
 
     res = await client.post(
         "/v1/api/whatsapp/send-text",
-        json={"to_number": "+919444285541", "message": "Just checking in."},
+        json={"to_number": "+919000000001", "message": "Just checking in."},
         headers=auth_headers,
     )
 
@@ -408,7 +408,7 @@ async def test_a_contact_who_never_wrote_cannot_be_messaged_freely(
 
     res = await client.post(
         "/v1/api/whatsapp/send-text",
-        json={"to_number": "+919444285541", "message": "Hello there."},
+        json={"to_number": "+919000000001", "message": "Hello there."},
         headers=auth_headers,
     )
 
@@ -420,7 +420,7 @@ async def test_a_reply_inside_the_window_is_sent(
     client, auth_headers, whatsapp_workspace, consented_customer, db_session, monkeypatch
 ):
     ChatService(db_session).save_incoming(
-        whatsapp_workspace.id, "+919444285541", "Is the flat still available?"
+        whatsapp_workspace.id, "+919000000001", "Is the flat still available?"
     )
 
     send = AsyncMock(return_value={"messages": [{"id": "wamid.ok"}]})
@@ -428,7 +428,7 @@ async def test_a_reply_inside_the_window_is_sent(
 
     res = await client.post(
         "/v1/api/whatsapp/send-text",
-        json={"to_number": "+919444285541", "message": "Yes, it is."},
+        json={"to_number": "+919000000001", "message": "Yes, it is."},
         headers=auth_headers,
     )
 
@@ -445,7 +445,7 @@ async def test_the_window_is_per_workspace(
     """
     other = make_workspace_user(role="admin")
     ChatService(db_session).save_incoming(
-        other.tenant_id, "+919444285541", "Writing to a different business."
+        other.tenant_id, "+919000000001", "Writing to a different business."
     )
 
     send = AsyncMock(return_value={"messages": [{"id": "wamid.never"}]})
@@ -453,7 +453,7 @@ async def test_the_window_is_per_workspace(
 
     res = await client.post(
         "/v1/api/whatsapp/send-text",
-        json={"to_number": "+919444285541", "message": "Hello."},
+        json={"to_number": "+919000000001", "message": "Hello."},
         headers=auth_headers,
     )
 

@@ -23,7 +23,7 @@ from app.services import send_throttle
 
 pytestmark = pytest.mark.asyncio
 
-PHONE = "+919444285541"
+PHONE = "+919000000001"
 
 
 class FakeRedis:
@@ -167,7 +167,7 @@ async def test_a_second_customer_has_their_own_budget(
     await _send(client, auth_headers)
     assert await _send(client, auth_headers) == 429
 
-    other_number = "+919444285542"
+    other_number = "+919000000002"
     owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
     other = Contact(tenant_id=tenant.id, name="Second Customer", phone=other_number, owner_id=owner.id)
     db_session.add(other)
@@ -209,7 +209,7 @@ def test_the_same_number_is_one_budget_however_it_is_written():
     from datetime import datetime, timezone
 
     at = datetime(2026, 12, 12, 23, 30, tzinfo=timezone.utc)
-    spaced = send_throttle.window_key(1, "+91 94442 85541", at)
-    plain = send_throttle.window_key(1, "+919444285541", at)
+    spaced = send_throttle.window_key(1, "+91 90000 00001", at)
+    plain = send_throttle.window_key(1, "+919000000001", at)
     assert spaced == plain
-    assert send_throttle.window_key(2, "+919444285541", at) != plain
+    assert send_throttle.window_key(2, "+919000000001", at) != plain

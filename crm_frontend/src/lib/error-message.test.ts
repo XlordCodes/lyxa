@@ -133,10 +133,10 @@ describe('the sentence a failed request puts on screen', () => {
 
   it('shows the server’s sentence for a refusal that carries one', () => {
     const error = axiosError(400, {
-      error: { code: 'not_on_whatsapp', message: '919444285541 is not on WhatsApp, so nothing was delivered.' },
+      error: { code: 'not_on_whatsapp', message: '919000000001 is not on WhatsApp, so nothing was delivered.' },
     })
 
-    expect(errorMessage(error)).toBe('919444285541 is not on WhatsApp, so nothing was delivered.')
+    expect(errorMessage(error)).toBe('919000000001 is not on WhatsApp, so nothing was delivered.')
   })
 
   it('keeps the envelope sentence for a 503, which says which capability is missing', () => {

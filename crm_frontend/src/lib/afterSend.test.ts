@@ -21,11 +21,11 @@ describe('after a send', () => {
   it('refetches the thread, the conversation list and the invoices', () => {
     const { queryClient, spy } = client()
 
-    refreshAfterSend(queryClient, { conversationId: 7, toNumber: '+919444285541' })
+    refreshAfterSend(queryClient, { conversationId: 7, toNumber: '+919000000001' })
 
     const keys = spy.mock.calls.map((call) => JSON.stringify(call[0]?.queryKey))
     expect(keys).toContain(JSON.stringify(['messages', 7]))
-    expect(keys).toContain(JSON.stringify(['messages', '+919444285541']))
+    expect(keys).toContain(JSON.stringify(['messages', '+919000000001']))
     expect(keys).toContain(JSON.stringify(['conversations']))
     // The invoices carry the customer's whatsapp_state, which is what the send
     // dialog warns from: without this the warning survives a send that proved it
@@ -48,11 +48,11 @@ describe('after a send', () => {
     // the invoices were not touched.
     const { queryClient, spy } = client()
 
-    refreshAfterRefusedSend(queryClient, { conversationId: 7, toNumber: '+919444285541' })
+    refreshAfterRefusedSend(queryClient, { conversationId: 7, toNumber: '+919000000001' })
 
     const keys = spy.mock.calls.map((call) => JSON.stringify(call[0]?.queryKey))
     expect(keys).toContain(JSON.stringify(['messages', 7]))
-    expect(keys).toContain(JSON.stringify(['messages', '+919444285541']))
+    expect(keys).toContain(JSON.stringify(['messages', '+919000000001']))
     expect(keys).toContain(JSON.stringify(['contacts']))
     expect(keys).not.toContain(JSON.stringify(['invoices']))
     expect(keys).not.toContain(JSON.stringify(['conversations']))

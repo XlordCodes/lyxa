@@ -43,6 +43,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/chat/conversations` | any authenticated role |
 | GET | `/v1/api/chat/conversations/{cid}` | any authenticated role |
 | GET | `/v1/api/chat/media/{media_id}` | any authenticated role |
+| GET | `/v1/api/chat/media/{media_id}/state` | any authenticated role |
 | GET | `/v1/api/companies` | any authenticated role |
 | GET | `/v1/api/companies/{company_id}` | any authenticated role |
 | GET | `/v1/api/contacts` | any authenticated role |

@@ -59,7 +59,7 @@ async def test_api_times_carry_their_offset(client: AsyncClient, auth_headers):
 
     created = await client.post(
         "/v1/api/contacts",
-        json={"name": "Time Zone Customer", "phone": "+919444285599"},
+        json={"name": "Time Zone Customer", "phone": "+919000000099"},
         headers=auth_headers,
     )
     assert created.status_code in (200, 201), created.text

@@ -41,7 +41,7 @@ async def test_send_text_stores_the_message_and_returns_the_provider_id(
     contact = Contact(
         tenant_id=tenant.id,
         name="Reply Customer",
-        phone="+919444285541",
+        phone="+919000000001",
         owner_id=owner.id,
     )
     db_session.add(contact)
@@ -52,7 +52,7 @@ async def test_send_text_stores_the_message_and_returns_the_provider_id(
     from app.services.chat_service import ChatService
 
     ChatService(db_session).save_incoming(
-        tenant.id, "+919444285541", "Is the flat still available?"
+        tenant.id, "+919000000001", "Is the flat still available?"
     )
 
     send = AsyncMock(return_value={"messages": [{"id": "wamid.TEST123"}]})
@@ -60,19 +60,19 @@ async def test_send_text_stores_the_message_and_returns_the_provider_id(
 
     res = await client.post(
         "/v1/api/whatsapp/send-text",
-        json={"to_number": "+919444285541", "message": "Yes, it is still available."},
+        json={"to_number": "+919000000001", "message": "Yes, it is still available."},
         headers=auth_headers,
     )
     assert res.status_code == 200, res.text
     assert res.json()["status"] == "sent"
     assert send.await_count == 1
-    assert send.await_args.kwargs["to_phone"] == "+919444285541"
+    assert send.await_args.kwargs["to_phone"] == "+919000000001"
     assert send.await_args.kwargs["phone_number_id"] == "1234567890"
 
     convos = await client.get("/v1/api/chat/conversations", headers=auth_headers)
     assert convos.status_code == 200
     convo_id = next(
-        c["id"] for c in convos.json() if c["customer_number"] == "+919444285541"
+        c["id"] for c in convos.json() if c["customer_number"] == "+919000000001"
     )
 
     thread = await client.get(
@@ -110,10 +110,10 @@ async def test_a_2xx_with_no_message_id_is_not_reported_as_sent(
 
     owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
     db_session.add(
-        Contact(tenant_id=tenant.id, name="Quiet Provider", phone="+919444285542", owner_id=owner.id)
+        Contact(tenant_id=tenant.id, name="Quiet Provider", phone="+919000000002", owner_id=owner.id)
     )
     db_session.commit()
-    ChatService(db_session).save_incoming(tenant.id, "+919444285542", "hello?")
+    ChatService(db_session).save_incoming(tenant.id, "+919000000002", "hello?")
 
     monkeypatch.setattr(
         whatsapp_client, "send_text_message", AsyncMock(return_value={"messages": []})
@@ -121,7 +121,7 @@ async def test_a_2xx_with_no_message_id_is_not_reported_as_sent(
 
     res = await client.post(
         "/v1/api/whatsapp/send-text",
-        json={"to_number": "+919444285542", "message": "trying again"},
+        json={"to_number": "+919000000002", "message": "trying again"},
         headers=auth_headers,
     )
 
@@ -254,10 +254,10 @@ async def test_a_500_from_the_provider_says_the_message_may_have_gone(
 
     owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
     db_session.add(
-        Contact(tenant_id=tenant.id, name="Uncertain", phone="+919444285543", owner_id=owner.id)
+        Contact(tenant_id=tenant.id, name="Uncertain", phone="+919000000003", owner_id=owner.id)
     )
     db_session.commit()
-    ChatService(db_session).save_incoming(tenant.id, "+919444285543", "hello?")
+    ChatService(db_session).save_incoming(tenant.id, "+919000000003", "hello?")
 
     async def boom(**kwargs):
         raise RuntimeError("connection reset after the request was written")
@@ -266,7 +266,7 @@ async def test_a_500_from_the_provider_says_the_message_may_have_gone(
 
     res = await client.post(
         "/v1/api/whatsapp/send-text",
-        json={"to_number": "+919444285543", "message": "hello"},
+        json={"to_number": "+919000000003", "message": "hello"},
         headers=auth_headers,
     )
 
@@ -299,7 +299,7 @@ async def test_a_message_is_saved_even_when_the_broker_is_down(
 
     res = await client.post(
         "/v1/api/messages",
-        json={"from_number": "+919444285544", "text": "the broker is down", "message_type": "text"},
+        json={"from_number": "+919000000004", "text": "the broker is down", "message_type": "text"},
         headers=auth_headers,
     )
     assert res.status_code == 201, res.text
@@ -322,7 +322,7 @@ async def test_a_retry_with_the_same_key_adds_no_second_message(
     headers = dict(auth_headers)
     headers["Idempotency-Key"] = "manual-message-retry-1"
 
-    body = {"from_number": "+919444285545", "text": "sent once", "message_type": "text"}
+    body = {"from_number": "+919000000005", "text": "sent once", "message_type": "text"}
     first = await client.post("/v1/api/messages", json=body, headers=headers)
     second = await client.post("/v1/api/messages", json=body, headers=headers)
 

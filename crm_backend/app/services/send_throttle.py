@@ -43,7 +43,7 @@ def window_key(tenant_id: int, to_number: str, now: Optional[datetime] = None) -
     """
     One counter per workspace, per number, per minute.
 
-    The number is normalised first so "+91 94442 85541" and "+919444285541" are
+    The number is normalised first so "+91 90000 00001" and "+919000000001" are
     one conversation rather than two budgets.
     """
     number = normalise_phone(to_number) or (to_number or "").strip()

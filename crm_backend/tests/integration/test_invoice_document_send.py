@@ -23,7 +23,7 @@ from app.integrations.whatsapp_client import whatsapp_client
 pytestmark = pytest.mark.asyncio
 
 PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF\n"
-PHONE = "+919444285541"
+PHONE = "+919000000001"
 
 
 # ---------------------------------------------------------------------------
@@ -315,7 +315,7 @@ async def test_outside_the_window_the_send_is_refused_with_the_reason(
     contact = Contact(
         tenant_id=tenant_with_credentials.id,
         name="Quiet Customer",
-        phone="+919444285542",
+        phone="+919000000002",
         owner_id=owner.id,
     )
     db_session.add(contact)
