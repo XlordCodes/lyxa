@@ -16,6 +16,7 @@ the handler in isolation.
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.core.errors import INTERNAL_MESSAGE
 from app.main import app
 from app.services.contact_service import ContactService
 
@@ -94,3 +95,57 @@ async def test_an_unhandled_error_is_a_500_with_no_internals(
     text = response.text
     for leak in ("Traceback", "RuntimeError", "secret-token", "abc123", "SELECT"):
         assert leak not in text, f"the 500 body leaked {leak!r}: {text}"
+
+
+async def test_a_real_500_on_the_module_list_carries_no_internals(
+    client: AsyncClient, auth_headers: dict, monkeypatch
+):
+    """
+    The module card's sentence, proved against a real 500 rather than an
+    intercepted network error.
+
+    The card says "The module list could not be read." and then the reader's
+    sentence. That is only honest if a 500 from this route really does produce
+    the reader's sentence - the fixed one, with nothing of the failure inside it.
+    """
+    from app.api import modules as modules_api
+
+    def explode(*args, **kwargs):
+        raise RuntimeError("could not read module settings: password=hunter2")
+
+    monkeypatch.setattr(modules_api, "_payload", explode)
+
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as raw:
+        response = await raw.get("/v1/api/modules", headers=auth_headers)
+
+    assert response.status_code == 500
+    body = _assert_envelope(response, "internal_error")
+    assert body["error"]["message"] == INTERNAL_MESSAGE
+    for leak in ("hunter2", "RuntimeError", "Traceback", "module settings"):
+        assert leak not in response.text, f"the 500 body leaked {leak!r}"
+
+
+async def test_a_value_error_sentence_reaches_a_form_that_is_not_contacts(client: AsyncClient):
+    """
+    A password rule is prose our own validator wrote, and it is the case the
+    reader now keeps rather than replacing with "needs a different value".
+
+    Proven on the password-reset form so the behaviour is not only true of the
+    one screen the auditor happened to try.
+    """
+    response = await client.post(
+        "/v1/api/auth/password-reset/confirm",
+        # Long enough to pass the length rule, so the rule that fires is the
+        # validator's own prose rather than a length constraint.
+        json={"token": "not-a-real-token", "new_password": "lowercase1!"},
+    )
+
+    assert response.status_code == 422, response.text
+    fields = response.json()["error"]["fields"]
+    assert fields, response.text
+    # The validator's own words, on the field of the form that raised them -
+    # not "needs a different value", which is what the reader used to answer.
+    password = next(f for f in fields if f.get("field") == "new_password")
+    assert password["type"] == "value_error", password
+    assert "uppercase" in password["message"], password
