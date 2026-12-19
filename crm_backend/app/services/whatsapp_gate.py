@@ -165,3 +165,15 @@ def note_the_number(db: Session, tenant_id: int, number: str, error) -> None:
     """
     if getattr(error, "code", None) == NOT_ON_WHATSAPP:
         record_whatsapp_state(db, tenant_id, number, WHATSAPP_NOT_ON)
+
+
+def note_the_number_on(db: Session, tenant_id: int, number: str) -> None:
+    """
+    An accepted send proves the number is on WhatsApp, so the record says so.
+
+    A warning learned at some past moment is only right about the past. This is
+    what makes it right about now: the same sentence the inbound path writes when
+    the customer writes in, written when a message the workspace sent was
+    accepted.
+    """
+    record_whatsapp_state(db, tenant_id, number, WHATSAPP_ON)

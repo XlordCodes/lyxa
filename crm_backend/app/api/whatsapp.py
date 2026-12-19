@@ -330,6 +330,18 @@ async def send_whatsapp_template(
             components=payload.parameters
         )
         
+        # An accepted template is an accepted send: the number received it, so
+        # the record says so rather than keeping an older "not on WhatsApp".
+        # The field here is `to`, not `to_number` - the first version of this
+        # read the wrong one, and three template tests caught it.
+        try:
+            whatsapp_gate.record_whatsapp_state(
+                db, current_user.tenant_id, payload.to, whatsapp_gate.WHATSAPP_ON
+            )
+        except Exception as exc:
+            logger.warning("Could not record the WhatsApp state for %s: %s", payload.to, exc)
+            db.rollback()
+
         answer = {
             "status": "sent", 
             "provider_response": response
@@ -446,6 +458,19 @@ async def send_whatsapp_text(
             }
             complete(db, current_user.tenant_id, idempotency_key, 202, answer)
             return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=answer)
+
+        # An accepted send is proof the number is on WhatsApp, the same way a
+        # message that arrives is: whatsapp_gate's own rule. Without this, a
+        # number somebody fixed keeps the "not on WhatsApp" warning until the
+        # customer happens to write in, which is the warning being wrong about
+        # the present because nobody told it about the past.
+        try:
+            whatsapp_gate.record_whatsapp_state(
+                db, current_user.tenant_id, payload.to_number, whatsapp_gate.WHATSAPP_ON
+            )
+        except Exception as exc:  # never fail a sent message over a label
+            logger.warning("Could not record the WhatsApp state for %s: %s", payload.to_number, exc)
+            db.rollback()
 
         answer = {
             "status": "sent",

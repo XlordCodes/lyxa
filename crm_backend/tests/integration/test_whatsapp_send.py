@@ -176,6 +176,60 @@ async def test_a_number_that_is_not_on_whatsapp_is_refused_in_our_words(
     assert "call them" in detail
 
 
+async def test_an_accepted_send_records_that_the_number_is_on_whatsapp(
+    client, auth_headers, test_workspace, db_session, monkeypatch
+):
+    """
+    The class: a fact the product learned and did not write down.
+
+    whatsapp_gate's own rule is that an accepted send proves the number is on
+    WhatsApp, and only the inbound path wrote it. So a number somebody fixed kept
+    the "not on WhatsApp" warning until the customer happened to write in - the
+    warning being wrong about now because nobody told it about the send.
+    """
+    from app.models.auth import User
+    from app.models.crm import Contact
+    from app.services import whatsapp_gate
+    from app.services.chat_service import ChatService
+    from app.integrations.whatsapp_client import whatsapp_client
+
+    tenant, _roles = test_workspace
+    tenant.wa_phone_number_id = "1234567890"
+    tenant.wa_access_token = "test-token"
+    db_session.add(tenant)
+    db_session.commit()
+
+    owner = db_session.query(User).filter(User.tenant_id == tenant.id).first()
+    contact = Contact(
+        tenant_id=tenant.id, name="Fixed Number", phone="+918023456780", owner_id=owner.id
+    )
+    db_session.add(contact)
+    db_session.commit()
+    ChatService(db_session).save_incoming(tenant.id, "+918023456780", "my new number works?")
+    # The inbound message above writes 'on' by design - that is the path this
+    # test is not about. Put the warning back afterwards, or the test would pass
+    # on the setup's write and prove nothing about the send.
+    contact.whatsapp_state = whatsapp_gate.WHATSAPP_NOT_ON
+    db_session.commit()
+
+    async def accept(**kwargs):
+        return {"messages": [{"id": "wamid.accepted.1"}]}
+
+    monkeypatch.setattr(whatsapp_client, "send_text_message", accept)
+
+    res = await client.post(
+        "/v1/api/whatsapp/send-text",
+        json={"to_number": "+918023456780", "message": "it does"},
+        headers=auth_headers,
+    )
+    assert res.status_code == 200, res.text
+
+    db_session.expire_all()
+    after = db_session.query(Contact).filter(Contact.id == contact.id).one()
+    assert after.whatsapp_state == whatsapp_gate.WHATSAPP_ON
+    assert after.whatsapp_checked_at is not None
+
+
 async def test_a_500_from_the_provider_says_the_message_may_have_gone(
     client, auth_headers, test_workspace, db_session, monkeypatch
 ):
