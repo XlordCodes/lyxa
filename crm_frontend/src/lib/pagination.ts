@@ -74,6 +74,21 @@ type FieldEntry = { field?: unknown; message?: unknown; type?: unknown; limit?: 
  * falls back to a sentence that names no type and still tells the person what to
  * do - never Pydantic's own text, which is written for whoever wrote the model.
  */
+/**
+ * The server's own sentence for a field, when it wrote one.
+ *
+ * Pydantic prefixes a validator's ValueError with "Value error, "; the rest is
+ * the sentence our code raised. Anything that still reads like the model's
+ * vocabulary rather than a person's is not used.
+ */
+function serverProse(entry: FieldEntry): string {
+    const raw = typeof entry?.message === 'string' ? entry.message.trim() : ''
+    const prose = raw.replace(/^Value error,\s*/i, '')
+    if (!prose) return 'needs a different value'
+    if (/^(string|input|field|value) should\b/i.test(prose)) return 'needs a different value'
+    return prose.charAt(0).toLowerCase() + prose.slice(1)
+}
+
 export function constraintInWords(entry: FieldEntry): string {
     const type = typeof entry?.type === 'string' ? entry.type : ''
     const limit = typeof entry?.limit === 'number' ? entry.limit : null
@@ -110,6 +125,17 @@ export function constraintInWords(entry: FieldEntry): string {
             return 'pick a date'
         case 'enum':
             return 'choose one of the listed values'
+        // A value_error is the one place the server's own message is prose a
+        // person wrote on purpose - our validators raise Refusal with a sentence
+        // ("A phone number is digits, spaces, dashes, brackets and one leading
+        // plus."). Replacing that with "needs a different value" is the same
+        // failure as showing a status code: the useful words were right there.
+        case 'value_error':
+            return serverProse(entry)
+        case 'too_short':
+            return limit ? `use at least ${limit} ${limit === 1 ? 'item' : 'items'}` : 'add at least one'
+        case 'too_long':
+            return limit ? `use at most ${limit} ${limit === 1 ? 'item' : 'items'}` : 'remove some'
         case 'json_invalid':
             return 'is not valid'
         default:
@@ -170,7 +196,9 @@ export function errorMessage(error: unknown): string {
                 typeof entry?.field === 'string' && entry.field.trim()
                     ? humanField(entry.field.trim())
                     : 'A field'
-            return `${name}: ${constraintInWords(entry)}`
+            // One period at the end of the sentence, not one per part.
+            const why = constraintInWords(entry).replace(/\.+$/, '')
+            return `${name}: ${why}`
         })
         return `Some fields need fixing. ${parts.join('. ')}.`
     }
