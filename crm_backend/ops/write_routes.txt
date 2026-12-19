@@ -36,7 +36,6 @@ PATCH /v1/api/tasks/{task_id}
 PATCH /v1/api/tenants/{tenant_id}
 PATCH /v1/api/tenants/{tenant_id}/credentials
 POST /v1/api/activities
-POST /v1/api/activities/paste
 POST /v1/api/ai/ask
 POST /v1/api/ai/replies/{convo_id}
 POST /v1/api/ai/sentiment/{message_id}

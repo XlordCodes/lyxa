@@ -3,12 +3,16 @@
 Module: Activity Capture API
 Context: Pod C - AI Access.
 
-The way a conversation gets into the workspace. Two endpoints:
+The way a conversation gets into the workspace, by hand: ``POST /activities``
+stores one activity from fields the caller supplies.
 
-- ``POST /activities`` stores one activity from fields the caller supplies.
-  This is what a script or a future forwarder posts to.
-- ``POST /activities/paste`` takes the text a person actually has - a forwarded
-  email, a calendar export, a call transcript, a note - and parses it.
+It used to have a sibling, ``POST /activities/paste``, which took a forwarded
+email or a calendar export and parsed it. That was a second door to the same
+room and the weaker one: it relied on a signed-in member's session where the
+ingest routes rely on a workspace key, and no screen ever reached it, so the only
+callers were tests. The parsing itself lives where it is used - ``POST
+/ingest/email`` and ``POST /ingest/calendar`` in app/api/ingest.py, which parse
+the same formats, deduplicate by message id and are tested there.
 
 Both require a signed-in member, so there is no anonymous surface: nothing here
 can be written by someone who does not already have a session in the workspace.
@@ -31,7 +35,6 @@ from app.core.permissions import require_member, require_viewer
 from app.database import get_db
 from app.models.activity import CHANNELS, DIRECTIONS
 from app.models.auth import User
-from app.services.activity_parsers import parse_email, parse_ics
 from app.services.activity_service import ActivityError, ActivityService
 
 router = APIRouter()
@@ -51,12 +54,6 @@ class CaptureRequest(BaseModel):
     lead_id: Optional[int] = Field(None, ge=1)
 
 
-class PasteRequest(BaseModel):
-    kind: str = Field(..., description="email, ics, transcript or note.")
-    text: str = Field(..., min_length=1)
-    contact_id: Optional[int] = Field(None, ge=1)
-    lead_id: Optional[int] = Field(None, ge=1)
-    subject: Optional[str] = Field(None, max_length=500)
 
 
 class CapturedActivity(BaseModel):
@@ -108,76 +105,6 @@ def capture_activity(
         contact_id=row.contact_id,
         lead_id=row.lead_id,
     )
-
-
-@router.post("/paste", response_model=List[CapturedActivity])
-def paste_activity(
-    payload: PasteRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_member()),
-):
-    """Read what was pasted, store one activity per thing it contains."""
-    tenant_id = _tenant(current_user)
-    kind = (payload.kind or "").strip().lower()
-    text = payload.text.strip()
-
-    try:
-        if kind == "email":
-            parsed = [parse_email(text)]
-        elif kind == "ics":
-            parsed = parse_ics(text)
-        elif kind in ("transcript", "note"):
-            parsed = [
-                {
-                    "channel": kind,
-                    "direction": "internal",
-                    "occurred_at": None,
-                    "subject": payload.subject,
-                    "body": text,
-                    "participants": None,
-                    "thread_key": None,
-                    "external_id": None,
-                }
-            ]
-        else:
-            raise HTTPException(
-                status_code=422,
-                detail="kind must be email, ics, transcript or note.",
-            )
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    service = ActivityService(db)
-    stored: List[CapturedActivity] = []
-    try:
-        for item in parsed:
-            row, created = service.capture(
-                tenant_id=tenant_id,
-                channel=item["channel"],
-                body=item["body"],
-                occurred_at=item.get("occurred_at"),
-                direction=item.get("direction", "inbound"),
-                subject=item.get("subject"),
-                participants=item.get("participants"),
-                thread_key=item.get("thread_key"),
-                external_id=item.get("external_id"),
-                contact_id=payload.contact_id,
-                lead_id=payload.lead_id,
-            )
-            stored.append(
-                CapturedActivity(
-                    id=row.id,
-                    created=created,
-                    channel=row.channel,
-                    subject=row.subject,
-                    occurred_at=row.occurred_at,
-                    contact_id=row.contact_id,
-                    lead_id=row.lead_id,
-                )
-            )
-    except ActivityError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return stored
 
 
 @router.get("", response_model=List[CapturedActivity])
