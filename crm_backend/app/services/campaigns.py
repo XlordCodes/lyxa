@@ -122,6 +122,36 @@ def template_for_send(
     return row
 
 
+#: What a campaign reads as when its row does not say. These columns are
+#: nullable and the defaults that fill them belong to the ORM, which only
+#: applies them to a row written through it: a campaign that arrived by import,
+#: or from before a default existed, holds NULL in them.
+DEFAULT_CHANNEL = "whatsapp"
+DEFAULT_LANGUAGE = "en_US"
+DEFAULT_STATUS = "queued"
+
+#: What a count is filed under when the row itself does not say.
+UNKNOWN = "unknown"
+
+
+def _job_fields(job: BulkJob) -> Dict[str, Any]:
+    """A campaign's own fields, as they read.
+
+    Each of these is nullable in ``bulk_jobs`` and non-optional in the response
+    model, so one row holding NULL answered 500 for the whole board instead of
+    showing one odd campaign. The fallbacks are the values the product writes
+    when it creates a campaign, so a reader sees what it would have seen had the
+    row been written here.
+    """
+    return {
+        "name": job.name or job.template_name,
+        "channel": job.channel or DEFAULT_CHANNEL,
+        "template_name": job.template_name,
+        "language_code": job.language_code or DEFAULT_LANGUAGE,
+        "status": job.status or DEFAULT_STATUS,
+    }
+
+
 class CampaignService:
     def __init__(self, db: Session):
         self.db = db
@@ -316,7 +346,11 @@ class CampaignService:
             .group_by(BulkMessage.status)
             .all()
         )
-        return {status: count for status, count in rows}
+        # A message row whose status is NULL is a send that never recorded a
+        # state. Filing it under "pending" would claim a queue it is not in, and
+        # dropping it would make the counts disagree with the report's own
+        # recipient count, so it is counted as unknown.
+        return {(status or UNKNOWN): count for status, count in rows}
 
     def list(self, tenant_id: int, skip: int = 0, limit: int = 50) -> List[Dict[str, Any]]:
         jobs = (
@@ -332,11 +366,7 @@ class CampaignService:
             out.append(
                 {
                     "id": job.id,
-                    "name": job.name or job.template_name,
-                    "channel": job.channel,
-                    "template_name": job.template_name,
-                    "language_code": job.language_code,
-                    "status": job.status,
+                    **_job_fields(job),
                     "scheduled_at": job.scheduled_at,
                     "created_at": job.created_at,
                     "completed_at": job.completed_at,
@@ -403,11 +433,7 @@ class CampaignService:
 
         return {
             "id": job.id,
-            "name": job.name or job.template_name,
-            "channel": job.channel,
-            "template_name": job.template_name,
-            "language_code": job.language_code,
-            "status": job.status,
+            **_job_fields(job),
             "personalisation": job.personalisation or [],
             "segment": (
                 {"id": segment_row.id, "name": segment_row.name, "definition": segment_row.definition}
