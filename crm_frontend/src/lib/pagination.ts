@@ -52,6 +52,71 @@ function singular(noun: string): string {
 // below are per-line on purpose - a file-level exemption would let a second
 // reader grow here and be called from everywhere, which is how the eight
 // readers happened.
+/**
+ * A field's name as a person would say it: "due_date" is "Due date".
+ *
+ * The API's field names are snake_case identifiers. Printing one unchanged in a
+ * sentence is the same mistake as printing a status code - it is the server's
+ * vocabulary, not the reader's.
+ */
+export function humanField(field: string): string {
+    const words = field.replace(/[._]/g, ' ').trim()
+    if (!words) return 'A field'
+    return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+type FieldEntry = { field?: unknown; message?: unknown; type?: unknown; limit?: unknown }
+
+/**
+ * What is wrong with one field, in the product's words.
+ *
+ * The constraint types below are the ones this API actually sends. Anything else
+ * falls back to a sentence that names no type and still tells the person what to
+ * do - never Pydantic's own text, which is written for whoever wrote the model.
+ */
+export function constraintInWords(entry: FieldEntry): string {
+    const type = typeof entry?.type === 'string' ? entry.type : ''
+    const limit = typeof entry?.limit === 'number' ? entry.limit : null
+    switch (type) {
+        case 'string_too_long':
+            return limit ? `use ${limit} characters or fewer` : 'this is too long'
+        case 'string_too_short':
+            return limit ? `use at least ${limit} characters` : 'this is too short'
+        case 'greater_than':
+            return limit !== null ? `must be more than ${limit}` : 'this is too small'
+        case 'greater_than_equal':
+            return limit !== null ? `must be ${limit} or more` : 'this is too small'
+        case 'less_than':
+            return limit !== null ? `must be less than ${limit}` : 'this is too large'
+        case 'less_than_equal':
+            return limit !== null ? `must be ${limit} or less` : 'this is too large'
+        case 'missing':
+            return 'is required'
+        case 'string_type':
+            return 'must be text'
+        case 'int_parsing':
+        case 'int_type':
+        case 'float_parsing':
+        case 'float_type':
+        case 'decimal_parsing':
+            return 'must be a number'
+        case 'bool_parsing':
+        case 'bool_type':
+            return 'must be yes or no'
+        case 'date_parsing':
+        case 'date_from_datetime_parsing':
+        case 'datetime_parsing':
+        case 'datetime_from_date_parsing':
+            return 'pick a date'
+        case 'enum':
+            return 'choose one of the listed values'
+        case 'json_invalid':
+            return 'is not valid'
+        default:
+            return 'needs a different value'
+    }
+}
+
 export function errorMessage(error: unknown): string {
     const err = error as {
         response?: { status?: number; data?: { detail?: unknown } }
@@ -96,18 +161,16 @@ export function errorMessage(error: unknown): string {
     }
     const fieldList = Array.isArray(envelope?.fields) ? envelope.fields : []
     if (fieldList.length > 0) {
-        // Name every field, whether or not the server had a sentence for it. A
-        // field with no message is still the answer to "which one?".
+        // Name every field, and say what is wrong with it in words a person
+        // uses. Pydantic's own sentence ("String should have at most 40
+        // characters") names a type the person is not looking at: a shopkeeper
+        // editing an SKU does not know "string" means the text they typed.
         const parts = fieldList.map((entry) => {
             const name =
                 typeof entry?.field === 'string' && entry.field.trim()
-                    ? entry.field.trim()
+                    ? humanField(entry.field.trim())
                     : 'A field'
-            const why =
-                typeof entry?.message === 'string' && entry.message.trim()
-                    ? entry.message.trim()
-                    : 'needs a different value'
-            return `${name}: ${why.charAt(0).toLowerCase()}${why.slice(1)}`
+            return `${name}: ${constraintInWords(entry)}`
         })
         return `Some fields need fixing. ${parts.join('. ')}.`
     }
@@ -115,6 +178,12 @@ export function errorMessage(error: unknown): string {
     // carry {detail}. Read both so a real message is never replaced by
     // "Request failed with status code 500".
     if (typeof envelopeMessage === 'string' && envelopeMessage.trim()) return envelopeMessage
+    // Some routes answer with a top-level message rather than the envelope. It
+    // is the server's own sentence and it belongs on the screen; falling through
+    // to err.message would answer "Request failed with status code 400", which is
+    // the swallow this reader exists to prevent.
+    const topLevel = (err?.response?.data as { message?: unknown } | undefined)?.message
+    if (typeof topLevel === 'string' && topLevel.trim()) return topLevel
     const detail = err?.response?.data?.detail
     if (typeof detail === 'string' && detail.trim()) return detail
     if (Array.isArray(detail) && detail.length > 0) {

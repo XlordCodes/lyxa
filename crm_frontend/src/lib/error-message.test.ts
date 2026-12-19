@@ -15,34 +15,65 @@ function axiosError(status: number, data: unknown, message = `Request failed wit
 }
 
 describe('the sentence a failed request puts on screen', () => {
-  it('names the fields a 422 refused, not just that some need fixing', () => {
+  it('names the fields a 422 refused, in words rather than Pydantic\'s', () => {
     const error = axiosError(422, {
       error: {
         code: 'validation_error',
         message: 'Some fields need fixing.',
         fields: [
-          { field: 'sku', message: 'String should have at most 40 characters', type: 'string_too_long' },
-          { field: 'price', message: 'Input should be greater than 0', type: 'greater_than' },
+          { field: 'sku', message: 'String should have at most 40 characters', type: 'string_too_long', limit: 40 },
+          { field: 'price', message: 'Input should be greater than 0', type: 'greater_than', limit: 0 },
+          { field: 'due_date', message: 'Input should be a valid date', type: 'date_parsing' },
         ],
       },
     })
 
     const sentence = errorMessage(error)
 
-    expect(sentence).toContain('sku: string should have at most 40 characters')
-    expect(sentence).toContain('price: input should be greater than 0')
+    expect(sentence).toBe(
+      'Some fields need fixing. Sku: use 40 characters or fewer. Price: must be more than 0. Due date: pick a date.',
+    )
     // The sentence that names nothing is not the answer when the fields are known.
     expect(sentence).not.toBe('Some fields need fixing.')
+    // And no type names: "string", "input", "valid" are the model's words.
+    expect(sentence).not.toMatch(/string|input|pydantic/i)
   })
 
-  it('names a field the server gave no message for', () => {
+  it('names a field whose constraint it does not know, without printing a type', () => {
+    const error = axiosError(422, {
+      error: {
+        message: 'Some fields need fixing.',
+        fields: [{ field: 'gstin', message: 'Value error, checksum failed', type: 'value_error' }],
+      },
+    })
+
+    const sentence = errorMessage(error)
+
+    expect(sentence).toBe('Some fields need fixing. Gstin: needs a different value.')
+    expect(sentence).not.toMatch(/value error|pydantic/i)
+  })
+
+  it('uses a top-level message when the body carries one', () => {
+    // Not the envelope, but the server's own sentence all the same. Answering
+    // "Request failed with status code 400" here is the swallow this reader
+    // exists to prevent.
+    const error = axiosError(400, {
+      message: 'The file has 3 rows with no phone number. Add one to each row, or remove them.',
+    })
+
+    expect(errorMessage(error)).toBe(
+      'The file has 3 rows with no phone number. Add one to each row, or remove them.',
+    )
+  })
+
+  it('names a field the server sent nothing about', () => {
     const error = axiosError(422, {
       error: { message: 'Some fields need fixing.', fields: [{ field: 'due_date' }] },
     })
 
     const sentence = errorMessage(error)
 
-    expect(sentence).toContain('due_date: needs a different value')
+    expect(sentence).toContain('Due date: needs a different value')
   })
 
   it('shows the server’s sentence for a refusal that carries one', () => {
