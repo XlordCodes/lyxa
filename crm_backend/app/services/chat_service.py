@@ -232,7 +232,11 @@ class ChatService:
             # WhatsApp" warning off again after somebody fixes the number.
             try:
                 whatsapp_gate.record_whatsapp_state(
-                    self.db, tenant_id, from_number, whatsapp_gate.WHATSAPP_ON
+                    self.db,
+                    tenant_id,
+                    from_number,
+                    whatsapp_gate.WHATSAPP_ON,
+                    cause="An inbound message arrived from this number.",
                 )
             except Exception as exc:  # never fail a saved message over a label
                 logger.warning("Could not record the WhatsApp state for %s: %s", from_number, exc)

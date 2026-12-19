@@ -101,7 +101,12 @@ WHATSAPP_NOT_ON = "not_on"
 
 
 def record_whatsapp_state(
-    db: Session, tenant_id: int, number: str, state: str, commit: bool = True
+    db: Session,
+    tenant_id: int,
+    number: str,
+    state: str,
+    cause: str = "",
+    commit: bool = True,
 ):
     """
     Note what the provider just told us about this number.
@@ -114,13 +119,32 @@ def record_whatsapp_state(
     A number with no contact is left alone: there is no record to put it on, and
     inventing one to hold a failure would create a customer out of a typo.
     """
+    from app.services.audit_service import AuditService
     from app.services.consent_service import ConsentService
 
     contact = ConsentService(db).find_contact(tenant_id, number)
     if contact is None:
         return None
+
+    previous = contact.whatsapp_state
     contact.whatsapp_state = state
     contact.whatsapp_checked_at = datetime.now(timezone.utc)
+
+    # The row keeps what is true now; the trail keeps how it came to be true.
+    # Only a change is an event: every inbound message confirms a number already
+    # known to be on WhatsApp, and a row for each of those would bury the two
+    # entries that matter under a thousand that say nothing happened.
+    if previous != state:
+        AuditService(db).log_event(
+            actor_id=None,
+            entity="Contact",
+            entity_id=contact.id,
+            action="whatsapp_state_changed",
+            changes={"whatsapp_state": {"old": previous, "new": state}},
+            meta={"cause": cause} if cause else {},
+            tenant_id=tenant_id,
+        )
+
     if commit:
         db.commit()
     return contact
@@ -164,7 +188,13 @@ def note_the_number(db: Session, tenant_id: int, number: str, error) -> None:
     anything about the person.
     """
     if getattr(error, "code", None) == NOT_ON_WHATSAPP:
-        record_whatsapp_state(db, tenant_id, number, WHATSAPP_NOT_ON)
+        record_whatsapp_state(
+            db,
+            tenant_id,
+            number,
+            WHATSAPP_NOT_ON,
+            cause="WhatsApp refused a message to this number with 131026: no WhatsApp account.",
+        )
 
 
 def note_the_number_on(db: Session, tenant_id: int, number: str) -> None:
@@ -176,4 +206,10 @@ def note_the_number_on(db: Session, tenant_id: int, number: str) -> None:
     the customer writes in, written when a message the workspace sent was
     accepted.
     """
-    record_whatsapp_state(db, tenant_id, number, WHATSAPP_ON)
+    record_whatsapp_state(
+        db,
+        tenant_id,
+        number,
+        WHATSAPP_ON,
+        cause="WhatsApp accepted a message sent to this number.",
+    )
