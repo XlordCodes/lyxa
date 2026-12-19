@@ -23,6 +23,7 @@ from .ingest_key import IngestKey
 # 4. CRM & Communication (Pod A & Pod B Module 1)
 from .crm import Contact, Lead, Deal
 from .chat import Message, Conversation, ChatMessage, ConversationMerge
+from .message_media import MessageMedia
 from .followup import FollowupDismissal
 from .saved_reply import SavedReply
 from .consent import ConsentEvent
@@ -57,7 +58,7 @@ __all__ = [
     "User", "Role", "Tenant", "AiCall", "Activity", "IngestKey", 
     "AuditLog", "ActivityFeed",
     "Contact", "Lead", "Deal",
-    "Message", "Conversation", "ChatMessage",
+    "Message", "Conversation", "ChatMessage", "MessageMedia",
     "BulkJob", "BulkMessage", "EmailQueue",
     "MessageStatus", "Embedding", "ReplySuggestion",
     "Invoice", "InvoiceItem", "Payment", "LedgerEntry",

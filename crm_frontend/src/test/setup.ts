@@ -31,6 +31,17 @@ class _Observer {
 ;(window as unknown as Record<string, unknown>).ResizeObserver ??= _Observer
 ;(window as unknown as Record<string, unknown>).IntersectionObserver ??= _Observer
 
+/*
+  jsdom has no object URLs either. Anything that shows a file the API serves with
+  the reader's token - an inbound photo, a voice note, an export - fetches a blob
+  and hands it to one, so without these the component reports a load failure for
+  a file that loaded.
+*/
+if (typeof URL.createObjectURL !== 'function') {
+  URL.createObjectURL = () => 'blob:test'
+  URL.revokeObjectURL = () => {}
+}
+
 afterEach(() => {
   cleanup()
 })

@@ -26,6 +26,7 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("GET", "/ops/limits"): "infrastructure probe",
     ("GET", "/v1/api/contacts/export"): "file download",
     ("GET", "/v1/api/files/{file_id}"): "file download",
+    ("GET", "/v1/api/chat/media/{media_id}"): "the file a customer sent: image, voice note or download",
     ("GET", "/v1/api/leads/export"): "file download",
     ("GET", "/v1/api/deals/export"): "file download",
     ("GET", "/v1/api/finance/invoices/export"): "file download",

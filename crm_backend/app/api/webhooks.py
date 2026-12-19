@@ -32,9 +32,11 @@ from app.services import inbound_limit
 from app.core.config import settings
 
 # --- Service Imports ---
+from app.services import inbound_media
 from app.services.chat_service import ChatService
 from app.services.status_service import StatusService 
 from app.services.consent_service import ConsentService, is_stop_message
+from app.tasks.whatsapp_tasks import fetch_inbound_media
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -61,6 +63,24 @@ class WhatsAppTextContent(BaseModel):
         return v
 
 
+class WhatsAppMediaContent(BaseModel):
+    """
+    The file inside an image, audio, video or document message.
+
+    ``id`` is the provider's handle on the file, not a URL: the URL is handed out
+    separately, is good for five minutes, and is useless without the workspace's
+    token. Only the id is kept, because it is the only part that outlives the
+    webhook.
+    """
+
+    id: str = Field(..., description="Provider media id")
+    mime_type: Optional[str] = None
+    filename: Optional[str] = None
+    caption: Optional[str] = Field(None, max_length=MAX_TEXT_LENGTH)
+    #: True when an audio message is a voice note rather than an audio file.
+    voice: Optional[bool] = None
+
+
 class WhatsAppMessage(BaseModel):
     """
     Validates the structure of an incoming WhatsApp message.
@@ -72,6 +92,10 @@ class WhatsAppMessage(BaseModel):
     from_: str = Field(..., alias="from", description="Sender's phone number")
     timestamp: str = Field(..., description="Unix timestamp as string")
     text: Optional[WhatsAppTextContent] = None
+    image: Optional[WhatsAppMediaContent] = None
+    audio: Optional[WhatsAppMediaContent] = None
+    video: Optional[WhatsAppMediaContent] = None
+    document: Optional[WhatsAppMediaContent] = None
     
     class Config:
         # Allow 'from' field to be populated from 'from' key in JSON
@@ -400,9 +424,63 @@ async def whatsapp_webhook(
                                     logger.info(f"🛑 Marketing consent revoked for contact {contact.id}")
                             db.commit()
                         
-                        # Future: Add handlers for other message types (image, audio, etc.)
-                        elif msg.type in {'image', 'audio', 'video', 'document'}:
-                            logger.info(f"ℹ️ Received {msg.type} message {msg.id} - handler not yet implemented")
+                        # A file: a photo, a voice note, a video or a document.
+                        #
+                        # The row is written now and the bytes are fetched in a
+                        # worker, because the provider's download URL is dead in
+                        # five minutes and its media id in seven days: whatever
+                        # is not fetched on arrival is lost. The message itself is
+                        # stored either way, so the thread shows that a file came
+                        # even when the file could not be kept.
+                        elif msg.type in {"image", "audio", "video", "document"}:
+                            attachment = getattr(msg, msg.type, None)
+                            if attachment is None or not attachment.id:
+                                logger.warning(
+                                    f"ℹ️ {msg.type} message {msg.id} arrived with no media id; "
+                                    "nothing to fetch"
+                                )
+                                continue
+
+                            # A stranger can send files as readily as text, so the
+                            # same ceiling applies before anything is stored.
+                            if not await inbound_limit.allow(webhook_tenant_id, msg.from_):
+                                continue
+
+                            stored = chat_svc.save_incoming(
+                                webhook_tenant_id,
+                                msg.from_,
+                                (attachment.caption or "").strip(),
+                                message_id=msg.id,
+                                message_type=msg.type,
+                            )
+                            logger.info(f"📎 Saved {msg.type} message {msg.id} from {msg.from_}")
+
+                            # A file with a question attached is still an enquiry.
+                            ConsentService(db).record_inbound_enquiry(
+                                webhook_tenant_id, msg.from_, stored
+                            )
+
+                            media_row = inbound_media.record_arrival(
+                                db,
+                                webhook_tenant_id,
+                                stored,
+                                kind=msg.type,
+                                provider_media_id=attachment.id,
+                                mime_type=attachment.mime_type,
+                                filename=attachment.filename,
+                            )
+                            db.commit()
+
+                            # The queue is its own failure: a broker that is down
+                            # must not turn a stored message into a 500, and the
+                            # row already says the file is pending.
+                            try:
+                                fetch_inbound_media.delay(webhook_tenant_id, media_row.id)
+                            except Exception as exc:
+                                logger.error(
+                                    f"⚠️ Could not queue the fetch for {msg.type} message "
+                                    f"{msg.id} (media row {media_row.id}): {exc}"
+                                )
                         
                     except Exception as e:
                         logger.error(

@@ -1,0 +1,332 @@
+# app/services/inbound_media.py
+"""
+Module: Inbound Media
+Context: A file a customer sent on WhatsApp
+
+A customer sends a photo of a delivery, a voice note describing a problem, or a
+purchase order as a PDF. The webhook used to log "handler not yet implemented"
+and drop it, and the file was unrecoverable from that moment: Meta keeps the
+media id for seven days and the download URL for five minutes, so a product that
+does not fetch on arrival never has the file at all.
+
+What this service does, and why in this order:
+
+- **The row is written when the message is stored.** So the thread knows a file
+  arrived even if the fetch never succeeds, and a redelivery of the same message
+  finds the row instead of writing a second one.
+- **The fetch happens in a worker, keyed on the message's wamid.** Not in the
+  webhook: Meta retries a webhook it did not get a 200 for, and a slow download
+  must not hold that request open. Not by queueing the URL: the URL is dead in
+  five minutes, which is a queue's normal lifetime. The media id goes in the
+  queue and the worker asks for a fresh URL.
+- **The bytes go through the media store**, which is one interface with put and
+  delete, so object storage can replace the volume without touching this file.
+- **The row says which of four things is true**: pending, stored, too large, or
+  failed - with a sentence for the last two that a person can act on.
+
+The size cap is the document store's, because it is the same question: how large
+a file will this product hold on a workspace's behalf. Anything past it is
+recorded and not kept, and the thread says so rather than showing a message that
+looks like it never had a file.
+"""
+
+import logging
+from typing import Iterable, Optional
+
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.integrations.whatsapp_client import (
+    MediaTooLarge,
+    WhatsAppAPIError,
+    whatsapp_client,
+)
+from app.models.chat import ChatMessage
+from app.models.message_media import (
+    STATE_FAILED,
+    STATE_PENDING,
+    STATE_STORED,
+    STATE_TOO_LARGE,
+    MessageMedia,
+)
+from app.services import file_store
+from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
+from app.services.media_store import MediaStoreError, media_store
+
+logger = logging.getLogger(__name__)
+
+#: What the thread says a file was when the customer wrote nothing with it. Only
+#: used for the message's own text, never for the file.
+LABELS = {
+    "image": "Photo",
+    "audio": "Voice note",
+    "video": "Video",
+    "document": "Document",
+}
+
+#: The types a browser may render in place. Everything else is served as a
+#: download: an inline response of a type we did not expect is how a file a
+#: stranger sent becomes a page in this app's own origin.
+INLINE_TYPES = frozenset(
+    {
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif",
+        "audio/ogg",
+        "audio/mpeg",
+        "audio/mp4",
+        "audio/amr",
+        "audio/wav",
+    }
+)
+
+
+def label_for(kind: str) -> str:
+    return LABELS.get(kind, "File")
+
+
+def record_arrival(
+    db: Session,
+    tenant_id: int,
+    message: ChatMessage,
+    *,
+    kind: str,
+    provider_media_id: Optional[str],
+    mime_type: Optional[str] = None,
+    filename: Optional[str] = None,
+    byte_size: Optional[int] = None,
+) -> MessageMedia:
+    """
+    Note that a file arrived with this message, before any bytes are fetched.
+
+    Idempotent on the message's wamid: a Meta redelivery finds the row it wrote
+    the first time. That is the same key the message itself is deduplicated on,
+    so the two cannot disagree about whether this is a new message.
+    """
+    existing = (
+        db.query(MessageMedia)
+        .filter(MessageMedia.tenant_id == tenant_id, MessageMedia.wamid == message.message_id)
+        .first()
+    )
+    if existing is not None:
+        return existing
+
+    row = MessageMedia(
+        tenant_id=tenant_id,
+        message_id=message.id,
+        wamid=message.message_id,
+        provider_media_id=provider_media_id,
+        kind=kind,
+        mime_type=mime_type,
+        byte_size=byte_size,
+        filename=file_store.safe_display_name(filename) if filename else None,
+        state=STATE_PENDING,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def _mark(row: MessageMedia, state: str, detail: Optional[str] = None, db: Optional[Session] = None) -> None:
+    row.state = state
+    row.detail = detail
+    if db is not None:
+        db.commit()
+
+
+def fetch_and_store(db: Session, tenant_id: int, media_row_id: int) -> Optional[MessageMedia]:
+    """
+    Fetch one file from the provider and keep it, or say why it is not kept.
+
+    Safe to call twice: a row already stored is left alone, so a redelivered
+    webhook that queues the same file again cannot write a second copy.
+    """
+    row = (
+        db.query(MessageMedia)
+        .filter(MessageMedia.tenant_id == tenant_id, MessageMedia.id == media_row_id)
+        .first()
+    )
+    if row is None:
+        logger.warning("Inbound media %s is not in workspace %s; nothing to fetch.", media_row_id, tenant_id)
+        return None
+
+    if row.state == STATE_STORED:
+        return row
+
+    if not row.provider_media_id:
+        _mark(
+            row,
+            STATE_FAILED,
+            "WhatsApp did not send an id for the file, so it could not be fetched.",
+            db,
+        )
+        return row
+
+    try:
+        phone_number_id, access_token = whatsapp_credentials(db, tenant_id)
+    except CredentialsNotConfigured as exc:
+        _mark(row, STATE_FAILED, "This workspace has no WhatsApp number configured, so the file could not be fetched.", db)
+        logger.error("Inbound media %s: %s", row.id, exc)
+        return row
+
+    limit = file_store.max_bytes()
+
+    try:
+        details = whatsapp_client.get_media_metadata(access_token, row.provider_media_id)
+    except WhatsAppAPIError as exc:
+        logger.warning("Inbound media %s: WhatsApp refused the lookup: %s", row.id, exc)
+        _mark(
+            row,
+            STATE_FAILED,
+            "The file could not be retrieved from WhatsApp. A file is only fetchable for "
+            "seven days after it is sent, so ask the customer to send it again.",
+            db,
+        )
+        return row
+
+    reported = details.get("file_size")
+    try:
+        reported = int(reported) if reported is not None else None
+    except (TypeError, ValueError):
+        reported = None
+
+    if reported is not None and reported > limit:
+        _mark(row, STATE_TOO_LARGE, _too_large_sentence(reported, limit), db)
+        return row
+
+    url = details.get("url")
+    if not url:
+        _mark(row, STATE_FAILED, "WhatsApp did not say where the file is, so it could not be fetched.", db)
+        return row
+
+    try:
+        content, served_type = whatsapp_client.download_media(access_token, url, limit)
+    except MediaTooLarge as exc:
+        _mark(row, STATE_TOO_LARGE, _too_large_sentence(exc.size, limit), db)
+        return row
+    except WhatsAppAPIError as exc:
+        logger.warning("Inbound media %s: the download failed: %s", row.id, exc)
+        _mark(
+            row,
+            STATE_FAILED,
+            "The file could not be retrieved from WhatsApp. A file is only fetchable for "
+            "seven days after it is sent, so ask the customer to send it again.",
+            db,
+        )
+        return row
+
+    if not content:
+        _mark(row, STATE_FAILED, "WhatsApp sent an empty file, so there is nothing to keep.", db)
+        return row
+
+    mime_type = row.mime_type or details.get("mime_type") or served_type
+    key = media_store.new_key(tenant_id, _extension_for(mime_type))
+    try:
+        media_store.put(key, content)
+    except MediaStoreError as exc:
+        logger.error("Inbound media %s: could not be written: %s", row.id, exc)
+        _mark(row, STATE_FAILED, "The file could not be saved on this workspace's storage.", db)
+        return row
+
+    row.storage_key = key
+    row.mime_type = mime_type
+    row.byte_size = len(content)
+    row.state = STATE_STORED
+    row.detail = None
+    db.commit()
+    db.refresh(row)
+    logger.info("Inbound media %s stored: %s bytes of %s", row.id, row.byte_size, mime_type)
+    return row
+
+
+def _too_large_sentence(size: int, limit: int) -> str:
+    return (
+        f"The customer sent a file of {size / (1024 * 1024):.1f} MB, which is larger than "
+        f"the {limit // (1024 * 1024)} MB this workspace keeps. Ask them to send a smaller copy."
+    )
+
+
+def _extension_for(mime_type: Optional[str]) -> str:
+    if not mime_type:
+        return ""
+    return {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+        "image/gif": "gif",
+        "audio/ogg": "ogg",
+        "audio/mpeg": "mp3",
+        "audio/mp4": "m4a",
+        "audio/amr": "amr",
+        "audio/wav": "wav",
+        "video/mp4": "mp4",
+        "video/3gpp": "3gp",
+        "application/pdf": "pdf",
+    }.get(mime_type, "")
+
+
+def stored_keys(db: Session, tenant_id: int, message_ids: Iterable[int]) -> list[str]:
+    """Every file on the volume that belongs to these messages."""
+    ids = list(message_ids)
+    if not ids:
+        return []
+    rows = (
+        db.query(MessageMedia.storage_key)
+        .filter(
+            MessageMedia.tenant_id == tenant_id,
+            MessageMedia.message_id.in_(ids),
+            MessageMedia.storage_key.isnot(None),
+        )
+        .all()
+    )
+    return [row[0] for row in rows]
+
+
+def erase_for_messages(db: Session, tenant_id: int, message_ids: Iterable[int]) -> int:
+    """
+    Remove the files these messages carried, and count them.
+
+    Called inside the erasure's transaction, before it commits. The files go
+    before the commit on purpose: if the commit fails, this workspace has lost a
+    file it still has a row for - a row whose download answers "the file is no
+    longer on disk" - which is recoverable by the customer sending it again. The
+    other order leaves a customer's photo on the volume after the workspace has
+    told them everything about them was erased, which is the failure that
+    matters.
+    """
+    ids = list(message_ids)
+    if not ids:
+        return 0
+
+    keys = stored_keys(db, tenant_id, ids)
+    removed = (
+        db.query(MessageMedia)
+        .filter(MessageMedia.tenant_id == tenant_id, MessageMedia.message_id.in_(ids))
+        .delete(synchronize_session=False)
+    )
+    for key in keys:
+        media_store.delete(key)
+    return removed
+
+
+def open_for_read(db: Session, tenant_id: int, media_id: int) -> tuple[MessageMedia, bytes]:
+    """
+    The row and its bytes, for the download route.
+
+    Raises LookupError when the file is not this workspace's or was never
+    stored, so a caller cannot tell "another workspace's file" from "no such
+    file".
+    """
+    row = (
+        db.query(MessageMedia)
+        .filter(MessageMedia.tenant_id == tenant_id, MessageMedia.id == media_id)
+        .first()
+    )
+    if row is None or row.state != STATE_STORED or not row.storage_key:
+        raise LookupError("no stored file with that id in this workspace")
+    try:
+        return row, media_store.read(row.storage_key)
+    except MediaStoreError as exc:
+        raise LookupError("the file is no longer on this workspace's storage") from exc
