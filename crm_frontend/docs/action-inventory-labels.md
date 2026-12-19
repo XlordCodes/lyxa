@@ -27,6 +27,11 @@ gate's test now covers the other direction.
 
 ## The list
 
+Each row's reason is written in `docs/action-inventory-allow.json`, naming the
+endpoint that finishes the flow, and `test_every_audited_label_has_its_reason_written_down`
+fails when a row here has none. `test_every_route_a_reason_cites_is_a_route_this_app_serves`
+fails when a reason names a route the app does not serve.
+
 Every one is a step. None of them misleads, and each says what it is a step in.
 
 | Control | What it actually does | Step or lie |

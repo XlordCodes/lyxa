@@ -265,18 +265,18 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 265,
+      "line": 269,
       "tag": "Button",
       "label": "Erase messages",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the erase dialog. The confirm inside it (`erase`) calls DELETE /privacy/customers/{id}, with the password the route demands.",
       "calls": []
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 319,
+      "line": 323,
       "tag": "Button",
       "label": "Keep the messages",
       "handler": "inline",
@@ -287,7 +287,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 322,
+      "line": 326,
       "tag": "Button",
       "label": "erase",
       "handler": "erase",
@@ -303,18 +303,18 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 363,
+      "line": 367,
       "tag": "Button",
       "label": "Delete customer",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the delete dialog. The confirm inside it (`remove`) calls DELETE /contacts/{id}, with the password the route demands.",
       "calls": []
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 398,
+      "line": 402,
       "tag": "Button",
       "label": "Keep the customer",
       "handler": "inline",
@@ -325,7 +325,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 401,
+      "line": 405,
       "tag": "Button",
       "label": "remove",
       "handler": "remove",
@@ -1266,7 +1266,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens ConvertLeadDialog with this row's lead. The dialog's own submit calls POST /leads/{id}/convert.",
       "calls": []
     },
     {
@@ -1277,7 +1277,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the bulk-delete confirmation for the selected rows. Its confirm (`handleBulkDelete`) calls POST /leads/bulk-delete.",
       "calls": []
     },
     {
@@ -1415,7 +1415,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the revoke confirmation, naming the key. Its confirm asks for the password and calls DELETE /ingest-keys/{id}.",
       "calls": []
     },
     {
@@ -1744,7 +1744,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Closes the recovery-codes panel. The codes were stored when the second factor was switched on, by POST /auth/mfa/enrol and POST /auth/mfa/confirm.",
       "calls": []
     },
     {
@@ -2179,7 +2179,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Removes the rule from the segment draft on screen. It is persisted when the campaign is saved, through POST /segments and POST /campaigns.",
       "calls": []
     },
     {
@@ -2773,7 +2773,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the revoke dialog. Confirming (`confirmRevokePayLink`) calls POST /finance/invoices/{id}/pay-link/revoke.",
       "calls": []
     },
     {
@@ -2784,7 +2784,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the payment dialog with the balance filled in. Its submit calls POST /finance/payments.",
       "calls": []
     },
     {
@@ -2795,7 +2795,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the email dialog with the invoice attached at send time. Its submit calls POST /finance/invoices/{id}/send-email.",
       "calls": []
     },
     {
@@ -2828,7 +2828,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the void dialog, which asks for a reason. Its submit calls POST /finance/invoices/{id}/void.",
       "calls": []
     },
     {
@@ -2872,7 +2872,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the send dialog, and refuses in words when the invoice has no document attached. Its submit calls POST /finance/invoices/{id}/send-document.",
       "calls": []
     },
     {
@@ -3475,7 +3475,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local",
-      "reason": "Fills the composer with the invoice caption. Nothing is sent: the composer's own send control is inventoried separately, and that is the one that reaches POST /messages.",
+      "reason": "Chooses the invoice and fills the panel's caption. Nothing is sent here: the panel's own send (`Button at line 720`) is the control that reaches POST /finance/invoices/{id}/send-document.",
       "calls": [
         "defaultCaption"
       ]
@@ -3591,7 +3591,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Puts the unconfirmed message's text back in the composer. The composer's own `Send message` is the control that reaches POST /whatsapp/send-text.",
       "calls": []
     },
     {
@@ -3645,7 +3645,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Fills the composer from the chosen reply. The composer's own `Send message` is the control that reaches POST /whatsapp/send-text.",
       "calls": []
     },
     {
@@ -3656,7 +3656,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "The text field for the name of the reply being saved. The `Save` beside it calls POST /saved-replies.",
       "calls": []
     },
     {
@@ -3694,7 +3694,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the naming prompt for the composer's text. Its `Save` calls POST /saved-replies.",
       "calls": []
     },
     {
@@ -3956,7 +3956,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens ConvertLeadDialog for that lead. The dialog's own submit calls POST /leads/{id}/convert.",
       "calls": []
     },
     {
@@ -4769,7 +4769,7 @@
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
+      "reason": "Opens the confirmation for removing that member. Its confirm (`Remove User`) calls DELETE /auth/users/{id}.",
       "calls": []
     },
     {
