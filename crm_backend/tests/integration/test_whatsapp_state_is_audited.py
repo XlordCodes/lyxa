@@ -134,9 +134,14 @@ def test_a_number_with_no_contact_records_nothing(
 
     assert result is None
     db_session.expire_all()
+    # Scoped to this workspace: the gate runs the whole suite against one
+    # database, and a global count is a test that depends on what ran before it.
     assert (
         db_session.query(AuditLog)
-        .filter(AuditLog.action == "whatsapp_state_changed")
+        .filter(
+            AuditLog.action == "whatsapp_state_changed",
+            AuditLog.tenant_id == me.tenant_id,
+        )
         .count()
         == 0
     )
