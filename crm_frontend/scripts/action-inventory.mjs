@@ -611,7 +611,10 @@ export function build() {
               // Only local state and local functions: nothing here can reach
               // the network, so it needs no entry.
               record.verdict = 'local-ui';
-              record.reason = 'changes only what is on the screen';
+              // A written reason wins over the default sentence: the default
+              // says what the machine can see, and for a control whose label
+              // promises work the useful answer is where the flow ends.
+              record.reason = allow[key] || 'changes only what is on the screen';
             } else if (outside.some((name) => CONTEXT_FUNCTIONS.has(name))) {
               // The handler calls something a provider wrote - logout, login -
               // so the request is one hop away, in that provider.
