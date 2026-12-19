@@ -140,6 +140,12 @@ if [ -f "$FRONTEND/package.json" ]; then
       verdict "VERDICT DONE RED $SHA 0 failed 0 passed: the frontend does not build (npm run build in crm_frontend, see $LOG)"
       exit 1
     fi
+    # The typed lint rule is the guard for "a surface shows the transport's
+    # words"; a rule nobody runs is not a guard, so it runs here beside the build.
+    if ! ( cd "$FRONTEND" && npm run lint ) >> "$LOG" 2>&1; then
+      verdict "VERDICT DONE RED $SHA 0 failed 0 passed: the frontend does not pass its lint (npm run lint in crm_frontend, see $LOG)"
+      exit 1
+    fi
     touch "$marker"
   fi
 fi
