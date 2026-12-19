@@ -332,12 +332,14 @@ async def send_whatsapp_template(
         
         # An accepted template is an accepted send: the number received it, so
         # the record says so rather than keeping an older "not on WhatsApp".
+        # The field here is `to`, not `to_number` - the first version of this
+        # read the wrong one, and three template tests caught it.
         try:
             whatsapp_gate.record_whatsapp_state(
-                db, current_user.tenant_id, payload.to_number, whatsapp_gate.WHATSAPP_ON
+                db, current_user.tenant_id, payload.to, whatsapp_gate.WHATSAPP_ON
             )
         except Exception as exc:
-            logger.warning("Could not record the WhatsApp state for %s: %s", payload.to_number, exc)
+            logger.warning("Could not record the WhatsApp state for %s: %s", payload.to, exc)
             db.rollback()
 
         answer = {
