@@ -856,12 +856,14 @@ async def test_a_queue_that_is_down_says_so_and_leaves_the_row_failed(
     refused = await client.post(f"/v1/api/chat/media/{row.id}/retry", headers=headers_for(user))
 
     assert refused.status_code == 503, refused.text
-    assert "Try again in a moment" in refused.json()["detail"], refused.text
+    # Which of the two sentences depends on whether there is a queue to reach at
+    # all: "try again in a moment" is false when nothing is running.
+    assert "not running" in refused.json()["detail"] or "no queue set up" in refused.json()["detail"], refused.text
 
     db_session.expire_all()
     after = db_session.query(type(row)).filter(type(row).id == row.id).one()
     assert after.state == "failed", "a pending row nothing will pick up reads as progress"
-    assert "could not be asked for again" in (after.detail or "")
+    assert "not running" in (after.detail or "") or "no queue set up" in (after.detail or "")
 
     # And the button is still worth pressing: with the queue back, the same row
     # goes through pending to stored.

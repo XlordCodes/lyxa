@@ -128,6 +128,21 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
         </div>
     )
 
+    // A pending row is normally seconds. If it is still pending after this long,
+    // something is not going to finish on its own - a queue nothing consumes
+    // leaves it pending forever - so the bubble says it is still fetching and
+    // offers the button again rather than showing a disabled button for a week.
+    const PENDING_CAP_MS = 45_000
+    const [capPassed, setCapPassed] = useState(false)
+    useEffect(() => {
+        if (media.state !== 'pending') {
+            setCapPassed(false)
+            return
+        }
+        const timer = setTimeout(() => setCapPassed(true), PENDING_CAP_MS)
+        return () => clearTimeout(timer)
+    }, [media.state])
+
     const tryAgain = async () => {
         setRetrying(true)
         setLoadError(null)
@@ -158,7 +173,9 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
         // had the most to say.
         const pending = media.state === 'pending'
         const sentence = pending
-            ? 'Fetching the file again…'
+            ? capPassed
+                ? 'Still fetching the file. It is taking longer than this normally does - you can ask again.'
+                : 'Fetching the file again…'
             : media.detail || 'This file is not available in this workspace.'
         return (
             <div className="mt-1">
@@ -171,11 +188,15 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
                     <button
                         type="button"
                         onClick={tryAgain}
-                        disabled={retrying || pending}
+                        disabled={retrying || (pending && !capPassed)}
                         className="mt-1 rounded-sm border border-current/40 px-2 py-1 text-micro font-medium hover:bg-white/10 disabled:opacity-60"
                         data-media-retry
                     >
-                        {pending ? 'Fetching…' : retrying ? 'Asking WhatsApp again…' : 'Try again'}
+                        {pending && !capPassed
+                            ? 'Fetching…'
+                            : retrying
+                              ? 'Asking WhatsApp again…'
+                              : 'Try again'}
                     </button>
                 ) : null}
                 {loadError ? <p className="mt-1 text-micro opacity-90">{loadError}</p> : null}
