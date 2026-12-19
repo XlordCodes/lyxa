@@ -73,3 +73,29 @@ def test_internal_error_returns_a_500_with_the_fixed_sentence():
 
     assert exc.status_code == 500
     assert exc.detail == errors.INTERNAL_MESSAGE
+
+
+def test_a_field_carries_the_number_its_constraint_is_about():
+    """
+    The reader says "use 40 characters or fewer" instead of Pydantic's "String
+    should have at most 40 characters" - which names a type the person is not
+    looking at. The number travels with the field so the sentence can use it, and
+    only a plain number travels: Pydantic's ctx can hold exception objects, which
+    are not JSON.
+    """
+    from pydantic import BaseModel, Field, ValidationError
+
+    from app.core.errors import _field_errors
+    from fastapi.exceptions import RequestValidationError
+
+    class Sku(BaseModel):
+        sku: str = Field(..., max_length=40)
+
+    try:
+        Sku(sku="x" * 41)
+    except ValidationError as exc:
+        fields = _field_errors(RequestValidationError(exc.errors()))
+
+    assert fields[0]["field"] == "sku"
+    assert fields[0]["type"] == "string_too_long"
+    assert fields[0]["limit"] == 40

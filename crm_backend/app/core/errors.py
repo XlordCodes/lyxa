@@ -165,13 +165,23 @@ def _field_errors(exc: RequestValidationError) -> list[dict]:
     fields = []
     for error in exc.errors():
         location = [str(part) for part in error.get("loc", ()) if part not in ("body", "query", "path")]
-        fields.append(
-            {
-                "field": ".".join(location) or "body",
-                "message": error.get("msg", "Invalid value"),
-                "type": error.get("type", "value_error"),
-            }
-        )
+        entry = {
+            "field": ".".join(location) or "body",
+            "message": error.get("msg", "Invalid value"),
+            "type": error.get("type", "value_error"),
+        }
+        # The number the constraint is about, when there is one, so the sentence
+        # a person reads can say it ("use 40 characters or fewer") instead of
+        # Pydantic's own words ("String should have at most 40 characters").
+        # Only a plain int travels: Pydantic's ctx can carry exception objects,
+        # which are not JSON.
+        ctx = error.get("ctx") or {}
+        for key in ("max_length", "min_length", "gt", "ge", "lt", "le"):
+            value = ctx.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                entry["limit"] = value
+                break
+        fields.append(entry)
     return fields
 
 

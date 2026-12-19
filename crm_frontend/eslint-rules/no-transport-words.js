@@ -81,80 +81,62 @@ export default {
     if (!services?.program) return {}
     const typeAt = (node) => services.getTypeAtLocation(node)
 
-    // A caught value is the one thing a person is most likely to stringify:
-    // `catch (e) { return String(e) }` renders "Error: Request failed with
-    // status code 400". In a strict TypeScript project that value is `unknown`,
-    // and so is a map entry or a header, which are not errors at all - so the
-    // type alone cannot tell them apart. The catch parameter can, and the
-    // traversal reaches the CatchClause before anything in its body.
+    // The rule is not a list of names. It asks one question of every read: is
+    // this value the thing a server answered, or is it something the compiler
+    // can name? A caught value, a rejection parameter, an `as any`, a
+    // destructured binding - the name is irrelevant, and so is whether the read
+    // is a member expression at all.
+    const UNNAMED = 1 | 2 // TypeFlags.Any | TypeFlags.Unknown
+
+    function isUnnamed(type) {
+      return Boolean(type && type.flags & UNNAMED)
+    }
+
+    function isErrorNamed(type) {
+      if (!type) return false
+      if (type.isUnion?.()) return type.types.some(isErrorNamed)
+      if (type.isIntersection?.()) return type.types.some(isErrorNamed)
+      const symbol = type.getSymbol?.() ?? type.aliasSymbol
+      const name = symbol?.getName?.() ?? ''
+      return name === 'Error' || name === 'AxiosError' || name.endsWith('Error')
+    }
+
+    function isTransport(type) {
+      return isUnnamed(type) || isErrorNamed(type)
+    }
+
+    // (err as { message: string }) is a cast away from a transport value, and
+    // that is what the cast is for: the read is still of the error.
+    function castFromTransport(node) {
+      return node.type === 'TSAsExpression' && isTransport(typeAt(node.expression))
+    }
+
+    // A caught value is `unknown` in a strict project, and so is a map entry or
+    // a header. The type cannot tell them apart, so for the stringifying shapes
+    // the catch clause is what does - by position, not by name.
     const caught = new Set()
+
+    function isCaughtValue(node) {
+      if (node.type !== 'Identifier') return false
+      return caught.has(node.name)
+    }
 
     function report(node) {
       context.report({ node, messageId: 'transport' })
-    }
-
-    // The value under a cast, an optional chain or a pair of brackets is still
-    // the caught value: (err as any).message, err?.message, (e!).message.
-    function rootIdentifier(node) {
-      let current = node
-      while (current) {
-        switch (current.type) {
-          case 'Identifier':
-            return current
-          case 'TSAsExpression':
-          case 'TSNonNullExpression':
-          case 'TSTypeAssertion':
-          case 'ChainExpression':
-          case 'ParenthesizedExpression':
-            current = current.expression
-            break
-          default:
-            return null
-        }
-      }
-      return null
-    }
-
-    function isCaught(node) {
-      if (node.type === 'Identifier') return caught.has(node.name)
-      const root = rootIdentifier(node)
-      return Boolean(root && caught.has(root.name))
-    }
-
-    function looksLikeAnError(type) {
-      return isTransportValue(type) && !isBareUnknown(type)
     }
 
     return {
       CatchClause(node) {
         if (node.param?.type === 'Identifier') caught.add(node.param.name)
       },
-
-      // `.catch((err) => ...)` is not a CatchClause and its parameter is typed
-      // any, so it needs naming to be recognised. This is a heuristic on the
-      // name, used only where the type says nothing - the type is still what
-      // decides for every other value.
-      'FunctionExpression, ArrowFunctionExpression'(node) {
-        for (const param of node.params) {
-          if (param.type !== 'Identifier') continue
-          if (!/^(e|err|error|ex|caught|reason|failure)$/i.test(param.name)) continue
-          if (isTransportValue(typeAt(param))) caught.add(param.name)
-        }
-      },
       'CatchClause:exit'(node) {
         if (node.param?.type === 'Identifier') caught.delete(node.param.name)
       },
 
-      // err.message, err?.message, (err as any).message
+      // err.message, err?.message, (err as any).message, (err as {message}).message
       "MemberExpression[property.name='message']"(node) {
         const type = typeAt(node.object)
-        // A value typed Error/AxiosError is an error whatever else it is. A
-        // value typed any/unknown is only an error when it is the caught one -
-        // `response.data?.message` is the server's own sentence, and reporting
-        // it would push people to stop reading the response at all.
-        if (looksLikeAnError(type) || (isTransportValue(type) && isCaught(node.object))) {
-          report(node)
-        }
+        if (isTransport(type) || castFromTransport(node.object)) report(node)
       },
 
       // err["message"]
@@ -162,21 +144,54 @@ export default {
         const key = node.property
         if (key.type !== 'Literal' || key.value !== 'message') return
         const type = typeAt(node.object)
-        if (looksLikeAnError(type) || (isTransportValue(type) && isCaught(node.object))) {
+        if (isTransport(type) || castFromTransport(node.object)) report(node)
+      },
+
+      // const { message } = err  /  catch ({ message }) { ... }
+      'ObjectPattern > Property[key.name="message"]'(node) {
+        const pattern = node.parent
+        const declarator = pattern?.parent
+        if (declarator?.type === 'VariableDeclarator') {
+          if (isTransport(typeAt(declarator.init)) || castFromTransport(declarator.init)) {
+            report(node)
+          }
+          return
+        }
+        // A catch clause's own destructuring: catch ({ message }) - there is no
+        // type to ask, and it is always a thrown value.
+        if (pattern?.parent?.type === 'CatchClause') report(node)
+      },
+
+      // String(e), (err as Error).toString()
+      "CallExpression[callee.name='String']"(node) {
+        const argument = node.arguments[0]
+        if (!argument) return
+        if (isErrorNamed(typeAt(argument)) || castFromTransport(argument) || isCaughtValue(argument)) {
+          report(node)
+        }
+      },
+      "CallExpression[callee.property.name='toString']"(node) {
+        const object = node.callee.object
+        if (isErrorNamed(typeAt(object)) || castFromTransport(object) || isCaughtValue(object)) {
           report(node)
         }
       },
 
-      // String(e) - "Error: Request failed with status code 400"
-      "CallExpression[callee.name='String']"(node) {
+      // JSON.stringify(err) - the whole object, serialised, straight onto a
+      // screen or into a toast.
+      "CallExpression[callee.object.name='JSON'][callee.property.name='stringify']"(node) {
         const argument = node.arguments[0]
         if (!argument) return
-        if (looksLikeAnError(typeAt(argument)) || isCaught(argument)) report(node)
+        if (isErrorNamed(typeAt(argument)) || castFromTransport(argument) || isCaughtValue(argument)) {
+          report(node)
+        }
       },
 
-      // `${err}` and `${err.message}` inside a larger sentence
+      // `${err}` inside a sentence
       'TemplateLiteral > .expressions'(node) {
-        if (looksLikeAnError(typeAt(node)) || isCaught(node)) report(node)
+        if (isErrorNamed(typeAt(node)) || castFromTransport(node) || isCaughtValue(node)) {
+          report(node)
+        }
       },
     }
   },
