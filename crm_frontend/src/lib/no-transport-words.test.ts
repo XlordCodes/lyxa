@@ -77,4 +77,28 @@ describe('the words a person reads when a request fails', () => {
       `These read the transport's own words. Use errorMessage() from '@/lib/pagination', which knows the app's error envelope, the field list a 422 carries, and the difference between a timeout and a refusal.`,
     ).toEqual([])
   })
+
+  it('cannot be switched off for a whole file', () => {
+    // The hole this closes: a file-level `/* eslint-disable local/no-transport-words */`
+    // at the top of a module turns BOTH guards off for every line in it - the
+    // lint rule by the comment, and the grep test because it only knows the
+    // spelling `err.message`. A per-line disable with a reason is a decision
+    // somebody made and a reviewer can see; a file-level one is the rule being
+    // deleted quietly.
+    const offenders: string[] = []
+    for (const file of sourceFiles(SRC)) {
+      const rel = relative(SRC, file).split('\\').join('/')
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, index) => {
+          if (!/eslint-disable[^-]/.test(line) && !/eslint-disable$/.test(line.trim())) return
+          if (!line.includes('local/no-transport-words')) return
+          offenders.push(`${rel}:${index + 1}: ${line.trim()}`)
+        })
+    }
+    expect(
+      offenders,
+      'A file-level disable turns the rule off for every line in the file. Use eslint-disable-next-line with a reason on the line that needs it.',
+    ).toEqual([])
+  })
 })

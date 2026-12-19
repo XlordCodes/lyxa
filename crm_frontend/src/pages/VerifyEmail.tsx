@@ -28,7 +28,9 @@ export default function VerifyEmail() {
     }
     const run = async () => {
       try {
-        const response = await api.post('/auth/email/verify', { token })
+        // Typed for the same reason as the resend banner: the server's own
+        // sentence, not a transport message.
+        const response = await api.post<{ message?: string }>('/auth/email/verify', { token })
         if (cancelled) return
         setState('done')
         setMessage(response.data?.message ?? 'Your address is verified.')

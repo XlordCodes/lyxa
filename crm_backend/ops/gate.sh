@@ -132,8 +132,19 @@ fi
 # defect this file exists to stop making. The build is tens of seconds against
 # twenty minutes, so it belongs in the fast check rather than the slow one.
 FRONTEND=${GATE_FRONTEND:-$REPO/crm_frontend}
+# The marker names the sources it built, not just the sha it built at. A marker
+# left by an interrupted run used to say "the frontend is fine" about a tree
+# that had since changed, so a broken import went straight to pytest and the
+# gate never said "does not build" - the same defect as the original one, one
+# layer down: a check measuring what happened rather than what is true.
+frontend_fingerprint() {
+  ( cd "$FRONTEND" 2>/dev/null && \
+    find src eslint-rules eslint.config.js package.json tsconfig.json tsconfig.app.json \
+      -type f 2>/dev/null | sort | xargs sha1sum 2>/dev/null | sha1sum | cut -d' ' -f1 )
+}
 if [ -f "$FRONTEND/package.json" ]; then
-  marker="$STATE/frontend.ok"
+  FP=$(frontend_fingerprint)
+  marker="$STATE/frontend-$FP.ok"
   if [ ! -f "$marker" ]; then
     echo "--- slice frontend: npm run build ---" >> "$LOG"
     if ! ( cd "$FRONTEND" && npm run build ) >> "$LOG" 2>&1; then

@@ -25,7 +25,10 @@ export function VerifyEmailBanner() {
     setError(null)
     setSent(null)
     try {
-      const response = await api.post('/auth/email/resend')
+      // Typed, so the response's own sentence is distinguishable from an
+      // error's message: the rule reports a message read off anything the
+      // compiler cannot name, and an untyped axios body is exactly that.
+      const response = await api.post<{ message?: string }>('/auth/email/resend')
       setSent(response.data?.message ?? 'A confirmation link is on its way.')
     } catch (caught) {
       setError(errorMessage(caught))
