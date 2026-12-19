@@ -70,10 +70,10 @@ class ErasureResult:
     #: somebody back about a conversation that no longer exists is a dead end
     #: with a name on it. Counted here so the sentence can say so.
     tasks: int = 0
-    #: The files the customer sent - photos, voice notes, documents. The rows go
-    #: with the messages; the bytes are removed from the volume here, because a
-    #: row that is gone and a photo that is not is an erasure that did not
-    #: happen.
+    #: The files the customer sent - photos, voice notes, documents - that were
+    #: actually on the volume and are now gone. Not the same as the rows: a file
+    #: too large to keep had a row and no bytes, and counting it would put a
+    #: number in the sentence that nobody can check.
     files: int = 0
 
     def as_dict(self) -> dict:

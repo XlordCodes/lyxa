@@ -454,10 +454,40 @@ async def test_erasing_a_customer_removes_the_file_from_the_volume(
     path = store.root / stored.storage_key
     assert path.exists()
 
+    # A second message from the same customer whose file was never kept: the row
+    # exists, the bytes do not. It must not add to the file count, or the
+    # sentence says "2 files" about one photo.
+    kept_nothing = ChatMessage(
+        tenant_id=workspace.id,
+        conversation_id=db_session.query(ChatMessage)
+        .filter(ChatMessage.message_id == row.wamid)
+        .one()
+        .conversation_id,
+        from_number="+919999999999",
+        text="",
+        message_id="wamid.image.4b",
+        message_type="image",
+    )
+    db_session.add(kept_nothing)
+    db_session.commit()
+    db_session.refresh(kept_nothing)
+    db_session.add(
+        MessageMedia(
+            tenant_id=workspace.id,
+            message_id=kept_nothing.id,
+            wamid="wamid.image.4b",
+            kind="image",
+            mime_type="image/png",
+            state="too_large",
+            detail="The customer sent a file of 24.0 MB, which is larger than the 10 MB this workspace keeps.",
+        )
+    )
+    db_session.commit()
+
     result = ErasureService(db_session).erase_customer(workspace.id, contact.id)
 
-    assert result.files == 1
-    assert result.messages == 1
+    assert result.files == 1, "the count is files on the volume, not rows"
+    assert result.messages == 2
     assert not path.exists()
     assert (
         db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
