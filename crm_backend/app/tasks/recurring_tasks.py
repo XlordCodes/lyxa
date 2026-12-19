@@ -37,6 +37,11 @@ def issue_recurring_invoices() -> dict:
                 outcomes = recurring_invoices.run(db, tenant_id, today=today)
             except Exception:  # noqa: BLE001 - one workspace must not stop the rest
                 logger.exception("recurring invoices failed for workspace %s", tenant_id)
+                # Counted, not just logged. These counts are what an operator
+                # reads to decide whether the night went well, and a workspace
+                # that threw reported as "failed: 0" says it was fine when
+                # nobody billed it.
+                failed += 1
                 continue
         for outcome in outcomes:
             if outcome.status == "issued":
