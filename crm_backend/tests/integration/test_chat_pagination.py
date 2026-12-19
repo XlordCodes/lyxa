@@ -59,7 +59,7 @@ async def test_a_long_thread_can_be_read_to_its_beginning(
     client: AsyncClient, db_session, make_workspace_user
 ):
     user = make_workspace_user(name="Owner")
-    convo = _thread(db_session, user.tenant_id, "+919444285541", TOTAL)
+    convo = _thread(db_session, user.tenant_id, "+919000000001", TOTAL)
     headers = _headers(user)
 
     first = await client.get(
@@ -91,7 +91,7 @@ async def test_a_thread_that_fits_in_one_page_says_there_is_no_more(
     client: AsyncClient, db_session, make_workspace_user
 ):
     user = make_workspace_user(name="Owner")
-    convo = _thread(db_session, user.tenant_id, "+919444285542", 3)
+    convo = _thread(db_session, user.tenant_id, "+919000000002", 3)
 
     answer = await client.get(f"/v1/api/chat/conversations/{convo.id}", headers=_headers(user))
     body = answer.json()
@@ -108,8 +108,8 @@ async def test_a_cursor_from_another_thread_does_not_reach_into_this_one(
     the conversation as well.
     """
     user = make_workspace_user(name="Owner")
-    ours = _thread(db_session, user.tenant_id, "+919444285543", 5)
-    theirs = _thread(db_session, user.tenant_id, "+919444285544", 5)
+    ours = _thread(db_session, user.tenant_id, "+919000000003", 5)
+    theirs = _thread(db_session, user.tenant_id, "+919000000004", 5)
     headers = _headers(user)
 
     other_page = await client.get(
@@ -134,7 +134,7 @@ async def test_another_workspace_still_gets_a_404(
 ):
     ours = make_workspace_user(name="Ours")
     theirs = make_workspace_user(name="Theirs")
-    convo = _thread(db_session, ours.tenant_id, "+919444285545", 3)
+    convo = _thread(db_session, ours.tenant_id, "+919000000005", 3)
 
     answer = await client.get(
         f"/v1/api/chat/conversations/{convo.id}", headers=_headers(theirs)

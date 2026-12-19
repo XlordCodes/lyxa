@@ -206,7 +206,7 @@ def test_the_same_event_twice_is_one_row(db_session, make_workspace_user):
         notifications.whatsapp_credentials_rejected(
             db_session,
             tenant_id=user.tenant_id,
-            number="+919444285541",
+            number="+919000000001",
             provider_code="131031",
         )
 
@@ -222,7 +222,7 @@ def test_the_same_event_twice_is_one_row(db_session, make_workspace_user):
     # It says what was observed, and whose number it was.
     assert "rejected the credentials" in rows[0].title
     assert "131031" in rows[0].body
-    assert "+919444285541" in rows[0].body
+    assert "+919000000001" in rows[0].body
     assert rows[0].link == "/settings"
 
 

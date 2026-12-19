@@ -39,9 +39,9 @@ async def test_the_ceiling_is_per_sender_per_workspace(counters):
 
 
 async def test_the_window_key_is_one_per_workspace_per_hour():
-    key = inbound_limit.window_key(7, "+919444285541")
-    assert key.startswith("inbound:limit:7:+919444285541:")
-    assert inbound_limit.window_key(7, "+919444285541") == key
+    key = inbound_limit.window_key(7, "+919000000001")
+    assert key.startswith("inbound:limit:7:+919000000001:")
+    assert inbound_limit.window_key(7, "+919000000001") == key
 
 
 async def test_a_zero_quota_disables_the_ceiling(counters):

@@ -5,9 +5,9 @@ Context: Core
 
 One way to write a phone number down.
 
-WhatsApp sends the sender as bare digits ("919444285541"). A number typed into
+WhatsApp sends the sender as bare digits ("919000000001"). A number typed into
 the app, or sent by a client that follows the E.164 convention, arrives with a
-plus ("+919444285541"). Both are the same person, and comparing them as strings
+plus ("+919000000001"). Both are the same person, and comparing them as strings
 split one customer into two conversation threads: the webhook wrote one, the
 agent's reply went to the other, and neither showed the full history.
 
@@ -324,7 +324,7 @@ def wa_recipient(value: Optional[str]) -> str:
     """
     The shape Meta wants in a WhatsApp payload's "to": digits, no plus.
 
-    The workspace stores numbers canonically ("+919444285541"), which is right
+    The workspace stores numbers canonically ("+919000000001"), which is right
     for display and for comparing one customer's messages, and wrong for the
     Cloud API: Meta answers 400 for a "to" that carries a plus. Every outbound
     payload runs its recipient through here, so there is one answer to what

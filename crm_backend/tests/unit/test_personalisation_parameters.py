@@ -17,7 +17,7 @@ from app.services.personalisation import (
 
 
 def _contact(name: str) -> Contact:
-    return Contact(name=name, email="a@example.com", phone="+919444285541")
+    return Contact(name=name, email="a@example.com", phone="+919000000001")
 
 
 def test_a_newline_and_a_tab_become_one_space():

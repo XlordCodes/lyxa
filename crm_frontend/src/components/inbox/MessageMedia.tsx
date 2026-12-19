@@ -18,7 +18,7 @@
  * arrive without the Authorization header and fail as a broken image.
  */
 import { useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import api from '../../lib/api'
 import type { MessageMedia } from '../../types/chat'
@@ -142,6 +142,39 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
         const timer = setTimeout(() => setCapPassed(true), PENDING_CAP_MS)
         return () => clearTimeout(timer)
     }, [media.state])
+
+    // The poll: one row's state, only while that row is pending.
+    //
+    // Not the message list - the question is "is this file here yet", and a
+    // thread of two hundred messages is a lot of answer to a small question,
+    // asked every few seconds by every open inbox. Three seconds is the
+    // interval because a fetch that works takes one or two, so a person sees the
+    // photo arrive without the thread asking more often than a person can read.
+    // It stops on any terminal state, and the 45-second cap above stops it when
+    // the row is never going to move.
+    const pollState = media.state === 'pending' && !capPassed
+    const { data: polledMedia } = useQuery({
+        queryKey: ['media-state', media.id],
+        queryFn: async () => {
+            const response = await api.get<{ id: number; state: string; detail: string | null }>(
+                `/chat/media/${media.id}/state`,
+            )
+            return response.data
+        },
+        enabled: pollState,
+        refetchInterval: pollState ? 3000 : false,
+        refetchIntervalInBackground: false,
+        retry: false,
+    })
+    // The poll answers "is it here yet"; the thread is what turns the bubble
+    // into the photo, so it is refetched once when the row reaches a terminal
+    // state - and once only, because the row stops being pending.
+    useEffect(() => {
+        if (!polledMedia) return
+        if (['stored', 'failed', 'too_large', 'deleted'].includes(polledMedia.state)) {
+            queryClient.invalidateQueries({ queryKey: ['messages'] })
+        }
+    }, [polledMedia, queryClient])
 
     const tryAgain = async () => {
         setRetrying(true)

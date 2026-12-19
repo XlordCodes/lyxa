@@ -485,6 +485,20 @@ def mark_queue_unavailable(db: Session, tenant_id: int, media_id: int) -> Messag
     return row
 
 
+def find(db: Session, tenant_id: int, media_id: int) -> Optional[MessageMedia]:
+    """
+    One row, in this workspace or not at all.
+
+    The tenant filter is the whole point: a media id from another workspace must
+    answer exactly what an id that never existed answers.
+    """
+    return (
+        db.query(MessageMedia)
+        .filter(MessageMedia.tenant_id == tenant_id, MessageMedia.id == media_id)
+        .first()
+    )
+
+
 def open_for_read(db: Session, tenant_id: int, media_id: int) -> tuple[MessageMedia, bytes]:
     """
     The row and its bytes, for the download route.

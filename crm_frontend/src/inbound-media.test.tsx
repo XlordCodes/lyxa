@@ -118,6 +118,23 @@ describe('the file a customer sent', () => {
     expect(button.disabled).toBe(true);
   });
 
+  it('asks one row for its state while it is pending, not the whole thread', async () => {
+    // The poll exists so a person sees the photo arrive without a reload. It asks
+    // the state route - one row, a small answer - rather than the message list,
+    // which is every message in the thread and is what every open inbox would be
+    // asking for every few seconds.
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: { id: 12, state: 'pending', detail: null },
+    } as never);
+
+    renderWithClient(<MessageMediaBlock media={{ ...stored, state: 'pending', detail: null }} />);
+
+    await waitFor(() => {
+      expect(get).toHaveBeenCalledWith('/chat/media/12/state');
+    });
+    expect(get).not.toHaveBeenCalledWith(expect.stringContaining('/messages'));
+  });
+
   it('stops saying it is fetching once the wait stops being normal', async () => {
     // A queue nothing consumes leaves the row pending forever. The cap is in the
     // code rather than in somebody's head: past it the bubble says it is still

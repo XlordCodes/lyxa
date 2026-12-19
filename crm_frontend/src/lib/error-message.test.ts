@@ -61,6 +61,28 @@ describe('the sentence a failed request puts on screen', () => {
     )
   })
 
+  it('says the email sentence in exactly these words', () => {
+    // Pinned because the useful half is a decision: the auditor wanted only
+    // "must have an @-sign", and the product keeps the fuller sentence. Without
+    // this test the trimming can be removed and the suite stays green.
+    const error = axiosError(422, {
+      error: {
+        message: 'Some fields need fixing.',
+        fields: [
+          {
+            field: 'email',
+            type: 'value_error',
+            message: 'value is not a valid email address: An email address must have an @-sign.',
+          },
+        ],
+      },
+    })
+
+    expect(errorMessage(error)).toBe(
+      'Some fields need fixing. Email: an email address must have an @-sign.',
+    )
+  })
+
   it('says how many items a list needs', () => {
     const error = axiosError(422, {
       error: {
@@ -111,10 +133,10 @@ describe('the sentence a failed request puts on screen', () => {
 
   it('shows the server’s sentence for a refusal that carries one', () => {
     const error = axiosError(400, {
-      error: { code: 'not_on_whatsapp', message: '919444285541 is not on WhatsApp, so nothing was delivered.' },
+      error: { code: 'not_on_whatsapp', message: '919000000001 is not on WhatsApp, so nothing was delivered.' },
     })
 
-    expect(errorMessage(error)).toBe('919444285541 is not on WhatsApp, so nothing was delivered.')
+    expect(errorMessage(error)).toBe('919000000001 is not on WhatsApp, so nothing was delivered.')
   })
 
   it('keeps the envelope sentence for a 503, which says which capability is missing', () => {

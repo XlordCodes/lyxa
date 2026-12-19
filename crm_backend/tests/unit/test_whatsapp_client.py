@@ -213,19 +213,19 @@ async def test_a_recipient_reaches_meta_as_digits_with_no_plus(monkeypatch):
     _sleeps(monkeypatch)
 
     await whatsapp_client.send_text_message(
-        phone_number_id="PN-1", access_token="token", to_phone="+91 94442 85541", message="Hi"
+        phone_number_id="PN-1", access_token="token", to_phone="+91 90000 00001", message="Hi"
     )
     await whatsapp_client.send_document_message(
-        phone_number_id="PN-1", access_token="token", to_phone="+919444285541",
+        phone_number_id="PN-1", access_token="token", to_phone="+919000000001",
         media_id="media-1", filename="invoice.pdf",
     )
     await whatsapp_client.send_template_async(
-        phone_number_id="PN-1", access_token="token", to_number="00919444285541",
+        phone_number_id="PN-1", access_token="token", to_number="00919000000001",
         template_name="order_dispatched",
     )
 
     assert [call["json"]["to"] for call in fake.calls] == [
-        "919444285541",
-        "919444285541",
-        "919444285541",
+        "919000000001",
+        "919000000001",
+        "919000000001",
     ]

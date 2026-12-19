@@ -125,6 +125,41 @@ def get_messages(
         whatsapp_state=contact.whatsapp_state if contact is not None else None,
     )
 
+class MediaStateOut(BaseModel):
+    """
+    What became of one file, and nothing else.
+
+    The thread polls this while a fetch is in flight. It exists so the poll does
+    not ask for the whole message list again: the question is one row's state,
+    and a thread of two hundred messages is a lot of answer to a small question -
+    multiplied by every open inbox, every few seconds.
+    """
+
+    id: int
+    state: str
+    detail: Optional[str] = None
+
+
+@router.get("/media/{media_id}/state", response_model=MediaStateOut)
+def media_state(
+    media_id: int,
+    current_user: User = Depends(require_viewer()),
+    db: Session = Depends(get_db),
+):
+    """
+    One file's state, for the thread that is waiting on it.
+
+    A fetch that is in flight is the only thing that polls this, and it stops as
+    soon as the row is stored, failed or too large. Another workspace's id is the
+    same 404 as an id that never existed, which is the answer every other route
+    gives and the one that does not confirm the row exists.
+    """
+    row = inbound_media.find(db, current_user.tenant_id, media_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="no file with that id in this workspace")
+    return MediaStateOut(id=row.id, state=row.state, detail=row.detail)
+
+
 @router.get("/media/{media_id}")
 def download_media(
     media_id: int,
