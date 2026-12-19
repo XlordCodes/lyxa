@@ -38,6 +38,8 @@ BACKEND=$(pwd)
 REPO=$(cd .. && pwd)
 SHA=$(cd "$REPO" && git rev-parse --short HEAD)
 BRANCH=$(cd "$REPO" && git rev-parse --abbrev-ref HEAD)
+# shellcheck source=ops/gate_lib.sh
+source "$BACKEND/ops/gate_lib.sh"
 
 PGHOST=${PGHOST:-/tmp}
 PGPORT=${PGPORT:-5432}
@@ -60,9 +62,10 @@ mkdir -p "$STATE"
 : > "$LOG"
 : > "$RESULT"
 
+
 verdict() {  # verdict <line>
   echo "$1" | tee -a "$LOG" > "$RESULT"
-  echo "SHA=$SHA BRANCH=$BRANCH" >> "$RESULT"
+  echo "SHA=$SHA TREE=$TREE_HASH BRANCH=$BRANCH" >> "$RESULT"
 }
 
 env_broken() {
@@ -70,6 +73,18 @@ env_broken() {
   verdict "VERDICT ENV BROKEN: $1"
   exit 2
 }
+
+# --- which tree is this? ----------------------------------------------------
+# A verdict is a claim about a commit. The run that reported green against a sha
+# whose working tree held uncommitted edits was measuring something else, and
+# the branch kept a broken import that this gate would have caught on the right
+# file. So: refuse to report anything about a tree that is not the commit.
+read -r TREE_KIND TREE_HASH <<< "$(tree_state "$REPO")"
+if [ "$TREE_KIND" != clean ]; then
+  dirty=$(tree_dirty_files "$REPO")
+  verdict "VERDICT DONE RED $SHA 0 failed 0 passed: the working tree is not $SHA - uncommitted changes to $dirty. Commit or stash, then run the gate again: a verdict about this tree would be a claim about a commit nobody can check out."
+  exit 1
+fi
 
 wait_for() {  # wait_for <command...>
   local waited=0
