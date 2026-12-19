@@ -11,11 +11,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import {
-import { errorMessage } from '@/lib/pagination';
   TemplateSyncResult,
   WhatsAppTemplate,
   WhatsAppTemplateCreate,
 } from '@/types/whatsappTemplates';
+import { errorMessage } from '@/lib/pagination';
 
 export function templateErrorMessage(error: unknown): string {
   // The shared reader, so a template the server refused reads as the server's
