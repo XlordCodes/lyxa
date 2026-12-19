@@ -1631,6 +1631,42 @@ ALTER SEQUENCE public.message_status_id_seq OWNED BY public.message_status.id;
 
 
 --
+-- Name: message_tombstones; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.message_tombstones (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    wamid character varying(200) NOT NULL,
+    message_type character varying(16),
+    deleted_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_by integer
+);
+
+ALTER TABLE ONLY public.message_tombstones FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: message_tombstones_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.message_tombstones_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: message_tombstones_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.message_tombstones_id_seq OWNED BY public.message_tombstones.id;
+
+
+--
 -- Name: messages; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2738,6 +2774,13 @@ ALTER TABLE ONLY public.message_status ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
+-- Name: message_tombstones id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_tombstones ALTER COLUMN id SET DEFAULT nextval('public.message_tombstones_id_seq'::regclass);
+
+
+--
 -- Name: messages id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3189,6 +3232,14 @@ ALTER TABLE ONLY public.message_status
 
 
 --
+-- Name: message_tombstones message_tombstones_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_tombstones
+    ADD CONSTRAINT message_tombstones_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: messages messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3426,6 +3477,14 @@ ALTER TABLE ONLY public.invoice_schedule_runs
 
 ALTER TABLE ONLY public.message_media
     ADD CONSTRAINT uq_message_media_tenant_wamid UNIQUE (tenant_id, wamid);
+
+
+--
+-- Name: message_tombstones uq_message_tombstones_tenant_wamid; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_tombstones
+    ADD CONSTRAINT uq_message_tombstones_tenant_wamid UNIQUE (tenant_id, wamid);
 
 
 --
@@ -4364,6 +4423,13 @@ CREATE INDEX ix_message_status_wa_status ON public.message_status USING btree (w
 
 
 --
+-- Name: ix_message_tombstones_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_message_tombstones_tenant_id ON public.message_tombstones USING btree (tenant_id);
+
+
+--
 -- Name: ix_messages_from_number; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5159,6 +5225,14 @@ ALTER TABLE ONLY public.message_status
 
 
 --
+-- Name: message_tombstones message_tombstones_deleted_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_tombstones
+    ADD CONSTRAINT message_tombstones_deleted_by_fkey FOREIGN KEY (deleted_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: messages messages_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5577,6 +5651,12 @@ ALTER TABLE public.message_media ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.message_status ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: message_tombstones; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.message_tombstones ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: messages; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5919,6 +5999,13 @@ CREATE POLICY tenant_isolation ON public.message_status USING ((EXISTS ( SELECT 
   WHERE (parent_row.id = message_status.message_id)))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.chat_messages parent_row
   WHERE (parent_row.id = message_status.message_id))));
+
+
+--
+-- Name: message_tombstones tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.message_tombstones USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 
 --

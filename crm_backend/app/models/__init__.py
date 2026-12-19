@@ -24,6 +24,7 @@ from .ingest_key import IngestKey
 from .crm import Contact, Lead, Deal
 from .chat import Message, Conversation, ChatMessage, ConversationMerge
 from .message_media import MessageMedia
+from .message_tombstone import MessageTombstone
 from .followup import FollowupDismissal
 from .saved_reply import SavedReply
 from .consent import ConsentEvent
@@ -58,7 +59,7 @@ __all__ = [
     "User", "Role", "Tenant", "AiCall", "Activity", "IngestKey", 
     "AuditLog", "ActivityFeed",
     "Contact", "Lead", "Deal",
-    "Message", "Conversation", "ChatMessage", "MessageMedia",
+    "Message", "Conversation", "ChatMessage", "MessageMedia", "MessageTombstone",
     "BulkJob", "BulkMessage", "EmailQueue",
     "MessageStatus", "Embedding", "ReplySuggestion",
     "Invoice", "InvoiceItem", "Payment", "LedgerEntry",

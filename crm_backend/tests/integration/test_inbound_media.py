@@ -607,3 +607,176 @@ async def test_the_webhook_stores_nothing_when_the_file_has_no_id(
 async def test_the_table_exists_so_a_file_has_somewhere_to_be_recorded(db_session):
     """The migration, asserted rather than assumed: no table, no feature."""
     assert db_session.execute(text("SELECT count(*) FROM message_media")).scalar() == 0
+
+
+# ---------------------------------------------------------------------------
+# A delete that deletes the file, and an id that stays deleted
+# ---------------------------------------------------------------------------
+
+
+async def test_deleting_a_message_takes_its_file_off_the_volume(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    """
+    The class: a delete that deletes less than it says.
+
+    Deleting the message removed the row, the media row cascaded, the route 404'd
+    - and the customer's photo stayed on the volume, unreachable by anything and
+    never cleaned. Deleting a message has to delete what it carried.
+    """
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-del-1", content=PNG, mime_type="image/png")
+
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-del-1", mime_type="image/png", wamid="wamid.del.1"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.del.1")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    path = store.root / stored.storage_key
+    assert path.exists()
+
+    deleted = await client.delete(f"/v1/api/messages/{stored.message_id}", headers=headers_for(user))
+    assert deleted.status_code == 200, deleted.text
+
+    assert not path.exists(), "the file outlived the message that carried it"
+    assert db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
+    assert db_session.execute(
+        text("SELECT count(*) FROM message_tombstones WHERE tenant_id = :t AND wamid = 'wamid.del.1'"),
+        {"t": workspace.id},
+    ).scalar() == 1
+
+
+async def test_a_redelivered_message_stays_deleted(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    """
+    The other half of the same class: dedupe that only held while a row survived.
+
+    After a delete the row was gone, so a redelivery stored the message again and
+    fetched a SECOND copy of the file. The tombstone is what the dedupe holds on
+    to once the row is gone.
+    """
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-redel-1", content=PNG, mime_type="image/png")
+    payload = _webhook(
+        workspace, kind="image", media_id="media-redel-1", mime_type="image/png", wamid="wamid.redel.1"
+    )
+
+    await _post(client, payload, monkeypatch)
+    row = _media_row(db_session, workspace, "wamid.redel.1")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    await client.delete(f"/v1/api/messages/{stored.message_id}", headers=headers_for(user))
+
+    assert sorted(p.name for p in (store.root / str(workspace.id)).glob("*")) == []
+
+    # The provider redelivers the message it never got a 200 for.
+    again = await _post(client, payload, monkeypatch)
+    assert again.status_code == 200
+    assert db_session.query(ChatMessage).filter(ChatMessage.message_id == "wamid.redel.1").count() == 0
+    assert db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
+    assert sorted(p.name for p in (store.root / str(workspace.id)).glob("*")) == []
+
+
+async def test_a_redelivery_after_an_erasure_does_not_bring_the_customer_back(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """An erasure is a promise to a person. A provider retry must not undo it."""
+    graph.add("media-erase-1", content=PNG, mime_type="image/png")
+    contact = Contact(tenant_id=workspace.id, name="Asha Rao", phone="+919999999999")
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+
+    payload = _webhook(
+        workspace, kind="image", media_id="media-erase-1", mime_type="image/png", wamid="wamid.erase.1"
+    )
+    await _post(client, payload, monkeypatch)
+    row = _media_row(db_session, workspace, "wamid.erase.1")
+    inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    ErasureService(db_session).erase_customer(workspace.id, contact.id)
+
+    again = await _post(client, payload, monkeypatch)
+    assert again.status_code == 200
+    assert db_session.query(ChatMessage).filter(ChatMessage.message_id == "wamid.erase.1").count() == 0
+    assert db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
+
+
+# ---------------------------------------------------------------------------
+# The bytes decide what the file is
+# ---------------------------------------------------------------------------
+
+
+async def test_a_file_that_is_not_what_it_claimed_is_stored_as_what_it_is(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    """
+    The class: trusting a claim over the thing itself.
+
+    A file declaring image/png whose bytes are HTML was served inline as
+    image/png, which is a broken frame in the thread with no explanation. The
+    bytes decide the type now, and the row carries the sentence that explains it.
+    """
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-lie-1", content=b"<html><body>not a picture</body></html>", mime_type="image/png")
+
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-lie-1", mime_type="image/png", wamid="wamid.lie.1"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.lie.1")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    assert stored.state == "stored"
+    assert stored.mime_type == "application/octet-stream"
+    assert "not a type this product can show" in (stored.detail or "")
+
+    served = await client.get(f"/v1/api/chat/media/{stored.id}", headers=headers_for(user))
+    assert served.status_code == 200
+    assert served.headers["content-type"] == "application/octet-stream"
+    assert "attachment" in served.headers["content-disposition"]
+
+    conversation = db_session.query(Conversation).filter(Conversation.tenant_id == workspace.id).one()
+    thread = await client.get(
+        f"/v1/api/chat/conversations/{conversation.id}", headers=headers_for(user)
+    )
+    media = thread.json()["items"][0]["media"]
+    assert media["mime_type"] == "application/octet-stream"
+    assert "not a type this product can show" in media["detail"]
+
+
+async def test_a_png_that_is_a_png_keeps_its_type_and_its_sentence_empty(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """The other side of the same check: a real picture is not second-guessed."""
+    graph.add("media-png-1", content=PNG, mime_type="image/png")
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-png-1", mime_type="image/png", wamid="wamid.png.1"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.png.1")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    assert stored.mime_type == "image/png"
+    assert stored.detail is None
+
+
+async def test_a_voice_note_declared_as_audio_ogg_is_recognised_as_ogg(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """A voice note is Ogg, and Ogg is what the bytes say: no false disagreement."""
+    graph.add("media-ogg-1", content=OGG, mime_type="audio/ogg")
+    await _post(
+        client,
+        _webhook(workspace, kind="audio", media_id="media-ogg-1", mime_type="audio/ogg", wamid="wamid.ogg.1"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.ogg.1")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    assert stored.mime_type == "audio/ogg"
+    assert stored.detail is None

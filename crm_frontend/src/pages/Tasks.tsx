@@ -69,7 +69,7 @@ export function Tasks() {
     <div className="w-full px-4 py-6 lg:px-8">
       <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-h2 font-semibold text-ink">Tasks</h1>
+          <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Tasks</h1>
           <p className="text-micro text-ink-3">What is due, oldest first.</p>
         </div>
         <div className="flex items-center gap-1" role="tablist" aria-label="Which tasks">

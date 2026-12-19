@@ -406,6 +406,11 @@ async def whatsapp_webhook(
 
                             # Save to DB (ChatService handles Contact lookup logic)
                             stored = chat_svc.save_incoming(webhook_tenant_id, sender, text_body, message_id=wamid)
+                            if stored is None:
+                                # A redelivery of a message somebody deleted. Meta
+                                # still gets its 200 - a retry would only repeat
+                                # the same refusal - and nothing is stored.
+                                continue
                             logger.info(f"📩 Saved message {wamid} from {sender}")
 
                             # Why we may hold this, and whether it is somebody
@@ -453,6 +458,10 @@ async def whatsapp_webhook(
                                 message_id=msg.id,
                                 message_type=msg.type,
                             )
+                            if stored is None:
+                                # Deleted before, and a redelivery does not bring
+                                # the message or its file back.
+                                continue
                             logger.info(f"📎 Saved {msg.type} message {msg.id} from {msg.from_}")
 
                             # A file with a question attached is still an enquiry.

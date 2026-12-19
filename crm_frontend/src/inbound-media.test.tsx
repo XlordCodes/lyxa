@@ -64,6 +64,27 @@ describe('the file a customer sent', () => {
     expect(screen.queryByAltText(/photo the customer sent/i)).toBeNull();
   });
 
+  it('does not draw an image for a file whose bytes are not one', async () => {
+    // A file that claimed to be a picture and is not: the API stored what the
+    // bytes are and said so. An <img> here is an empty frame with no reason.
+    vi.spyOn(api, 'get').mockResolvedValue({ data: new Blob(['x']) } as never);
+
+    render(
+      <MessageMediaBlock
+        media={{
+          ...stored,
+          kind: 'image',
+          mime_type: 'application/octet-stream',
+          detail: 'This file is not a type this product can show, so it is kept as a download.',
+        }}
+      />,
+    );
+
+    expect(screen.queryByAltText(/photo the customer sent/i)).toBeNull();
+    expect(screen.getByText(/not a type this product can show/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /download/i })).toBeTruthy();
+  });
+
   it('offers a document as a download named the way the customer named it', () => {
     render(
       <MessageMediaBlock
