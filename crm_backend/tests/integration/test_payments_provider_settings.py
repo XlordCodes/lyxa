@@ -31,7 +31,7 @@ from app.services import dunning, pay_link
 
 pytestmark = pytest.mark.asyncio
 
-SECRET = "rzp_live_secret_do_not_echo_me"
+SECRET = "FAKE_PROVIDER_SECRET_FOR_TESTS"
 
 
 def _tenant(db: Session, name="Chennai Print Works") -> Tenant:
@@ -114,12 +114,12 @@ async def test_a_secret_goes_in_and_never_comes_back(
 
     put = await client.put(
         "/v1/api/finance/payments-provider",
-        json={"key_id": "rzp_live_KEYID123", "key_secret": SECRET, "webhook_secret": "whsec_abc123"},
+        json={"key_id": "rzp_test_FAKE_KEY_FOR_TESTS", "key_secret": SECRET, "webhook_secret": "whsec_abc123"},
         headers=headers_for(me),
     )
     assert put.status_code == 200, put.text
     assert put.json()["connected"] is True
-    assert put.json()["key_id"] == "rzp_live_KEYID123"
+    assert put.json()["key_id"] == "rzp_test_FAKE_KEY_FOR_TESTS"
     assert SECRET not in put.text
 
     read = await client.get("/v1/api/finance/payments-provider", headers=headers_for(me))
@@ -145,7 +145,7 @@ async def test_connecting_without_a_secret_is_refused(
 
     response = await client.put(
         "/v1/api/finance/payments-provider",
-        json={"key_id": "rzp_live_KEYID123"},
+        json={"key_id": "rzp_test_FAKE_KEY_FOR_TESTS"},
         headers=headers_for(me),
     )
 
@@ -160,13 +160,13 @@ async def test_updating_only_the_webhook_secret_keeps_the_key(
     headers = headers_for(me)
     await client.put(
         "/v1/api/finance/payments-provider",
-        json={"key_id": "rzp_live_KEYID123", "key_secret": SECRET, "webhook_secret": "whsec_one"},
+        json={"key_id": "rzp_test_FAKE_KEY_FOR_TESTS", "key_secret": SECRET, "webhook_secret": "whsec_one"},
         headers=headers,
     )
 
     again = await client.put(
         "/v1/api/finance/payments-provider",
-        json={"key_id": "rzp_live_KEYID123", "webhook_secret": "whsec_two"},
+        json={"key_id": "rzp_test_FAKE_KEY_FOR_TESTS", "webhook_secret": "whsec_two"},
         headers=headers,
     )
 
@@ -189,7 +189,7 @@ async def test_a_viewer_cannot_read_or_connect_the_provider(
 
     put = await client.put(
         "/v1/api/finance/payments-provider",
-        json={"key_id": "rzp_live_KEYID123", "key_secret": SECRET},
+        json={"key_id": "rzp_test_FAKE_KEY_FOR_TESTS", "key_secret": SECRET},
         headers=headers_for(viewer),
     )
     assert put.status_code == 403
@@ -203,7 +203,7 @@ async def test_disconnecting_forgets_everything_and_stops_new_links(
     invoice = _invoice(db_session, db_session.get(Tenant, me.tenant_id))
     await client.put(
         "/v1/api/finance/payments-provider",
-        json={"key_id": "rzp_live_KEYID123", "key_secret": SECRET},
+        json={"key_id": "rzp_test_FAKE_KEY_FOR_TESTS", "key_secret": SECRET},
         headers=headers,
     )
 
@@ -229,7 +229,7 @@ async def test_the_pay_link_names_one_invoice_in_one_workspace(
     invoice = _invoice(db_session, db_session.get(Tenant, me.tenant_id))
     await client.put(
         "/v1/api/finance/payments-provider",
-        json={"key_id": "rzp_live_KEYID123", "key_secret": SECRET},
+        json={"key_id": "rzp_test_FAKE_KEY_FOR_TESTS", "key_secret": SECRET},
         headers=headers,
     )
 
@@ -274,7 +274,7 @@ async def test_the_invoice_email_carries_the_link_only_when_connected(
 
     await client.put(
         "/v1/api/finance/payments-provider",
-        json={"key_id": "rzp_live_KEYID123", "key_secret": SECRET},
+        json={"key_id": "rzp_test_FAKE_KEY_FOR_TESTS", "key_secret": SECRET},
         headers=headers,
     )
     db_session.expire_all()
@@ -312,7 +312,7 @@ async def test_the_reminder_email_carries_the_link_only_when_connected(
     assert seen["context"]["pay_url"] is None
 
     tenant.payments_provider = "razorpay"
-    tenant.payments_key_id = "rzp_live_KEYID123"
+    tenant.payments_key_id = "rzp_test_FAKE_KEY_FOR_TESTS"
     tenant.payments_key_secret = SECRET
     db_session.commit()
     seen.clear()

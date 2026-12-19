@@ -24,7 +24,7 @@ const disconnected = {
 
 const connected = {
   ...disconnected,
-  key_id: 'rzp_live_KEYID123',
+  key_id: 'rzp_test_FAKE_KEY_FOR_TESTS',
   connected: true,
   key_secret_set: true,
   webhook_secret_set: true,
@@ -55,7 +55,7 @@ describe('connecting Razorpay', () => {
     renderScreen(<PaymentsCard />, '/settings');
 
     fireEvent.click(await screen.findByRole('button', { name: /Connect Razorpay/i }));
-    fireEvent.change(screen.getByLabelText(/Key id/i), { target: { value: 'rzp_live_KEYID123' } });
+    fireEvent.change(screen.getByLabelText(/Key id/i), { target: { value: 'rzp_test_FAKE_KEY_FOR_TESTS' } });
     fireEvent.click(screen.getByRole('button', { name: /Save keys/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/key secret is needed/i);
@@ -67,7 +67,7 @@ describe('connecting Razorpay', () => {
     renderScreen(<PaymentsCard />, '/settings');
 
     fireEvent.click(await screen.findByRole('button', { name: /Connect Razorpay/i }));
-    fireEvent.change(screen.getByLabelText(/Key id/i), { target: { value: 'rzp_live_KEYID123' } });
+    fireEvent.change(screen.getByLabelText(/Key id/i), { target: { value: 'rzp_test_FAKE_KEY_FOR_TESTS' } });
     fireEvent.change(screen.getByLabelText(/Key secret/i), { target: { value: 'super-secret' } });
     fireEvent.change(screen.getByLabelText(/Webhook secret/i), { target: { value: 'whsec_1' } });
     fireEvent.click(screen.getByRole('button', { name: /Save keys/i }));
@@ -75,7 +75,7 @@ describe('connecting Razorpay', () => {
     await waitFor(() => expect(put).toHaveBeenCalled());
     expect(put.mock.calls[0][0]).toBe('/finance/payments-provider');
     expect(put.mock.calls[0][1]).toEqual({
-      key_id: 'rzp_live_KEYID123',
+      key_id: 'rzp_test_FAKE_KEY_FOR_TESTS',
       key_secret: 'super-secret',
       webhook_secret: 'whsec_1',
     });
@@ -89,7 +89,7 @@ describe('connecting Razorpay', () => {
     renderScreen(<PaymentsCard />, '/settings');
 
     expect(await screen.findByText('Connected')).toBeInTheDocument();
-    expect(screen.getByText('rzp_live_KEYID123')).toBeInTheDocument();
+    expect(screen.getByText('rzp_test_FAKE_KEY_FOR_TESTS')).toBeInTheDocument();
     expect(screen.getByText(/never shown again/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Disconnect/i })).toBeInTheDocument();
   });
