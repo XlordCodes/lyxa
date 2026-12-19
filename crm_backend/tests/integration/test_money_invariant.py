@@ -78,6 +78,10 @@ NO_MONEY_EFFECT: set[tuple[str, str]] = {
     # Emails an issued invoice with its PDF. It writes no amount, no payment and
     # no ledger entry: it renders a document and hands it to the mailer.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/send-email"),
+    # Cancels the invoice's pay link. It increments a version number and writes an
+    # audit row; no amount, no payment, no status and no ledger entry is touched,
+    # and the invoice balances afterwards exactly as it did before.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/pay-link/revoke"),
     # Creating, editing and ending a recurring schedule writes a standing
     # instruction, not money. What can issue an invoice is run-now, above.
     ("POST", "/v1/api/finance/recurring-invoices"),
