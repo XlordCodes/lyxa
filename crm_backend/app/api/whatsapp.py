@@ -336,7 +336,11 @@ async def send_whatsapp_template(
         # read the wrong one, and three template tests caught it.
         try:
             whatsapp_gate.record_whatsapp_state(
-                db, current_user.tenant_id, payload.to, whatsapp_gate.WHATSAPP_ON
+                db,
+                current_user.tenant_id,
+                payload.to,
+                whatsapp_gate.WHATSAPP_ON,
+                cause="WhatsApp accepted a template sent to this number.",
             )
         except Exception as exc:
             logger.warning("Could not record the WhatsApp state for %s: %s", payload.to, exc)
@@ -466,7 +470,11 @@ async def send_whatsapp_text(
         # the present because nobody told it about the past.
         try:
             whatsapp_gate.record_whatsapp_state(
-                db, current_user.tenant_id, payload.to_number, whatsapp_gate.WHATSAPP_ON
+                db,
+                current_user.tenant_id,
+                payload.to_number,
+                whatsapp_gate.WHATSAPP_ON,
+                cause="WhatsApp accepted a message sent to this number.",
             )
         except Exception as exc:  # never fail a sent message over a label
             logger.warning("Could not record the WhatsApp state for %s: %s", payload.to_number, exc)
