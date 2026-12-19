@@ -34,7 +34,7 @@ from app.models.chat import ChatMessage, Conversation
 from app.models.embedding import SOURCE_ACTIVITY, SOURCE_CHAT_MESSAGE, Embedding
 from app.models.extensions import MessageStatus, ReplySuggestion
 from app.models.tenant import Tenant
-from app.services import inbound_media
+from app.services import inbound_media, message_tombstones
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +77,15 @@ def prune_workspace(db: Session, tenant: Tenant, now: datetime | None = None) ->
     # table: a retention window that deletes the message and keeps the photo is
     # the same failure as an erasure that does.
     removed["files"] = inbound_media.erase_for_messages(db, tenant.id, message_ids)
+
+    # The ids stay used here too: a message aged out is gone, and a redelivery of
+    # it must not put it back.
+    pruned = (
+        db.query(ChatMessage.message_id, ChatMessage.message_type)
+        .filter(ChatMessage.tenant_id == tenant.id, ChatMessage.id.in_(message_ids))
+        .all()
+    )
+    message_tombstones.record(db, tenant.id, [(row[0], row[1]) for row in pruned])
 
     removed["statuses"] = (
         db.query(MessageStatus)

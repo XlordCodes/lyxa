@@ -29,7 +29,13 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
     const [saving, setSaving] = useState(false)
 
     const shown = media.state === 'stored'
-    const inline = media.kind === 'image' || media.kind === 'audio'
+    // Inline only when the stored type really is a picture or a sound. A file
+    // whose bytes are not what WhatsApp said is stored as what it is, and an
+    // <img> pointed at it is an empty frame with no explanation.
+    const mime = (media.mime_type || '').toLowerCase()
+    const inline =
+        (media.kind === 'image' && mime.startsWith('image/')) ||
+        (media.kind === 'audio' && mime.startsWith('audio/'))
 
     useEffect(() => {
         if (!shown || !inline) return
@@ -63,7 +69,7 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
         )
     }
 
-    if (media.kind === 'image') {
+    if (inline && media.kind === 'image') {
         return (
             <div className="mt-1">
                 {objectUrl ? (
@@ -82,7 +88,7 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
         )
     }
 
-    if (media.kind === 'audio') {
+    if (inline && media.kind === 'audio') {
         return (
             <div className="mt-1">
                 {objectUrl ? (
@@ -129,6 +135,11 @@ export function MessageMediaBlock({ media }: { media: MessageMedia }) {
 
     return (
         <div className="mt-1">
+            {media.detail ? (
+                <p className="mb-1 max-w-[46ch] text-micro leading-4 opacity-90" data-media-note>
+                    {media.detail}
+                </p>
+            ) : null}
             <button
                 type="button"
                 onClick={save}

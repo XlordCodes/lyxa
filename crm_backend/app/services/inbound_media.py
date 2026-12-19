@@ -82,6 +82,47 @@ INLINE_TYPES = frozenset(
 )
 
 
+#: What the first bytes say a file is. Meta's claim is a claim: a file that says
+#: image/png and is not a PNG renders as an empty frame in the thread, and the
+#: workspace is left looking at a picture that will not open. The bytes decide,
+#: and a file whose bytes are not a type we know is stored as opaque bytes.
+SIGNATURES = (
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"GIF87a", "image/gif"),
+    (b"GIF89a", "image/gif"),
+    (b"RIFF", "audio/wav"),  # refined below: RIFF....WAVE
+    (b"OggS", "audio/ogg"),
+    (b"ID3", "audio/mpeg"),
+    (b"fLaC", "audio/flac"),
+    (b"%PDF-", "application/pdf"),
+)
+
+#: Types that need a second look past the first four bytes.
+def sniff_media(content: bytes) -> Optional[str]:
+    """
+    The type these bytes are, or None when they are not one we recognise.
+
+    Deliberately short: the point is to catch a file that is not what it claimed
+    to be, not to be a complete type database. WEBP and MP4 both carry their type
+    after a length or a box name, so they are matched on the bytes where it sits.
+    """
+    if not content:
+        return None
+    for signature, mime in SIGNATURES:
+        if content.startswith(signature):
+            if signature == b"RIFF":
+                return "audio/wav" if content[8:12] == b"WAVE" else "video/webm" if content[8:12] == b"WEBM" else None
+            return mime
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "image/webp"
+    if len(content) > 12 and content[4:8] == b"ftyp":
+        return "video/mp4"
+    if content[4:8] == b"ftyp" and content[8:12] in (b"isom", b"mp41", b"mp42", b"avc1"):
+        return "video/mp4"
+    return None
+
+
 def label_for(kind: str) -> str:
     return LABELS.get(kind, "File")
 
@@ -221,7 +262,23 @@ def fetch_and_store(db: Session, tenant_id: int, media_row_id: int) -> Optional[
         _mark(row, STATE_FAILED, "WhatsApp sent an empty file, so there is nothing to keep.", db)
         return row
 
-    mime_type = row.mime_type or details.get("mime_type") or served_type
+    claimed = (row.mime_type or details.get("mime_type") or served_type or "").lower()
+    actual = sniff_media(content)
+    # What the file is, not what the provider said it was. A disagreement is kept
+    # in the row's sentence so the thread can say why it is not showing a picture.
+    mime_type = actual or "application/octet-stream"
+    detail = None
+    if actual is None:
+        detail = (
+            "This file is not a type this product can show, so it is kept as a download. "
+            f"WhatsApp said it was {claimed or 'a file'}."
+        )
+    elif claimed and actual != claimed and not _compatible(actual, claimed):
+        detail = (
+            f"WhatsApp said this file was {claimed}, but its contents are {actual}. "
+            "It is kept as what it actually is."
+        )
+
     key = media_store.new_key(tenant_id, _extension_for(mime_type))
     try:
         media_store.put(key, content)
@@ -234,11 +291,22 @@ def fetch_and_store(db: Session, tenant_id: int, media_row_id: int) -> Optional[
     row.mime_type = mime_type
     row.byte_size = len(content)
     row.state = STATE_STORED
-    row.detail = None
+    row.detail = detail
     db.commit()
     db.refresh(row)
     logger.info("Inbound media %s stored: %s bytes of %s", row.id, row.byte_size, mime_type)
     return row
+
+
+def _compatible(actual: str, claimed: str) -> bool:
+    """
+    Whether two names describe the same kind of file.
+
+    A voice note comes as ``audio/ogg`` and the bytes are Ogg: the same thing.
+    ``audio/ogg; codecs=opus`` and ``audio/ogg`` are the same thing. A claim of
+    ``image/jpeg`` over PNG bytes is not.
+    """
+    return actual.split(";")[0].strip() == claimed.split(";")[0].strip()
 
 
 def _too_large_sentence(size: int, limit: int) -> str:

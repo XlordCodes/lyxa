@@ -23,6 +23,7 @@ from app.nlp.simple_nlp import SimpleNLPService
 from app.tasks.ai_tasks import process_message_ai
 from app.core.phones import normalise_phone
 from app.services import assignment
+from app.services import inbound_media, message_tombstones
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +159,7 @@ class ChatService:
             .first()
         )
 
-    def save_incoming(self, tenant_id: int, from_number: str, text: str, message_id: str = None, message_type: str = "text") -> ChatMessage:
+    def save_incoming(self, tenant_id: int, from_number: str, text: str, message_id: str = None, message_type: str = "text") -> Optional[ChatMessage]:
         """
         Saves incoming message and triggers the background AI pipeline.
         This is the primary entry point for Webhooks and API manual creation.
@@ -176,6 +177,17 @@ class ChatService:
                 if existing is not None:
                     logger.info(f"Duplicate delivery for {message_id}; keeping the stored message.")
                     return existing
+
+                # A message that was deleted is not a message that never arrived.
+                # The provider redelivers anything it did not get a 200 for, so
+                # without this a deleted message comes back - and with it, for a
+                # message that carried a file, a second copy of the file.
+                if message_tombstones.is_deleted(self.db, tenant_id, message_id):
+                    logger.info(
+                        f"Refusing redelivery of deleted message {message_id} in workspace "
+                        f"{tenant_id}; nothing is stored."
+                    )
+                    return None
 
             convo = self.upsert_conversation(tenant_id, from_number)
             
@@ -276,6 +288,16 @@ class ChatService:
         reach. Deleting a row means deleting what was derived from it.
         """
         msg = self.get_message(tenant_id, message_id)
+
+        # The file goes with the message. Deleting the row and leaving the photo
+        # on the volume is a delete that deletes less than it says.
+        inbound_media.erase_for_messages(self.db, tenant_id, [msg.id])
+
+        # And the id stays used: without this a redelivery of the same message
+        # finds no row, stores it again and fetches a second copy of the file.
+        message_tombstones.record(
+            self.db, tenant_id, [(msg.message_id, msg.message_type)]
+        )
 
         from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
 

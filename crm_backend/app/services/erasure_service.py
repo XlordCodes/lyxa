@@ -45,7 +45,7 @@ from app.models.crm import Contact
 from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
 from app.models.extensions import MessageStatus, ReplySuggestion
 from app.models.task import Task
-from app.services import inbound_media
+from app.services import inbound_media, message_tombstones
 from app.services.audit_service import AuditService
 
 
@@ -149,6 +149,21 @@ class ErasureService:
             # own cascade, so their storage keys have to be read first or the
             # files stay on the volume with nothing pointing at them.
             result.files = inbound_media.erase_for_messages(self.db, tenant_id, message_ids)
+
+            # And the ids stay used. A customer who asks to be erased must not
+            # reappear because the provider redelivered a message it never got a
+            # 200 for.
+            erased = (
+                self.db.query(ChatMessage.message_id, ChatMessage.message_type)
+                .filter(
+                    ChatMessage.tenant_id == tenant_id,
+                    ChatMessage.id.in_(message_ids),
+                )
+                .all()
+            )
+            message_tombstones.record(
+                self.db, tenant_id, [(row[0], row[1]) for row in erased], actor_id=actor_id
+            )
             result.statuses = (
                 self.db.query(MessageStatus)
                 .filter(MessageStatus.message_id.in_(message_ids))
