@@ -1,0 +1,4992 @@
+{
+  "actions": [
+    {
+      "file": "src/components/FollowupQueue.tsx",
+      "line": 51,
+      "tag": "button",
+      "label": "button at line 51",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/FollowupQueue.tsx",
+      "line": 80,
+      "tag": "button",
+      "label": "Try again",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "Refetches the queue's own query. The request behind it is the list's, already inventoried here as the control that loads the queue.",
+      "calls": [
+        "refetch"
+      ]
+    },
+    {
+      "file": "src/components/FollowupQueue.tsx",
+      "line": 104,
+      "tag": "button",
+      "label": "button at line 104",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "Calls the onOpenConversation prop. The control that supplies it is the page that renders the queue, and it is inventoried there.",
+      "calls": [
+        "onOpenConversation"
+      ]
+    },
+    {
+      "file": "src/components/FollowupQueue.tsx",
+      "line": 110,
+      "tag": "button",
+      "label": "Dismiss",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/inbox/followups/dismiss",
+          "route": "/v1/api/inbox/followups/dismiss"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/auth/ConfirmPasswordDialog.tsx",
+      "line": 80,
+      "tag": "form",
+      "label": "form at line 80",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/auth/ConfirmPasswordDialog.tsx",
+      "line": 88,
+      "tag": "Input",
+      "label": "Input at line 88",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/auth/ConfirmPasswordDialog.tsx",
+      "line": 100,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "Calls the answerPasswordPrompt prop, supplied by the session gate that renders the dialog. It closes the prompt and sends nothing.",
+      "calls": [
+        "answerPasswordPrompt"
+      ]
+    },
+    {
+      "file": "src/components/auth/SessionExpiredGate.tsx",
+      "line": 93,
+      "tag": "form",
+      "label": "handleSubmit",
+      "handler": "handleSubmit",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/auth/users/me"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null,
+      "calls": [
+        "login",
+        "errorMessage"
+      ]
+    },
+    {
+      "file": "src/components/auth/SessionExpiredGate.tsx",
+      "line": 108,
+      "tag": "Input",
+      "label": "Input at line 108",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/auth/SessionExpiredGate.tsx",
+      "line": 119,
+      "tag": "Input",
+      "label": "Input at line 119",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/auth/SessionExpiredGate.tsx",
+      "line": 137,
+      "tag": "Button",
+      "label": "Sign out",
+      "handler": "handleSignOut",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/logout"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null,
+      "calls": [
+        "logout"
+      ]
+    },
+    {
+      "file": "src/components/contacts/ConsentPanel.tsx",
+      "line": 112,
+      "tag": "select",
+      "label": "select at line 112",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ConsentPanel.tsx",
+      "line": 129,
+      "tag": "Input",
+      "label": "Input at line 129",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ConsentPanel.tsx",
+      "line": 137,
+      "tag": "Button",
+      "label": "Save the yes",
+      "handler": "grant",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/contacts/{param}/consent",
+          "route": "/v1/api/contacts/{contact_id}/consent"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/contacts/ConsentPanel.tsx",
+      "line": 140,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ConsentPanel.tsx",
+      "line": 153,
+      "tag": "Button",
+      "label": "Record a yes",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ConsentPanel.tsx",
+      "line": 156,
+      "tag": "Button",
+      "label": "They said stop",
+      "handler": "revoke",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/contacts/{param}/consent",
+          "route": "/v1/api/contacts/{contact_id}/consent"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/contacts/ContactCompanies.tsx",
+      "line": 23,
+      "tag": "button",
+      "label": "Try again",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/contacts/{param}/companies",
+          "route": "/v1/api/contacts/{contact_id}/companies"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 83,
+      "tag": "Button",
+      "label": "Ask about this contact",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "Dispatches the ask event that opens the assistant panel with this record in view. No request is made until a question is asked.",
+      "calls": [
+        "askAbout"
+      ]
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 103,
+      "tag": "button",
+      "label": "Close",
+      "handler": "onClose",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 265,
+      "tag": "Button",
+      "label": "Erase messages",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 319,
+      "tag": "Button",
+      "label": "Keep the messages",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 322,
+      "tag": "Button",
+      "label": "erase",
+      "handler": "erase",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/privacy/customers/{param}",
+          "route": "/v1/api/privacy/customers/{contact_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 363,
+      "tag": "Button",
+      "label": "Delete customer",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 398,
+      "tag": "Button",
+      "label": "Keep the customer",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 401,
+      "tag": "Button",
+      "label": "remove",
+      "handler": "remove",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/contacts/{param}",
+          "route": "/v1/api/contacts/{contact_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/contacts/ContactPicker.tsx",
+      "line": 45,
+      "tag": "button",
+      "label": "Change",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onChange, all props supplied by the component that renders this one",
+      "calls": [
+        "onChange"
+      ]
+    },
+    {
+      "file": "src/components/contacts/ContactPicker.tsx",
+      "line": 61,
+      "tag": "Input",
+      "label": "Input at line 61",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactPicker.tsx",
+      "line": 80,
+      "tag": "button",
+      "label": "button at line 80",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onChange, all props supplied by the component that renders this one",
+      "calls": [
+        "onChange"
+      ]
+    },
+    {
+      "file": "src/components/contacts/ContactsTable.tsx",
+      "line": 108,
+      "tag": "button",
+      "label": "Name",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactsTable.tsx",
+      "line": 138,
+      "tag": "button",
+      "label": "Created",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactsTable.tsx",
+      "line": 177,
+      "tag": "Input",
+      "label": "Input at line 177",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactsTable.tsx",
+      "line": 209,
+      "tag": "TableRow",
+      "label": "TableRow at line 209",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactsTable.tsx",
+      "line": 229,
+      "tag": "button",
+      "label": "Clear search",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactsTable.tsx",
+      "line": 255,
+      "tag": "li",
+      "label": "li at line 255",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/dashboard/CommandChat.tsx",
+      "line": 304,
+      "tag": "form",
+      "label": "handleSend",
+      "handler": "handleSend",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/ai/ask",
+          "route": "/v1/api/ai/ask"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/dashboard/CommandChat.tsx",
+      "line": 305,
+      "tag": "Input",
+      "label": "Input at line 305",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/dashboard/CommandChat.tsx",
+      "line": 339,
+      "tag": "Button",
+      "label": "startNewConversation",
+      "handler": "startNewConversation",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/dashboard/CommandChat.tsx",
+      "line": 388,
+      "tag": "form",
+      "label": "handleSend",
+      "handler": "handleSend",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/ai/ask",
+          "route": "/v1/api/ai/ask"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/dashboard/CommandChat.tsx",
+      "line": 389,
+      "tag": "Input",
+      "label": "Input at line 389",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/export/ExportButton.tsx",
+      "line": 123,
+      "tag": "Button",
+      "label": "run",
+      "handler": "run",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/exports/jobs",
+          "route": "/v1/api/exports/jobs"
+        },
+        {
+          "verb": "GET",
+          "path": "/exports/jobs/{param}",
+          "route": "/v1/api/exports/jobs/{job_id}"
+        },
+        {
+          "verb": "GET",
+          "path": "/exports/jobs/{param}/download",
+          "route": "/v1/api/exports/jobs/{job_id}/download"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/finance/DealsTable.tsx",
+      "line": 78,
+      "tag": "button",
+      "label": "Value",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/DealsTable.tsx",
+      "line": 94,
+      "tag": "button",
+      "label": "Date Closed",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/DunningCard.tsx",
+      "line": 57,
+      "tag": "Button",
+      "label": "toggle",
+      "handler": "toggle",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/finance/dunning",
+          "route": "/v1/api/finance/dunning"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/finance/DunningCard.tsx",
+      "line": 72,
+      "tag": "button",
+      "label": "Try again",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/finance/dunning",
+          "route": "/v1/api/finance/dunning"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/finance/DunningCard.tsx",
+      "line": 93,
+      "tag": "button",
+      "label": "Stop chasing",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/invoices/{param}/chase",
+          "route": "/v1/api/finance/invoices/{invoice_id}/chase"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 87,
+      "tag": "Button",
+      "label": "Button at line 87",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 135,
+      "tag": "Button",
+      "label": "Run now",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/recurring-invoices/{param}/run-now",
+          "route": "/v1/api/finance/recurring-invoices/{schedule_id}/run-now"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 144,
+      "tag": "Button",
+      "label": "Button at line 144",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/finance/recurring-invoices/{param}",
+          "route": "/v1/api/finance/recurring-invoices/{schedule_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 160,
+      "tag": "Button",
+      "label": "End",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/finance/recurring-invoices/{param}",
+          "route": "/v1/api/finance/recurring-invoices/{schedule_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 243,
+      "tag": "form",
+      "label": "form at line 243",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/recurring-invoices",
+          "route": "/v1/api/finance/recurring-invoices"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 255,
+      "tag": "Input",
+      "label": "Input at line 255",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 267,
+      "tag": "select",
+      "label": "select at line 267",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 288,
+      "tag": "select",
+      "label": "select at line 288",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 304,
+      "tag": "Input",
+      "label": "Input at line 304",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 316,
+      "tag": "Input",
+      "label": "Input at line 316",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 328,
+      "tag": "Input",
+      "label": "Input at line 328",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 346,
+      "tag": "Input",
+      "label": "Input at line 346",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 358,
+      "tag": "Input",
+      "label": "Input at line 358",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 371,
+      "tag": "Input",
+      "label": "Price",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 385,
+      "tag": "Input",
+      "label": "Tax percent",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 398,
+      "tag": "Button",
+      "label": "Add a line",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 407,
+      "tag": "input",
+      "label": "input at line 407",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/RecurringCard.tsx",
+      "line": 424,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "onDone",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/inbox/MessageMedia.tsx",
+      "line": 122,
+      "tag": "button",
+      "label": "save",
+      "handler": "save",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/chat/media/{param}",
+          "route": "/v1/api/chat/media/{media_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/inbox/MessageMedia.tsx",
+      "line": 231,
+      "tag": "button",
+      "label": "tryAgain",
+      "handler": "tryAgain",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/chat/media/{param}/retry",
+          "route": "/v1/api/chat/media/{media_id}/retry"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/layout/CommandSearch.tsx",
+      "line": 231,
+      "tag": "button",
+      "label": "button at line 231",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/layout/CommandSearch.tsx",
+      "line": 268,
+      "tag": "button",
+      "label": "Retry",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/layout/NotificationsBell.tsx",
+      "line": 79,
+      "tag": "Button",
+      "label": "Mark all read",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/notifications/read-all",
+          "route": "/v1/api/notifications/read-all"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/layout/NotificationsBell.tsx",
+      "line": 116,
+      "tag": "button",
+      "label": "button at line 116",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/notifications/{param}/read",
+          "route": "/v1/api/notifications/{notification_id}/read"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/layout/Sidebar.tsx",
+      "line": 212,
+      "tag": "DropdownMenuItem",
+      "label": "Settings",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "A route change to /settings. Nothing is sent; the screen it opens is inventoried on its own.",
+      "calls": [
+        "navigate"
+      ]
+    },
+    {
+      "file": "src/components/layout/Sidebar.tsx",
+      "line": 221,
+      "tag": "DropdownMenuItem",
+      "label": "Log out",
+      "handler": "handleLogout",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/logout"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null,
+      "calls": [
+        "logout",
+        "navigate"
+      ]
+    },
+    {
+      "file": "src/components/layout/VerifyEmailBanner.tsx",
+      "line": 50,
+      "tag": "Button",
+      "label": "Button at line 50",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/email/resend",
+          "route": "/v1/api/auth/email/resend"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/pipeline/CommunicationTabs.tsx",
+      "line": 141,
+      "tag": "form",
+      "label": "handleSend",
+      "handler": "handleSend",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/whatsapp/send-text",
+          "route": "/v1/api/whatsapp/send-text"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/pipeline/CommunicationTabs.tsx",
+      "line": 142,
+      "tag": "Input",
+      "label": "Input at line 142",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/ConvertLeadDialog.tsx",
+      "line": 71,
+      "tag": "form",
+      "label": "handleSubmit",
+      "handler": "handleSubmit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/leads/{param}/convert?value_cents={param}",
+          "route": "/v1/api/leads/{lead_id}/convert"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/pipeline/ConvertLeadDialog.tsx",
+      "line": 83,
+      "tag": "Input",
+      "label": "Input at line 83",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/ConvertLeadDialog.tsx",
+      "line": 97,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "onClose",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/CsvImportWizard.tsx",
+      "line": 81,
+      "tag": "input",
+      "label": "handleFileUpload",
+      "handler": "handleFileUpload",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/CsvImportWizard.tsx",
+      "line": 133,
+      "tag": "Button",
+      "label": "handleImport",
+      "handler": "handleImport",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/leads/bulk-import",
+          "route": "/v1/api/leads/bulk-import"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/pipeline/EmailEditor.tsx",
+      "line": 87,
+      "tag": "Input",
+      "label": "Input at line 87",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/EmailEditor.tsx",
+      "line": 98,
+      "tag": "Button",
+      "label": "Button at line 98",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/EmailEditor.tsx",
+      "line": 106,
+      "tag": "Button",
+      "label": "Button at line 106",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/EmailEditor.tsx",
+      "line": 114,
+      "tag": "Button",
+      "label": "Button at line 114",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/EmailEditor.tsx",
+      "line": 123,
+      "tag": "Button",
+      "label": "Button at line 123",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/EmailEditor.tsx",
+      "line": 152,
+      "tag": "Button",
+      "label": "handleSend",
+      "handler": "handleSend",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/email/send-email",
+          "route": "/v1/api/email/send-email"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/pipeline/KanbanView.tsx",
+      "line": 62,
+      "tag": "button",
+      "label": "Convert",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onConvert, all props supplied by the component that renders this one",
+      "calls": [
+        "onConvert"
+      ]
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 160,
+      "tag": "Button",
+      "label": "Ask about this lead",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "Dispatches the ask event that opens the assistant panel with this record in view. No request is made until a question is asked.",
+      "calls": [
+        "askAbout"
+      ]
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 207,
+      "tag": "form",
+      "label": "handleConvert",
+      "handler": "handleConvert",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/leads/{param}/convert?value_cents={param}",
+          "route": "/v1/api/leads/{lead_id}/convert"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 218,
+      "tag": "Input",
+      "label": "Input at line 218",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 288,
+      "tag": "ContactPicker",
+      "label": "ContactPicker at line 288",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/leads/{param}",
+          "route": "/v1/api/leads/bulk-update"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 294,
+      "tag": "button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 307,
+      "tag": "button",
+      "label": "Change",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 314,
+      "tag": "button",
+      "label": "Remove",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/leads/{param}",
+          "route": "/v1/api/leads/bulk-update"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 329,
+      "tag": "button",
+      "label": "Link a contact",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/ListView.tsx",
+      "line": 97,
+      "tag": "div",
+      "label": "div at line 97",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/ListView.tsx",
+      "line": 128,
+      "tag": "div",
+      "label": "div at line 128",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/ListView.tsx",
+      "line": 162,
+      "tag": "Button",
+      "label": "Convert",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/ListView.tsx",
+      "line": 244,
+      "tag": "Button",
+      "label": "Delete",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/ListView.tsx",
+      "line": 270,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/pipeline/ListView.tsx",
+      "line": 273,
+      "tag": "Button",
+      "label": "handleBulkDelete",
+      "handler": "handleBulkDelete",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/leads/bulk-delete",
+          "route": "/v1/api/leads/bulk-delete"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/pipeline/ListView.tsx",
+      "line": 299,
+      "tag": "TableRow",
+      "label": "TableRow at line 299",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onLeadClick, all props supplied by the component that renders this one",
+      "calls": [
+        "onLeadClick"
+      ]
+    },
+    {
+      "file": "src/components/settings/BusinessIdentityCard.tsx",
+      "line": 131,
+      "tag": "form",
+      "label": "save",
+      "handler": "save",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/tenants/{param}",
+          "route": "/v1/api/tenants/{tenant_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 145,
+      "tag": "Button",
+      "label": "Button at line 145",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 154,
+      "tag": "Button",
+      "label": "Button at line 154",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 163,
+      "tag": "Button",
+      "label": "I have copied it",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 182,
+      "tag": "Input",
+      "label": "Input at line 182",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 190,
+      "tag": "Button",
+      "label": "Button at line 190",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/ingest-keys",
+          "route": "/v1/api/ingest-keys"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 246,
+      "tag": "Button",
+      "label": "Rotate",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 254,
+      "tag": "Button",
+      "label": "Revoke",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 275,
+      "tag": "Input",
+      "label": "Input at line 275",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 285,
+      "tag": "Button",
+      "label": "Save feed",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PUT",
+          "path": "/ingest-keys/{param}/feed",
+          "route": "/v1/api/ingest-keys/{key_id}/feed"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 314,
+      "tag": "Button",
+      "label": "Button at line 314",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/ingest-keys/{param}/rotate",
+          "route": "/v1/api/ingest-keys/{key_id}/rotate"
+        },
+        {
+          "verb": "DELETE",
+          "path": "/ingest-keys/{param}",
+          "route": "/v1/api/ingest-keys/{key_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 334,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/ModulesCard.tsx",
+      "line": 58,
+      "tag": "Button",
+      "label": "Button at line 58",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/modules/{param}",
+          "route": "/v1/api/modules/{module}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/ModulesCard.tsx",
+      "line": 74,
+      "tag": "Button",
+      "label": "Button at line 74",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/modules/profile",
+          "route": "/v1/api/modules/profile"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/PaymentsCard.tsx",
+      "line": 143,
+      "tag": "form",
+      "label": "form at line 143",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PUT",
+          "path": "/finance/payments-provider",
+          "route": "/v1/api/finance/payments-provider"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/PaymentsCard.tsx",
+      "line": 154,
+      "tag": "Input",
+      "label": "Input at line 154",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/PaymentsCard.tsx",
+      "line": 166,
+      "tag": "Input",
+      "label": "Input at line 166",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/PaymentsCard.tsx",
+      "line": 181,
+      "tag": "Input",
+      "label": "Input at line 181",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/PaymentsCard.tsx",
+      "line": 195,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/PaymentsCard.tsx",
+      "line": 218,
+      "tag": "Button",
+      "label": "Button at line 218",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/PaymentsCard.tsx",
+      "line": 222,
+      "tag": "Button",
+      "label": "Disconnect",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/finance/payments-provider",
+          "route": "/v1/api/finance/payments-provider"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/PendingInvites.tsx",
+      "line": 65,
+      "tag": "Button",
+      "label": "Resend",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/users/invite/{param}/resend",
+          "route": "/v1/api/auth/users/invite/{invite_id}/resend"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/PlanCard.tsx",
+      "line": 112,
+      "tag": "Button",
+      "label": "Button at line 112",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/billing/plan",
+          "route": "/v1/api/billing/plan"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/SignedInDevices.tsx",
+      "line": 93,
+      "tag": "Button",
+      "label": "End session",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/auth/sessions/{param}",
+          "route": "/v1/api/auth/sessions/{session_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/SignedInDevices.tsx",
+      "line": 114,
+      "tag": "Button",
+      "label": "Button at line 114",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/sessions/end-others",
+          "route": "/v1/api/auth/sessions/end-others"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/TwoFactorCard.tsx",
+      "line": 33,
+      "tag": "Button",
+      "label": "Button at line 33",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/TwoFactorCard.tsx",
+      "line": 152,
+      "tag": "Button",
+      "label": "startSetup",
+      "handler": "startSetup",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/mfa/enrol",
+          "route": "/v1/api/auth/mfa/enrol"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/TwoFactorCard.tsx",
+      "line": 159,
+      "tag": "form",
+      "label": "finishSetup",
+      "handler": "finishSetup",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/mfa/confirm",
+          "route": "/v1/api/auth/mfa/confirm"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/TwoFactorCard.tsx",
+      "line": 170,
+      "tag": "Input",
+      "label": "Input at line 170",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/TwoFactorCard.tsx",
+      "line": 190,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/TwoFactorCard.tsx",
+      "line": 222,
+      "tag": "Button",
+      "label": "Copy all",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/TwoFactorCard.tsx",
+      "line": 234,
+      "tag": "Button",
+      "label": "I have saved them",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/TwoFactorCard.tsx",
+      "line": 242,
+      "tag": "form",
+      "label": "turnOff",
+      "handler": "turnOff",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/mfa/disable",
+          "route": "/v1/api/auth/mfa/disable"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/TwoFactorCard.tsx",
+      "line": 250,
+      "tag": "Input",
+      "label": "Input at line 250",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/tasks/RecordTasks.tsx",
+      "line": 98,
+      "tag": "Button",
+      "label": "Add task",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/tasks/RecordTasks.tsx",
+      "line": 111,
+      "tag": "form",
+      "label": "form at line 111",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/tasks",
+          "route": "/v1/api/tasks"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/tasks/RecordTasks.tsx",
+      "line": 122,
+      "tag": "Input",
+      "label": "Input at line 122",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/tasks/RecordTasks.tsx",
+      "line": 135,
+      "tag": "Input",
+      "label": "Input at line 135",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/tasks/RecordTasks.tsx",
+      "line": 149,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/tasks/RecordTasks.tsx",
+      "line": 164,
+      "tag": "button",
+      "label": "Try again",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "Refetches the tasks query after a failure. The request is the list's own, inventoried as the control that loads it.",
+      "calls": [
+        "refetch"
+      ]
+    },
+    {
+      "file": "src/components/tasks/RecordTasks.tsx",
+      "line": 174,
+      "tag": "button",
+      "label": "button at line 174",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/tasks/{param}/cancel",
+          "route": "/v1/api/tasks/{task_id}/cancel"
+        },
+        {
+          "verb": "POST",
+          "path": "/tasks/{param}/complete",
+          "route": "/v1/api/tasks/{task_id}/complete"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/tasks/RecordTasks.tsx",
+      "line": 200,
+      "tag": "button",
+      "label": "button at line 200",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/tasks/{param}/cancel",
+          "route": "/v1/api/tasks/{task_id}/cancel"
+        },
+        {
+          "verb": "POST",
+          "path": "/tasks/{param}/complete",
+          "route": "/v1/api/tasks/{task_id}/complete"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/tasks/TaskReschedule.tsx",
+      "line": 49,
+      "tag": "button",
+      "label": "button at line 49",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/tasks/TaskReschedule.tsx",
+      "line": 66,
+      "tag": "Input",
+      "label": "Input at line 66",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/tasks/TaskReschedule.tsx",
+      "line": 75,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/tasks/TaskReschedule.tsx",
+      "line": 78,
+      "tag": "Button",
+      "label": "No date",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/tasks/{param}",
+          "route": "/v1/api/tasks/{task_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/tasks/TaskReschedule.tsx",
+      "line": 87,
+      "tag": "Button",
+      "label": "Save date",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/tasks/{param}",
+          "route": "/v1/api/tasks/{task_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/ui/error-boundary.tsx",
+      "line": 106,
+      "tag": "Button",
+      "label": "Try again",
+      "handler": null,
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/error-boundary.tsx",
+      "line": 139,
+      "tag": "Button",
+      "label": "Reload the app",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/error-boundary.tsx",
+      "line": 143,
+      "tag": "Button",
+      "label": "Start over",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/error-boundary.tsx",
+      "line": 174,
+      "tag": "Button",
+      "label": "Try this screen again",
+      "handler": null,
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/list-state.tsx",
+      "line": 119,
+      "tag": "Button",
+      "label": "onRetry",
+      "handler": "onRetry",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/pagination.tsx",
+      "line": 69,
+      "tag": "Button",
+      "label": "Previous page",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onPageChange, all props supplied by the component that renders this one",
+      "calls": [
+        "onPageChange"
+      ]
+    },
+    {
+      "file": "src/components/ui/pagination.tsx",
+      "line": 82,
+      "tag": "Button",
+      "label": "Next page",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onPageChange, all props supplied by the component that renders this one",
+      "calls": [
+        "onPageChange"
+      ]
+    },
+    {
+      "file": "src/pages/AcceptInvite.tsx",
+      "line": 83,
+      "tag": "form",
+      "label": "submit",
+      "handler": "submit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/invite/accept",
+          "route": "/v1/api/auth/invite/accept"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/AcceptInvite.tsx",
+      "line": 88,
+      "tag": "Input",
+      "label": "Input at line 88",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/AcceptInvite.tsx",
+      "line": 100,
+      "tag": "Input",
+      "label": "Input at line 100",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/AcceptInvite.tsx",
+      "line": 118,
+      "tag": "Input",
+      "label": "Input at line 118",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Audit.tsx",
+      "line": 192,
+      "tag": "Button",
+      "label": "Show {…} more",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 213,
+      "tag": "form",
+      "label": "form at line 213",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/segments",
+          "route": "/v1/api/segments"
+        },
+        {
+          "verb": "POST",
+          "path": "/campaigns",
+          "route": "/v1/api/campaigns"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 222,
+      "tag": "Input",
+      "label": "Input at line 222",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 276,
+      "tag": "Input",
+      "label": "Input at line 276",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 280,
+      "tag": "textarea",
+      "label": "textarea at line 280",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 312,
+      "tag": "Input",
+      "label": "Input at line 312",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 360,
+      "tag": "Input",
+      "label": "Input at line 360",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 370,
+      "tag": "Button",
+      "label": "Remove rule",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 383,
+      "tag": "Button",
+      "label": "Add rule",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 401,
+      "tag": "Input",
+      "label": "Input at line 401",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 422,
+      "tag": "Button",
+      "label": "runPreview",
+      "handler": "runPreview",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/segments/preview",
+          "route": "/v1/api/segments/preview"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 529,
+      "tag": "Button",
+      "label": "Build your first campaign",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 553,
+      "tag": "tr",
+      "label": "tr at line 553",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 70,
+      "tag": "Input",
+      "label": "Input at line 70",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 90,
+      "tag": "button",
+      "label": "button at line 90",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 147,
+      "tag": "Button",
+      "label": "New company",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 154,
+      "tag": "form",
+      "label": "form at line 154",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/companies",
+          "route": "/v1/api/companies"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 165,
+      "tag": "Input",
+      "label": "Input at line 165",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 171,
+      "tag": "Input",
+      "label": "Input at line 171",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 185,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 226,
+      "tag": "button",
+      "label": "Remove",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/companies/{param}/contacts/{param}",
+          "route": "/v1/api/companies/{company_id}/contacts/{contact_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 244,
+      "tag": "select",
+      "label": "select at line 244",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Companies.tsx",
+      "line": 257,
+      "tag": "Button",
+      "label": "Attach",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/companies/{param}/contacts",
+          "route": "/v1/api/companies/{company_id}/contacts"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Contacts.tsx",
+      "line": 131,
+      "tag": "Input",
+      "label": "Input at line 131",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Contacts.tsx",
+      "line": 141,
+      "tag": "Input",
+      "label": "Input at line 141",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Contacts.tsx",
+      "line": 152,
+      "tag": "Input",
+      "label": "Input at line 152",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Contacts.tsx",
+      "line": 162,
+      "tag": "Button",
+      "label": "handleSubmit",
+      "handler": "handleSubmit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/contacts",
+          "route": "/v1/api/contacts"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Contacts.tsx",
+      "line": 195,
+      "tag": "Button",
+      "label": "Back to first page",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Contacts.tsx",
+      "line": 199,
+      "tag": "Button",
+      "label": "Add your first contact",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 227,
+      "tag": "button",
+      "label": "Lost →",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 240,
+      "tag": "button",
+      "label": "Board",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 249,
+      "tag": "button",
+      "label": "List",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 372,
+      "tag": "button",
+      "label": "Reopen",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/deals/{param}/reopen",
+          "route": "/v1/api/deals/{deal_id}/reopen"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 382,
+      "tag": "StageSelect",
+      "label": "StageSelect at line 382",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/deals/{param}",
+          "route": "/v1/api/deals/{deal_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 396,
+      "tag": "button",
+      "label": "button at line 396",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 404,
+      "tag": "button",
+      "label": "button at line 404",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 431,
+      "tag": "Button",
+      "label": "Close",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 451,
+      "tag": "Button",
+      "label": "Keep it open",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 454,
+      "tag": "Button",
+      "label": "Button at line 454",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/deals/{param}/close",
+          "route": "/v1/api/deals/{deal_id}/close"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 480,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 483,
+      "tag": "Button",
+      "label": "Button at line 483",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/deals/{param}",
+          "route": "/v1/api/deals/{deal_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 538,
+      "tag": "button",
+      "label": "Reopen",
+      "handler": "onReopen",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 510,
+      "tag": "form",
+      "label": "handleSubmit",
+      "handler": "handleSubmit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/invoices",
+          "route": "/v1/api/finance/invoices"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 517,
+      "tag": "button",
+      "label": "Change",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 527,
+      "tag": "Input",
+      "label": "Input at line 527",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 545,
+      "tag": "button",
+      "label": "button at line 545",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 570,
+      "tag": "Input",
+      "label": "Currency",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 574,
+      "tag": "Input",
+      "label": "Input at line 574",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 582,
+      "tag": "Button",
+      "label": "Add",
+      "handler": "handleAddItem",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 590,
+      "tag": "button",
+      "label": "button at line 590",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 597,
+      "tag": "Input",
+      "label": "Input at line 597",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 602,
+      "tag": "Input",
+      "label": "Input at line 602",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 606,
+      "tag": "Input",
+      "label": "Input at line 606",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 656,
+      "tag": "Button",
+      "label": "Create your first invoice",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 765,
+      "tag": "DropdownMenuItem",
+      "label": "Money history",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 773,
+      "tag": "DropdownMenuItem",
+      "label": "Copy pay link",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/finance/invoices/{param}/pay-link",
+          "route": "/v1/api/finance/invoices/{invoice_id}/pay-link"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 782,
+      "tag": "DropdownMenuItem",
+      "label": "Cancel pay link",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 794,
+      "tag": "DropdownMenuItem",
+      "label": "Record payment",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 805,
+      "tag": "DropdownMenuItem",
+      "label": "Send via Email",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 813,
+      "tag": "DropdownMenuItem",
+      "label": "Issue this invoice",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 822,
+      "tag": "DropdownMenuItem",
+      "label": "Discard draft",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 834,
+      "tag": "DropdownMenuItem",
+      "label": "Void invoice",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 847,
+      "tag": "DropdownMenuItem",
+      "label": "Move to another customer",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 861,
+      "tag": "DropdownMenuItem",
+      "label": "Print invoice",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 873,
+      "tag": "DropdownMenuItem",
+      "label": "DropdownMenuItem at line 873",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 883,
+      "tag": "DropdownMenuItem",
+      "label": "Send on WhatsApp",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 941,
+      "tag": "form",
+      "label": "form at line 941",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/payments",
+          "route": "/v1/api/finance/payments"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 949,
+      "tag": "Input",
+      "label": "Input at line 949",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 965,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "closePaymentDialog",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 989,
+      "tag": "form",
+      "label": "form at line 989",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/invoices/{param}/issue",
+          "route": "/v1/api/finance/invoices/{invoice_id}/issue"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1007,
+      "tag": "Input",
+      "label": "Input at line 1007",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1018,
+      "tag": "Input",
+      "label": "Input at line 1018",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1029,
+      "tag": "Input",
+      "label": "Input at line 1029",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1045,
+      "tag": "Input",
+      "label": "Input at line 1045",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1060,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "closeIssueDialog",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1095,
+      "tag": "Button",
+      "label": "Keep the draft",
+      "handler": "closeDiscardDialog",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1098,
+      "tag": "Button",
+      "label": "Button at line 1098",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/finance/invoices/{param}",
+          "route": "/v1/api/finance/invoices/{invoice_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1137,
+      "tag": "Button",
+      "label": "Keep the link",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1147,
+      "tag": "Button",
+      "label": "confirmRevokePayLink",
+      "handler": "confirmRevokePayLink",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/invoices/{param}/pay-link/revoke",
+          "route": "/v1/api/finance/invoices/{invoice_id}/pay-link/revoke"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1164,
+      "tag": "form",
+      "label": "form at line 1164",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/invoices/{param}/void",
+          "route": "/v1/api/finance/invoices/{invoice_id}/void"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1172,
+      "tag": "Input",
+      "label": "Input at line 1172",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1190,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "closeVoidDialog",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1211,
+      "tag": "form",
+      "label": "form at line 1211",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/finance/invoices/{param}/customer",
+          "route": "/v1/api/finance/invoices/{invoice_id}/customer"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1232,
+      "tag": "button",
+      "label": "Change",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1242,
+      "tag": "Input",
+      "label": "Input at line 1242",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1255,
+      "tag": "button",
+      "label": "button at line 1255",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1283,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1299,
+      "tag": "form",
+      "label": "form at line 1299",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/invoices/{param}/send-email",
+          "route": "/v1/api/finance/invoices/{invoice_id}/send-email"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1310,
+      "tag": "Input",
+      "label": "Input at line 1310",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1335,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1368,
+      "tag": "form",
+      "label": "form at line 1368",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/files",
+          "route": "/v1/api/files"
+        },
+        {
+          "verb": "PUT",
+          "path": "/finance/invoices/{param}/document",
+          "route": "/v1/api/finance/invoices/{invoice_id}/document"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1377,
+      "tag": "Input",
+      "label": "Input at line 1377",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1394,
+      "tag": "Input",
+      "label": "Input at line 1394",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1404,
+      "tag": "Input",
+      "label": "Input at line 1404",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1414,
+      "tag": "Input",
+      "label": "Input at line 1414",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1432,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "closeDocumentDialog",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1457,
+      "tag": "form",
+      "label": "form at line 1457",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/invoices/{param}/send-document",
+          "route": "/v1/api/finance/invoices/{invoice_id}/send-document"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1466,
+      "tag": "Input",
+      "label": "Input at line 1466",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1491,
+      "tag": "Input",
+      "label": "Input at line 1491",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1506,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "closeSendDialog",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/ForgotPassword.tsx",
+      "line": 79,
+      "tag": "form",
+      "label": "submit",
+      "handler": "submit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/password-reset/request",
+          "route": "/v1/api/auth/password-reset/request"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/ForgotPassword.tsx",
+      "line": 84,
+      "tag": "Input",
+      "label": "Input at line 84",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Import.tsx",
+      "line": 166,
+      "tag": "select",
+      "label": "select at line 166",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Import.tsx",
+      "line": 179,
+      "tag": "input",
+      "label": "input at line 179",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Import.tsx",
+      "line": 203,
+      "tag": "select",
+      "label": "select at line 203",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Import.tsx",
+      "line": 225,
+      "tag": "Button",
+      "label": "Preview",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/imports/preview",
+          "route": "/v1/api/imports/preview"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Import.tsx",
+      "line": 228,
+      "tag": "Button",
+      "label": "Import {…}",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/imports/commit",
+          "route": "/v1/api/imports/commit"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 365,
+      "tag": "button",
+      "label": "button at line 365",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 388,
+      "tag": "button",
+      "label": "button at line 388",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 417,
+      "tag": "button",
+      "label": "button at line 417",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 439,
+      "tag": "button",
+      "label": "button at line 439",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 487,
+      "tag": "button",
+      "label": "button at line 487",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/ai/replies/{param}",
+          "route": "/v1/api/ai/replies/{convo_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 526,
+      "tag": "button",
+      "label": "Dismiss",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/inbox/followups/dismiss",
+          "route": "/v1/api/inbox/followups/dismiss"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 592,
+      "tag": "select",
+      "label": "Send an invoice into this chat",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "Fills the composer with the invoice caption. Nothing is sent: the composer's own send control is inventoried separately, and that is the one that reaches POST /messages.",
+      "calls": [
+        "defaultCaption"
+      ]
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 623,
+      "tag": "select",
+      "label": "select at line 623",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/inbox/conversations/{param}/assign",
+          "route": "/v1/api/inbox/conversations/{cid}/assign"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 649,
+      "tag": "Button",
+      "label": "Tasks",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 658,
+      "tag": "Button",
+      "label": "Button at line 658",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/vector/summarize/{param}",
+          "route": "/v1/api/vector/summarize/{cid}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 689,
+      "tag": "Button",
+      "label": "Close",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 714,
+      "tag": "input",
+      "label": "input at line 714",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 720,
+      "tag": "Button",
+      "label": "Button at line 720",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/finance/invoices/{param}/send-document",
+          "route": "/v1/api/finance/invoices/{invoice_id}/send-document"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 740,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 796,
+      "tag": "Button",
+      "label": "Button at line 796",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 845,
+      "tag": "button",
+      "label": "Send again",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 872,
+      "tag": "button",
+      "label": "Detect mood",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/ai/sentiment/{param}",
+          "route": "/v1/api/ai/sentiment/{message_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 906,
+      "tag": "button",
+      "label": "Use this suggested reply as a draft",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 941,
+      "tag": "Button",
+      "label": "handleGenerateSuggestions",
+      "handler": "handleGenerateSuggestions",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/ai/replies/{param}",
+          "route": "/v1/api/ai/replies/{convo_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 953,
+      "tag": "select",
+      "label": "Insert a saved reply",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 974,
+      "tag": "input",
+      "label": "Name this saved reply",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 981,
+      "tag": "Button",
+      "label": "Save",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/saved-replies",
+          "route": "/v1/api/saved-replies"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 1000,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 1006,
+      "tag": "Button",
+      "label": "Save as reply",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 1013,
+      "tag": "input",
+      "label": "Reply to this contact",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/InboxPage.tsx",
+      "line": 1028,
+      "tag": "Button",
+      "label": "Send message",
+      "handler": "handleSendMessage",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/whatsapp/send-text",
+          "route": "/v1/api/whatsapp/send-text"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 141,
+      "tag": "form",
+      "label": "handleSubmit",
+      "handler": "handleSubmit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/inventory/products",
+          "route": "/v1/api/inventory/products"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 144,
+      "tag": "Input",
+      "label": "Input at line 144",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 148,
+      "tag": "Input",
+      "label": "Input at line 148",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 152,
+      "tag": "Input",
+      "label": "Input at line 152",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 157,
+      "tag": "Input",
+      "label": "Input at line 157",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 161,
+      "tag": "Input",
+      "label": "Input at line 161",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 185,
+      "tag": "Button",
+      "label": "Add your first product",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 229,
+      "tag": "Button",
+      "label": "Adjust",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 279,
+      "tag": "form",
+      "label": "form at line 279",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/inventory/products/{param}/adjust",
+          "route": "/v1/api/inventory/products/{product_id}/adjust"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 288,
+      "tag": "Input",
+      "label": "Input at line 288",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 300,
+      "tag": "Input",
+      "label": "Input at line 300",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 311,
+      "tag": "Input",
+      "label": "Input at line 311",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 329,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "closeAdjust",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 158,
+      "tag": "Input",
+      "label": "Input at line 158",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 167,
+      "tag": "Input",
+      "label": "Input at line 167",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 177,
+      "tag": "Input",
+      "label": "Input at line 177",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 184,
+      "tag": "Button",
+      "label": "submit",
+      "handler": "submit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/leads/",
+          "route": "/v1/api/leads/"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 192,
+      "tag": "Input",
+      "label": "Search leads",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 230,
+      "tag": "Button",
+      "label": "Button at line 230",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 241,
+      "tag": "Button",
+      "label": "Convert",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 286,
+      "tag": "Input",
+      "label": "Input at line 286",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 298,
+      "tag": "Button",
+      "label": "Keep as a lead",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 301,
+      "tag": "Button",
+      "label": "Button at line 301",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/leads/{param}/convert",
+          "route": "/v1/api/leads/{lead_id}/convert"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Login.tsx",
+      "line": 101,
+      "tag": "form",
+      "label": "handleSecondFactor",
+      "handler": "handleSecondFactor",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/auth/users/me"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null,
+      "calls": [
+        "loginWithSecondFactor",
+        "navigate",
+        "errorMessage"
+      ]
+    },
+    {
+      "file": "src/pages/Login.tsx",
+      "line": 112,
+      "tag": "Input",
+      "label": "Input at line 112",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Login.tsx",
+      "line": 129,
+      "tag": "Input",
+      "label": "Input at line 129",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Login.tsx",
+      "line": 160,
+      "tag": "button",
+      "label": "button at line 160",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Login.tsx",
+      "line": 170,
+      "tag": "button",
+      "label": "Start again",
+      "handler": "backToPassword",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Login.tsx",
+      "line": 180,
+      "tag": "form",
+      "label": "handleLogin",
+      "handler": "handleLogin",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/auth/users/me"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null,
+      "calls": [
+        "login",
+        "navigate",
+        "errorMessage"
+      ]
+    },
+    {
+      "file": "src/pages/Login.tsx",
+      "line": 183,
+      "tag": "Input",
+      "label": "Input at line 183",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Login.tsx",
+      "line": 198,
+      "tag": "Input",
+      "label": "Input at line 198",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 143,
+      "tag": "Button",
+      "label": "Dismiss",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 180,
+      "tag": "Button",
+      "label": "Board",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 189,
+      "tag": "Button",
+      "label": "List",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 218,
+      "tag": "Input",
+      "label": "Input at line 218",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 228,
+      "tag": "Input",
+      "label": "Input at line 228",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 239,
+      "tag": "Input",
+      "label": "Input at line 239",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 250,
+      "tag": "ContactPicker",
+      "label": "setContact",
+      "handler": "setContact",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 257,
+      "tag": "Button",
+      "label": "handleSubmit",
+      "handler": "handleSubmit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/leads/",
+          "route": "/v1/api/leads/"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 289,
+      "tag": "Button",
+      "label": "Clear filters",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 301,
+      "tag": "Button",
+      "label": "Add your first lead",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 92,
+      "tag": "select",
+      "label": "select at line 92",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 123,
+      "tag": "button",
+      "label": "button at line 123",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 275,
+      "tag": "button",
+      "label": "button at line 275",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onOpen, all props supplied by the component that renders this one",
+      "calls": [
+        "onOpen"
+      ]
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 303,
+      "tag": "select",
+      "label": "Customer",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 318,
+      "tag": "Button",
+      "label": "Button at line 318",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/quotes/{param}/contact",
+          "route": "/v1/api/quotes/{quote_id}/contact"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 353,
+      "tag": "QuoteForm",
+      "label": "saveEdit",
+      "handler": "saveEdit",
+      "endpoints": [
+        {
+          "verb": "PUT",
+          "path": "/quotes/{param}",
+          "route": "/v1/api/quotes/{quote_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 424,
+      "tag": "Button",
+      "label": "Edit",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 438,
+      "tag": "Button",
+      "label": "Button at line 438",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/quotes/{param}/status",
+          "route": "/v1/api/quotes/{quote_id}/status"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 443,
+      "tag": "Button",
+      "label": "Mark sent",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/quotes/{param}/status",
+          "route": "/v1/api/quotes/{quote_id}/status"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 449,
+      "tag": "Button",
+      "label": "Accepted",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/quotes/{param}/status",
+          "route": "/v1/api/quotes/{quote_id}/status"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 452,
+      "tag": "Button",
+      "label": "Declined",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/quotes/{param}/status",
+          "route": "/v1/api/quotes/{quote_id}/status"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 464,
+      "tag": "Button",
+      "label": "makeInvoice",
+      "handler": "makeInvoice",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/quotes/{param}/convert",
+          "route": "/v1/api/quotes/{quote_id}/convert"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 474,
+      "tag": "button",
+      "label": "button at line 474",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onOpen, all props supplied by the component that renders this one",
+      "calls": [
+        "onOpen"
+      ]
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 487,
+      "tag": "Button",
+      "label": "Button at line 487",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/quotes/{param}/revise",
+          "route": "/v1/api/quotes/{quote_id}/revise"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 506,
+      "tag": "Button",
+      "label": "Discard draft",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/quotes/{param}",
+          "route": "/v1/api/quotes/{quote_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 588,
+      "tag": "form",
+      "label": "form at line 588",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onSubmit, all props supplied by the component that renders this one",
+      "calls": [
+        "onSubmit"
+      ]
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 600,
+      "tag": "select",
+      "label": "select at line 600",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 624,
+      "tag": "select",
+      "label": "select at line 624",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 645,
+      "tag": "Input",
+      "label": "Input at line 645",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 657,
+      "tag": "Input",
+      "label": "Input at line 657",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 673,
+      "tag": "Input",
+      "label": "Input at line 673",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 685,
+      "tag": "Input",
+      "label": "Input at line 685",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 698,
+      "tag": "Input",
+      "label": "Price",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 712,
+      "tag": "Input",
+      "label": "Tax percent",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 725,
+      "tag": "Button",
+      "label": "Add a line",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 747,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "onCancel",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 821,
+      "tag": "Button",
+      "label": "New quote",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Quotes.tsx",
+      "line": 828,
+      "tag": "QuoteForm",
+      "label": "submit",
+      "handler": "submit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/quotes",
+          "route": "/v1/api/quotes"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Register.tsx",
+      "line": 93,
+      "tag": "form",
+      "label": "form at line 93",
+      "handler": null,
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Register.tsx",
+      "line": 100,
+      "tag": "Input",
+      "label": "Input at line 100",
+      "handler": null,
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Register.tsx",
+      "line": 124,
+      "tag": "Input",
+      "label": "Input at line 124",
+      "handler": null,
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Register.tsx",
+      "line": 148,
+      "tag": "Input",
+      "label": "Input at line 148",
+      "handler": null,
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/ResetPassword.tsx",
+      "line": 82,
+      "tag": "form",
+      "label": "submit",
+      "handler": "submit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/password-reset/confirm",
+          "route": "/v1/api/auth/password-reset/confirm"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/ResetPassword.tsx",
+      "line": 87,
+      "tag": "Input",
+      "label": "Input at line 87",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/ResetPassword.tsx",
+      "line": 105,
+      "tag": "Input",
+      "label": "Input at line 105",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 359,
+      "tag": "form",
+      "label": "form at line 359",
+      "handler": null,
+      "endpoints": [
+        {
+          "verb": "PUT",
+          "path": "/auth/users/me",
+          "route": "/v1/api/auth/users/me"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 407,
+      "tag": "form",
+      "label": "form at line 407",
+      "handler": null,
+      "endpoints": [
+        {
+          "verb": "PUT",
+          "path": "/auth/users/password",
+          "route": "/v1/api/auth/users/password"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 479,
+      "tag": "Button",
+      "label": "Button at line 479",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 485,
+      "tag": "Button",
+      "label": "Done",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 494,
+      "tag": "form",
+      "label": "form at line 494",
+      "handler": null,
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/users/invite",
+          "route": "/v1/api/auth/users/invite"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 557,
+      "tag": "Button",
+      "label": "Withdraw",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/auth/users/invites/{param}",
+          "route": "/v1/api/auth/users/invites/{invite_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 655,
+      "tag": "Button",
+      "label": "Button at line 655",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 710,
+      "tag": "Button",
+      "label": "Remove",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 745,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 751,
+      "tag": "Button",
+      "label": "Remove User",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/auth/users/{param}",
+          "route": "/v1/api/auth/users/{user_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 788,
+      "tag": "form",
+      "label": "form at line 788",
+      "handler": null,
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/tenants/{param}",
+          "route": "/v1/api/tenants/{tenant_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Settings.tsx",
+      "line": 913,
+      "tag": "form",
+      "label": "form at line 913",
+      "handler": null,
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/tenants/{param}/credentials",
+          "route": "/v1/api/tenants/{tenant_id}/credentials"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Tasks.tsx",
+      "line": 77,
+      "tag": "button",
+      "label": "button at line 77",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Tasks.tsx",
+      "line": 116,
+      "tag": "button",
+      "label": "button at line 116",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/tasks/{param}/cancel",
+          "route": "/v1/api/tasks/{task_id}/cancel"
+        },
+        {
+          "verb": "POST",
+          "path": "/tasks/{param}/complete",
+          "route": "/v1/api/tasks/{task_id}/complete"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Tasks.tsx",
+      "line": 160,
+      "tag": "button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/tasks/{param}/cancel",
+          "route": "/v1/api/tasks/{task_id}/cancel"
+        },
+        {
+          "verb": "POST",
+          "path": "/tasks/{param}/complete",
+          "route": "/v1/api/tasks/{task_id}/complete"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Templates.tsx",
+      "line": 137,
+      "tag": "Button",
+      "label": "Button at line 137",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/whatsapp/templates/sync",
+          "route": "/v1/api/whatsapp/templates/sync"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Templates.tsx",
+      "line": 162,
+      "tag": "form",
+      "label": "handleSubmit",
+      "handler": "handleSubmit",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/whatsapp/templates",
+          "route": "/v1/api/whatsapp/templates"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Templates.tsx",
+      "line": 165,
+      "tag": "Input",
+      "label": "Input at line 165",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Templates.tsx",
+      "line": 180,
+      "tag": "Input",
+      "label": "Input at line 180",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Templates.tsx",
+      "line": 203,
+      "tag": "textarea",
+      "label": "textarea at line 203",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Templates.tsx",
+      "line": 221,
+      "tag": "Input",
+      "label": "Input at line 221",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Templates.tsx",
+      "line": 271,
+      "tag": "Button",
+      "label": "Write your first template",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Templates.tsx",
+      "line": 309,
+      "tag": "Button",
+      "label": "Button at line 309",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/whatsapp/templates/{param}/submit",
+          "route": "/v1/api/whatsapp/templates/{template_id}/submit"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    }
+  ],
+  "problems": []
+}

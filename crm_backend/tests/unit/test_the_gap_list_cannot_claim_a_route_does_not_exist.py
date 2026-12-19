@@ -26,10 +26,15 @@ from pathlib import Path
 
 import pytest
 
+from ops.gen_routes import all_routes
 from ops.gen_write_routes import routes, served_routes
 
 REPO = Path(__file__).resolve().parents[2]
 LEDGER = REPO / "ops" / "write_routes.txt"
+#: The whole table, any method: what the action inventory reads to decide whether
+#: a control's endpoint is served. A table nobody compares is a claim about the
+#: app that was true once.
+ALL_LEDGER = REPO / "ops" / "all_routes.txt"
 GAP_LIST = (
     REPO / "tests" / "integration" / "test_an_audit_row_survives_its_request.py"
 )
@@ -111,6 +116,7 @@ HIDDEN_ROUTE_SNIPPET = """
 import logging
 logging.disable(logging.WARNING)
 from app.main import app
+from ops.gen_routes import all_routes
 from ops.gen_write_routes import routes, served_routes
 
 route = next(
@@ -193,3 +199,34 @@ def test_the_gap_list_names_only_entities_the_trail_actually_uses():
         assert f'"{entity}"' in source, (
             f"{entity} has a gap reason but no code writes that entity string"
         )
+
+
+def _committed_all_routes() -> list[str]:
+    lines = ALL_LEDGER.read_text().splitlines()
+    return sorted(line for line in lines if line and not line.startswith("#"))
+
+
+def test_the_committed_route_table_is_the_apps_own_route_table():
+    """
+    The action inventory asks this file whether a control's endpoint is served.
+
+    If a route is deleted from the app and this table is not regenerated, the
+    inventory still believes the route exists - so a button reaching a route
+    nobody serves passes the gate. That is a verdict about a file rather than
+    about the app, which is the class this whole file exists to stop.
+    """
+    committed = _committed_all_routes()
+    served = all_routes()
+
+    missing_from_table = sorted(set(served) - set(committed))
+    no_longer_served = sorted(set(committed) - set(served))
+
+    assert not missing_from_table, (
+        "the app serves routes the committed table does not have: "
+        f"{missing_from_table}. Run python -m ops.gen_routes > ops/all_routes.txt "
+        "and look at the diff."
+    )
+    assert not no_longer_served, (
+        "the committed table has routes the app no longer serves: "
+        f"{no_longer_served}. Regenerate the table."
+    )
