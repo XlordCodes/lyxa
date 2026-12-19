@@ -6,11 +6,32 @@ Defines Pydantic models for Contact, Lead, and Deal operations.
 Ensures strict typing and validation for API requests and responses.
 """
 
-from pydantic import model_validator, BaseModel, EmailStr, Field, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator, model_validator
 from typing import Dict, Any, List, Optional, Literal
 from datetime import datetime
 from enum import Enum
 import re
+
+
+def _reachable(phone: Optional[str]) -> bool:
+    """Whether a WhatsApp message can reach this number.
+
+    The rule is ``phones.mobile_phone`` - the same function the send door uses -
+    so the screen and the door cannot come to different conclusions about one
+    number. A contact keeps the number the customer gave, landline or not: the
+    record exists, and what must not happen is a send box that offers to message
+    a landline and lets Meta be the one to say no.
+    """
+    from app.core.phones import PhoneRefused, mobile_phone
+
+    if not phone:
+        return False
+    try:
+        mobile_phone(phone)
+    except PhoneRefused:
+        return False
+    return True
+
 
 # --- Contact Schemas ---
 
@@ -165,6 +186,12 @@ class ContactOut(ContactBase):
     # Pydantic V2 config for ORM compatibility
     model_config = ConfigDict(from_attributes=True)
 
+    @computed_field  # type: ignore[misc]
+    @property
+    def whatsapp_reachable(self) -> bool:
+        """Whether a WhatsApp message can reach the number on this row."""
+        return _reachable(self.phone)
+
 
 # --- Lead Schemas ---
 
@@ -258,6 +285,12 @@ class LeadOut(BaseModel):
     contact_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field  # type: ignore[misc]
+    @property
+    def whatsapp_reachable(self) -> bool:
+        """Whether a WhatsApp message can reach the number on this row."""
+        return _reachable(self.phone)
 
 
 # --- Bulk Ops Schemas ---

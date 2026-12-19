@@ -129,6 +129,15 @@ function WhatsAppChat({ lead }: { lead: LeadOut }) {
         )}
       </div>
       <div className="p-4 border-t border-line bg-panel">
+        {lead.phone && lead.whatsapp_reachable === false ? (
+          // A landline is a real number on a real customer, so the record keeps
+          // it - but WhatsApp cannot deliver to one, and a send box here would
+          // offer something that cannot happen and find out from Meta.
+          <p className="text-sm text-ink-2" data-testid="landline-notice">
+            {lead.phone} is a landline. WhatsApp cannot deliver to it, so there is
+            nothing to send here. A mobile number on the lead is what a message needs.
+          </p>
+        ) : (
         <form onSubmit={handleSend} className="flex gap-2">
           <Input
             value={text}
@@ -146,6 +155,7 @@ function WhatsAppChat({ lead }: { lead: LeadOut }) {
             <Send className="w-4 h-4" />
           </Button>
         </form>
+        )}
       </div>
     </div>
   );
