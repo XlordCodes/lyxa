@@ -79,26 +79,46 @@ describe('the words a person reads when a request fails', () => {
   })
 
   it('cannot be switched off for a whole file', () => {
-    // The hole this closes: a file-level `/* eslint-disable local/no-transport-words */`
-    // at the top of a module turns BOTH guards off for every line in it - the
-    // lint rule by the comment, and the grep test because it only knows the
-    // spelling `err.message`. A per-line disable with a reason is a decision
-    // somebody made and a reviewer can see; a file-level one is the rule being
-    // deleted quietly.
+    // The hole this closes: a file-level disable turns BOTH guards off for every
+    // line in a module - the lint rule by the comment, and the grep test because
+    // it only knows the spelling `err.message`. The claim is "per-line disables
+    // with a reason", so the test enforces the reason rather than describing it.
     const offenders: string[] = []
     for (const file of sourceFiles(SRC)) {
       const rel = relative(SRC, file).split('\\').join('/')
       readFileSync(file, 'utf8')
         .split('\n')
         .forEach((line, index) => {
-          if (!/eslint-disable[^-]/.test(line) && !/eslint-disable$/.test(line.trim())) return
+          if (!line.includes('eslint-disable')) return
+          const where = `${rel}:${index + 1}: ${line.trim()}`
+          // A bare `/* eslint-disable */` switches off every rule in the file,
+          // this one included, without ever naming it.
+          if (/eslint-disable(?!-)/.test(line) && !line.includes('local/no-transport-words')) {
+            offenders.push(`${where} (a disable that does not name the rule turns this one off too)`)
+            return
+          }
           if (!line.includes('local/no-transport-words')) return
-          offenders.push(`${rel}:${index + 1}: ${line.trim()}`)
+          // A next-line disable with no reason is a decision nobody can review.
+          if (line.includes('eslint-disable-next-line') && !/--\s*\S/.test(line)) {
+            offenders.push(`${where} (no reason given)`)
+            return
+          }
+          if (/eslint-disable(?!-)/.test(line)) {
+            offenders.push(`${where} (file-level)`)
+          }
         })
     }
     expect(
       offenders,
-      'A file-level disable turns the rule off for every line in the file. Use eslint-disable-next-line with a reason on the line that needs it.',
+      'A file-level disable turns the rule off for every line in the file, and a disable without a reason cannot be reviewed. Use eslint-disable-next-line local/no-transport-words -- <why> on the line that needs it.',
     ).toEqual([])
+  })
+
+  it('cannot be switched off in the eslint config', () => {
+    // The other switch: an override in eslint.config.js setting the rule to
+    // 'off' for a path. One line, no comment anywhere, and the guard is gone for
+    // everything it matches.
+    const config = readFileSync(join(SRC, '..', 'eslint.config.js'), 'utf8')
+    expect(config).not.toMatch(/local\/no-transport-words['"]?\s*:\s*['"]off['"]/)
   })
 })

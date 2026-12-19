@@ -36,7 +36,11 @@ export function ModulesCard() {
           <p className="text-[13px] text-ink-3">Loading…</p>
         ) : isError ? (
           <p role="alert" className="text-[13px] text-risk">
-            {errorMessage(error) || 'Could not read the modules.'}
+            {/* Both halves: which thing failed, then why. The reader always
+                returns a string, so a fallback after it could never appear - and
+                "Couldn't reach the server" on a settings page does not say what
+                could not be reached. */}
+            The module list could not be read. {errorMessage(error)}
           </p>
         ) : (
           <ul className="divide-y divide-line">

@@ -121,6 +121,18 @@ export default {
       return caught.has(node.name)
     }
 
+    // The stringifying shapes fire on an Error, a cast from a transport value,
+    // or a caught value. They deliberately do NOT fire on every value typed any:
+    // this codebase renders untyped API data with String() and templates in
+    // eleven places (a header's filename, a retention number, a status change),
+    // and none of those can hold "Request failed with status code 400". Widening
+    // it to any-in-the-UI would either fail the build on ordinary display code
+    // or invite a cast on each one, which is the rule being talked out of the way
+    // rather than satisfied. The any-typed hole stays open and is named here.
+    function stringifiesTransport(node) {
+      return isErrorNamed(typeAt(node)) || castFromTransport(node) || isCaughtValue(node)
+    }
+
     function report(node) {
       context.report({ node, messageId: 'transport' })
     }
@@ -166,32 +178,22 @@ export default {
       "CallExpression[callee.name='String']"(node) {
         const argument = node.arguments[0]
         if (!argument) return
-        if (isErrorNamed(typeAt(argument)) || castFromTransport(argument) || isCaughtValue(argument)) {
-          report(node)
-        }
+        if (stringifiesTransport(argument)) report(node)
       },
       "CallExpression[callee.property.name='toString']"(node) {
-        const object = node.callee.object
-        if (isErrorNamed(typeAt(object)) || castFromTransport(object) || isCaughtValue(object)) {
-          report(node)
-        }
+        if (stringifiesTransport(node.callee.object)) report(node)
       },
 
       // JSON.stringify(err) - the whole object, serialised, straight onto a
       // screen or into a toast.
       "CallExpression[callee.object.name='JSON'][callee.property.name='stringify']"(node) {
         const argument = node.arguments[0]
-        if (!argument) return
-        if (isErrorNamed(typeAt(argument)) || castFromTransport(argument) || isCaughtValue(argument)) {
-          report(node)
-        }
+        if (argument && stringifiesTransport(argument)) report(node)
       },
 
       // `${err}` inside a sentence
       'TemplateLiteral > .expressions'(node) {
-        if (isErrorNamed(typeAt(node)) || castFromTransport(node) || isCaughtValue(node)) {
-          report(node)
-        }
+        if (stringifiesTransport(node)) report(node)
       },
     }
   },

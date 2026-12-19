@@ -39,18 +39,51 @@ describe('the sentence a failed request puts on screen', () => {
     expect(sentence).not.toMatch(/string|input|pydantic/i)
   })
 
+  it('keeps the server\'s own sentence when a validator wrote one', () => {
+    // The inverse of the class, in the one place it applies: a value_error is
+    // prose somebody wrote on purpose, and replacing it with "needs a different
+    // value" throws away the only actionable words in the response.
+    const error = axiosError(422, {
+      error: {
+        message: 'Some fields need fixing.',
+        fields: [
+          {
+            field: 'phone',
+            type: 'value_error',
+            message: 'Value error, A phone number is digits, spaces, dashes, brackets and one leading plus.',
+          },
+        ],
+      },
+    })
+
+    expect(errorMessage(error)).toBe(
+      'Some fields need fixing. Phone: a phone number is digits, spaces, dashes, brackets and one leading plus.',
+    )
+  })
+
+  it('says how many items a list needs', () => {
+    const error = axiosError(422, {
+      error: {
+        message: 'Some fields need fixing.',
+        fields: [{ field: 'items', type: 'too_short', message: 'List should have at least 1 item', limit: 1 }],
+      },
+    })
+
+    expect(errorMessage(error)).toBe('Some fields need fixing. Items: use at least 1 item.')
+  })
+
   it('names a field whose constraint it does not know, without printing a type', () => {
     const error = axiosError(422, {
       error: {
         message: 'Some fields need fixing.',
-        fields: [{ field: 'gstin', message: 'Value error, checksum failed', type: 'value_error' }],
+        fields: [{ field: 'gstin', message: 'Not a shape we recognise', type: 'something_new' }],
       },
     })
 
     const sentence = errorMessage(error)
 
     expect(sentence).toBe('Some fields need fixing. Gstin: needs a different value.')
-    expect(sentence).not.toMatch(/value error|pydantic/i)
+    expect(sentence).not.toMatch(/pydantic|should/i)
   })
 
   it('uses a top-level message when the body carries one', () => {
