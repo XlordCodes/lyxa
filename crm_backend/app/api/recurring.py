@@ -13,7 +13,7 @@ complained about should not have to wait for tomorrow morning's sweep.
 """
 
 import logging
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal
 from typing import List, Optional
 
@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.permissions import require_member
 from app.database import get_db
 from app.models.auth import User
@@ -219,7 +220,7 @@ def list_schedules(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
-    today = datetime.now(timezone.utc).date()
+    today = clock.today()
     schedules = (
         db.query(InvoiceSchedule)
         .filter(InvoiceSchedule.tenant_id == current_user.tenant_id)
@@ -279,7 +280,7 @@ def create_schedule(
     )
     db.commit()
     db.refresh(schedule)
-    return _detail(db, schedule, datetime.now(timezone.utc).date())
+    return _detail(db, schedule, clock.today())
 
 
 @router.get("/finance/recurring-invoices/{schedule_id}", response_model=ScheduleDetailOut)
@@ -289,7 +290,7 @@ def read_schedule(
     current_user: User = Depends(require_member()),
 ):
     schedule = _get(db, current_user.tenant_id, schedule_id)
-    return _detail(db, schedule, datetime.now(timezone.utc).date())
+    return _detail(db, schedule, clock.today())
 
 
 @router.patch("/finance/recurring-invoices/{schedule_id}", response_model=ScheduleDetailOut)
@@ -359,7 +360,7 @@ def update_schedule(
         )
         db.commit()
         db.refresh(schedule)
-    return _detail(db, schedule, datetime.now(timezone.utc).date())
+    return _detail(db, schedule, clock.today())
 
 
 @router.delete("/finance/recurring-invoices/{schedule_id}", response_model=ScheduleOut)
@@ -387,7 +388,7 @@ def end_schedule(
     )
     db.commit()
     db.refresh(schedule)
-    return _out(db, schedule, datetime.now(timezone.utc).date())
+    return _out(db, schedule, clock.today())
 
 
 @router.post("/finance/recurring-invoices/{schedule_id}/run-now", response_model=ScheduleDetailOut)
@@ -415,4 +416,4 @@ def run_now(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=outcome.detail)
 
     db.refresh(schedule)
-    return _detail(db, schedule, datetime.now(timezone.utc).date())
+    return _detail(db, schedule, clock.today())
