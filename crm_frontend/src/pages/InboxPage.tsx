@@ -495,7 +495,14 @@ export function InboxPage() {
                                                     <span className="truncate font-mono text-[11px] text-ink-3">{convo.customer_number}</span>
                                                 </span>
                                             ) : (
-                                                <h3 className="truncate font-mono text-[12px] text-ink">{convo.customer_number || "Unknown number"}</h3>
+                                                <span className="min-w-0 truncate">
+                                                    {/* The same words as the header. A bare
+                                                        number here read as a name the product
+                                                        had, and the row beside it said
+                                                        "Unknown number" for the same thread. */}
+                                                    <h3 className="truncate text-[13px] font-medium text-ink">Unknown number</h3>
+                                                    <span className="truncate font-mono text-[11px] text-ink-3">{convo.customer_number}</span>
+                                                </span>
                                             )}
                                             <span className="shrink-0 text-micro font-normal text-ink-3">
                                                 {convo.last_message_at
