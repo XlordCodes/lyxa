@@ -994,3 +994,96 @@ async def test_a_task_whose_message_was_deleted_stores_nothing_and_does_not_retr
     db_session.expire_all()
     assert db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
     assert sorted(p.name for p in (store.root / str(workspace.id)).glob("*")) == []
+
+
+# ---------------------------------------------------------------------------
+# A number that cannot receive a message says so before somebody types one
+# ---------------------------------------------------------------------------
+
+
+async def test_a_refused_send_records_that_the_number_is_not_on_whatsapp(
+    client: AsyncClient, db_session, workspace, monkeypatch, make_workspace_user, headers_for
+):
+    """
+    The class: a fact learned once and thrown away with the response.
+
+    Meta's 131026 means the recipient has no WhatsApp account. The send route has
+    said so since #362, but only in that one answer - the next person opened the
+    same thread and typed into the same void. It is written on the customer now.
+    """
+    from app.integrations.whatsapp_client import WhatsAppAPIError
+    from app.models.crm import Contact
+    from app.services import whatsapp_gate
+    from app.services.consent_service import ConsentService
+
+    user = make_workspace_user(tenant_id=workspace.id)
+    contact = Contact(tenant_id=workspace.id, name="No WhatsApp", phone="+919888777666")
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+    # A message from the number, so the 24-hour window is open and the send
+    # reaches the provider - and so the record starts out saying the number is on
+    # WhatsApp, which makes the flip to "not on" the thing being proven.
+    await _post(
+        client,
+        _text_webhook(workspace, "919888777666", "wamid.wa.not.1"),
+        monkeypatch,
+    )
+    db_session.expire_all()
+    assert db_session.query(Contact).filter(Contact.id == contact.id).one().whatsapp_state == "on"
+
+    class Refusing:
+        async def send_text_message(self, *args, **kwargs):
+            raise WhatsAppAPIError("(#131026) Message undeliverable", code=131026, status_code=400)
+
+    monkeypatch.setattr("app.api.whatsapp.whatsapp_client", Refusing())
+
+    response = await client.post(
+        "/v1/api/whatsapp/send-text",
+        json={"to_number": "+919888777666", "message": "hello"},
+        headers=headers_for(user),
+    )
+    assert response.status_code == 400
+    assert "not on WhatsApp" in response.json()["detail"]
+
+    db_session.expire_all()
+    again = db_session.query(Contact).filter(Contact.id == contact.id).one()
+    assert again.whatsapp_state == whatsapp_gate.WHATSAPP_NOT_ON
+    assert again.whatsapp_checked_at is not None
+
+
+async def test_an_inbound_message_records_that_the_number_is_on_whatsapp(
+    client: AsyncClient, db_session, workspace, monkeypatch, make_workspace_user
+):
+    """And the fact goes back to 'on' when the number writes in, so a fixed number clears."""
+    from app.models.crm import Contact
+    from app.services import whatsapp_gate
+
+    contact = Contact(tenant_id=workspace.id, name="On WhatsApp", phone="+919777666555")
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+
+    await _post(
+        client,
+        _webhook(workspace, kind="text", media_id=None, from_number="919777666555") if False else _text_webhook(workspace, "919777666555", "wamid.wa.on.1"),
+        monkeypatch,
+    )
+
+    db_session.expire_all()
+    again = db_session.query(Contact).filter(Contact.id == contact.id).one()
+    assert again.whatsapp_state == whatsapp_gate.WHATSAPP_ON
+
+
+def _text_webhook(tenant, from_number, wamid, body="hello"):
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [{"id": "1", "changes": [{"field": "messages", "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {"display_phone_number": tenant.wa_phone_number_id,
+                         "phone_number_id": tenant.wa_phone_number_id},
+            "contacts": [{"profile": {"name": "T"}, "wa_id": from_number}],
+            "messages": [{"from": from_number, "id": wamid, "timestamp": "1600000000",
+                          "type": "text", "text": {"body": body}}],
+        }}]}],
+    }

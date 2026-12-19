@@ -23,7 +23,7 @@ from app.nlp.simple_nlp import SimpleNLPService
 from app.tasks.ai_tasks import process_message_ai
 from app.core.phones import normalise_phone
 from app.services import assignment
-from app.services import inbound_media, message_tombstones
+from app.services import inbound_media, message_tombstones, whatsapp_gate
 
 logger = logging.getLogger(__name__)
 
@@ -226,6 +226,17 @@ class ChatService:
                 raise
 
             self.db.refresh(msg)
+
+            # A message that arrived is proof the number is on WhatsApp, and that
+            # fact belongs on the customer record: it is what turns a "not on
+            # WhatsApp" warning off again after somebody fixes the number.
+            try:
+                whatsapp_gate.record_whatsapp_state(
+                    self.db, tenant_id, from_number, whatsapp_gate.WHATSAPP_ON
+                )
+            except Exception as exc:  # never fail a saved message over a label
+                logger.warning("Could not record the WhatsApp state for %s: %s", from_number, exc)
+                self.db.rollback()
 
             # 3. Trigger Async AI Pipelines via Celery
             # Returns immediately so Webhook/API doesn't hang.

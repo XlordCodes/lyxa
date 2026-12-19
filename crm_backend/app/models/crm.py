@@ -59,6 +59,15 @@ class Contact(Base):
     # Stores dynamic attributes like 'segment', 'source', 'preferences'
     custom_fields = Column(JSON, default={})
 
+    #: Whether this number has a WhatsApp account, as last learned from the
+    #: provider itself: 'on' when a message arrived from it or a send to it was
+    #: accepted, 'not_on' when WhatsApp answered 131026, NULL when nothing has
+    #: said either way. A fact about the number, recorded where the number is, so
+    #: the inbox and the send dialog can both read it instead of each learning it
+    #: by failing.
+    whatsapp_state = Column(String(16), nullable=True)
+    whatsapp_checked_at = Column(DateTime(timezone=True), nullable=True)
+
     # Tax details for the customer. Billing and shipping are separate because
     # for goods the place of supply is where the goods go, not where the bill
     # is addressed, and a GST invoice has to say which it used.

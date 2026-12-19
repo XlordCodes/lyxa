@@ -92,3 +92,35 @@ def require_open_window(db: Session, tenant_id: int, to_number: str) -> None:
 
     if datetime.now(timezone.utc) - last_inbound > CUSTOMER_SERVICE_WINDOW:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=WINDOW_CLOSED)
+
+
+#: The two answers the provider gives about a number, and the only two worth
+#: storing. NULL means nobody has asked yet, which is different from "no".
+WHATSAPP_ON = "on"
+WHATSAPP_NOT_ON = "not_on"
+
+
+def record_whatsapp_state(
+    db: Session, tenant_id: int, number: str, state: str, commit: bool = True
+):
+    """
+    Note what the provider just told us about this number.
+
+    Called from both directions: an inbound message or an accepted send proves
+    the number is on WhatsApp, and Meta's 131026 proves it is not. The fact lives
+    on the customer record so the inbox can say "not on WhatsApp" before somebody
+    types a message that cannot arrive, rather than only after a send fails.
+
+    A number with no contact is left alone: there is no record to put it on, and
+    inventing one to hold a failure would create a customer out of a typo.
+    """
+    from app.services.consent_service import ConsentService
+
+    contact = ConsentService(db).find_contact(tenant_id, number)
+    if contact is None:
+        return None
+    contact.whatsapp_state = state
+    contact.whatsapp_checked_at = datetime.now(timezone.utc)
+    if commit:
+        db.commit()
+    return contact
