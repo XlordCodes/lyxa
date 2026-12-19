@@ -70,7 +70,10 @@ describe('tasks on a record', () => {
 describe('the way in, on each screen', () => {
   it('contacts: the drawer offers tasks for the contact', async () => {
     renderScreen(<Contacts />, '/contacts');
-    const row = await screen.findByText('Chennai Buyer');
+    // The contacts list renders its rows twice - stacked below md and as a table
+    // from md up - and jsdom has no layout, so both are in the document. Either
+    // row opens the same drawer; this clicks the first.
+    const [row] = await screen.findAllByText('Chennai Buyer');
     fireEvent.click(row);
     await waitFor(() => expect(screen.getAllByRole('region', { name: 'Tasks' }).length).toBeGreaterThan(0));
   });
