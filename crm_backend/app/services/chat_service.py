@@ -15,7 +15,7 @@ import logging
 from typing import List, Optional
 from datetime import datetime, timezone
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from app.models import Conversation, ChatMessage
 from app.nlp.simple_nlp import SimpleNLPService
 
@@ -83,9 +83,16 @@ class ChatService:
         Returns the rows and the cursor for the page before them, or None when
         there is nothing older.
         """
-        query = self.db.query(ChatMessage).filter(
-            ChatMessage.tenant_id == tenant_id,
-            ChatMessage.conversation_id == convo_id,
+        query = (
+            self.db.query(ChatMessage)
+            # The file that came with a message, in the same query as the
+            # messages: a thread of fifty photos would otherwise be fifty more
+            # round trips to render one page.
+            .options(selectinload(ChatMessage.media))
+            .filter(
+                ChatMessage.tenant_id == tenant_id,
+                ChatMessage.conversation_id == convo_id,
+            )
         )
         if before is not None:
             query = query.filter(ChatMessage.id < before)

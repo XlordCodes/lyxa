@@ -1,0 +1,579 @@
+# tests/integration/test_inbound_media.py
+"""
+A file a customer sent, from the webhook to the thread and off the disk again.
+
+The class of defect these guard: **the provider does not keep what a customer
+sends, and this product used to act as if it did.** The webhook logged "handler
+not yet implemented" and dropped the file; Meta's media id stops working after
+seven days and its download URL after five minutes, so a message that arrived
+with a photo was a message whose photo never existed. Every place that touches a
+message had the same hole - the webhook did not accept it, nothing fetched it,
+the thread had nothing to show, erasure did not know it was there, and retention
+would have aged the message out and left the file on the volume.
+
+Each test below names the instance it covers. The provider is a local stub
+reached through ``WHATSAPP_GRAPH_BASE_URL``, which is the same setting the send
+path uses, so the client is the real one.
+"""
+
+import hmac
+import hashlib
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import text
+
+from app.core.config import settings
+from app.models.chat import ChatMessage, Conversation
+from app.models.crm import Contact
+from app.models.message_media import MessageMedia
+from app.models.tenant import Tenant
+from app.services import inbound_media
+from app.services.erasure_service import ErasureService
+from app.services.media_store import VolumeMediaStore
+from app.tasks.retention_tasks import prune_workspace
+
+pytestmark = pytest.mark.asyncio
+
+APP_SECRET = "test_secret_inbound_media"
+
+#: A one-pixel PNG. Real bytes, because the route serves what was stored.
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+    "0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+)
+#: A few bytes that stand in for a voice note. The store does not decode audio.
+OGG = b"OggS\x00\x02" + b"\x00" * 64
+PDF = b"%PDF-1.4\n%%EOF\n"
+
+
+class GraphStub:
+    """Meta's two endpoints for a file: the lookup, and the bytes."""
+
+    def __init__(self):
+        self.media = {}
+        self.lookups = []
+        self.downloads = []
+
+    def add(self, media_id, *, content=PNG, mime_type="image/png", reported_size=None,
+            lookup_status=200, download_status=200):
+        self.media[media_id] = {
+            "content": content,
+            "mime_type": mime_type,
+            "reported_size": len(content) if reported_size is None else reported_size,
+            "lookup_status": lookup_status,
+            "download_status": download_status,
+        }
+
+
+@pytest.fixture
+def graph(monkeypatch):
+    stub = GraphStub()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - http.server's name
+            parts = self.path.split("?")[0].strip("/").split("/")
+            # /v17.0/<media id> -> the lookup; /download/<media id> -> the bytes
+            if parts[0] == "download":
+                media_id = parts[1]
+                entry = stub.media.get(media_id)
+                stub.downloads.append({"id": media_id, "auth": self.headers.get("Authorization")})
+                if entry is None or entry["download_status"] != 200:
+                    self.send_response(entry["download_status"] if entry else 404)
+                    self.end_headers()
+                    return
+                body = entry["content"]
+                self.send_response(200)
+                self.send_header("Content-Type", entry["mime_type"])
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            media_id = parts[-1]
+            entry = stub.media.get(media_id)
+            stub.lookups.append({"id": media_id, "auth": self.headers.get("Authorization")})
+            if entry is None or entry["lookup_status"] != 200:
+                status = entry["lookup_status"] if entry else 404
+                body = json.dumps({"error": {"message": "Media not found", "code": 190}}).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            body = json.dumps(
+                {
+                    "id": media_id,
+                    "url": f"http://127.0.0.1:{self.server.server_port}/download/{media_id}",
+                    "mime_type": entry["mime_type"],
+                    "file_size": entry["reported_size"],
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setattr(settings, "WHATSAPP_GRAPH_BASE_URL", f"http://127.0.0.1:{server.server_port}")
+    try:
+        yield stub
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture
+def store(tmp_path, monkeypatch):
+    """A media store of this test's own, so a file on disk can be looked for."""
+    media_store = VolumeMediaStore(root=tmp_path / "media")
+    monkeypatch.setattr(inbound_media, "media_store", media_store)
+    return media_store
+
+
+@pytest.fixture
+def workspace(db_session):
+    """A workspace with a number and a token, which is what a fetch needs."""
+    tenant = Tenant(name="Inbound Media Workspace")
+    tenant.wa_phone_number_id = "1234500001"
+    tenant.wa_access_token = "test-token"
+    db_session.add(tenant)
+    db_session.commit()
+    db_session.refresh(tenant)
+    return tenant
+
+
+def _webhook(tenant, *, kind, media_id, from_number="919999999999", wamid=None, caption=None,
+             filename=None, mime_type=None, voice=None):
+    content = {"id": media_id}
+    if mime_type:
+        content["mime_type"] = mime_type
+    if caption:
+        content["caption"] = caption
+    if filename:
+        content["filename"] = filename
+    if voice is not None:
+        content["voice"] = voice
+
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "id": "123456789",
+                "changes": [
+                    {
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "metadata": {
+                                "display_phone_number": tenant.wa_phone_number_id,
+                                "phone_number_id": tenant.wa_phone_number_id,
+                            },
+                            "contacts": [{"profile": {"name": "Test"}, "wa_id": from_number}],
+                            "messages": [
+                                {
+                                    "from": from_number,
+                                    "id": wamid or f"wamid.{kind}.{media_id}",
+                                    "timestamp": "1600000000",
+                                    "type": kind,
+                                    kind: content,
+                                }
+                            ],
+                        },
+                        "field": "messages",
+                    }
+                ],
+            }
+        ],
+    }
+
+
+async def _post(client, payload, monkeypatch, tenant=None):
+    monkeypatch.setattr(settings, "WHATSAPP_APP_SECRET", APP_SECRET)
+    raw = json.dumps(payload).encode("utf-8")
+    signature = "sha256=" + hmac.new(APP_SECRET.encode(), raw, hashlib.sha256).hexdigest()
+    return await client.post(
+        "/v1/api/webhooks/whatsapp",
+        content=raw,
+        headers={"X-Hub-Signature-256": signature, "Content-Type": "application/json"},
+    )
+
+
+def _media_row(db_session, tenant, wamid):
+    return (
+        db_session.query(MessageMedia)
+        .filter(MessageMedia.tenant_id == tenant.id, MessageMedia.wamid == wamid)
+        .one()
+    )
+
+
+# ---------------------------------------------------------------------------
+# The webhook accepts the file, and the worker keeps it
+# ---------------------------------------------------------------------------
+
+
+async def test_an_image_that_arrives_is_fetched_before_the_provider_forgets_it(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, mock_celery_tasks
+):
+    """
+    The whole path, once: a photo arrives, is queued, is fetched, is served.
+
+    On the code this replaces, the webhook logged "handler not yet implemented"
+    and there was no row and no file - so this test fails at its first assertion
+    for the right reason: the workspace held nothing.
+    """
+    graph.add("media-image-1", content=PNG, mime_type="image/png")
+    wamid = "wamid.image.media-image-1"
+
+    response = await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-image-1", caption="the delivery", mime_type="image/png"),
+        monkeypatch,
+    )
+    assert response.status_code == 200, response.text
+
+    message = db_session.query(ChatMessage).filter(ChatMessage.message_id == wamid).one()
+    assert message.message_type == "image"
+    assert message.text == "the delivery"
+
+    row = _media_row(db_session, workspace, wamid)
+    assert row.state == "pending"
+    assert row.kind == "image"
+    # The media id is queued, not the URL: the URL is dead in five minutes.
+    mock_celery_tasks["media"].assert_called_once_with(workspace.id, row.id)
+
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    assert stored.state == "stored", stored.detail
+    assert stored.byte_size == len(PNG)
+    assert stored.mime_type == "image/png"
+    assert store.read(stored.storage_key) == PNG
+    # The token went with both calls: the URL is not public.
+    assert graph.lookups[-1]["auth"] == "Bearer test-token"
+    assert graph.downloads[-1]["auth"] == "Bearer test-token"
+
+
+async def test_a_voice_note_is_stored_and_served_so_it_can_be_played(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-audio-1", content=OGG, mime_type="audio/ogg")
+
+    response = await _post(
+        client,
+        _webhook(workspace, kind="audio", media_id="media-audio-1", mime_type="audio/ogg", voice=True),
+        monkeypatch,
+    )
+    assert response.status_code == 200, response.text
+
+    row = _media_row(db_session, workspace, "wamid.audio.media-audio-1")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    assert stored.state == "stored", stored.detail
+
+    served = await client.get(f"/v1/api/chat/media/{stored.id}", headers=headers_for(user))
+    assert served.status_code == 200
+    assert served.headers["content-type"].startswith("audio/ogg")
+    assert served.content == OGG
+    assert served.headers["x-content-type-options"] == "nosniff"
+
+
+async def test_a_document_over_the_cap_is_recorded_and_not_kept(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """Too large is a fact about the file, and the thread has to be able to say it."""
+    graph.add("media-big-1", content=PDF, mime_type="application/pdf", reported_size=12 * 1024 * 1024)
+
+    await _post(
+        client,
+        _webhook(
+            workspace,
+            kind="document",
+            media_id="media-big-1",
+            mime_type="application/pdf",
+            filename="purchase-order.pdf",
+        ),
+        monkeypatch,
+    )
+
+    row = _media_row(db_session, workspace, "wamid.document.media-big-1")
+    assert row.filename == "purchase-order.pdf"
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    assert stored.state == "too_large"
+    assert stored.storage_key is None
+    assert "12.0 MB" in stored.detail and "10 MB" in stored.detail
+    # Nothing was downloaded on the way to refusing it.
+    assert graph.downloads == []
+
+
+async def test_a_download_that_fails_says_so_on_the_message(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-gone-1", content=PNG, mime_type="image/png", download_status=500)
+
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-gone-1", mime_type="image/png"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.image.media-gone-1")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    assert stored.state == "failed"
+    assert "could not be retrieved" in stored.detail
+
+    # And the thread says it, on the message itself rather than only in a log.
+    conversation = (
+        db_session.query(Conversation)
+        .filter(Conversation.tenant_id == workspace.id)
+        .one()
+    )
+    thread = await client.get(
+        f"/v1/api/chat/conversations/{conversation.id}", headers=headers_for(user)
+    )
+    assert thread.status_code == 200
+    items = thread.json()["items"]
+    assert items[0]["media"]["state"] == "failed"
+    assert "could not be retrieved" in items[0]["media"]["detail"]
+
+    # Nothing was stored, so nothing is served.
+    assert (await client.get(f"/v1/api/chat/media/{stored.id}", headers=headers_for(user))).status_code == 404
+
+
+async def test_a_redelivery_does_not_store_the_file_twice(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """Meta retries a webhook it did not get a 200 for. One message, one file."""
+    graph.add("media-image-2", content=PNG, mime_type="image/png")
+    payload = _webhook(workspace, kind="image", media_id="media-image-2", mime_type="image/png")
+
+    await _post(client, payload, monkeypatch)
+    await _post(client, payload, monkeypatch)
+
+    rows = (
+        db_session.query(MessageMedia)
+        .filter(MessageMedia.tenant_id == workspace.id)
+        .all()
+    )
+    assert len(rows) == 1
+    messages = db_session.query(ChatMessage).filter(ChatMessage.tenant_id == workspace.id).all()
+    assert len(messages) == 1
+
+    inbound_media.fetch_and_store(db_session, workspace.id, rows[0].id)
+    inbound_media.fetch_and_store(db_session, workspace.id, rows[0].id)
+
+    files = list((store.root / str(workspace.id)).glob("*"))
+    assert len(files) == 1
+
+
+async def test_another_workspace_cannot_download_the_file(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    owner = make_workspace_user(tenant_id=workspace.id)
+    stranger = make_workspace_user()
+
+    graph.add("media-image-3", content=PNG, mime_type="image/png")
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-image-3", mime_type="image/png"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.image.media-image-3")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    assert (await client.get(f"/v1/api/chat/media/{stored.id}", headers=headers_for(owner))).status_code == 200
+    assert (await client.get(f"/v1/api/chat/media/{stored.id}", headers=headers_for(stranger))).status_code == 404
+
+
+async def test_a_document_is_served_as_a_download_with_the_name_it_had(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-doc-1", content=PDF, mime_type="application/pdf")
+
+    await _post(
+        client,
+        _webhook(
+            workspace,
+            kind="document",
+            media_id="media-doc-1",
+            mime_type="application/pdf",
+            filename="purchase order.pdf",
+        ),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.document.media-doc-1")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+
+    served = await client.get(f"/v1/api/chat/media/{stored.id}", headers=headers_for(user))
+    assert served.status_code == 200
+    # A PDF a stranger sent is never rendered in this app's origin.
+    assert served.headers["content-type"] == "application/octet-stream"
+    assert "attachment" in served.headers["content-disposition"]
+    assert "purchase%20order.pdf" in served.headers["content-disposition"]
+
+
+# ---------------------------------------------------------------------------
+# Everywhere a message goes, its file goes too
+# ---------------------------------------------------------------------------
+
+
+async def test_erasing_a_customer_removes_the_file_from_the_volume(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """
+    Erasure counted messages and conversations and left the photo on disk.
+
+    That is the instance of the class this covers: "erased" that leaves a voice
+    note in a volume is not erasure, and the sentence the person is shown has to
+    count the files so the count can be checked against something.
+    """
+    graph.add("media-image-4", content=PNG, mime_type="image/png")
+    contact = Contact(tenant_id=workspace.id, name="Asha Rao", phone="+919999999999")
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-image-4", mime_type="image/png"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.image.media-image-4")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    assert stored.state == "stored"
+    path = store.root / stored.storage_key
+    assert path.exists()
+
+    result = ErasureService(db_session).erase_customer(workspace.id, contact.id)
+
+    assert result.files == 1
+    assert result.messages == 1
+    assert not path.exists()
+    assert (
+        db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
+    )
+
+
+async def test_retention_removes_the_files_it_ages_out(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """
+    The retention window deleted the message and would have kept the photo.
+
+    Same class, different door: a file whose message is gone is a file the
+    workspace no longer has any reason to hold.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    graph.add("media-image-5", content=PNG, mime_type="image/png")
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-image-5", mime_type="image/png"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.image.media-image-5")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    path = store.root / stored.storage_key
+    assert path.exists()
+
+    # The message is older than the window the workspace keeps.
+    message = db_session.query(ChatMessage).filter(ChatMessage.message_id == row.wamid).one()
+    message.created_at = datetime.now(timezone.utc) - timedelta(days=400)
+    workspace.message_retention_days = 90
+    db_session.commit()
+
+    removed = prune_workspace(db_session, workspace)
+
+    assert removed["messages"] == 1
+    assert removed["files"] == 1
+    assert not path.exists()
+
+
+# ---------------------------------------------------------------------------
+# The number, which is how a file arrives
+# ---------------------------------------------------------------------------
+
+
+async def test_a_file_still_belongs_to_the_customer_after_their_number_is_canonicalised(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+):
+    """
+    Media arrives by number, and the stored form of a number has changed once.
+
+    Migration 0067 rewrote every conversation's ``customer_number`` to one
+    canonical spelling. A file attached by number would have been orphaned by
+    that; this row is attached to the message, so the rewrite cannot touch it.
+    The test does what that migration did - rewrites the number on the rows - and
+    then asks for the file again.
+    """
+    user = make_workspace_user(tenant_id=workspace.id)
+    graph.add("media-image-6", content=PNG, mime_type="image/png")
+
+    await _post(
+        client,
+        _webhook(workspace, kind="image", media_id="media-image-6", from_number="919999999999",
+                 mime_type="image/png", wamid="wamid.image.6"),
+        monkeypatch,
+    )
+    row = _media_row(db_session, workspace, "wamid.image.6")
+    stored = inbound_media.fetch_and_store(db_session, workspace.id, row.id)
+    assert stored.state == "stored"
+
+    conversation = (
+        db_session.query(Conversation).filter(Conversation.tenant_id == workspace.id).one()
+    )
+    original_number = conversation.customer_number
+
+    # What the canonicalisation migration did to the rows: the number rewritten
+    # to the one spelling the product now uses everywhere.
+    conversation.customer_number = "+91" + original_number.lstrip("+").lstrip("91")
+    db_session.commit()
+
+    # The file is where it was, and the thread still finds it on its message.
+    assert (store.root / stored.storage_key).exists()
+    again = (
+        db_session.query(MessageMedia)
+        .filter(MessageMedia.id == stored.id, MessageMedia.message_id == stored.message_id)
+        .one()
+    )
+    assert again.state == "stored"
+
+    thread = await client.get(
+        f"/v1/api/chat/conversations/{conversation.id}", headers=headers_for(user)
+    )
+    assert thread.status_code == 200
+    items = thread.json()["items"]
+    assert items[0]["media"]["state"] == "stored"
+    assert (
+        await client.get(f"/v1/api/chat/media/{stored.id}", headers=headers_for(user))
+    ).status_code == 200
+
+
+async def test_the_webhook_stores_nothing_when_the_file_has_no_id(
+    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+):
+    """A malformed payload is not a file. It is also not a crash."""
+    payload = _webhook(workspace, kind="image", media_id="x")
+    del payload["entry"][0]["changes"][0]["value"]["messages"][0]["image"]["id"]
+
+    response = await _post(client, payload, monkeypatch)
+
+    # The schema refuses the payload, and the answer is still 200 so Meta does
+    # not retry a body it will never accept.
+    assert response.status_code == 200
+    assert db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
+
+
+async def test_the_table_exists_so_a_file_has_somewhere_to_be_recorded(db_session):
+    """The migration, asserted rather than assumed: no table, no feature."""
+    assert db_session.execute(text("SELECT count(*) FROM message_media")).scalar() == 0

@@ -1553,6 +1553,49 @@ ALTER SEQUENCE public.legal_acceptances_id_seq OWNED BY public.legal_acceptances
 
 
 --
+-- Name: message_media; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.message_media (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    message_id integer NOT NULL,
+    wamid character varying(200) NOT NULL,
+    provider_media_id character varying(200),
+    kind character varying(16) NOT NULL,
+    mime_type character varying(100),
+    byte_size integer,
+    filename character varying(200),
+    storage_key character varying(200),
+    state character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    detail text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.message_media FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: message_media_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.message_media_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: message_media_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.message_media_id_seq OWNED BY public.message_media.id;
+
+
+--
 -- Name: message_status; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2681,6 +2724,13 @@ ALTER TABLE ONLY public.legal_acceptances ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
+-- Name: message_media id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_media ALTER COLUMN id SET DEFAULT nextval('public.message_media_id_seq'::regclass);
+
+
+--
 -- Name: message_status id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3115,6 +3165,22 @@ ALTER TABLE ONLY public.legal_acceptances
 
 
 --
+-- Name: message_media message_media_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_media
+    ADD CONSTRAINT message_media_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: message_media message_media_storage_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_media
+    ADD CONSTRAINT message_media_storage_key_key UNIQUE (storage_key);
+
+
+--
 -- Name: message_status message_status_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3352,6 +3418,14 @@ ALTER TABLE ONLY public.invoice_reminders
 
 ALTER TABLE ONLY public.invoice_schedule_runs
     ADD CONSTRAINT uq_invoice_schedule_runs_schedule_date UNIQUE (schedule_id, run_on);
+
+
+--
+-- Name: message_media uq_message_media_tenant_wamid; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_media
+    ADD CONSTRAINT uq_message_media_tenant_wamid UNIQUE (tenant_id, wamid);
 
 
 --
@@ -4255,6 +4329,20 @@ CREATE INDEX ix_legal_acceptances_user ON public.legal_acceptances USING btree (
 
 
 --
+-- Name: ix_message_media_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_message_media_message_id ON public.message_media USING btree (message_id);
+
+
+--
+-- Name: ix_message_media_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_message_media_tenant_id ON public.message_media USING btree (tenant_id);
+
+
+--
 -- Name: ix_message_status_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5055,6 +5143,14 @@ ALTER TABLE ONLY public.legal_acceptances
 
 
 --
+-- Name: message_media message_media_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_media
+    ADD CONSTRAINT message_media_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
+
+
+--
 -- Name: message_status message_status_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5469,6 +5565,12 @@ ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.legal_acceptances ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: message_media; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.message_media ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: message_status; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5799,6 +5901,13 @@ CREATE POLICY tenant_isolation ON public.ledger_entries USING (((NULLIF(current_
 --
 
 CREATE POLICY tenant_isolation ON public.legal_acceptances USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+
+--
+-- Name: message_media tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.message_media USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 
 --

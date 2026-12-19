@@ -49,8 +49,10 @@ from app.models.extensions import MessageStatus
 from app.models.finance import Invoice, Payment
 from app.models.ingest_key import IngestKey
 from app.models.inventory import Product
+from app.models.message_media import MessageMedia
 from app.models.tenant import Tenant
 from app.models.whatsapp_template import WhatsAppTemplate
+from app.services.media_store import media_store
 from tests.conftest import confirmed
 
 pytestmark = pytest.mark.asyncio
@@ -130,6 +132,13 @@ NOT_WORKSPACE_SCOPED = {
     ("PATCH", "/v1/api/modules/{module}"),
 }
 
+#: A real one-pixel PNG. The download route reads bytes from the media store, so
+#: the sweep needs a stored file whose contents are a picture and not a marker.
+SWEEP_IMAGE = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+    "0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082"
+)
+
 RESOURCE_FOR_PARAM = {
     "contact_id": "contact_id",
     "invoice_id": "invoice_id",
@@ -150,6 +159,7 @@ RESOURCE_FOR_PARAM = {
     "module": "module_name",
     "campaign_id": "campaign_id",
     "file_id": "stored_file_id",
+    "media_id": "message_media_id",
     "segment_id": "segment_id",
     # An invitation id from the other workspace. The route looks it up inside the
     # caller's workspace, so a stranger's id reads as "no longer open".
@@ -549,6 +559,26 @@ def sweep(db_session, make_workspace_user, headers_for):
         uploaded_by=a.user.id,
     )
 
+    # A file a customer sent, with its bytes on the media store's root, so the
+    # download route reaches the workspace check rather than stopping at "not
+    # stored": a stranger's id has to read as not found, not as forbidden.
+    media = MessageMedia(
+        tenant_id=a.tenant.id,
+        message_id=chat_message.id,
+        wamid=chat_message.message_id,
+        provider_media_id="sweep-media-id",
+        kind="image",
+        mime_type="image/png",
+        byte_size=len(SWEEP_IMAGE),
+        state="stored",
+        storage_key=media_store.put(
+            media_store.new_key(a.tenant.id, "png"), SWEEP_IMAGE
+        ),
+    )
+    db_session.add(media)
+    db_session.commit()
+    db_session.refresh(media)
+
     a.resources = {
         "tenant_id": a.tenant.id,
         "contact_id": contact.id,
@@ -564,6 +594,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "ingest_key_id": ingest_key.id,
         "whatsapp_template_id": template.id,
         "stored_file_id": stored_file.id,
+        "message_media_id": media.id,
         "module_name": "deals",
         "campaign_id": campaign.id,
         "segment_id": segment.id,

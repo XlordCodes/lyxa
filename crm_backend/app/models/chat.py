@@ -125,6 +125,14 @@ class ChatMessage(Base):
         cascade="all, delete-orphan"
     )
 
+    # 4. The file the customer sent with it, if there was one (One-to-One)
+    media = relationship(
+        "app.models.message_media.MessageMedia",
+        uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
 class ConversationMerge(Base):
     """
     A record of one conversation merged into another, written by migration

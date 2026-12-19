@@ -11,6 +11,7 @@ import { useSentiment } from "@/hooks/useSentiment"
 import { useSendWhatsApp } from "@/hooks/useCommunications"
 import { useWhatsAppStatus } from "@/hooks/useWhatsAppStatus"
 import { RecordTasks } from "@/components/tasks/RecordTasks"
+import { MessageMediaBlock } from "@/components/inbox/MessageMedia"
 import { formatDistanceToNow } from "date-fns"
 import { Button } from "@/components/ui/button"
 import {
@@ -759,7 +760,16 @@ export function InboxPage() {
                                                     ? 'bg-sunken text-ink' 
                                                     : 'bg-ink text-ink-inverse'
                                             }`}>
-                                                <p className="whitespace-pre-wrap" data-message-body>{msg.text}</p>
+                                                {/* The file the customer sent, before the
+                                                    words they sent with it: a photo with a
+                                                    caption reads picture first. A file this
+                                                    workspace does not have says why, in the
+                                                    sentence the API sent. */}
+                                                {msg.media ? <MessageMediaBlock media={msg.media} /> : null}
+
+                                                {msg.text ? (
+                                                    <p className="whitespace-pre-wrap" data-message-body>{msg.text}</p>
+                                                ) : null}
 
                                                 {/* A message the provider did not confirm is not a
                                                     delivered one. It looked exactly like a sent bubble

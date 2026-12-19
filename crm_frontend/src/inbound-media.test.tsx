@@ -1,0 +1,83 @@
+/**
+ * The file a customer sent, as the thread shows it.
+ *
+ * What this guards: a photo has to be visible, a voice note has to be playable,
+ * and a file this workspace does not have has to say so in the API's own words.
+ * The failure this replaces is the quiet one - a message that arrives with a file
+ * and renders as a message with no file, which reads as "nothing was sent".
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+
+import api from '@/lib/api';
+import { MessageMediaBlock } from '@/components/inbox/MessageMedia';
+
+const stored = {
+  id: 12,
+  kind: 'image' as const,
+  mime_type: 'image/jpeg',
+  byte_size: 2048,
+  filename: null,
+  state: 'stored',
+  detail: null,
+};
+
+describe('the file a customer sent', () => {
+  it('shows a photo inline', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: new Blob(['x'], { type: 'image/jpeg' }) } as never);
+
+    render(<MessageMediaBlock media={stored} />);
+
+    await waitFor(() => {
+      expect(screen.getByAltText(/photo the customer sent/i)).toBeTruthy();
+    });
+    expect(api.get).toHaveBeenCalledWith('/chat/media/12', { responseType: 'blob' });
+  });
+
+  it('plays a voice note', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: new Blob(['x'], { type: 'audio/ogg' }) } as never);
+
+    const { container } = render(
+      <MessageMediaBlock media={{ ...stored, kind: 'audio', mime_type: 'audio/ogg' }} />,
+    );
+
+    await waitFor(() => {
+      const audio = container.querySelector('audio[data-inbound-audio]');
+      expect(audio).toBeTruthy();
+      expect(audio?.hasAttribute('controls')).toBe(true);
+    });
+  });
+
+  it('says a file could not be retrieved, in the sentence the API sent', () => {
+    render(
+      <MessageMediaBlock
+        media={{
+          ...stored,
+          state: 'failed',
+          detail: 'The file could not be retrieved from WhatsApp.',
+        }}
+      />,
+    );
+
+    expect(screen.getByText(/could not be retrieved from WhatsApp/i)).toBeTruthy();
+    // And no broken image: a failed file is not rendered as an empty frame.
+    expect(screen.queryByAltText(/photo the customer sent/i)).toBeNull();
+  });
+
+  it('offers a document as a download named the way the customer named it', () => {
+    render(
+      <MessageMediaBlock
+        media={{
+          ...stored,
+          kind: 'document',
+          mime_type: 'application/pdf',
+          filename: 'purchase-order.pdf',
+          byte_size: 3 * 1024 * 1024,
+        }}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: /download purchase-order\.pdf/i });
+    expect(button.textContent).toContain('3.0 MB');
+  });
+});

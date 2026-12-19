@@ -65,3 +65,31 @@ def process_bulk_whatsapp_job(self, job_id: int):
     finally:
         # Always close the session to return the connection to the pool
         db.close()
+
+@celery_app.task(name="fetch_inbound_media", bind=True, max_retries=2, default_retry_delay=120)
+def fetch_inbound_media(self, tenant_id: int, media_row_id: int):
+    """
+    Fetch one file a customer sent, and keep it.
+
+    Queued by the webhook with the media id and nothing else. It runs here rather
+    than in the request for two reasons: Meta retries a webhook it did not get a
+    200 for, so the handler must answer fast; and the download URL Meta hands out
+    expires in five minutes, so it cannot be the thing that sits in the queue -
+    the worker asks for a fresh one.
+
+    The row records the outcome either way, so a failure is visible in the thread
+    instead of vanishing with the log line.
+    """
+    from app.services import inbound_media
+
+    db = worker_session()
+    try:
+        row = inbound_media.fetch_and_store(db, tenant_id, media_row_id)
+        if row is None:
+            return "Not Found"
+        return row.state
+    except Exception as exc:  # pragma: no cover - the service handles the known failures
+        logger.exception("Worker: inbound media %s for workspace %s crashed: %s", media_row_id, tenant_id, exc)
+        raise self.retry(exc=exc)
+    finally:
+        db.close()

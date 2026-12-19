@@ -48,6 +48,18 @@ MAX_RETRY_WAIT_SECONDS = 30
 GRAPH_VERSION = "v17.0"
 
 
+class MediaTooLarge(Exception):
+    """The file is bigger than this product keeps, and was not read any further.
+
+    Raised from the download itself rather than only from the metadata, because
+    the size Meta reports and the bytes it serves are two different claims.
+    """
+
+    def __init__(self, size: int):
+        super().__init__(f"the file is at least {size} bytes")
+        self.size = size
+
+
 class WhatsAppAPIError(Exception):
     """
     Meta refused the call, or could not be reached in a way worth reporting.
@@ -423,6 +435,81 @@ class WhatsAppClient:
             },
             describe=f"template {name}",
         )
+
+    # --- inbound media ------------------------------------------------------
+
+    def get_media_metadata(self, access_token: str, media_id: str) -> dict:
+        """
+        What the provider holds for one media id, and where to fetch it.
+
+        Two steps, not one: this answers with a URL that is good for five
+        minutes, and the URL is useless without the bearer token, so a plain GET
+        of it from anywhere else is refused. Both facts are why the fetch has to
+        happen on arrival, in a worker, and not when somebody opens the thread.
+        """
+        url = f"{settings.WHATSAPP_GRAPH_BASE_URL}/{GRAPH_VERSION}/{media_id}"
+        try:
+            response = requests.get(url, headers=self._get_headers(access_token), timeout=15)
+        except requests.RequestException as exc:
+            raise WhatsAppAPIError(f"could not reach WhatsApp for the file: {exc}") from exc
+
+        if response.status_code >= 400:
+            try:
+                body = response.json()
+            except Exception:
+                body = None
+            raise _meta_error(body, response.status_code)
+
+        try:
+            return response.json()
+        except Exception as exc:
+            raise WhatsAppAPIError(
+                "WhatsApp answered with something that was not the file's details."
+            ) from exc
+
+    def download_media(
+        self, access_token: str, url: str, max_bytes: int
+    ) -> tuple[bytes, Optional[str]]:
+        """
+        The bytes, read in chunks and abandoned past the cap.
+
+        Read with the token: the URL is not public. Stopped at ``max_bytes``
+        rather than fetched and measured afterwards, so a customer who sends a
+        200 MB video does not put it in the worker's memory on the way to being
+        refused.
+        """
+        try:
+            response = requests.get(
+                url,
+                headers={"Authorization": f"Bearer {access_token}"},
+                timeout=30,
+                stream=True,
+            )
+        except requests.RequestException as exc:
+            raise WhatsAppAPIError(f"could not download the file: {exc}") from exc
+
+        if response.status_code >= 400:
+            try:
+                body = response.json()
+            except Exception:
+                body = None
+            raise _meta_error(body, response.status_code)
+
+        content_type = response.headers.get("Content-Type")
+        chunks = []
+        total = 0
+        try:
+            for chunk in response.iter_content(64 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    raise MediaTooLarge(total)
+                chunks.append(chunk)
+        finally:
+            response.close()
+
+        return b"".join(chunks), content_type
 
     async def list_templates(self, waba_id: str, access_token: str) -> dict:
         """This business account's templates, with their status and rejection reason."""

@@ -226,6 +226,9 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
                 typeof count === 'number' && count > 0 ? `${count} ${count === 1 ? one : many}` : null
             const parts = [
                 named(counts.messages, 'message', 'messages'),
+                // The files they sent, counted with the messages: a photo is the
+                // part of "my data" a person is most likely to have meant.
+                named(counts.files, 'file', 'files'),
                 named(counts.conversations, 'conversation', 'conversations'),
                 named(counts.tasks, 'task', 'tasks'),
                 named(counts.suggestions, 'drafted reply', 'drafted replies'),
@@ -279,8 +282,8 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
             ) : null}
             {nothingOn !== null ? (
                 <p role="status" className="mt-2 text-micro text-ink-2">
-                    Nothing was erased: this workspace holds no messages, conversations or tasks
-                    for {nothingOn}.
+                    Nothing was erased: this workspace holds no messages, conversations, files
+                    or tasks for {nothingOn}.
                 </p>
             ) : null}
 
@@ -293,7 +296,8 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
                     <div className="space-y-2 py-3 text-body text-ink-2">
                         <p>
                             What this erases: every message this workspace holds for them - the conversations, the
-                            message text, and the summaries and notes built from them.
+                            message text, the photos and voice notes they sent, and the summaries and notes built
+                            from them.
                         </p>
                         <p>
                             Tasks written from those conversations go with them. A task to call somebody back about a

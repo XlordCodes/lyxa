@@ -6,6 +6,18 @@ export interface Conversation {
     last_message_at: string;
 }
 
+export interface MessageMedia {
+    id: number;
+    kind: 'image' | 'audio' | 'video' | 'document';
+    mime_type: string | null;
+    byte_size: number | null;
+    filename: string | null;
+    /** stored | pending | too_large | failed */
+    state: string;
+    /** Why it is not stored, in a sentence the API wrote. */
+    detail: string | null;
+}
+
 export interface ChatMessage {
     id: number;
     conversation_id: number;
@@ -17,6 +29,7 @@ export interface ChatMessage {
     intent: string;
     sentiment: string;
     created_at: string;
+    media?: MessageMedia | null;
 }
 
 export interface AISuggestion {

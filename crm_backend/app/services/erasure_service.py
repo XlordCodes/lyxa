@@ -45,6 +45,7 @@ from app.models.crm import Contact
 from app.models.embedding import SOURCE_CHAT_MESSAGE, Embedding
 from app.models.extensions import MessageStatus, ReplySuggestion
 from app.models.task import Task
+from app.services import inbound_media
 from app.services.audit_service import AuditService
 
 
@@ -69,6 +70,11 @@ class ErasureResult:
     #: somebody back about a conversation that no longer exists is a dead end
     #: with a name on it. Counted here so the sentence can say so.
     tasks: int = 0
+    #: The files the customer sent - photos, voice notes, documents. The rows go
+    #: with the messages; the bytes are removed from the volume here, because a
+    #: row that is gone and a photo that is not is an erasure that did not
+    #: happen.
+    files: int = 0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -139,6 +145,10 @@ class ErasureService:
         message_ids = self._message_ids(tenant_id, numbers)
 
         if message_ids:
+            # Before the messages go: the media rows are deleted by the message's
+            # own cascade, so their storage keys have to be read first or the
+            # files stay on the volume with nothing pointing at them.
+            result.files = inbound_media.erase_for_messages(self.db, tenant_id, message_ids)
             result.statuses = (
                 self.db.query(MessageStatus)
                 .filter(MessageStatus.message_id.in_(message_ids))
@@ -234,6 +244,7 @@ class ErasureService:
             + result.bulk_messages
             + result.legacy_messages
             + result.tasks
+            + result.files
         )
         if removed == 0:
             # Nothing was removed, so nothing is committed: the refusal leaves

@@ -553,6 +553,12 @@ def mock_celery_tasks(monkeypatch):
     mock_event = MagicMock()
     monkeypatch.setattr("app.tasks.event_tasks.process_domain_event.delay", mock_event)
 
+    # A file a customer sent is fetched in a worker. The webhook queues it and
+    # answers; the fetch itself is exercised directly by the inbound media tests,
+    # so a suite run does not reach for the provider.
+    mock_media = MagicMock()
+    monkeypatch.setattr("app.tasks.whatsapp_tasks.fetch_inbound_media.delay", mock_media)
+
     # An export job builds a file. The route only queues it; the worker is
     # exercised directly by the export job tests.
     mock_export = MagicMock()
@@ -564,6 +570,7 @@ def mock_celery_tasks(monkeypatch):
         "ai": mock_ai,
         "event": mock_event,
         "export": mock_export,
+        "media": mock_media,
     }
 
 @pytest.fixture(scope="function")
