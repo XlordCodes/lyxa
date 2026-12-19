@@ -428,6 +428,35 @@ def retry_fetch(db: Session, tenant_id: int, media_id: int) -> MessageMedia:
     return row
 
 
+#: What the thread says when the queue itself is the thing that failed. The row
+#: goes back to failed rather than staying pending: a pending row nothing will
+#: ever pick up is worse than a failed one, because it looks like progress.
+QUEUE_UNAVAILABLE = (
+    "The file could not be asked for again just now, so nothing is being fetched. "
+    "Try again in a moment."
+)
+
+
+def mark_queue_unavailable(db: Session, tenant_id: int, media_id: int) -> MessageMedia:
+    """
+    Put a row the queue refused back to failed, with the reason on it.
+
+    Only for the case where the fetch was never handed to a worker. The row had
+    already been set to pending by retry_fetch, and leaving it there would tell
+    the thread a fetch is in flight when nothing is holding it.
+    """
+    row = (
+        db.query(MessageMedia)
+        .filter(MessageMedia.tenant_id == tenant_id, MessageMedia.id == media_id)
+        .first()
+    )
+    if row is None:
+        raise LookupError("no file with that id in this workspace")
+    _mark(row, STATE_FAILED, QUEUE_UNAVAILABLE, db)
+    db.refresh(row)
+    return row
+
+
 def open_for_read(db: Session, tenant_id: int, media_id: int) -> tuple[MessageMedia, bytes]:
     """
     The row and its bytes, for the download route.

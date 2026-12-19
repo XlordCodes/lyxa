@@ -105,6 +105,40 @@ describe('the file a customer sent', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/chat/media/12/retry'));
   });
 
+  it('says a fetch is in flight rather than that the file is not here', () => {
+    // The class: a state shown with the sentence for a different state. Pending
+    // fell through to the no-sentence fallback, so the thread said "This file is
+    // not available in this workspace." at the exact moment it was being
+    // fetched, and the button vanished, which reads as a bubble that gave up.
+    renderWithClient(<MessageMediaBlock media={{ ...stored, state: 'pending', detail: null }} />);
+
+    expect(screen.getByText(/fetching the file again/i)).toBeTruthy();
+    expect(screen.queryByText(/not available in this workspace/i)).toBeNull();
+    const button = screen.getByRole('button', { name: /fetching/i }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+  });
+
+  it('says what the route said when the queue is down, not a generic failure', async () => {
+    const sentence =
+      'The file could not be asked for again just now, so nothing is being fetched. Try again in a moment.';
+    vi.spyOn(api, 'post').mockRejectedValue({
+      isAxiosError: true,
+      message: 'Request failed with status code 503',
+      response: { status: 503, data: { error: { message: sentence } } },
+    });
+
+    renderWithClient(
+      <MessageMediaBlock
+        media={{ ...stored, state: 'failed', detail: 'The file could not be retrieved from WhatsApp.' }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+
+    await waitFor(() => expect(screen.getByText(sentence)).toBeTruthy());
+    expect(screen.queryByText(/Request failed with status code/)).toBeNull();
+  });
+
   it('names the download after the stored type, not the message kind', () => {
     // WhatsApp said audio; the bytes are a PNG. The label follows the bytes,
     // because the claim is the thing that was wrong.

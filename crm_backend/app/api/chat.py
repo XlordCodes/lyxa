@@ -173,9 +173,11 @@ def retry_media_fetch(
     pending and the worker is asked again; the thread shows the same bubble move
     from "could not be retrieved" to the photo or the player.
 
-    A queue that is down does not turn this into a 500: the row is already
-    pending, the failure is logged, and the answer says the fetch is queued
-    rather than claiming it is done.
+    A queue that is down is not a 500 and it is not success either. The answer is
+    503 with a sentence, and the row goes back to failed rather than staying
+    pending: nothing is holding the fetch, and a pending row that nothing will
+    ever pick up reads as progress when it is the opposite. Failed keeps the
+    button pressable, which is the true state of the file.
     """
     try:
         row = inbound_media.retry_fetch(db, current_user.tenant_id, media_id)
@@ -190,6 +192,14 @@ def retry_media_fetch(
         logger.error(
             "Could not queue the retry for media %s in workspace %s: %s",
             row.id, current_user.tenant_id, exc,
+        )
+        # Saying "queued" here was a lie the docstring itself promised not to
+        # tell: the route answered 202 with a success body, the row sat pending,
+        # and nothing was ever going to pick it up.
+        row = inbound_media.mark_queue_unavailable(db, current_user.tenant_id, row.id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=inbound_media.QUEUE_UNAVAILABLE,
         )
 
     return MediaOut.model_validate(row)
