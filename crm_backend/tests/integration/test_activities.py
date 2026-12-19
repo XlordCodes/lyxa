@@ -363,38 +363,29 @@ def test_an_empty_email_paste_is_refused():
 # --- the routes ------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_paste_an_email_through_the_route(client, db_session, make_workspace_user, headers_for):
-    user, contact, _ = _workspace(db_session, make_workspace_user, "Mike")
-    raw = (
-        f"From: {contact.email}\n"
-        "Subject: Invoice correction\n"
-        "Date: Thu, 10 Dec 2026 12:00:00 +0530\n"
-        "Message-ID: <route-1@buyer.example>\n"
-        "\n"
-        "The invoice total is wrong by 2,000.\n"
-    )
+async def test_the_paste_route_is_gone(client, db_session, make_workspace_user, headers_for):
+    """One door, not two.
+
+    ``POST /activities/paste`` parsed a forwarded email or a calendar export from
+    a member's session. Nothing in the product reached it - no screen, no script -
+    so the only callers were its own tests, and it duplicated the ingest routes
+    with the weaker of the two authorities. It is deleted rather than left as an
+    API-only path somebody could find later and mistake for a supported one; the
+    parsing lives at POST /ingest/email and POST /ingest/calendar, which are
+    tested in test_ingest.py and test_ingestion_idempotency.py.
+
+    If this test starts failing with a 200, somebody has added the route back
+    without deciding to.
+    """
+    user, _contact, _ = _workspace(db_session, make_workspace_user, "Mike")
 
     res = await client.post(
         "/v1/api/activities/paste",
-        json={"kind": "email", "text": raw},
+        json={"kind": "email", "text": "From: someone@example.com\n\nhello"},
         headers=headers_for(user),
     )
 
-    assert res.status_code == 200, res.text
-    body = res.json()
-    assert len(body) == 1
-    assert body[0]["channel"] == "email"
-    assert body[0]["subject"] == "Invoice correction"
-    assert body[0]["contact_id"] == contact.id
-
-    # The same paste again is a no-op, not a second copy.
-    again = await client.post(
-        "/v1/api/activities/paste",
-        json={"kind": "email", "text": raw},
-        headers=headers_for(user),
-    )
-    assert again.json()[0]["id"] == body[0]["id"]
-    assert again.json()[0]["created"] is False
+    assert res.status_code in (404, 405), res.text
 
 
 @pytest.mark.asyncio
@@ -417,17 +408,6 @@ async def test_a_viewer_cannot_capture(client, db_session, make_workspace_user, 
 async def test_the_list_route_refuses_a_limit_above_the_cap(client, make_workspace_user, headers_for):
     user = make_workspace_user(name="Sierra")
     res = await client.get("/v1/api/activities?contact_id=1&limit=500", headers=headers_for(user))
-    assert res.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_the_route_refuses_an_unknown_kind(client, make_workspace_user, headers_for):
-    user = make_workspace_user(name="November")
-    res = await client.post(
-        "/v1/api/activities/paste",
-        json={"kind": "hologram", "text": "hello"},
-        headers=headers_for(user),
-    )
     assert res.status_code == 422
 
 

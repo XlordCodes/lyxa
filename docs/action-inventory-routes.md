@@ -57,8 +57,8 @@ afterwards.
 | Reopen must not 500 on a stage the product no longer has | 10:46 | queued |
 | The deals board's total comes from the same source Reports uses, or the board says it is a page | 11:36 | queued |
 | Recurring retainer schedules get a real test: a run, a next run in the past, an edit between runs, the refusal path | 11:36 | queued |
-| Delete `POST /activities/paste` and record where the capability lives | 10:30 | queued |
-| The gate refuses to continue when the sha or the tracked tree moves under a run | 10:30 | queued |
+| Delete `POST /activities/paste` and record where the capability lives | 10:30 | landed, #392 - the route parsed a forwarded email or a calendar export from a member session; no screen reached it and the only callers were its own tests. Deleted, and the capability is `POST /v1/api/ingest/email` and `POST /v1/api/ingest/calendar`, which parse the same formats, deduplicate by message id and are tested in test_ingest.py and test_ingestion_idempotency.py. A test now fails if the route comes back |
+| The gate refuses to continue when the sha or the tracked tree moves under a run | 10:30 | landed, #391 - ops/gate_lib.sh hashes every tracked file and reports whether the tree is the commit; the gate stops before Postgres when it is not, and both verdict lines carry TREE= beside SHA= |
 | Send a template from the Inbox composer (branch `feature/send-a-template`) | earlier | queued, built and ungated |
 | Pay link: revoke is final, a fresh link beside it, no expiry and no auto-close, driven in the browser | earlier | queued |
 | The action inventory itself: context hop, allowlist reasons, planted-control red proof, wired into the gate | earlier | queued, built on `action-inventory` |

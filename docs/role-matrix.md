@@ -114,7 +114,6 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PATCH | `/v1/api/tenants/{tenant_id}` | admin |
 | PATCH | `/v1/api/tenants/{tenant_id}/credentials` | admin |
 | POST | `/v1/api/activities` | admin, member |
-| POST | `/v1/api/activities/paste` | admin, member |
 | POST | `/v1/api/ai/ask` | any authenticated role |
 | POST | `/v1/api/ai/replies/{convo_id}` | admin, member |
 | POST | `/v1/api/ai/sentiment/{message_id}` | admin, member |
