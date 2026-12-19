@@ -407,3 +407,82 @@ async def test_the_cadence_clamps_to_the_end_of_a_short_month():
     assert recurring_invoices.advance(date(2026, 1, 15), "weekly", 2) == date(2026, 1, 29)
     assert recurring_invoices.advance(date(2026, 11, 30), "quarterly", 1) == date(2027, 2, 28)
     assert recurring_invoices.advance(date(2026, 2, 28), "yearly", 1) == date(2027, 2, 28)
+
+
+async def test_a_quarterly_retainer_issues_on_its_own_dates_and_steps_a_quarter(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """
+    A quarterly AMC is the ordinary retainer and nothing tested the cadence.
+
+    interval_count was only ever 1 in these tests, so a schedule that steps three
+    months at a time was unproven: the loop that walks a date forward uses the
+    cadence, and a bug there issues invoices on the wrong quarter - money, on the
+    wrong date, to a customer who did not expect it.
+    """
+    _workspace(db_session, lambda **kw: test_user)
+    contact = _contact(db_session, test_user)
+    # A day back, not today: the sweep compares next_run_on against the UTC date
+    # and date.today() here is the local one, so a schedule created "today" in
+    # IST is not due until the UTC date catches up.
+    start = date.today() - timedelta(days=1)
+    schedule = await _schedule(
+        client, auth_headers, contact.id, start_on=start, frequency="monthly", interval_count=3
+    )
+
+    outcomes = recurring_invoices.run(db_session, test_user.tenant_id)
+
+    assert [o.status for o in outcomes] == ["issued"]
+    row = db_session.get(InvoiceSchedule, schedule["id"])
+    db_session.refresh(row)
+    expected = recurring_invoices.advance(start, "monthly", 3)
+    assert row.next_run_on == expected
+    months_on = (expected.year - start.year) * 12 + expected.month - start.month
+    assert months_on == 3, f"the next run is {months_on} months on, not a quarter"
+
+    # And a quarter on, it is not due again.
+    assert recurring_invoices.run(db_session, test_user.tenant_id) == []
+
+
+async def test_a_schedule_that_throws_is_counted_failed_and_its_sibling_still_issues(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session, monkeypatch
+):
+    """
+    A failure that is logged but not counted says the night went well.
+
+    The sweep adds up the outcomes it gets back, so a schedule that raised used
+    to disappear from the count: one retainer threw, another billed, and the
+    report said "failed: 0" for a workspace where a customer was never invoiced.
+    The exception's words stay in the log; the outcome says what a person needs
+    to know, which is that nothing was charged and the date is unchanged.
+    """
+    _workspace(db_session, lambda **kw: test_user)
+    first = _contact(db_session, test_user)
+    second = _contact(db_session, test_user, email="other@example.com")
+    due_from = date.today() - timedelta(days=1)
+    broken = await _schedule(client, auth_headers, first.id, start_on=due_from)
+    working = await _schedule(client, auth_headers, second.id, start_on=due_from)
+
+    real = recurring_invoices.run_schedule
+
+    def flaky(db, schedule, **kwargs):
+        if schedule.id == broken["id"]:
+            raise RuntimeError("the issuer is unavailable")
+        return real(db, schedule, **kwargs)
+
+    monkeypatch.setattr(recurring_invoices, "run_schedule", flaky)
+
+    outcomes = recurring_invoices.run(db_session, test_user.tenant_id)
+    by_schedule = {o.schedule_id: o for o in outcomes}
+
+    assert set(by_schedule) == {broken["id"], working["id"]}, "a schedule went uncounted"
+    assert by_schedule[broken["id"]].status == "failed"
+    assert "Nothing was charged" in by_schedule[broken["id"]].detail
+    assert "unavailable" not in by_schedule[broken["id"]].detail, "the exception leaked"
+    assert by_schedule[working["id"]].status == "issued"
+
+    # The date it was working on is untouched, so the next run tries it again.
+    row = db_session.get(InvoiceSchedule, broken["id"])
+    db_session.refresh(row)
+    assert row.next_run_on == due_from
+    assert row.last_invoice_id is None
