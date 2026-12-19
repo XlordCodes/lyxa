@@ -26,6 +26,8 @@ PIDFILE=${HARNESS_PIDFILE:-/tmp/harness-run.pid}
 LOG=${HARNESS_LOG:-/tmp/harness-all.log}
 REPO=${HARNESS_REPO:-$(cd "$(dirname "$0")/../.." && pwd)}
 PHASES=${PHASES:-"sweep flows screens invoices leads"}
+# shellcheck source=ops/gate_lib.sh
+source "$(cd "$(dirname "$0")" && pwd)/gate_lib.sh"
 
 #: Is the process that wrote this pidfile still there?
 #
@@ -51,11 +53,21 @@ start() {
     echo "already running: pid $(cat "$PIDFILE"), verdict $(cat "$VERDICT" 2>/dev/null)"
     return 0
   fi
+  # The same rule the gate keeps: a verdict is a claim about a commit, and a
+  # tree with uncommitted edits is a different tree. Two checks that ran against
+  # different trees are two answers to two questions.
+  read -r tree_kind tree_hash <<< "$(tree_state "$REPO")"
+  sha=$(cd "$REPO" && git rev-parse --short HEAD)
+  if [ "$tree_kind" != clean ]; then
+    echo "red dirty-tree $sha $tree_hash" > "$VERDICT"
+    echo "the working tree is not $sha - uncommitted changes to $(tree_dirty_files "$REPO"). Commit or stash first."
+    return 1
+  fi
   : > "$LOG"
-  echo "running start" > "$VERDICT"
+  echo "running start $sha $tree_hash" > "$VERDICT"
   # A subshell of a detached shell: the caller returns and the phases keep going.
   setsid nohup bash -c '
-    verdict="'"$VERDICT"'"; log="'"$LOG"'"; repo="'"$REPO"'"; phases="'"$PHASES"'"
+    verdict="'"$VERDICT"'"; log="'"$LOG"'"; repo="'"$REPO"'"; phases="'"$PHASES"'"; sha="'"$sha"'"; tree="'"$tree_hash"'"
     echo $$ > "'"$PIDFILE"'"
     # The phases need the same environment the tests do: without it every phase
     # fails in ten seconds for want of ENCRYPTION_KEY and the rest, which looks
@@ -74,7 +86,9 @@ start() {
       [ "$code" -ne 0 ] && failed="$failed $phase"
       reuse=1
     done
-    if [ -n "$failed" ]; then echo "red$failed" > "$verdict"; else echo "green" > "$verdict"; fi
+    # The verdict names the commit and the tree it built, so a green harness and
+    # a green gate can be compared instead of assumed to be about the same thing.
+    if [ -n "$failed" ]; then echo "red$failed $sha $tree" > "$verdict"; else echo "green $sha $tree" > "$verdict"; fi
     echo "done $(date +%H:%M:%S)" >> "$log"
   ' > /dev/null 2>&1 &
   echo "started: verdict $VERDICT, log $LOG"

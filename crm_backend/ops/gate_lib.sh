@@ -1,0 +1,40 @@
+#!/bin/bash
+# What tree is this? The commit, or the commit plus whatever was left uncommitted.
+#
+# A gate verdict is a claim about a commit, and for a whole day it was not: a run
+# built the working tree, which had uncommitted edits, and reported green against
+# the sha in HEAD. The branch then carried a broken import that pytest never saw
+# because the file it would have failed on was never the file that ran - the
+# check measured what happened rather than what is true, which is the defect the
+# gate exists to stop making.
+#
+# So the gate asks this first, and refuses to report anything about a tree that
+# is not the commit it names. The harness records the same hash, so two checks
+# that ran at different times can be compared instead of assumed equal.
+#
+# Usage:  source ops/gate_lib.sh; tree_state <repo>
+# Prints: "<clean|dirty> <hash>" - the hash is over the contents of every tracked
+# file, so it changes with a file's contents, not just its name.
+
+tree_hash() {  # tree_hash <repo>
+  local repo=$1
+  ( cd "$repo" && git ls-files -z | sort -z | xargs -0 -r sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1 )
+}
+
+tree_state() {  # tree_state <repo>
+  local repo=$1 hash status
+  hash=$(tree_hash "$repo")
+  # Untracked files are not part of the commit and a scratch driver in the tree
+  # is not a change to it, so only tracked modifications count. A new file that
+  # matters is one somebody staged, and that shows up here.
+  status=$( cd "$repo" && git status --porcelain --untracked-files=no )
+  if [ -n "$status" ]; then
+    echo "dirty $hash"
+  else
+    echo "clean $hash"
+  fi
+}
+
+tree_dirty_files() {  # tree_dirty_files <repo> - the first few, for the verdict
+  ( cd "$1" && git status --porcelain --untracked-files=no | head -5 | awk '{print $2}' | paste -sd ', ' - )
+}
