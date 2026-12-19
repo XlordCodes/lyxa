@@ -116,7 +116,7 @@ def _money(amount, currency: str) -> str:
 
 
 @router.get("/pay/{token}", response_class=HTMLResponse)
-def pay_page(token: str, db: Session = Depends(get_identity_db)):
+def pay_page(token: str, request: Request, db: Session = Depends(get_identity_db)):
     """
     What is owed, and what can be done about it.
 
@@ -181,8 +181,13 @@ def pay_page(token: str, db: Session = Depends(get_identity_db)):
 
     # The button posts rather than linking, so a link previewer that fetches this
     # page never starts a payment. The order is created on the post.
+    # The action is the page's own path plus /start, built from the request. A
+    # bare "start" resolves against the URL the browser is on, and the pay link
+    # has no trailing slash: /v1/api/pay/<token> + "start" is /v1/api/pay/start,
+    # which is not a route, so the button answered 405 in JSON. A customer's only
+    # way to pay was broken by one missing path segment.
     pay_button = (
-        '<form method="post" action="start">'
+        f'<form method="post" action="{html.escape(request.url.path)}/start">'
         '<button type="submit" style="margin-top:16px;width:100%;padding:12px 16px;border:0;'
         'border-radius:8px;background:#191A1C;color:#fff;font:inherit;font-weight:600;cursor:pointer">'
         f"Pay {html.escape(due_text)}</button></form>"
@@ -240,8 +245,9 @@ def start_payment(token: str, db: Session = Depends(get_identity_db)):
         return _page(
             "We could not start the payment",
             str(exc),
-            "Nothing has been charged. Reply to the message you received and the business will "
-            "tell you how to pay.",
+            # The reason above already says nothing was charged; repeating it here
+            # read as two different reassurances for the same fact.
+            "Reply to the message you received and the business will tell you how to pay.",
             status_code=503,
         )
 
