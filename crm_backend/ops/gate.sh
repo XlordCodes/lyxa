@@ -176,6 +176,24 @@ if [ -f "$FRONTEND/package.json" ]; then
   fi
 fi
 
+# --- every control a person can press reaches an endpoint ------------------
+# The complaint that started this: a logout button with nothing behind it, and
+# no build that noticed. The inventory reads the frontend's own source and
+# resolves each control to the api call its handler reaches; a control that
+# reaches none needs a written reason, and a call to a route this app does not
+# serve fails here. Seconds, no database, so it runs on every gate.
+if [ -f "$FRONTEND/scripts/action-inventory.mjs" ]; then
+  marker="$STATE/inventory-$SHA.ok"
+  if [ ! -f "$marker" ]; then
+    echo "--- slice inventory: every control reaches an endpoint ---" >> "$LOG"
+    if ! ( cd "$FRONTEND" && node scripts/action-inventory.mjs --check ) >> "$LOG" 2>&1; then
+      verdict "VERDICT DONE RED $SHA 0 failed 0 passed: a control reaches no endpoint, or one it reaches is not served (node scripts/action-inventory.mjs --check, see $LOG)"
+      exit 1
+    fi
+    touch "$marker"
+  fi
+fi
+
 # --- the suite, in contiguous slices in file order --------------------------
 if [ -n "$PYTEST_ARGS" ]; then
   read -r -a FILES <<< "$PYTEST_ARGS"

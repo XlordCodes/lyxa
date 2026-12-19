@@ -74,6 +74,17 @@ const FILE_CACHE = new Map();
  */
 const PASSED_PROPS = new Set();
 
+/**
+ * Functions a context provider defines, by name, with their bodies.
+ *
+ * ``const { logout } = useAuth()`` is the app's own logout: the function that
+ * calls api.post('/auth/logout') is written in the provider, one hop away, and
+ * a resolver that stops at the handler files it as a control that does nothing.
+ * This app keeps its session in one provider, so the hop is a map of the
+ * functions defined under src/contexts.
+ */
+const CONTEXT_FUNCTIONS = new Map();
+
 function parsed(file) {
   if (!FILE_CACHE.has(file)) FILE_CACHE.set(file, parse(file));
   return FILE_CACHE.get(file);
@@ -154,7 +165,13 @@ function localFunctions(sf) {
       found.set(node.name.text, node.body);
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-      const init = node.initializer;
+      let init = node.initializer;
+      // useCallback(fn, deps) is a function with a memo wrapper around it; the
+      // body that runs is the first argument's.
+      if (ts.isCallExpression(init) && init.arguments.length) {
+        const callee = init.expression.getText();
+        if (callee === 'useCallback' || callee === 'useMemo') init = init.arguments[0];
+      }
       if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
         found.set(node.name.text, init.body);
       }
@@ -393,13 +410,31 @@ function isWrapperCall(handler, functions) {
   return expr.arguments.some((arg) => ts.isIdentifier(arg) && functions.has(arg.text));
 }
 
+/**
+ * The expression a handler actually runs.
+ *
+ * ``onClick={onRowClick ? () => onRowClick(row) : undefined}`` is one control
+ * with an optional behaviour: the button is a row that opens when the table was
+ * given somewhere to open to. Reading only identifiers and arrows called it
+ * unresolvable, which is a fact about the reader, not about the button.
+ */
+function unwrap(expr) {
+  let node = expr;
+  for (;;) {
+    if (ts.isParenthesizedExpression(node)) { node = node.expression; continue; }
+    if (ts.isConditionalExpression(node)) { node = node.whenTrue; continue; }
+    if (ts.isAsExpression(node)) { node = node.expression; continue; }
+    return node;
+  }
+}
+
 function handlerOf(node) {
   return attr(node, 'onClick') || attr(node, 'onSubmit') || attr(node, 'onChange');
 }
 
 function handlerName(node) {
   if (!node.initializer || !ts.isJsxExpression(node.initializer)) return null;
-  const expr = node.initializer.expression;
+  const expr = unwrap(node.initializer.expression);
   if (!expr) return null;
   if (ts.isIdentifier(expr)) return expr.text;
   if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) return 'inline';
@@ -443,6 +478,11 @@ export function build() {
 
   const files = sourceFiles(SRC);
   for (const file of files) {
+    if (file.includes(`${path.sep}contexts${path.sep}`)) {
+      for (const [name, body] of localFunctions(parse(file))) {
+        if (!CONTEXT_FUNCTIONS.has(name)) CONTEXT_FUNCTIONS.set(name, body);
+      }
+    }
     const sf = parse(file);
     const collect = (node) => {
       if (ts.isJsxAttribute(node) && node.name && ts.isIdentifier(node.name)) {
@@ -459,6 +499,24 @@ export function build() {
     const imports = importMap(sf, file);
     const hooks = localHooks(sf, imports);
     const props = propsOf(sf);
+    const setters = new Set();
+    {
+      const collectSetters = (node) => {
+        if (
+          ts.isVariableDeclaration(node)
+          && ts.isArrayBindingPattern(node.name)
+          && node.initializer
+          && ts.isCallExpression(node.initializer)
+          && node.initializer.expression.getText() === 'useState'
+          && node.name.elements.length === 2
+        ) {
+          const setter = node.name.elements[1];
+          if (setter && setter.name && ts.isIdentifier(setter.name)) setters.add(setter.name.text);
+        }
+        ts.forEachChild(node, collectSetters);
+      };
+      collectSetters(sf);
+    }
     const rel = path.relative(FRONTEND, file);
 
     const visit = (node) => {
@@ -500,6 +558,17 @@ export function build() {
           } else if (functions.has(name)) {
             record.endpoints = endpointsIn(functions.get(name), functions, 0, hooks, imports);
             record.verdict = record.endpoints.length ? 'acts' : 'local';
+          } else if (setters.has(name)) {
+            // onChange={setContact}: it sets what is on the screen and nothing else.
+            record.verdict = 'local-ui';
+            record.reason = 'sets local state';
+          } else if (CONTEXT_FUNCTIONS.has(name)) {
+            // Written in a provider: the request, if there is one, is there.
+            record.endpoints = endpointsIn(CONTEXT_FUNCTIONS.get(name), new Map(), 0, new Map(), new Map());
+            record.verdict = record.endpoints.length ? 'acts' : 'local';
+            if (!record.endpoints.length) {
+              record.reason = 'defined in a context provider and reaches no endpoint';
+            }
           } else if (props.has(name) && PASSED_PROPS.has(name)) {
             // The button is here; what it does is the parent's, and the parent's
             // own control is inventoried where it is written.
@@ -541,6 +610,27 @@ export function build() {
               // the network, so it needs no entry.
               record.verdict = 'local-ui';
               record.reason = 'changes only what is on the screen';
+            } else if (outside.some((name) => CONTEXT_FUNCTIONS.has(name))) {
+              // The handler calls something a provider wrote - logout, login -
+              // so the request is one hop away, in that provider.
+              const viaContext = outside
+                .filter((name) => CONTEXT_FUNCTIONS.has(name))
+                .flatMap((name) =>
+                  endpointsIn(CONTEXT_FUNCTIONS.get(name), new Map(), 0, new Map(), new Map()),
+                );
+              record.endpoints = viaContext;
+              record.verdict = viaContext.length ? 'acts' : 'local';
+              if (!viaContext.length) {
+                record.reason = 'calls a provider function that reaches no endpoint';
+              } else {
+                const missing = viaContext
+                  .map((call) => ({ ...call, route: matchesRoute(call.verb, call.path, routes) }))
+                  .filter((call) => !call.route);
+                if (missing.length) {
+                  record.verdict = 'missing-endpoint';
+                  problems.push({ ...record, problem: `no route serves ${missing.map((m) => `${m.verb} ${m.path}`).join(', ')}` });
+                }
+              }
             } else if (outside.length && outside.every((name) => props.has(name) && PASSED_PROPS.has(name))) {
               // An inline handler whose only outside calls are props: the same
               // case as a bare prop handler, one arrow function later.
