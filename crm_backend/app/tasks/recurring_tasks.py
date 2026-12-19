@@ -11,8 +11,8 @@ this safe to ship: a deploy cannot invent an invoice.
 """
 
 import logging
-from datetime import datetime, timezone
 
+from app.core import clock
 from app.core.celery_app import celery_app
 from app.database import worker_session
 from app.services import recurring_invoices
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 @celery_app.task(name="issue_recurring_invoices")
 def issue_recurring_invoices() -> dict:
     """Issue what is due today, and report the counts rather than the list."""
-    today = datetime.now(timezone.utc).date()
+    today = clock.today()
     issued = failed = skipped = 0
     workspaces = 0
 

@@ -24,6 +24,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.models.crm import Contact
 from app.models.finance import Invoice
 from app.models.recurring import InvoiceSchedule, InvoiceScheduleRun
@@ -486,3 +487,34 @@ async def test_a_schedule_that_throws_is_counted_failed_and_its_sibling_still_is
     db_session.refresh(row)
     assert row.next_run_on == due_from
     assert row.last_invoice_id is None
+
+
+async def test_a_retainer_is_due_on_the_workspace_date_not_the_utc_one(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session, monkeypatch
+):
+    """
+    The sweep measures against the workspace's date, not the server's UTC date.
+
+    The create path stores the date the person picked. The sweep used to compare
+    that date against the UTC date, so for the first hours of every Indian day
+    the two sides were on different days and a retainer created at 00:30 on the
+    1st was not due until the next night, with nothing on the screen saying why.
+
+    The date here is the workspace's next day, so the test does not depend on
+    what time it runs: a sweep that measures UTC is a day behind and issues
+    nothing, whichever hour the suite happens to run at.
+    """
+    _workspace(db_session, lambda **kw: test_user)
+    contact = _contact(db_session, test_user)
+    workspace_day = clock.today() + timedelta(days=1)
+    await _schedule(client, auth_headers, contact.id, start_on=workspace_day)
+
+    real = clock.today
+    monkeypatch.setattr(clock, "today", lambda now=None: workspace_day)
+
+    outcomes = recurring_invoices.run(db_session, test_user.tenant_id)
+
+    assert [o.status for o in outcomes] == ["issued"], (
+        "a retainer that starts on the workspace's own date was not due on it"
+    )
+    assert real() <= workspace_day

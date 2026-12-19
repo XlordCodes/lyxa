@@ -47,6 +47,7 @@ from app.models.recurring import (
     InvoiceSchedule,
     InvoiceScheduleRun,
 )
+from app.core import clock
 from app.services import invoice_issue
 from app.services.audit_service import AuditService
 
@@ -185,7 +186,7 @@ def run_schedule(
     Shared by the sweep and by "run it now", so the button and the clock cannot
     behave differently.
     """
-    today = today or datetime.now(timezone.utc).date()
+    today = today or clock.today()
     run_on = schedule.next_run_on
 
     if schedule.end_on and run_on > schedule.end_on:
@@ -294,7 +295,7 @@ def run(
     actor_id: Optional[int] = None,
 ) -> List[Outcome]:
     """Every schedule in one workspace that owes an invoice today."""
-    today = today or datetime.now(timezone.utc).date()
+    today = today or clock.today()
     outcomes: List[Outcome] = []
     for schedule in due_schedules(db, tenant_id, today):
         # Read before the try: a rollback expires the instance, and the outcome
