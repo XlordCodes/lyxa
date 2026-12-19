@@ -72,6 +72,21 @@ export function Contacts() {
     const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
 
+    // ?phone= comes from a thread whose number nobody has saved: the inbox
+    // offers to add them, and this is where that offer lands with the number
+    // already typed. The parameter is consumed once and then dropped, so a
+    // reload does not reopen a form somebody closed.
+    const phoneParam = searchParams.get('phone');
+    useEffect(() => {
+        if (!phoneParam) return;
+        setPhone(phoneParam);
+        setSheetOpen(true);
+        const next = new URLSearchParams(searchParams);
+        next.delete('phone');
+        setSearchParams(next, { replace: true });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [phoneParam]);
+
     const handleSubmit = async () => {
         if (!name.trim()) return;
 

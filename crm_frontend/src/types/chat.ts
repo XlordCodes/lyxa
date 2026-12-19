@@ -4,6 +4,9 @@ export interface Conversation {
     customer_number: string;
     created_at: string;
     last_message_at: string;
+    /** The contact this number belongs to here, when one does. */
+    contact_id?: number | null;
+    contact_name?: string | null;
 }
 
 export interface MessageMedia {

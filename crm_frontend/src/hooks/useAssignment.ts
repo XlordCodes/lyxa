@@ -10,6 +10,9 @@ export type AssignedConversation = {
     last_message_at: string | null;
     assigned_user_id: number | null;
     assigned_user_name: string | null;
+    /** The contact this number belongs to here, when one does. */
+    contact_id: number | null;
+    contact_name: string | null;
 };
 
 export type Assignee = {

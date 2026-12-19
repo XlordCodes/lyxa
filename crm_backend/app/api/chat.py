@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.database import get_db 
-from app.services import inbound_media
+from app.services import contact_identity, inbound_media
 from app.services import file_store
 from app.services.file_store import FileRefused
 from app.tasks.whatsapp_tasks import fetch_inbound_media
@@ -21,7 +21,22 @@ from app.core.permissions import require_member, require_viewer
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-@router.get("/conversations")
+class ConversationOut(BaseModel):
+    """A thread as the inbox names it: the number, and who that number is."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    tenant_id: Optional[int] = None
+    customer_number: Optional[str] = None
+    created_at: Optional[datetime] = None
+    last_message_at: Optional[datetime] = None
+    #: Null when no contact in this workspace holds this number.
+    contact_id: Optional[int] = None
+    contact_name: Optional[str] = None
+
+
+@router.get("/conversations", response_model=List[ConversationOut])
 def list_conversations(
     skip: int = 0,
     limit: int = 50,
@@ -38,7 +53,24 @@ def list_conversations(
         skip=skip,
         limit=limit
     )
-    return conversations
+    identities = contact_identity.identities_for(
+        db, current_user.tenant_id, [convo.customer_number for convo in conversations]
+    )
+    rows = []
+    for convo in conversations:
+        contact = contact_identity.identity_of(identities, convo.customer_number)
+        rows.append(
+            ConversationOut(
+                id=convo.id,
+                tenant_id=convo.tenant_id,
+                customer_number=convo.customer_number,
+                created_at=convo.created_at,
+                last_message_at=convo.last_message_at,
+                contact_id=contact[0] if contact else None,
+                contact_name=contact[1] if contact else None,
+            )
+        )
+    return rows
 
 class MediaOut(BaseModel):
     """
