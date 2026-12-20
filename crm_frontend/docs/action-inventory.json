@@ -1527,23 +1527,18 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 106,
+      "line": 109,
       "tag": "Button",
-      "label": "Button at line 106",
+      "label": "Button at line 109",
       "handler": "inline",
-      "endpoints": [
-        {
-          "verb": "POST",
-          "path": "/capture/form/{param}",
-          "route": "/v1/api/capture/form/disable"
-        }
-      ],
-      "verdict": "acts",
-      "reason": null
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 130,
+      "line": 133,
       "tag": "Button",
       "label": "Copy",
       "handler": "inline",
@@ -1554,9 +1549,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 146,
+      "line": 149,
       "tag": "Button",
-      "label": "Button at line 146",
+      "label": "Button at line 149",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1565,7 +1560,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 154,
+      "line": 157,
       "tag": "Button",
       "label": "Copy the HTML",
       "handler": "inline",
@@ -1578,7 +1573,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 162,
+      "line": 165,
       "tag": "Button",
       "label": "New address",
       "handler": "inline",
@@ -1589,9 +1584,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 185,
+      "line": 188,
       "tag": "Button",
-      "label": "Button at line 185",
+      "label": "Button at line 188",
       "handler": "inline",
       "endpoints": [
         {
@@ -1605,7 +1600,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 193,
+      "line": 196,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
