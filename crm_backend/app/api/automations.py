@@ -33,6 +33,33 @@ from app.services.automations import (
 router = APIRouter()
 
 
+class TriggerOut(BaseModel):
+    """One thing a rule may start from."""
+
+    subject: str
+    label: str
+
+
+class ActionOut(BaseModel):
+    """One thing a rule may do, and what it needs to do it."""
+
+    label: str
+    needs: List[str] = []
+
+
+class AutomationFieldsOut(BaseModel):
+    """
+    The vocabulary the screen is allowed to offer.
+
+    Typed rather than a bare dict, like every other route: a dict response is
+    the shape that lets a new key reach the wire by default, and this one is
+    read by a select box.
+    """
+
+    triggers: Dict[str, TriggerOut]
+    actions: Dict[str, ActionOut]
+
+
 class AutomationOut(BaseModel):
     id: int
     name: str
@@ -120,7 +147,7 @@ def _error(exc: AutomationError) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
-@router.get("/automations/fields", response_model=Dict[str, Any])
+@router.get("/automations/fields", response_model=AutomationFieldsOut)
 def automation_fields(current_user: User = Depends(require_viewer())):
     """What a rule may start from and do, so the screen cannot offer the rest."""
     return {"triggers": TRIGGERS, "actions": ACTIONS}
