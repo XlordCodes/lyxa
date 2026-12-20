@@ -21,7 +21,10 @@ class DealAttachment(Base):
     __tablename__ = "deal_attachments"
 
     id = Column(Integer, primary_key=True)
-    tenant_id = Column(Integer, nullable=False, index=True)
+    #: The index is declared by name below, the same name the migration
+    #: created: index=True would spell it ix_deal_attachments_tenant_id and the
+    #: migrated database would disagree with the model.
+    tenant_id = Column(Integer, nullable=False)
     deal_id = Column(
         Integer, ForeignKey("deals.id", ondelete="CASCADE"), nullable=False
     )
@@ -36,5 +39,6 @@ class DealAttachment(Base):
         UniqueConstraint(
             "tenant_id", "deal_id", "file_id", name="uq_deal_attachments_tenant_deal_file"
         ),
+        Index("ix_deal_attachments_tenant", "tenant_id"),
         Index("ix_deal_attachments_tenant_deal", "tenant_id", "deal_id"),
     )
