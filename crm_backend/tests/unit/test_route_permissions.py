@@ -58,6 +58,10 @@ PUBLIC_ROUTES = {
     # per form and per network, and every outcome answers the same thing in the
     # same time (tests/integration/test_the_form_on_a_shops_website.py).
     ("POST", "/v1/api/capture/{token}"),
+    # The same form's second door: a shop that posts JSON instead of a form.
+    # Same token, same ceilings, same single answer (tests/integration/
+    # test_intake_doors.py).
+    ("POST", "/v1/api/capture/hook/{token}"),
     ("GET", "/v1/api/pay/{token}"),
     # The two halves of paying: starting an order and receiving the provider's
     # signed webhook. The customer has no session (they are the customer), the
