@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field, validator, ValidationError
 
 # --- Core Imports ---
+from app.core.client_ip import client_ip as client_ip_of
 from app.core.context import set_tenant_id
 from app.database import apply_tenant_context, get_db, set_identity_lookup_mode
 from app.services import inbound_limit
@@ -296,7 +297,7 @@ async def whatsapp_webhook(
     if not verify_signature(raw_body, x_hub_signature_256):
         logger.warning(
             f"⚠️ SECURITY ALERT: Webhook signature verification failed. "
-            f"IP: {request.client.host if request.client else 'unknown'}"
+            f"IP: {client_ip_of(request)}"
         )
         raise HTTPException(status_code=401, detail="Invalid signature")
     
