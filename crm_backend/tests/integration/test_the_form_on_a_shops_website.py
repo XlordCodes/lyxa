@@ -181,9 +181,10 @@ async def test_the_form_ceiling_refuses_and_the_lead_is_not_written(
     form = _form(db_session, user, enabled=True)
     tenant_id = user.tenant_id
 
-    # One allowed submission, then the ceiling. Set through the limiter rather
-    # than by hammering it, so the test is about the refusal and not about speed.
-    monkeypatch.setattr(public_rate_limit, "hourly_limit", lambda: 1)
+    # One allowed submission, then the ceiling. The ceilings are the module's own
+    # numbers now (network small, form large), so the test sets the network one
+    # to 1 rather than hammering the real one.
+    monkeypatch.setattr(lead_capture, "NETWORK_HOURLY", 1)
 
     first = await client.post(
         f"/v1/api/capture/{form.token}", json={"name": "First", "phone": "+919000000010"}
@@ -224,6 +225,42 @@ async def test_rotating_the_token_stops_the_old_one(
         f"/v1/api/capture/{new}", json={"name": "New token", "phone": "+919000000013"}
     )
     assert new_res.status_code == 200, new_res.text
+
+
+async def test_an_unknown_token_and_a_real_one_take_the_same_time(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    The clock must not be the oracle.
+
+    The bodies are identical by design, but a write is more work than a 404, so
+    without a floor on the answer time an attacker with a curl loop can tell a
+    real token from a fake one by how long it took. Both paths are padded to the
+    same minimum, so the two numbers have to be close.
+    """
+    import time as clock
+
+    user = make_workspace_user()
+    form = _form(db_session, user, enabled=True)
+
+    started = clock.monotonic()
+    await client.post(
+        f"/v1/api/capture/{form.token}", json={"name": "Timed", "phone": "+919000000020"}
+    )
+    real = clock.monotonic() - started
+
+    started = clock.monotonic()
+    await client.post(
+        f"/v1/api/capture/{uuid.uuid4().hex}", json={"name": "Timed", "phone": "+919000000021"}
+    )
+    fake = clock.monotonic() - started
+
+    assert real >= lead_capture.MIN_ANSWER_SECONDS - 0.01
+    assert fake >= lead_capture.MIN_ANSWER_SECONDS - 0.01
+    assert abs(real - fake) < 0.1, (
+        f"a real token took {real:.3f}s and a fake one {fake:.3f}s: the clock tells "
+        "them apart"
+    )
 
 
 async def test_a_viewer_cannot_turn_the_form_on(

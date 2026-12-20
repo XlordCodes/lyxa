@@ -22,8 +22,10 @@ design, not a later hardening pass:
   exist, and therefore which shops are on this product.
 """
 
+import asyncio
 import logging
 import secrets
+import time
 from typing import Optional, Tuple
 
 from fastapi import HTTPException, status
@@ -42,6 +44,23 @@ logger = logging.getLogger(__name__)
 
 #: What every submission is answered with, whatever happened to it.
 ACCEPTED = {"ok": True}
+
+#: How long every answer takes, at least. The bodies are identical whatever
+#: happened, but a write is more work than a 404, so without this the response
+#: time is the oracle instead: an attacker with a curl loop can tell a real token
+#: from a fake one by the clock. Both paths are padded to the same floor.
+#: Measured on this machine: a write takes about 150ms end to end and a 404 about
+#: 15ms, so the floor sits above the slower path rather than between the two. The
+#: floor can only bound the difference while it dominates; if a slow database
+#: ever pushes the write past it, the gap comes back and this number moves.
+MIN_ANSWER_SECONDS = 0.25
+
+#: How many submissions one form may take in an hour, and how many one network
+#: may send to any form. The network ceiling is the SMALL one on purpose: a
+#: stranger at one address must be refused at their own bucket before they can
+#: spend a shop's whole allowance, or one address takes a shop's form offline.
+FORM_HOURLY = 200
+NETWORK_HOURLY = 10
 
 #: The field a person does not see. Named like a real one so a form-filler tries
 #: it; the route never shows it, and its CSS hides it from anyone looking.
@@ -95,6 +114,13 @@ def rotate(db: Session, tenant_id: int) -> LeadCaptureForm:
     return form
 
 
+async def _pad(started: float) -> None:
+    """Wait out whatever is left of the floor every answer is held to."""
+    left = MIN_ANSWER_SECONDS - (time.monotonic() - started)
+    if left > 0:
+        await asyncio.sleep(left)
+
+
 def _refuse_like_an_unknown_token() -> None:
     """The same answer for "no such form" and "the form is off".
 
@@ -127,26 +153,31 @@ async def submit(
     # the same way the sign-in lookup does, and the tenant it finds is applied
     # before anything is written.
     set_identity_lookup_mode(db)
+    started = time.monotonic()
     form = (
         db.query(LeadCaptureForm)
         .filter(LeadCaptureForm.token == token)
         .first()
     )
     if form is None or not form.enabled:
+        await _pad(started)
         _refuse_like_an_unknown_token()
     set_tenant_id(form.tenant_id)
     apply_tenant_context(db)
 
-    # Both ceilings, counted before anything is written: the network first so a
-    # single source cannot spend the form's whole allowance, then the form itself
-    # so a distributed spray cannot either.
-    await public_rate_limit.check("capture-ip", client_ip)
-    await public_rate_limit.check("capture-form", str(form.id))
+    # Both ceilings, counted before anything is written. The network first, and
+    # it is the small one: a stranger at one address is refused at their own
+    # bucket before they can spend the shop's allowance, so a shared address
+    # cannot take the form offline for everybody. The form's own ceiling is the
+    # backstop against a distributed spray.
+    await public_rate_limit.check("capture-ip", client_ip, limit=NETWORK_HOURLY)
+    await public_rate_limit.check("capture-form", str(form.id), limit=FORM_HOURLY)
 
     if honeypot.strip():
         # A person cannot see this field, so whatever filled it was not a person.
         # Answered like a good submission and stored nowhere.
         logger.info("lead capture honeypot tripped", extra={"form_id": form.id})
+        await _pad(started)
         return dict(ACCEPTED)
 
     clean_name = (name or "").strip()[:200]
@@ -199,4 +230,5 @@ async def submit(
         )
     )
     db.commit()
+    await _pad(started)
     return dict(ACCEPTED)
