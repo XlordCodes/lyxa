@@ -121,6 +121,9 @@ RESOURCE_FOR_ROUTE = {
     # The export job routes read export_jobs, not bulk_jobs.
     ("GET", "/v1/api/exports/jobs/{job_id}"): "export_job_id",
     ("GET", "/v1/api/exports/jobs/{job_id}/download"): "export_job_id",
+    # The file id on a deal is not the same id space as the deal: it is the
+    # stored file the deal is linked to, and it has to be A's own file.
+    ("GET", "/v1/api/deals/{deal_id}/attachments/{file_id}"): "stored_file_id",
 }
 
 # Routes whose path parameter names something global rather than a row in one
@@ -188,6 +191,14 @@ BODY_FOR = {
     # Reopening names the stage to go back to, and has a default, so the sweep's
     # empty body reaches the handler: the question is which workspace the deal
     # belongs to.
+    # A note about a deal: the body has to be a note, or the request model
+    # answers before the handler and the question "which workspace owns this
+    # deal" is never asked.
+    ("POST", "/v1/api/deals/{deal_id}/notes"): {"body": "sweep note"},
+    # Attaching names a file the workspace already stored. "$file_id" is
+    # substituted from the owner's own resources below, so the id is a real file
+    # of workspace A's and the only question left is tenancy.
+    ("POST", "/v1/api/deals/{deal_id}/attachments"): {"file_id": "$stored_file_id"},
     ("POST", "/v1/api/deals/{deal_id}/reopen"): {},
     # Closing names the outcome, which has a default of won, so the sweep's empty
     # body reaches the handler: the question is which workspace the deal belongs
@@ -398,6 +409,24 @@ class Workspace:
         self.headers = headers
         self.resources = resources
 
+    def body_for(self, method: str, path: str):
+        """
+        The body for a route, with "$name" standing for one of this workspace's
+        own rows.
+
+        A route whose body names a record needs a real id from the owner's
+        workspace, or the handler refuses the body and the sweep never reaches the
+        question it is asking. Written as a marker rather than a number so the
+        table stays static and the id comes from the fixture.
+        """
+        body = BODY_FOR.get((method, path))
+        if not isinstance(body, dict):
+            return body
+        return {
+            key: (self.resources[value[1:]] if isinstance(value, str) and value.startswith("$") else value)
+            for key, value in body.items()
+        }
+
     def value_for(self, param: str, method: str = "", path: str = "") -> int:
         key = RESOURCE_FOR_ROUTE.get((method, path))
         if key is not None and key in self.resources:
@@ -578,6 +607,18 @@ def sweep(db_session, make_workspace_user, headers_for):
     db_session.add(media)
     db_session.commit()
     db_session.refresh(media)
+
+    # A file on A's deal: the download route is scoped to the workspace AND the
+    # deal, so a stored file that is not attached would answer 404 to its own
+    # workspace and the positive control would fail for the right reason.
+    from app.models.deal_attachment import DealAttachment
+
+    db_session.add(
+        DealAttachment(
+            tenant_id=a.tenant.id, deal_id=deal.id, file_id=stored_file.id, created_by=a.user.id
+        )
+    )
+    db_session.commit()
 
     a.resources = {
         "tenant_id": a.tenant.id,
@@ -837,7 +878,7 @@ async def test_anonymous_request_is_refused(client: AsyncClient, method, path, p
 async def test_foreign_workspace_gets_404(client: AsyncClient, sweep, method, path, params, body_fields):
     a, b = sweep
     url = _url(path, {name: a.value_for(name, method, path) for name in params}, QUERY_FOR.get((method, path)))
-    body = BODY_FOR.get((method, path))
+    body = a.body_for(method, path)
 
     response = await client.request(method, url, headers=b.headers, json=body)
 

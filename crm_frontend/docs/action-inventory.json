@@ -509,7 +509,7 @@
     },
     {
       "file": "src/components/deals/DealNotesAndFiles.tsx",
-      "line": 150,
+      "line": 152,
       "tag": "Input",
       "label": "Add a note about this deal",
       "handler": "inline",
@@ -520,9 +520,9 @@
     },
     {
       "file": "src/components/deals/DealNotesAndFiles.tsx",
-      "line": 163,
+      "line": 165,
       "tag": "Button",
-      "label": "Button at line 163",
+      "label": "Button at line 165",
       "handler": "inline",
       "endpoints": [
         {
@@ -536,7 +536,7 @@
     },
     {
       "file": "src/components/deals/DealNotesAndFiles.tsx",
-      "line": 195,
+      "line": 197,
       "tag": "input",
       "label": "Choose a file to attach",
       "handler": "inline",
@@ -557,9 +557,9 @@
     },
     {
       "file": "src/components/deals/DealNotesAndFiles.tsx",
-      "line": 221,
+      "line": 223,
       "tag": "button",
-      "label": "button at line 221",
+      "label": "button at line 223",
       "handler": "inline",
       "endpoints": [
         {
@@ -573,9 +573,9 @@
     },
     {
       "file": "src/components/deals/DealNotesAndFiles.tsx",
-      "line": 231,
+      "line": 233,
       "tag": "button",
-      "label": "button at line 231",
+      "label": "button at line 233",
       "handler": "inline",
       "endpoints": [
         {

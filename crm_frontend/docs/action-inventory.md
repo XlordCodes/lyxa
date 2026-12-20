@@ -53,10 +53,10 @@ file could not follow.
 | src/components/dashboard/CommandChat.tsx | handleSend | handleSend | POST /v1/api/ai/ask | acts |
 | src/components/dashboard/CommandChat.tsx | Input at line 389 | inline | — | local-ui |
 | src/components/deals/DealNotesAndFiles.tsx | Add a note about this deal | inline | — | local-ui |
-| src/components/deals/DealNotesAndFiles.tsx | Button at line 163 | inline | POST /v1/api/deals/{deal_id}/notes | acts |
+| src/components/deals/DealNotesAndFiles.tsx | Button at line 165 | inline | POST /v1/api/deals/{deal_id}/notes | acts |
 | src/components/deals/DealNotesAndFiles.tsx | Choose a file to attach | inline | POST /v1/api/files<br>POST /v1/api/deals/{deal_id}/attachments | acts |
-| src/components/deals/DealNotesAndFiles.tsx | button at line 221 | inline | GET /v1/api/deals/{deal_id}/attachments/{file_id} | acts |
-| src/components/deals/DealNotesAndFiles.tsx | button at line 231 | inline | DELETE /v1/api/deals/{deal_id}/attachments/{file_id} | acts |
+| src/components/deals/DealNotesAndFiles.tsx | button at line 223 | inline | GET /v1/api/deals/{deal_id}/attachments/{file_id} | acts |
+| src/components/deals/DealNotesAndFiles.tsx | button at line 233 | inline | DELETE /v1/api/deals/{deal_id}/attachments/{file_id} | acts |
 | src/components/export/ExportButton.tsx | run | run | POST /v1/api/exports/jobs<br>GET /v1/api/exports/jobs/{job_id}<br>GET /v1/api/exports/jobs/{job_id}/download | acts |
 | src/components/finance/DealsTable.tsx | Value | inline | — | local-ui |
 | src/components/finance/DealsTable.tsx | Date Closed | inline | — | local-ui |
