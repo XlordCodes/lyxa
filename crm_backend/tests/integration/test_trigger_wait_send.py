@@ -242,9 +242,12 @@ async def test_a_dry_run_on_an_off_rule_says_it_is_off(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
     """
-    The screen shows would_run and the reason side by side. An off rule with a
-    reason that talks about the task it would create reads as a contradiction,
-    so the off answer comes first.
+    One sentence, not two statements arguing.
+
+    "Would not run" beside "this rule would create the task" leaves a person to
+    work out which line to believe. The answer carries the state, the condition
+    and the consequence together, and names the task so it is about this rule
+    and not rules in general.
     """
     from app.models.crm import Lead
 
@@ -266,5 +269,78 @@ async def test_a_dry_run_on_an_off_rule_says_it_is_off(
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["would_run"] is False
-    assert "off" in body["reason"].lower(), body["reason"]
-    assert "create the task" not in body["reason"].lower(), body["reason"]
+    reason = body["reason"].lower()
+    assert "off" in reason, body["reason"]
+    # The condition, not just the state: what would happen if it were on.
+    assert "if it were on" in reason, body["reason"]
+    assert "create the task" in reason and "call them" in reason, body["reason"]
+
+
+async def test_a_dry_run_says_why_when_the_record_is_the_wrong_kind(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    A lead rule asked about a deal would never fire. The answer says that in
+    the same sentence rather than describing a task for a record it ignores.
+    """
+    from app.models.crm import Deal, Lead
+
+    user = make_workspace_user()
+    lead = Lead(tenant_id=user.tenant_id, name="Meera", status="new")
+    db_session.add(lead)
+    db_session.commit()
+    deal = Deal(tenant_id=user.tenant_id, value_cents=100000, stage="new", lead_id=lead.id)
+    db_session.add(deal)
+    db_session.commit()
+    db_session.refresh(deal)
+
+    rule = _rule(db_session, user.tenant_id, action="create_task", task_title="Call them")
+    rule.enabled = True
+    db_session.commit()
+
+    res = await client.post(
+        f"/v1/api/automations/{rule.id}/dry-run",
+        json={"subject_type": "deal", "subject_id": deal.id},
+        headers=headers_for(user),
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["would_run"] is False
+    reason = body["reason"].lower()
+    assert "watches leads" in reason, body["reason"]
+    assert "would never set it off" in reason, body["reason"]
+    assert "nothing would run" in reason, body["reason"]
+
+
+async def test_a_dry_run_on_a_withdrawn_customer_says_so_and_what_would_follow(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """The consent refusal is the reason, in the same sentence as the deed."""
+    from app.models.crm import Contact, Lead
+
+    user = make_workspace_user()
+    contact = Contact(tenant_id=user.tenant_id, name="Meera", phone="+919444285541")
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+    lead = Lead(tenant_id=user.tenant_id, name="Meera", status="new", contact_id=contact.id)
+    db_session.add(lead)
+    db_session.commit()
+    db_session.refresh(lead)
+
+    rule = _rule(db_session, user.tenant_id, action="send_template", channel="whatsapp")
+    rule.enabled = True
+    db_session.commit()
+
+    res = await client.post(
+        f"/v1/api/automations/{rule.id}/dry-run",
+        json={"subject_type": "lead", "subject_id": lead.id},
+        headers=headers_for(user),
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["would_run"] is False
+    reason = body["reason"].lower()
+    assert "has not agreed" in reason or "withdrawn" in reason, body["reason"]
+    assert "nothing would be sent" in reason, body["reason"]
+    assert "with consent it would send the template" in reason, body["reason"]

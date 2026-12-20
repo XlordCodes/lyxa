@@ -250,13 +250,18 @@ class AutomationService:
         No writes at all. The consent answer here is the one the send would get
         right now, which is the point: a rule that has been sitting for a week
         can be checked before it is turned on.
+
+        The answer is one sentence carrying the reason and the consequence
+        together. Two statements - a state ("would not run") and a description
+        ("would create the task") - leave a person to work out which one to
+        believe; the sentence says both and the condition between them.
         """
         rule = self.get(tenant_id, automation_id)
         now = now or datetime.now(timezone.utc)
-        contact = self._contact_for(tenant_id, subject_type, subject_id)
-        allowed, reason = self._consent(tenant_id, rule, contact)
+        what = self._what_it_would_do(rule, subject_type)
+        watched = TRIGGERS.get(rule.trigger, {}).get("subject")
 
-        return {
+        answer: Dict[str, Any] = {
             "automation_id": rule.id,
             "name": rule.name,
             "enabled": rule.enabled,
@@ -265,21 +270,42 @@ class AutomationService:
             "subject_type": subject_type,
             "subject_id": subject_id,
             "due_at": due_at_from(now, rule.wait_minutes or 0),
-            "would_run": bool(rule.enabled),
-            "allowed": allowed,
-            # Off is answered first: a rule that is off would not run whatever
-            # the consent answer is, and saying "this would create the task"
-            # beside "would not run" is the screen arguing with itself.
-            "reason": "This rule is off, so it would not run. Turn it on when you are ready."
-            if not rule.enabled
-            else reason
-            if not allowed
-            else (
-                "This customer can be messaged, so the rule would run."
-                if rule.action == "send_template"
-                else "This rule would create the task."
-            ),
+            "would_run": False,
+            "allowed": False,
         }
+
+        # A rule that watches leads can never be set off by a deal, whatever
+        # else is true of the record, so that is the whole answer.
+        if watched and watched != subject_type:
+            answer["reason"] = (
+                f"This rule watches {watched}s, so a {subject_type} would never set it off and "
+                f"nothing would run; on a {watched} it would {self._what_it_would_do(rule, watched)}."
+            )
+            return answer
+
+        contact = self._contact_for(tenant_id, subject_type, subject_id)
+        allowed, refusal = self._consent(tenant_id, rule, contact)
+        answer["allowed"] = allowed
+        answer["would_run"] = bool(rule.enabled) and allowed
+
+        if not rule.enabled:
+            reason = f"The rule is off, so nothing would run; if it were on, it would {what}."
+        elif not allowed:
+            reason = f"{refusal.rstrip('.')}, so nothing would be sent; with consent it would {what}."
+        else:
+            reason = f"The rule is on, so it would {what}."
+        answer["reason"] = reason
+        return answer
+
+    @staticmethod
+    def _what_it_would_do(rule: Automation, subject_type: str) -> str:
+        """The deed, in the words a person reading the sentence expects."""
+        if rule.action == "send_template":
+            return "send the template to this customer now"
+        title = (rule.task_title or "").strip()
+        if title:
+            return f'create the task "{title}" for this {subject_type} now'
+        return f"create a task for this {subject_type} now"
 
     def _contact_for(self, tenant_id: int, subject_type: str, subject_id: int):
         if subject_type == "lead":
