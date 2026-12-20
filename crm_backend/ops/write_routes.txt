@@ -13,6 +13,7 @@ DELETE /v1/api/auth/users/{user_id}
 DELETE /v1/api/companies/{company_id}/contacts/{contact_id}
 DELETE /v1/api/contacts/{contact_id}
 DELETE /v1/api/deals/{deal_id}
+DELETE /v1/api/deals/{deal_id}/attachments/{file_id}
 DELETE /v1/api/finance/invoices/{invoice_id}
 DELETE /v1/api/finance/payments-provider
 DELETE /v1/api/finance/recurring-invoices/{schedule_id}
@@ -63,7 +64,9 @@ POST /v1/api/companies/{company_id}/contacts
 POST /v1/api/contacts
 POST /v1/api/contacts/{contact_id}/consent
 POST /v1/api/deals/
+POST /v1/api/deals/{deal_id}/attachments
 POST /v1/api/deals/{deal_id}/close
+POST /v1/api/deals/{deal_id}/notes
 POST /v1/api/deals/{deal_id}/reopen
 POST /v1/api/email/send-email
 POST /v1/api/exports/jobs

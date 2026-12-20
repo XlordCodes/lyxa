@@ -165,7 +165,8 @@ CREATE TABLE public.activities (
     external_id character varying(255),
     contact_id integer,
     lead_id integer,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    deal_id integer
 );
 
 ALTER TABLE ONLY public.activities FORCE ROW LEVEL SECURITY;
@@ -656,6 +657,37 @@ CREATE SEQUENCE public.conversations_id_seq
 --
 
 ALTER SEQUENCE public.conversations_id_seq OWNED BY public.conversations.id;
+
+--
+-- Name: deal_attachments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.deal_attachments (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    deal_id integer NOT NULL,
+    file_id integer NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
+-- Name: deal_attachments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.deal_attachments_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: deal_attachments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.deal_attachments_id_seq OWNED BY public.deal_attachments.id;
 
 --
 -- Name: deals; Type: TABLE; Schema: public; Owner: -
@@ -2421,6 +2453,12 @@ ALTER TABLE ONLY public.conversation_merges ALTER COLUMN id SET DEFAULT nextval(
 ALTER TABLE ONLY public.conversations ALTER COLUMN id SET DEFAULT nextval('public.conversations_id_seq'::regclass);
 
 --
+-- Name: deal_attachments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_attachments ALTER COLUMN id SET DEFAULT nextval('public.deal_attachments_id_seq'::regclass);
+
+--
 -- Name: deals id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2783,6 +2821,13 @@ ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
 
 --
+-- Name: deal_attachments deal_attachments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_attachments
+    ADD CONSTRAINT deal_attachments_pkey PRIMARY KEY (id);
+
+--
 -- Name: deals deals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3126,6 +3171,13 @@ ALTER TABLE ONLY public.contacts
     ADD CONSTRAINT uq_contacts_tenant_id_id UNIQUE (tenant_id, id);
 
 --
+-- Name: deal_attachments uq_deal_attachments_tenant_deal_file; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_attachments
+    ADD CONSTRAINT uq_deal_attachments_tenant_deal_file UNIQUE (tenant_id, deal_id, file_id);
+
+--
 -- Name: embeddings uq_embeddings_source; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3268,6 +3320,12 @@ CREATE INDEX ix_activities_tenant_channel ON public.activities USING btree (tena
 --
 
 CREATE INDEX ix_activities_tenant_contact ON public.activities USING btree (tenant_id, contact_id);
+
+--
+-- Name: ix_activities_tenant_deal; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_activities_tenant_deal ON public.activities USING btree (tenant_id, deal_id);
 
 --
 -- Name: ix_activities_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -3598,6 +3656,18 @@ CREATE INDEX ix_conversations_customer_number ON public.conversations USING btre
 --
 
 CREATE INDEX ix_conversations_tenant_id ON public.conversations USING btree (tenant_id);
+
+--
+-- Name: ix_deal_attachments_tenant; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deal_attachments_tenant ON public.deal_attachments USING btree (tenant_id);
+
+--
+-- Name: ix_deal_attachments_tenant_deal; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deal_attachments_tenant_deal ON public.deal_attachments USING btree (tenant_id, deal_id);
 
 --
 -- Name: ix_deals_id; Type: INDEX; Schema: public; Owner: -
@@ -4447,6 +4517,27 @@ ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_assigned_user_id_fkey FOREIGN KEY (assigned_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
+-- Name: deal_attachments deal_attachments_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_attachments
+    ADD CONSTRAINT deal_attachments_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: deal_attachments deal_attachments_deal_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_attachments
+    ADD CONSTRAINT deal_attachments_deal_id_fkey FOREIGN KEY (deal_id) REFERENCES public.deals(id) ON DELETE CASCADE;
+
+--
+-- Name: deal_attachments deal_attachments_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_attachments
+    ADD CONSTRAINT deal_attachments_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.stored_files(id) ON DELETE CASCADE;
+
+--
 -- Name: deals deals_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4473,6 +4564,13 @@ ALTER TABLE ONLY public.email_templates
 
 ALTER TABLE ONLY public.export_jobs
     ADD CONSTRAINT export_jobs_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: activities fk_activities_deal_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activities
+    ADD CONSTRAINT fk_activities_deal_id FOREIGN KEY (deal_id) REFERENCES public.deals(id) ON DELETE SET NULL;
 
 --
 -- Name: activity_feed fk_activity_feed_tenant_id_tenants; Type: FK CONSTRAINT; Schema: public; Owner: -

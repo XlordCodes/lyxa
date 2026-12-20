@@ -11,6 +11,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/companies/{company_id}/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}` | admin, member |
+| DELETE | `/v1/api/deals/{deal_id}/attachments/{file_id}` | admin, member |
 | DELETE | `/v1/api/finance/invoices/{invoice_id}` | admin, member |
 | DELETE | `/v1/api/finance/payments-provider` | admin, member |
 | DELETE | `/v1/api/finance/recurring-invoices/{schedule_id}` | admin, member |
@@ -53,6 +54,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/contacts/{contact_id}/consent` | admin, member |
 | GET | `/v1/api/deals/` | any authenticated role |
 | GET | `/v1/api/deals/export` | admin, member |
+| GET | `/v1/api/deals/{deal_id}/attachments` | any authenticated role |
+| GET | `/v1/api/deals/{deal_id}/attachments/{file_id}` | any authenticated role |
+| GET | `/v1/api/deals/{deal_id}/notes` | any authenticated role |
 | GET | `/v1/api/email/queue/{job_id}` | admin, member |
 | GET | `/v1/api/exports/jobs/{job_id}` | any authenticated role |
 | GET | `/v1/api/exports/jobs/{job_id}/download` | any authenticated role |
@@ -134,7 +138,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/contacts` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |
 | POST | `/v1/api/deals/` | admin, member |
+| POST | `/v1/api/deals/{deal_id}/attachments` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/close` | admin, member |
+| POST | `/v1/api/deals/{deal_id}/notes` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/reopen` | admin, member |
 | POST | `/v1/api/email/send-email` | admin, member |
 | POST | `/v1/api/exports/jobs` | admin, member |
