@@ -1091,7 +1091,6 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_who_opened_pages,
         label="who has been looking",
-        module="evidence",
     ),
 ]
 

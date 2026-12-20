@@ -167,6 +167,7 @@ def test_no_function_can_write_anything():
         "revenue_for_period",
         "unpaid_total",
         "contact_timeline",
+        "who_opened_pages",
     )
     offenders = [tool.name for tool in TOOL_LIST if not tool.name.startswith(READ_ONLY_PREFIXES)]
     assert offenders == [], f"these functions are not reads: {offenders}"

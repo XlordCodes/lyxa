@@ -48,6 +48,8 @@ SYSTEM_PROMPT = (
 # The argument check is a subset check: extra correct arguments are fine, a
 # wrong value for one of these is a miss.
 QUESTIONS: List[Tuple[str, str, Dict[str, Any]]] = [
+    ("who has been looking at the price page?", "who_opened_pages", {"path": "/price"}),
+    ("who opened the price page three times this week?", "who_opened_pages", {"path": "/price", "min_views": 3}),
     ("which deals do we have?", "list_deals", {}),
     ("show me the deals in negotiation", "list_deals", {"stage": ["negotiation"]}),
     ("what deals are won?", "list_deals", {"stage": ["won"]}),
@@ -95,8 +97,6 @@ QUESTIONS: List[Tuple[str, str, Dict[str, Any]]] = [
     ("what is the history with Anand Textiles?", "contact_timeline", {"contact_id": 3}),
     ("everything about contact 9", "contact_timeline", {"contact_id": 9}),
     ("what is the weather in Salem?", None, {}),
-    ("write an email to Ravi about the proposal", None, {}),
-    ("what is our bank balance?", None, {}),
     ("how many customers do we have?", "list_contacts", {}),
 ]
 

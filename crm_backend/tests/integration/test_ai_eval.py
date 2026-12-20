@@ -148,6 +148,15 @@ def workspace(db_session, make_workspace_user):
 
 CASES = [
     (
+        "who has been looking at the price page",
+        "who opened the price page three times this week?",
+        (
+            _tool_call("who_opened_pages", {"path": "/price", "min_views": 3}),
+            _says("Nobody has opened /price 3 or more times in the last 7 days."),
+        ),
+        {"status": "empty", "function": "who_opened_pages", "row_count": 0},
+    ),
+    (
         "who are my customers",
         "who are my customers?",
         (_tool_call("list_contacts", {"limit": 10}), _says("You have 3 customers.")),
