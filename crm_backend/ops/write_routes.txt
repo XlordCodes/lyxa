@@ -22,6 +22,7 @@ DELETE /v1/api/messages/{message_id}
 DELETE /v1/api/privacy/customers/{contact_id}
 DELETE /v1/api/quotes/{quote_id}
 DELETE /v1/api/saved-replies/{saved_reply_id}
+DELETE /v1/api/saved-views/{view_id}
 DELETE /v1/api/segments/{segment_id}
 PATCH /v1/api/companies/{company_id}
 PATCH /v1/api/deals/{deal_id}
@@ -33,6 +34,7 @@ PATCH /v1/api/leads/{lead_id}
 PATCH /v1/api/modules/{module}
 PATCH /v1/api/quotes/{quote_id}/status
 PATCH /v1/api/saved-replies/{saved_reply_id}
+PATCH /v1/api/saved-views/{view_id}
 PATCH /v1/api/tasks/{task_id}
 PATCH /v1/api/tenants/{tenant_id}
 PATCH /v1/api/tenants/{tenant_id}/credentials
@@ -113,6 +115,7 @@ POST /v1/api/quotes/{quote_id}/revise
 POST /v1/api/roles/
 POST /v1/api/roles/users/{user_id}/assign
 POST /v1/api/saved-replies
+POST /v1/api/saved-views
 POST /v1/api/segments
 POST /v1/api/segments/preview
 POST /v1/api/tasks

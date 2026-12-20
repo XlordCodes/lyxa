@@ -175,7 +175,10 @@ class Lead(Base):
     name = Column(String, nullable=False)
     email = Column(String, nullable=True, index=True)
     phone = Column(String, nullable=True, index=True)
-    status = Column(String, default="new", index=True) # new, contacted, qualified, converted
+    # The database default matters as much as the Python one: a path that does
+    # not name a status used to write NULL, and one NULL row made the list
+    # endpoint fail its response validation for the whole workspace.
+    status = Column(String, default="new", server_default="new", nullable=False, index=True)  # new, contacted, qualified, converted
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

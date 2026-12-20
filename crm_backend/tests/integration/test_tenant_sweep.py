@@ -175,6 +175,9 @@ RESOURCE_FOR_PARAM = {
     # user, so a stranger's read attempt must not find it.
     "notification_id": "notification_id",
     "saved_reply_id": "saved_reply_id",
+    # A saved view in the other workspace: renaming or deleting it from here must
+    # read as not found, and must not touch the view.
+    "view_id": "saved_view_id",
     "quote_id": "quote_id",
     "schedule_id": "schedule_id",
     # A task from the other workspace: personal to that workspace's user, so a
@@ -268,6 +271,8 @@ BODY_FOR = {
     # is decides the answer.
     ("POST", "/v1/api/saved-replies"): {"title": "Sweep", "body": "Sweep body"},
     ("PATCH", "/v1/api/saved-replies/{saved_reply_id}"): {"title": "Sweep", "body": "Sweep body"},
+    # Renaming a saved view: the sweep asks which workspace owns the view.
+    ("PATCH", "/v1/api/saved-views/{view_id}"): {"name": "Sweep view"},
     # A task: the sweep only needs the handler reached. Whose row it is decides
     # whether the write happens, so the body carries nothing that could fail
     # validation before the workspace is consulted.
@@ -649,6 +654,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "notification_id": _sweep_notification(db_session, a.tenant.id, a.user.id),
         "export_job_id": _sweep_export_job(db_session, a.tenant.id, a.user.id),
         "saved_reply_id": _sweep_saved_reply(db_session, a.tenant.id, a.user.id),
+        "saved_view_id": _sweep_saved_view(db_session, a.tenant.id, a.user.id),
         "task_id": _sweep_task(db_session, a.tenant.id, a.user.id),
         "company_id": _sweep_company(db_session, a.tenant.id),
         "session_id": _sweep_session(db_session, a.tenant.id, a.user.id),
@@ -656,6 +662,23 @@ def sweep(db_session, make_workspace_user, headers_for):
         "schedule_id": _sweep_schedule(db_session, a.tenant.id, contact.id, a.user.id),
     }
     return a, b
+
+
+def _sweep_saved_view(db, tenant_id: int, user_id: int) -> int:
+    """One saved view in workspace A, so a rename from B must not find it."""
+    from app.models.saved_view import SavedView
+
+    row = SavedView(
+        tenant_id=tenant_id,
+        entity="leads",
+        name="Sweep view",
+        filters={"q": "sweep"},
+        created_by=user_id,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _sweep_company(db_session, tenant_id: int) -> int:

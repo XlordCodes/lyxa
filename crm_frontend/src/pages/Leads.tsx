@@ -8,6 +8,9 @@ import { useCreateLead } from '@/hooks/useCreateLead';
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
 import { Pagination } from '@/components/ui/pagination';
+import { SavedViewsBar } from '@/components/ui/saved-views-bar';
+import { useIsNarrow } from '@/hooks/useIsNarrow';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -53,20 +56,35 @@ export function Leads() {
     const [page, setPage] = useState(1);
     const [pageSize] = useState(DEFAULT_PAGE_SIZE);
     const [search, setSearch] = useState('');
+    // A lead's status is the filter people actually want to keep: "new leads,
+    // nobody has called them yet" is a working list, and it is the one this
+    // screen could not ask for before.
+    const [status, setStatus] = useState<string>('all');
+    // One layout or the other, never both: two copies of a row means a click can
+    // land on the one nobody can see.
+    const narrow = useIsNarrow();
     const [debounced, setDebounced] = useState('');
     useEffect(() => {
         const timer = setTimeout(() => setDebounced(search.trim()), 250);
         return () => clearTimeout(timer);
     }, [search]);
 
+    const statuses = status === 'all' ? undefined : [status];
     const { data, isLoading, isError, error, refetch } = useLeads(
         page,
         pageSize,
-        undefined,
+        statuses,
         undefined,
         undefined,
         debounced,
     );
+
+    // What a saved view on this screen holds: the same two filters the server
+    // is being asked with, and nothing else.
+    const currentFilters: Record<string, unknown> = {
+        ...(debounced ? { q: debounced } : {}),
+        ...(statuses ? { statuses } : {}),
+    };
     const createLead = useCreateLead();
     const convertLead = useConvertLead();
 
@@ -189,16 +207,51 @@ export function Leads() {
                 </Sheet>
             </div>
 
-            <Input
-                aria-label="Search leads"
-                placeholder="Search by name, email or phone"
-                value={search}
-                onChange={(event) => {
-                    setSearch(event.target.value);
-                    setPage(1);
-                }}
-                className="max-w-sm"
-            />
+            <div className="flex flex-wrap items-end gap-2">
+                <Input
+                    aria-label="Search leads"
+                    placeholder="Search by name, email or phone"
+                    value={search}
+                    onChange={(event) => {
+                        setSearch(event.target.value);
+                        setPage(1);
+                    }}
+                    className="max-w-sm"
+                />
+                <div className="space-y-1.5">
+                    <label className="text-[11px] text-ink-3" htmlFor="lead-status">
+                        Status
+                    </label>
+                    <Select
+                        value={status}
+                        onValueChange={(value) => {
+                            setStatus(value);
+                            setPage(1);
+                        }}
+                    >
+                        <SelectTrigger id="lead-status" className="h-8 w-40 text-[12px]">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Any status</SelectItem>
+                            <SelectItem value="new">New</SelectItem>
+                            <SelectItem value="contacted">Contacted</SelectItem>
+                            <SelectItem value="qualified">Qualified</SelectItem>
+                            <SelectItem value="converted">Converted</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                <SavedViewsBar
+                    entity="leads"
+                    filters={currentFilters}
+                    onApply={(filters) => {
+                        setSearch(typeof filters.q === 'string' ? filters.q : '');
+                        const saved = Array.isArray(filters.statuses) ? filters.statuses : [];
+                        setStatus(typeof saved[0] === 'string' ? saved[0] : 'all');
+                        setPage(1);
+                    }}
+                />
+            </div>
 
             <ListState
                 status={state}
@@ -208,7 +261,48 @@ export function Leads() {
                 error={error}
                 onRetry={() => refetch()}
             >
-                <Table>
+                {/* At 640 the table's last column - the only action on a lead -
+                    was past the right edge with nothing saying so, which showed
+                    leads you could not act on. Below md the rows are cards with
+                    the action beside the name; above it, the table as before. */}
+                {narrow ? <ul className="divide-y divide-line" aria-label="Leads">
+                    {leads.map((lead) => (
+                        <li key={lead.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                            <div className="min-w-0">
+                                <div className="truncate font-medium text-ink">{lead.name}</div>
+                                <div className="truncate text-micro text-ink-3">
+                                    {lead.phone ?? lead.email ?? 'No contact details'}
+                                </div>
+                                <div className="mt-0.5 text-micro capitalize text-ink-4">{lead.status}</div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setTrailFor(lead.id)}
+                                    aria-label={`Trail for ${lead.name}`}
+                                >
+                                    <History className="size-4" strokeWidth={1.75} />
+                                </Button>
+                                {lead.status === 'converted' ? (
+                                    <span className="self-center text-caption text-ink-4">Converted</span>
+                                ) : (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setConfirmFor(lead)}
+                                        disabled={convertLead.isPending}
+                                    >
+                                        Convert
+                                        <ArrowRight className="ml-1 size-3.5" strokeWidth={1.75} />
+                                    </Button>
+                                )}
+                            </div>
+                        </li>
+                    ))}
+                </ul> : null}
+
+                {narrow ? null : <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead>Name</TableHead>
@@ -253,7 +347,7 @@ export function Leads() {
                             </TableRow>
                         ))}
                     </TableBody>
-                </Table>
+                </Table>}
                 <Pagination
                     page={page}
                     pageSize={pageSize}

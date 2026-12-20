@@ -12,6 +12,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ExportButton } from '@/components/export/ExportButton';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { SavedViewsBar } from '@/components/ui/saved-views-bar';
 import { contactExportFilters } from '@/lib/exportFilters';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
@@ -173,6 +174,22 @@ export function Contacts() {
                 </RoleGuard>
                 </>
               }
+            />
+
+            <SavedViewsBar
+                entity="contacts"
+                filters={{
+                    ...(debouncedSearch ? { q: debouncedSearch } : {}),
+                    sort,
+                    order: sort.desc ? 'desc' : 'asc',
+                }}
+                onApply={(filters) => {
+                    setSearch(typeof filters.q === 'string' ? filters.q : '');
+                    const sortId = typeof filters.sort === 'string' ? filters.sort : 'created_at';
+                    const desc = filters.order !== 'asc';
+                    setSorting([{ id: sortId, desc }]);
+                    setPage(1);
+                }}
             />
 
             <div className="flex min-h-[500px] flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">

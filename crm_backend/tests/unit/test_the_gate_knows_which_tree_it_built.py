@@ -109,6 +109,10 @@ def test_the_gate_refuses_a_dirty_tree_before_it_runs_anything(tmp_path: Path):
             "GATE_RESULT": str(result_file),
             "GATE_LOG": str(tmp_path / "gate.log"),
             "GATE_STATE_DIR": str(tmp_path / "state"),
+            # Its own lock. A gate started by a test is not a second gate on the
+            # same database, and without this it would be refused by the
+            # one-at-a-time lock instead of reaching the check under test.
+            "GATE_LOCK": str(tmp_path / "gate.lock"),
         },
         timeout=60,
     )

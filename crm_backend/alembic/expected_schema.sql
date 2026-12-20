@@ -1410,7 +1410,7 @@ CREATE TABLE public.leads (
     name character varying NOT NULL,
     email character varying,
     phone character varying,
-    status character varying,
+    status character varying DEFAULT 'new'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
     owner_id integer,
     contact_id integer
@@ -2040,6 +2040,42 @@ CREATE SEQUENCE public.saved_replies_id_seq
 --
 
 ALTER SEQUENCE public.saved_replies_id_seq OWNED BY public.saved_replies.id;
+
+--
+-- Name: saved_views; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.saved_views (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    entity character varying(16) NOT NULL,
+    name character varying(80) NOT NULL,
+    filters json NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_saved_views_entity CHECK (((entity)::text = ANY ((ARRAY['leads'::character varying, 'deals'::character varying, 'contacts'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.saved_views FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: saved_views_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.saved_views_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: saved_views_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.saved_views_id_seq OWNED BY public.saved_views.id;
 
 --
 -- Name: segments; Type: TABLE; Schema: public; Owner: -
@@ -2712,6 +2748,12 @@ ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_
 ALTER TABLE ONLY public.saved_replies ALTER COLUMN id SET DEFAULT nextval('public.saved_replies_id_seq'::regclass);
 
 --
+-- Name: saved_views id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_views ALTER COLUMN id SET DEFAULT nextval('public.saved_views_id_seq'::regclass);
+
+--
 -- Name: segments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3144,6 +3186,13 @@ ALTER TABLE ONLY public.saved_replies
     ADD CONSTRAINT saved_replies_pkey PRIMARY KEY (id);
 
 --
+-- Name: saved_views saved_views_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_views
+    ADD CONSTRAINT saved_views_pkey PRIMARY KEY (id);
+
+--
 -- Name: segments segments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3310,6 +3359,13 @@ ALTER TABLE ONLY public.quote_counters
 
 ALTER TABLE ONLY public.roles
     ADD CONSTRAINT uq_role_tenant_name UNIQUE (tenant_id, name);
+
+--
+-- Name: saved_views uq_saved_views_tenant_entity_name; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_views
+    ADD CONSTRAINT uq_saved_views_tenant_entity_name UNIQUE (tenant_id, entity, name);
 
 --
 -- Name: segments uq_segments_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4304,6 +4360,12 @@ CREATE INDEX ix_roles_tenant_id ON public.roles USING btree (tenant_id);
 CREATE INDEX ix_saved_replies_tenant_id ON public.saved_replies USING btree (tenant_id);
 
 --
+-- Name: ix_saved_views_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_saved_views_tenant_id ON public.saved_views USING btree (tenant_id);
+
+--
 -- Name: ix_segments_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4958,6 +5020,13 @@ ALTER TABLE ONLY public.saved_replies
     ADD CONSTRAINT saved_replies_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 --
+-- Name: saved_views saved_views_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_views
+    ADD CONSTRAINT saved_views_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
 -- Name: segments segments_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5349,6 +5418,12 @@ ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.saved_replies ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: saved_views; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.saved_views ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: segments; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5675,6 +5750,12 @@ CREATE POLICY tenant_isolation ON public.roles USING (((NULLIF(current_setting('
 --
 
 CREATE POLICY tenant_isolation ON public.saved_replies USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: saved_views tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.saved_views USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: segments tenant_isolation; Type: POLICY; Schema: public; Owner: -
