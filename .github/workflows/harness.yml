@@ -16,7 +16,12 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        # pgvector, not plain postgres: the app creates the vector extension in
+        # its migrations, and a server without the extension fails the first
+        # migration with "The extension must first be installed on the system
+        # where PostgreSQL is running". ci.yml's other jobs already use this
+        # image for the same reason.
+        image: pgvector/pgvector:pg16
         env:
           # The same password the other jobs use. The service container does not
           # accept a passwordless connection, and the harness connects as
