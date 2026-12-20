@@ -8,6 +8,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/auth/sessions/{session_id}` | any authenticated role |
 | DELETE | `/v1/api/auth/users/invites/{invite_id}` | admin |
 | DELETE | `/v1/api/auth/users/{user_id}` | admin |
+| DELETE | `/v1/api/automations/{automation_id}` | admin, member |
 | DELETE | `/v1/api/companies/{company_id}/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}` | admin, member |
@@ -36,6 +37,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/auth/tenant/users` | admin |
 | GET | `/v1/api/auth/users/invites` | admin |
 | GET | `/v1/api/auth/users/me` | any authenticated role |
+| GET | `/v1/api/automations` | any authenticated role |
+| GET | `/v1/api/automations/fields` | any authenticated role |
+| GET | `/v1/api/automations/{automation_id}/runs` | any authenticated role |
 | GET | `/v1/api/billing` | any authenticated role |
 | GET | `/v1/api/bulk/jobs` | any authenticated role |
 | GET | `/v1/api/bulk/jobs/{job_id}` | any authenticated role |
@@ -108,6 +112,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/vector/summarize/{cid}` | any authenticated role |
 | GET | `/v1/api/whatsapp/status` | admin, member |
 | GET | `/v1/api/whatsapp/templates` | admin, member |
+| PATCH | `/v1/api/automations/{automation_id}` | admin, member |
 | PATCH | `/v1/api/companies/{company_id}` | admin, member |
 | PATCH | `/v1/api/deals/{deal_id}` | admin, member |
 | PATCH | `/v1/api/finance/dunning` | admin, member |
@@ -134,6 +139,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/auth/sessions/end-others` | any authenticated role |
 | POST | `/v1/api/auth/users/invite` | admin |
 | POST | `/v1/api/auth/users/invite/{invite_id}/resend` | admin |
+| POST | `/v1/api/automations` | admin, member |
+| POST | `/v1/api/automations/run-due` | admin |
+| POST | `/v1/api/automations/{automation_id}/dry-run` | admin, member |
 | POST | `/v1/api/billing/plan` | admin |
 | POST | `/v1/api/bulk/jobs` | admin, member |
 | POST | `/v1/api/campaigns` | admin, member |

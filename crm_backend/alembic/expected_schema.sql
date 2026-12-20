@@ -313,6 +313,85 @@ CREATE SEQUENCE public.audit_logs_id_seq
 ALTER SEQUENCE public.audit_logs_id_seq OWNED BY public.audit_logs.id;
 
 --
+-- Name: automation_runs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.automation_runs (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    automation_id integer NOT NULL,
+    subject_type character varying(20) NOT NULL,
+    subject_id integer NOT NULL,
+    due_at timestamp with time zone NOT NULL,
+    state character varying(20) DEFAULT 'pending'::character varying NOT NULL,
+    reason character varying(300),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    ran_at timestamp with time zone,
+    CONSTRAINT ck_automation_runs_state CHECK (((state)::text = ANY ((ARRAY['pending'::character varying, 'done'::character varying, 'skipped'::character varying, 'failed'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.automation_runs FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: automation_runs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.automation_runs_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: automation_runs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.automation_runs_id_seq OWNED BY public.automation_runs.id;
+
+--
+-- Name: automations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.automations (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(120) NOT NULL,
+    trigger character varying(40) NOT NULL,
+    wait_minutes integer DEFAULT 0 NOT NULL,
+    action character varying(40) NOT NULL,
+    channel character varying(20),
+    template_id integer,
+    task_title character varying(200),
+    enabled boolean DEFAULT false NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_automations_wait CHECK ((wait_minutes >= 0))
+);
+
+ALTER TABLE ONLY public.automations FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: automations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.automations_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: automations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.automations_id_seq OWNED BY public.automations.id;
+
+--
 -- Name: bulk_jobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2472,6 +2551,18 @@ ALTER TABLE ONLY public.ai_calls ALTER COLUMN id SET DEFAULT nextval('public.ai_
 ALTER TABLE ONLY public.audit_logs ALTER COLUMN id SET DEFAULT nextval('public.audit_logs_id_seq'::regclass);
 
 --
+-- Name: automation_runs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.automation_runs ALTER COLUMN id SET DEFAULT nextval('public.automation_runs_id_seq'::regclass);
+
+--
+-- Name: automations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.automations ALTER COLUMN id SET DEFAULT nextval('public.automations_id_seq'::regclass);
+
+--
 -- Name: bulk_jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2841,6 +2932,20 @@ ALTER TABLE ONLY public.alembic_version
 
 ALTER TABLE ONLY public.audit_logs
     ADD CONSTRAINT audit_logs_pkey PRIMARY KEY (id);
+
+--
+-- Name: automation_runs automation_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.automation_runs
+    ADD CONSTRAINT automation_runs_pkey PRIMARY KEY (id);
+
+--
+-- Name: automations automations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.automations
+    ADD CONSTRAINT automations_pkey PRIMARY KEY (id);
 
 --
 -- Name: bulk_jobs bulk_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3242,6 +3347,20 @@ ALTER TABLE ONLY public.activities
     ADD CONSTRAINT uq_activities_tenant_external UNIQUE (tenant_id, external_id);
 
 --
+-- Name: automation_runs uq_automation_runs_subject; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.automation_runs
+    ADD CONSTRAINT uq_automation_runs_subject UNIQUE (automation_id, subject_type, subject_id);
+
+--
+-- Name: automations uq_automations_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.automations
+    ADD CONSTRAINT uq_automations_tenant_name UNIQUE (tenant_id, name);
+
+--
 -- Name: contact_companies uq_contact_companies_pair; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3572,6 +3691,30 @@ CREATE INDEX ix_audit_logs_id ON public.audit_logs USING btree (id);
 --
 
 CREATE INDEX ix_audit_logs_tenant_id ON public.audit_logs USING btree (tenant_id);
+
+--
+-- Name: ix_automation_runs_automation_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_automation_runs_automation_id ON public.automation_runs USING btree (automation_id);
+
+--
+-- Name: ix_automation_runs_due_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_automation_runs_due_at ON public.automation_runs USING btree (due_at);
+
+--
+-- Name: ix_automation_runs_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_automation_runs_tenant_id ON public.automation_runs USING btree (tenant_id);
+
+--
+-- Name: ix_automations_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_automations_tenant_id ON public.automations USING btree (tenant_id);
 
 --
 -- Name: ix_bulk_jobs_channel; Type: INDEX; Schema: public; Owner: -
@@ -4593,6 +4736,27 @@ ALTER TABLE ONLY public.audit_logs
     ADD CONSTRAINT audit_logs_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
+-- Name: automation_runs automation_runs_automation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.automation_runs
+    ADD CONSTRAINT automation_runs_automation_id_fkey FOREIGN KEY (automation_id) REFERENCES public.automations(id) ON DELETE CASCADE;
+
+--
+-- Name: automations automations_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.automations
+    ADD CONSTRAINT automations_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: automations automations_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.automations
+    ADD CONSTRAINT automations_template_id_fkey FOREIGN KEY (template_id) REFERENCES public.whatsapp_templates(id) ON DELETE SET NULL;
+
+--
 -- Name: bulk_messages bulk_messages_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5142,6 +5306,18 @@ ALTER TABLE public.ai_calls ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: automation_runs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.automation_runs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: automations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.automations ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: bulk_jobs; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5470,6 +5646,18 @@ CREATE POLICY tenant_isolation ON public.ai_calls USING (((NULLIF(current_settin
 --
 
 CREATE POLICY tenant_isolation ON public.audit_logs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: automation_runs tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.automation_runs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: automations tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.automations USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: bulk_jobs tenant_isolation; Type: POLICY; Schema: public; Owner: -

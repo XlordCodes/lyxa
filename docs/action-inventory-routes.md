@@ -119,6 +119,23 @@ The capability tranche from the checklist's missing table stakes, in the order M
    a lead through all three doors - typed in, imported, the website form - and then inserts one with no status at
    all to prove the database fills it.
 
+7. automations: trigger, wait, send - BUILT, this PR, not merged yet. A rule watches one thing
+   (a lead is added, a deal moves stage), waits a set time, then does one thing (creates a task, or sends a
+   message from a template). Five routes: list, create, change, delete, and the runs a rule has made; plus a
+   dry run and the worker's run-due door. A new rule is saved OFF and switching it on is a separate click.
+   Consent is asked at the moment a message goes out, not when the rule was written, so a rule that ran for a
+   month stops by itself when a customer withdraws; the refusal is written on the run with its reason instead
+   of vanishing. Running the same event twice does not message twice. Every rule is tenant-scoped, and a
+   stranger's id reads as "no such rule" on every route including the runs list. The screen is a Rules tab in
+   Settings: the rules, their on/off state, and a dry run that answers what this rule would do to one real
+   record right now without writing anything - and says "this rule is off" first when it is off, rather than
+   describing a task it would not create. What is NOT done: no waits that survive a worker restart as a
+   scheduled job (a run's due_at is checked by the worker's tick, so a rule due at 3am runs on the next tick),
+   no conditions beyond the trigger (no "only if the deal is over a lakh"), no branch or multi-step rules, no
+   email templates wired yet - send_template takes a template id the Templates screen already owns, and only
+   the WhatsApp channel is wired through the consent service, and nothing in this build touched a real
+   provider. Also: the rules are created through the screen or the API only; there is no seed of starter rules.
+
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 
 What is not done, and is not a build item: CI is red on every run for the billing reason (private repository,

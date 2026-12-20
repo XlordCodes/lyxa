@@ -178,6 +178,9 @@ RESOURCE_FOR_PARAM = {
     # A saved view in the other workspace: renaming or deleting it from here must
     # read as not found, and must not touch the view.
     "view_id": "saved_view_id",
+    # An automation in the other workspace: a dry run against it, or its runs,
+    # must read as not found from here.
+    "automation_id": "automation_id",
     "quote_id": "quote_id",
     "schedule_id": "schedule_id",
     # A task from the other workspace: personal to that workspace's user, so a
@@ -273,6 +276,9 @@ BODY_FOR = {
     ("PATCH", "/v1/api/saved-replies/{saved_reply_id}"): {"title": "Sweep", "body": "Sweep body"},
     # Renaming a saved view: the sweep asks which workspace owns the view.
     ("PATCH", "/v1/api/saved-views/{view_id}"): {"name": "Sweep view"},
+    # A dry run names a subject, and the rule it names belongs to A.
+    ("POST", "/v1/api/automations/{automation_id}/dry-run"): {"subject_type": "lead", "subject_id": 1},
+    ("PATCH", "/v1/api/automations/{automation_id}"): {"name": "Sweep rule"},
     # A task: the sweep only needs the handler reached. Whose row it is decides
     # whether the write happens, so the body carries nothing that could fail
     # validation before the workspace is consulted.
@@ -655,6 +661,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "export_job_id": _sweep_export_job(db_session, a.tenant.id, a.user.id),
         "saved_reply_id": _sweep_saved_reply(db_session, a.tenant.id, a.user.id),
         "saved_view_id": _sweep_saved_view(db_session, a.tenant.id, a.user.id),
+        "automation_id": _sweep_automation(db_session, a.tenant.id, a.user.id),
         "task_id": _sweep_task(db_session, a.tenant.id, a.user.id),
         "company_id": _sweep_company(db_session, a.tenant.id),
         "session_id": _sweep_session(db_session, a.tenant.id, a.user.id),
@@ -662,6 +669,26 @@ def sweep(db_session, make_workspace_user, headers_for):
         "schedule_id": _sweep_schedule(db_session, a.tenant.id, contact.id, a.user.id),
     }
     return a, b
+
+
+def _sweep_automation(db, tenant_id: int, user_id: int) -> int:
+    """One rule in workspace A, so a dry run from B must not find it."""
+    from app.models.automation import Automation
+
+    row = Automation(
+        tenant_id=tenant_id,
+        name="Sweep rule",
+        trigger="lead.created",
+        wait_minutes=0,
+        action="create_task",
+        task_title="Sweep",
+        enabled=False,
+        created_by=user_id,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _sweep_saved_view(db, tenant_id: int, user_id: int) -> int:
