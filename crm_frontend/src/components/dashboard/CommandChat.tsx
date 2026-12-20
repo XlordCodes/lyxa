@@ -290,7 +290,7 @@ export function CommandChat({ onExpandedChange, context = null, compact = false 
         return (
             <div className="mx-auto w-full shrink-0 rounded-md border border-line bg-panel shadow-e1">
                 <div className="flex items-center gap-2 px-3.5 pt-2.5">
-                    <h3 className="text-body font-semibold text-ink">Northstar AI</h3>
+                    <h3 className="text-body font-semibold text-ink">Lyxa AI</h3>
                     <AiTag />
                     <span className="ml-auto text-micro font-normal text-ink-3">
                         Reads your records · read only
@@ -328,7 +328,7 @@ export function CommandChat({ onExpandedChange, context = null, compact = false 
         <div className="mx-auto flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-md border border-line bg-panel shadow-e1">
             {/* Header: the model's plain name, its tag, and what it can read */}
             <div className="flex h-[42px] min-w-0 shrink-0 items-center gap-2 border-b border-line py-0 pl-3.5 pr-12">
-                <h3 className="shrink-0 whitespace-nowrap text-body font-semibold text-ink">Northstar AI</h3>
+                <h3 className="shrink-0 whitespace-nowrap text-body font-semibold text-ink">Lyxa AI</h3>
                 <AiTag />
                 {!compact && (
                     <span className="ml-auto truncate text-micro font-normal text-ink-3">
@@ -354,7 +354,7 @@ export function CommandChat({ onExpandedChange, context = null, compact = false 
                     {messages.map((msg) => (
                         <div key={msg.id} className="flex flex-col gap-0.5">
                             <span className="text-micro font-medium text-ink-3">
-                                {msg.role === 'user' ? 'You' : 'Northstar AI'}
+                                {msg.role === 'user' ? 'You' : 'Lyxa AI'}
                             </span>
                             <p className={`text-body leading-5 whitespace-pre-wrap ${msg.role === 'user' ? 'text-ink-2' : 'text-ink'}`}>
                                 {msg.content}
@@ -367,7 +367,7 @@ export function CommandChat({ onExpandedChange, context = null, compact = false 
 
                     {sendMessageMutation.isPending && (
                         <div className="flex flex-col gap-0.5">
-                            <span className="text-micro font-medium text-ink-3">Northstar AI</span>
+                            <span className="text-micro font-medium text-ink-3">Lyxa AI</span>
                             <span className="flex items-center gap-1.5 text-body text-ink-3">
                                 Thinking
                                 <span aria-hidden className="inline-flex gap-0.5">

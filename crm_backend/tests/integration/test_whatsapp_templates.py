@@ -132,7 +132,7 @@ async def test_body_variables_numbered_with_a_gap_are_refused(client, auth_heade
 
 async def test_a_template_with_no_body_is_refused(client, auth_headers, whatsapp_workspace):
     res = await _draft(
-        client, auth_headers, components=[{"type": "FOOTER", "text": "Northstar"}]
+        client, auth_headers, components=[{"type": "FOOTER", "text": "Lyxa"}]
     )
 
     assert res.status_code == 400

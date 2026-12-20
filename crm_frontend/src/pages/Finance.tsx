@@ -1387,7 +1387,7 @@ export function Finance() {
                                     checked. The type comes from the bytes and the size
                                     is capped; nothing looks inside. */}
                                 <p className="text-[11px] text-ink-3">
-                                    Stored as uploaded. Northstar does not scan files for malware.
+                                    Stored as uploaded. Lyxa does not scan files for malware.
                                 </p>
                             </div>
                             <div className="space-y-2">

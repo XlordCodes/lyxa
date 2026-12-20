@@ -29,7 +29,7 @@ def _invoice():
     return PdfInvoice(
         number="INV/2026-27/0002",
         issued_on="13 Dec 2026, 9:05 pm",
-        supplier_name="Northstar Trading Co",
+        supplier_name="Lyxa Trading Co",
         supplier_address="12 Mount Road, Anna Salai, Chennai, 600002",
         supplier_gstin="33AABCN1234M1Z5",
         recipient_name="Ananya Rao",

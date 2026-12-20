@@ -256,7 +256,7 @@ async def _create_invoice(client: AsyncClient, headers: dict, contact_id: int, r
 
 
 async def _issue_invoice(client: AsyncClient, headers: dict, contact_id: int, rng: random.Random) -> int:
-    """An invoice Northstar issues itself, which carries tax the lines do not."""
+    """An invoice Lyxa issues itself, which carries tax the lines do not."""
     items = [
         {
             "description": f"Service {n}",

@@ -1,12 +1,12 @@
-# Northstar design system
+# Lyxa design system
 
-Proposal v0.3 · 11 December 2026 · written against `XlordCodes/northstar-crm` at `main` (d31ed4c)
+Proposal v0.3 · 11 December 2026 · written against `XlordCodes/lyxa-crm` at `main` (d31ed4c)
 
 Status: proposal only. Nothing in the app has been changed. This document is the thing to approve before any file under `crm_frontend/` moves.
 
 Companion files in `docs/design/`, generated from the same token sheet so they cannot drift from this text:
 
-- `dashboard.png`: the Dashboard screen (sidebar, command search, KPI row, Northstar AI, Recent activity) restyled under this system, 2x render
+- `dashboard.png`: the Dashboard screen (sidebar, command search, KPI row, Lyxa AI, Recent activity) restyled under this system, 2x render
 - `system.png`: colour roles, type scale, spacing, components, empty and loading states, motion
 - `tokens.css`: the token sheet both renders were produced from, and the reference the Tailwind tokens in section 12 follow
 
@@ -16,7 +16,7 @@ The two renders were produced from a static harness outside this repo that loads
 
 ## 1. What this is
 
-Northstar today has the right bones and three competing skins. `crm_frontend/src/index.css` defines a Material-3 palette export (`--color-primary: #0058be`, `surface-container-*`, `on-primary-fixed`) and then defines `--color-primary` a second time as `hsl(var(--primary))`, which is `0 0% 9%`, near black. Both are live. The sidebar uses `uppercase tracking-widest` labels, avatars are forced to `grayscale`, KPI cards carry a bespoke `shadow-[0_2px_15px_rgba(0,0,0,0.02)]`, and the AI surfaces use the `Sparkles` icon. None of that is wrong on its own. Together it reads as a template rather than a product.
+Lyxa today has the right bones and three competing skins. `crm_frontend/src/index.css` defines a Material-3 palette export (`--color-primary: #0058be`, `surface-container-*`, `on-primary-fixed`) and then defines `--color-primary` a second time as `hsl(var(--primary))`, which is `0 0% 9%`, near black. Both are live. The sidebar uses `uppercase tracking-widest` labels, avatars are forced to `grayscale`, KPI cards carry a bespoke `shadow-[0_2px_15px_rgba(0,0,0,0.02)]`, and the AI surfaces use the `Sparkles` icon. None of that is wrong on its own. Together it reads as a template rather than a product.
 
 This document replaces all three with one system: neutral chrome, one typeface at two weights, hairlines instead of shadows, hue reserved for state and data, and a plain way of showing what the AI did.
 
@@ -26,20 +26,20 @@ It takes the *register* of modern AI-native CRM and workspace tools, which is: q
 
 ## 2. What we took, and where we deliberately diverged
 
-| Dimension | Register we studied | Northstar decision | Why |
+| Dimension | Register we studied | Lyxa decision | Why |
 | --- | --- | --- | --- |
 | Canvas temperature | Cool near-white `#F9F9F9` | Neutral canvas `#F7F7F7`, white panels, grey sunken step | Cooler and neutral by his call. Layers separate by value step, not by temperature, so the chrome stays out of the way of the photography, invoices and screenshots that sit inside records. |
 | Interaction hue | Chrome is achromatic, near-black actions | Achromatic actions plus one muted violet accent `#6B4E9E` for focus, links and selection | A CRM needs a visible focus and link hue. Blue is what everyone reaches for and it collides with the info state. Violet sits far enough from positive, attention, risk and info that it is never read as a status, and at 13px it stays restrained rather than decorative. |
-| Density | 15px body, generous rows | 13px UI default, 44px rows (32 compact) | Northstar is tables, pipeline and inbox. The reference is a product tour with room to breathe. Density is the point here. |
+| Density | 15px body, generous rows | 13px UI default, 44px rows (32 compact) | Lyxa is tables, pipeline and inbox. The reference is a product tour with room to breathe. Density is the point here. |
 | Numerals | Mono face used broadly for figures | Inter with `tabular-nums` for every figure; JetBrains Mono only for machine strings | Money and counts read better in the UI face at 13px. Mono earns its place on IDs, phone numbers, filenames and keys, where character-level confusion costs something. |
 | Radius | 6px controls, 12px panels | 6px controls, 10px panels, 4px nested, full for pills | A slightly tighter panel radius keeps a dense grid calm. |
 | Elevation | Very soft, wide shadows on raised surfaces | Hairline first; `e2` only for things that float above the page | Shadow on every card turns a data grid into mush, and shadows on white-on-canvas add nothing. |
-| Label casing | Sentence case throughout | Sentence case, including nav groups and table headers | Northstar currently ships `OPERATIONS`, `ACCOUNT` and tracked-caps column labels. Tracked caps read slower in dense lists and were a Material habit, not a decision. |
+| Label casing | Sentence case throughout | Sentence case, including nav groups and table headers | Lyxa currently ships `OPERATIONS`, `ACCOUNT` and tracked-caps column labels. Tracked caps read slower in dense lists and were a Material habit, not a decision. |
 | Avatars | Full colour, small | Full colour, no filter | `grayscale` on people is a bug that survived review. People are the record. |
 | Status | Tint plus hairline plus word | Same, and a status is never colour alone | Colour-only status fails for roughly one in twelve men and in every printout. |
 | AI affordances | Assistant is present but plain | Mono tag, provenance line, drafts that wait for review | The AI here writes to customers over WhatsApp and email. It must look like a colleague with a paper trail, not a magic wand. |
 | Motion | Restrained | One easing family, four durations, no shimmer, no bounce | Restraint is cheap to implement and reads as expensive. |
-| Layout | Their composition | Not copied. Northstar keeps its own sidebar, topbar, KPI row, assistant panel and activity feed | The system restyles the product northstar already has. It does not rearrange it. |
+| Layout | Their composition | Not copied. Lyxa keeps its own sidebar, topbar, KPI row, assistant panel and activity feed | The system restyles the product lyxa already has. It does not rearrange it. |
 
 Not taken from the reference at all: its palette, its typeface (untitledSans is licensed and not ours), its component proportions, its marketing layout, its wordmark, its copy voice.
 
@@ -129,7 +129,7 @@ Pipeline stages map to `data-2` (New), `data-4` (Contacted), `data-1` (Qualified
 
 Family: **Inter** for everything, weights 400 and 500 only. **JetBrains Mono** at 400 for machine strings.
 
-Both are free and already adjacent to the stack northstar ships. Inter is a deliberate keep: it is the face the current app uses, it is well hinted at 11 to 13px, and swapping it would be skin, not language.
+Both are free and already adjacent to the stack lyxa ships. Inter is a deliberate keep: it is the face the current app uses, it is well hinted at 11 to 13px, and swapping it would be skin, not language.
 
 | Token | Size / line | Tracking | Weight | Use |
 | --- | --- | --- | --- | --- |
@@ -220,7 +220,7 @@ No coloured shadows. No glow. No inset highlights except the 1px `--line` on a f
 
 This is what separates an AI-native CRM from a CRM with a chat box, and it is mostly copy and disclosure, not visual effects.
 
-- **Name the assistant plainly.** "Northstar AI" in the panel header, once. Not in every sentence, not in every empty state.
+- **Name the assistant plainly.** "Lyxa AI" in the panel header, once. Not in every sentence, not in every empty state.
 - **Tag machine output.** A `mono` 9px chip reading `ASSISTANT`, `DRAFT` or `SUGGESTED` sits next to the speaker label. It is the only place a tag chip appears.
 - **Show provenance.** Every answer ends with what it read and how long it took, in `micro`: "Read 63 deals and 412 messages · answered in 2.1s". If it read nothing, say that instead.
 - **Drafts, never sends.** Anything that writes to a customer is labelled `Needs review` and the button says "Draft 3 follow-ups". Auto-send does not exist in this interface.
@@ -271,7 +271,7 @@ Anatomy, in this order, always:
 
 Rules: no illustrations, no icon larger than 20px, no exclamation marks, no "Oops", no blame. Left-aligned text at a 340px max width, vertically centred in the region, with the panel header and column structure still visible so the screen keeps its shape. If a filter caused the emptiness, say so and offer to clear it ("Nothing matches 'kestrel labs'" plus "Search messages").
 
-Copy for the places northstar actually has:
+Copy for the places lyxa actually has:
 
 | Where | Title | Body | Action |
 | --- | --- | --- | --- |
@@ -291,7 +291,7 @@ Three tiers, chosen by expected duration, not by what is convenient to build:
 | --- | --- |
 | Under 100ms | Nothing. Do not flash a skeleton for a local read. |
 | 100ms to 1s | Skeleton matching the final geometry exactly: one block per line of text, 9px tall, 3px radius, `#EBEBEB` fill, real column widths. |
-| Over 1s | The same skeleton plus a `micro` label after 2s: "Loading deals". For assistant work, the working verb: "Northstar is reading 63 deals". |
+| Over 1s | The same skeleton plus a `micro` label after 2s: "Loading deals". For assistant work, the working verb: "Lyxa is reading 63 deals". |
 
 Rules:
 
@@ -316,7 +316,7 @@ Rules:
 
 ---
 
-## 12. Implementation notes for northstar
+## 12. Implementation notes for lyxa
 
 The token sheet the previews are rendered from is `preview/tokens.css`. The Tailwind v4 equivalent, to replace the current `@theme` block in `crm_frontend/src/index.css`:
 

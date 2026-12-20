@@ -1,6 +1,6 @@
 # Invoice numbering
 
-How Northstar numbers an invoice it issues, what happens to a number when an
+How Lyxa numbers an invoice it issues, what happens to a number when an
 issue fails, and what an accountant should expect to see in the series.
 
 ## The shape of a number

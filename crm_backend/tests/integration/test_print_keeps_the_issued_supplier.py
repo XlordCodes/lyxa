@@ -24,7 +24,7 @@ from app.models.crm import Contact
 pytestmark = pytest.mark.asyncio
 
 IDENTITY = {
-    "legal_name": "Northstar Trading",
+    "legal_name": "Lyxa Trading",
     "gstin": "33AABCN1234M1ZO",
     "state_code": "33",
     "address_line1": "12 Mount Road",
@@ -33,7 +33,7 @@ IDENTITY = {
 }
 
 MOVED = {
-    "legal_name": "Northstar Trading Private Limited",
+    "legal_name": "Lyxa Trading Private Limited",
     "address_line1": "88 Sayyaji Rao Road",
     "city": "Mysuru",
     "postal_code": "570001",
@@ -91,7 +91,7 @@ async def test_the_printed_supplier_does_not_move_when_the_workspace_does(
     first = await client.get(f"/v1/api/finance/invoices/{invoice_id}", headers=headers)
     assert first.status_code == 200, first.text
     printed_before = {field: first.json().get(field) for field in SUPPLIER_FIELDS}
-    assert printed_before["issuer_name"] == "Northstar Trading"
+    assert printed_before["issuer_name"] == "Lyxa Trading"
     assert printed_before["issuer_gstin"] == "33AABCN1234M1ZO"
     assert "12 Mount Road" in printed_before["issuer_address"]
     assert "Chennai" in printed_before["issuer_address"]
@@ -103,7 +103,7 @@ async def test_the_printed_supplier_does_not_move_when_the_workspace_does(
     # invoice keeping its own copy rather than about the change not happening.
     live = await client.get("/v1/api/finance/gst/supplier", headers=headers)
     assert live.status_code == 200, live.text
-    assert live.json()["legal_name"] == "Northstar Trading Private Limited"
+    assert live.json()["legal_name"] == "Lyxa Trading Private Limited"
     assert live.json()["city"] == "Mysuru"
 
     second = await client.get(f"/v1/api/finance/invoices/{invoice_id}", headers=headers)

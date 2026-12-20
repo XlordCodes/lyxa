@@ -3,7 +3,7 @@
 Attached documents: the type comes from the bytes, the file is served as an
 attachment, and one workspace cannot reach another's file.
 
-Northstar carries a document its workspace's accounting tool issued. That makes
+Lyxa carries a document its workspace's accounting tool issued. That makes
 the file the one input a customer supplies which is later served back to a
 person, so the rules here are the difference between a stored document and a
 stored problem.
@@ -241,7 +241,7 @@ async def test_an_invoice_carries_the_document_that_was_issued_elsewhere(
     assert body["document_file_id"] == upload.json()["id"]
     # No number of ours: the only number on the record is the one the document
     # carries. The field exists on every invoice now, because an invoice can
-    # also be one Northstar issued, so the assertion is that it is empty rather
+    # also be one Lyxa issued, so the assertion is that it is empty rather
     # than that the key is absent.
     assert body.get("invoice_number") is None
     assert body.get("issued_at") is None

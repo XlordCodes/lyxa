@@ -438,7 +438,7 @@ async def test_an_invoice_we_issued_is_rendered_and_sent(
     monkeypatch.setattr("app.services.invoice_email.render_pdf", lambda document: PDF)
     me = db_session.query(User).filter(User.tenant_id == tenant_with_credentials.id).first()
     tenant = db_session.query(Tenant).filter(Tenant.id == tenant_with_credentials.id).one()
-    tenant.legal_name = "Northstar Trading"
+    tenant.legal_name = "Lyxa Trading"
     tenant.gstin = "33AABCN1234M1Z5"
     tenant.state_code = "33"
     tenant.address_line1 = "12 Mount Road"
@@ -490,7 +490,7 @@ async def test_the_customer_is_told_what_arrived_without_opening_it(
     monkeypatch.setattr("app.services.invoice_email.render_pdf", lambda document: PDF)
     me = db_session.query(User).filter(User.tenant_id == tenant_with_credentials.id).first()
     tenant = db_session.query(Tenant).filter(Tenant.id == tenant_with_credentials.id).one()
-    tenant.legal_name = "Northstar Trading"
+    tenant.legal_name = "Lyxa Trading"
     tenant.gstin = "33AABCN1234M1Z5"
     tenant.state_code = "33"
     tenant.address_line1 = "12 Mount Road"
@@ -536,7 +536,7 @@ async def test_a_typed_caption_is_sent_as_typed(
     monkeypatch.setattr("app.services.invoice_email.render_pdf", lambda document: PDF)
     me = db_session.query(User).filter(User.tenant_id == tenant_with_credentials.id).first()
     tenant = db_session.query(Tenant).filter(Tenant.id == tenant_with_credentials.id).one()
-    tenant.legal_name = "Northstar Trading"
+    tenant.legal_name = "Lyxa Trading"
     tenant.gstin = "33AABCN1234M1Z5"
     tenant.state_code = "33"
     tenant.address_line1 = "12 Mount Road"

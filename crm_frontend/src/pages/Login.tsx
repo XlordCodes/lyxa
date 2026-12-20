@@ -90,7 +90,7 @@ export default function Login() {
                         </div>
                     </div>
                     <CardTitle as="h1" className="text-xl font-medium text-ink tracking-tight">
-                        Northstar CRM
+                        Lyxa CRM
                     </CardTitle>
                     <CardDescription className="text-ink-3 text-sm">
                         Welcome back. Please sign in to continue.
@@ -183,7 +183,7 @@ export default function Login() {
                             <Input
                                 id="email"
                                 type="email"
-                                placeholder="olivia@northstar.com"
+                                placeholder="olivia@lyxa.com"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 required

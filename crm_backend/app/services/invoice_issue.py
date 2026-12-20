@@ -3,7 +3,7 @@
 Issuing an invoice: the serial, the tax, and the refusals.
 
 Until now an invoice was a record of a document somebody else issued. This is
-the other path: Northstar issues one, which makes it the supplier on the paper
+the other path: Lyxa issues one, which makes it the supplier on the paper
 and puts Rule 46 of the CGST Rules on the document.
 
 Four rules are the whole of the risk, and each is a refusal rather than a guess:

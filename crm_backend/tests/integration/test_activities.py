@@ -302,7 +302,7 @@ def test_the_policy_hides_activities_from_another_workspace(
 def test_a_pasted_email_keeps_sender_subject_and_date():
     raw = (
         "From: Ravi Kumar <Ravi@AcmeTools.example>\n"
-        "To: sales@northstar.example\n"
+        "To: sales@lyxa.example\n"
         "Subject: Revised Q1 proposal\n"
         "Date: Wed, 09 Dec 2026 10:15:00 +0530\n"
         "Message-ID: <abc123@acmetools.example>\n"
@@ -327,13 +327,13 @@ def test_a_pasted_calendar_export_keeps_each_events_own_timezone():
     ics = (
         "BEGIN:VCALENDAR\n"
         "BEGIN:VEVENT\n"
-        "UID:evt-1@northstar\n"
+        "UID:evt-1@lyxa\n"
         "SUMMARY:Call with Anand Textiles\n"
         "DTSTART:20261210T093000Z\n"
         "ORGANIZER:mailto:Anand@AnandTex.example\n"
         "END:VEVENT\n"
         "BEGIN:VEVENT\n"
-        "UID:evt-2@northstar\n"
+        "UID:evt-2@lyxa\n"
         "SUMMARY:Internal pipeline review\n"
         "DTSTART;TZID=Asia/Kolkata:20261211T160000\n"
         "END:VEVENT\n"

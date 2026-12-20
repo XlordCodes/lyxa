@@ -69,7 +69,7 @@ export function Sidebar() {
     return (
         <aside className="fixed left-0 top-0 z-50 flex h-full w-[232px] flex-col border-r border-line bg-panel-alt px-2.5 pb-3 pt-3.5">
             <div className="flex items-baseline gap-1.5 px-2 pb-4 pt-0.5">
-                <span className="text-title font-semibold tracking-[-0.015em] text-ink">Northstar</span>
+                <span className="text-title font-semibold tracking-[-0.015em] text-ink">Lyxa</span>
                 <span className="text-micro font-medium text-ink-4">CRM</span>
             </div>
 

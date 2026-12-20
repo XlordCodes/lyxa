@@ -147,8 +147,8 @@ def test_the_platform_domain_must_be_a_subdomain(monkeypatch, db_session, test_u
     tenant.resend_api_key = None
     db_session.commit()
 
-    monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN", "northstar.app")
-    assert platform_domain_problem("northstar.app") is not None
+    monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN", "lyxa.app")
+    assert platform_domain_problem("lyxa.app") is not None
     with pytest.raises(SenderIdentityNotConfigured) as refused:
         sender_identity(db_session, tenant.id)
     assert "not a subdomain" in str(refused.value)

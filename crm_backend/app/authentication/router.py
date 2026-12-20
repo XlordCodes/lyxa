@@ -315,7 +315,7 @@ def _send_invite(db: Session, invite_row, token: str, tenant_id: int, invited_by
         db=db,
         tenant_id=tenant_id,
         to_email=invite_row.email,
-        subject=f"{invited_by} invited you to their Northstar workspace",
+        subject=f"{invited_by} invited you to their Lyxa workspace",
         template_name="invite",
         context={
             "invited_by": invited_by,

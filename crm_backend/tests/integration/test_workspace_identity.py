@@ -15,7 +15,7 @@ from app.services import gst_identity
 pytestmark = pytest.mark.asyncio
 
 IDENTITY = {
-    "legal_name": "Northstar Trading",
+    "legal_name": "Lyxa Trading",
     "gstin": "33AABCN1234M1ZO",
     "state_code": "33",
     "address_line1": "12 Mount Road",
@@ -36,7 +36,7 @@ async def test_an_admin_sets_the_identity_and_reads_it_back(
 
     db_session.expire_all()
     tenant = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
-    assert tenant.legal_name == "Northstar Trading"
+    assert tenant.legal_name == "Lyxa Trading"
     assert tenant.gstin == "33AABCN1234M1ZO"
     assert tenant.state_code == "33"
     assert tenant.postal_code == "600002"
@@ -76,7 +76,7 @@ async def test_half_an_address_is_refused(client, make_workspace_user, headers_f
 
     refused = await client.patch(
         f"/v1/api/tenants/{me.tenant_id}",
-        json={"legal_name": "Northstar Trading", "gstin": IDENTITY["gstin"], "state_code": "33"},
+        json={"legal_name": "Lyxa Trading", "gstin": IDENTITY["gstin"], "state_code": "33"},
         headers=headers_for(me),
     )
 
@@ -114,7 +114,7 @@ async def test_the_identity_stays_editable_after_the_first_invoice(
 
     renamed = await client.patch(
         f"/v1/api/tenants/{me.tenant_id}",
-        json={"legal_name": "Northstar Trading Private Limited"},
+        json={"legal_name": "Lyxa Trading Private Limited"},
         headers=headers_for(me),
     )
 

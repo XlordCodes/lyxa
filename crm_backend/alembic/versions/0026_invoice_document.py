@@ -4,7 +4,7 @@ Revision ID: 0026_invoice_document
 Revises: 0025_stored_files
 Create Date: 2026-12-12
 
-Northstar does not issue GST invoices: the workspace's accounting tool does, and
+Lyxa does not issue GST invoices: the workspace's accounting tool does, and
 this product carries the result. So the record holds what the document says -
 who issued it, its number, its date - and the file itself.
 

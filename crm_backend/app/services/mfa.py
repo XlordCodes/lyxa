@@ -85,7 +85,7 @@ def matching_step(secret: str, code: str, moment: Optional[datetime] = None) -> 
     return None
 
 
-def provisioning_uri(secret: str, email: str, issuer: str = "Northstar CRM") -> str:
+def provisioning_uri(secret: str, email: str, issuer: str = "Lyxa CRM") -> str:
     """What the QR code encodes. Every authenticator app reads this shape."""
     from urllib.parse import quote
 

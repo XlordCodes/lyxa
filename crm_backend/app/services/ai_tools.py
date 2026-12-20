@@ -54,7 +54,7 @@ MAX_ROWS = 25
 
 DEAL_STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")
 OPEN_STAGES = ("new", "qualified", "proposal", "negotiation")
-#: "issued" is what an invoice Northstar itself issued carries. Leaving it out
+#: "issued" is what an invoice Lyxa itself issued carries. Leaving it out
 #: here meant the assistant could not name the status, filter on it, or count
 #: one as outstanding - so a workspace that issues its own invoices was told it
 #: had nothing outstanding while the invoices sat there.

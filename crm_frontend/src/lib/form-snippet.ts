@@ -9,7 +9,7 @@ import { API_BASE } from '@/lib/api'
  * from a screen reader, and anything that fills it is not a person.
  */
 export function formSnippet(token: string) {
-    return `<form action="${API_BASE}/capture/${token}" method="post" id="northstar-form">
+    return `<form action="${API_BASE}/capture/${token}" method="post" id="lyxa-form">
   <p>
     <label for="ns-name">Your name</label><br />
     <input id="ns-name" name="name" required maxlength="200" />

@@ -1,6 +1,0 @@
-# Installed by ops/box/install.sh. Times are UTC.
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-15 2 * * *   root  __BOX_DIR__/backup.sh >> /var/log/northstar/backup.log 2>&1
-45 3 * * 0   root  __BOX_DIR__/restore-check.sh >> /var/log/northstar/backup.log 2>&1
-*/5 * * * *  root  __BOX_DIR__/healthcheck.sh >> /var/log/northstar/health.log 2>&1

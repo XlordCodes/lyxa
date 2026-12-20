@@ -165,7 +165,7 @@ export function Audit() {
                   </td>
                   <td className="px-3 py-2.5 text-label text-ink-2">
                     {row.actor?.email ?? (
-                      <span className="text-ink-4">Northstar, on its own</span>
+                      <span className="text-ink-4">Lyxa, on its own</span>
                     )}
                   </td>
                   <td className="px-3 py-2.5 text-label text-ink">
