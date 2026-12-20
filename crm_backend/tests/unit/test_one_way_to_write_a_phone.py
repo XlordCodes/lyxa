@@ -233,7 +233,7 @@ def test_a_mobile_or_a_landline_written_as_one_is_accepted(typed, expected):
     assert canonical_phone(typed) == expected
 
 
-@pytest.mark.parametrize("typed", ["+0970129521", "0970129521"])
+@pytest.mark.parametrize("typed", ["+0900000001", "0900000001"])
 def test_the_plus_does_not_change_the_answer_for_the_same_digits(typed):
     """Nine digits is not an Indian number either way, and not a foreign one by default."""
     with pytest.raises(PhoneRefused):
@@ -249,5 +249,5 @@ def test_one_label_list_so_every_label_behaves_the_same(typed):
 
 def test_an_extension_with_no_digits_is_still_an_extension():
     with pytest.raises(PhoneRefused) as refused:
-        canonical_phone("9197012952 ext")
+        canonical_phone("9190000001 ext")
     assert "extension" in str(refused.value)

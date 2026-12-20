@@ -136,8 +136,9 @@ class ErasureService:
         fragments = set()
         for number in forms:
             fragments.add(number)
-            # The national form, because a person types 9444285541 as often as
-            # +919444285541, and the stored question is what they typed.
+            # The national form as well, because a person types the ten digits as
+            # often as the same number with its country code, and the stored
+            # question is what they typed.
             fragments.add(number.lstrip("+"))
 
         candidates = (

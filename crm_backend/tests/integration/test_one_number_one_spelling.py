@@ -199,7 +199,7 @@ def _spellings(national: str) -> list[str]:
 
 #: Three numbers, including one whose national part begins with the country
 #: code - the case that made "91" inside a number look like a country code.
-CORPUS = ["9822211111", "9197012952", "7000000001"]
+CORPUS = ["9822211111", "9190000001", "7000000001"]
 
 
 async def test_no_two_spellings_of_one_person_make_two_contacts_or_threads(

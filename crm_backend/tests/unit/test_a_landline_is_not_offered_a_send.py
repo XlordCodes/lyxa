@@ -33,7 +33,7 @@ def test_a_landline_contact_is_not_reachable():
 
 
 def test_a_mobile_contact_is_reachable():
-    assert _contact("+919444285541").whatsapp_reachable is True
+    assert _contact("+919000000001").whatsapp_reachable is True
 
 
 def test_a_contact_with_no_number_is_not_reachable():
@@ -45,4 +45,4 @@ def test_a_landline_lead_is_not_reachable():
 
 
 def test_a_mobile_lead_is_reachable():
-    assert _lead("+919444285541").whatsapp_reachable is True
+    assert _lead("+919000000001").whatsapp_reachable is True
