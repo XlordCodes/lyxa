@@ -1,0 +1,4 @@
+#!/bin/bash
+# Runs the staleness check before every push. A push of a tree whose generated
+# files do not match their source is the failure this exists to prevent.
+exec bash crm_backend/ops/before_push.sh

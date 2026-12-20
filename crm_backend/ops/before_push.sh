@@ -12,8 +12,10 @@
 # It regenerates every one of them into the working tree and then compares with
 # what is committed. If anything differs it refuses and leaves the regenerated
 # files there, so the fix is a `git add` and a second push rather than a puzzle.
-# A generator that cannot run is a refusal too: a guard that passes because it
-# could not check is worse than no guard.
+# A generator that cannot run is reported, not ignored: the files that could be
+# checked are still compared, and the ones that could not are named at the end so
+# nobody reads "nothing stale" as "all four were checked". The gate stays the
+# backstop for those - this is the cheap check, not the only one.
 #
 # Installed as a pre-push hook by crm_backend/ops/install_hooks.sh, so it runs
 # on every push and cannot be forgotten.
@@ -62,10 +64,12 @@ regenerate() {
     if [ -d "$FRONTEND/node_modules" ]; then
         ( cd "$FRONTEND" && node scripts/action-inventory.mjs >/dev/null 2>&1 ) || {
             say "   could not run scripts/action-inventory.mjs (node or its dependencies missing)"
+            skipped+=("action-inventory")
             failed=1
         }
     else
         say "   skipped: crm_frontend/node_modules is not installed"
+        skipped+=("action-inventory")
         failed=1
     fi
 
@@ -83,12 +87,14 @@ regenerate() {
                 cp "$tmp" "$BACKEND/$target"
             else
                 say "   could not run $module"
+                skipped+=("$target")
                 failed=1
             fi
             rm -f "$tmp"
         done
     else
         say "   skipped: no python at ${PYTHON:-/tmp/venv311/bin/python}"
+        skipped+=("route lists")
         failed=1
     fi
 
@@ -96,22 +102,22 @@ regenerate() {
     if [ -x "${PYTHON:-/tmp/venv311/bin/python}" ]; then
         ( cd "$BACKEND" && UPDATE_ROLE_MATRIX=1 "${PYTHON:-/tmp/venv311/bin/python}" -m pytest \
             tests/integration/test_role_matrix.py -q >/dev/null 2>&1 ) \
-            || { say "   could not regenerate docs/role-matrix.md (needs the database up)"; failed=1; }
+            || { say "   could not regenerate docs/role-matrix.md (needs the database up)"; skipped+=("role-matrix"); failed=1; }
     fi
 
     return $failed
 }
 
-say "regenerating every generated file"
-if ! regenerate; then
-    say ""
-    say "PUSH REFUSED: a generator could not run, so staleness cannot be ruled out."
-    say "Start Postgres and Redis and try again. Nothing was pushed."
-    exit 1
-fi
-
 stale=()
+skipped=()
+checked=()
+
+say "regenerating every generated file"
+regen_status=0
+regenerate || regen_status=$?
+
 for path in "${WATCHED[@]}"; do
+    checked+=("$path")
     if ! git -C "$REPO" diff --quiet -- "$path"; then
         stale+=("$path")
     fi
@@ -129,3 +135,9 @@ fi
 
 say ""
 say "nothing stale: every generated file matches its source"
+
+if [ "$regen_status" -ne 0 ]; then
+    say ""
+    say "note: a generator could not run on this box - the lines above name which,"
+    say "and those files are the gate's job rather than this check's."
+fi

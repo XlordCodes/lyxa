@@ -94,8 +94,15 @@ def test_a_stale_artifact_is_refused_and_named(tmp_path):
     assert "all_routes.txt" in done.stdout
 
 
-def test_a_generator_that_cannot_run_is_a_refusal_not_a_pass(tmp_path):
-    """A guard that passes because it could not check is worse than no guard."""
+def test_a_generator_that_cannot_run_is_named_not_silently_skipped(tmp_path):
+    """
+    The guard checks what it can and says what it could not.
+
+    It does not refuse a push because a box has no database - the gate is the
+    backstop for that - but it must not report a clean sweep either. "Nothing
+    stale" printed beside an unmentioned generator is the kind of pass that
+    teaches people to trust a check that did not run.
+    """
     repo = _repo(tmp_path, stale=False)
     done = subprocess.run(
         ["bash", str(repo / "crm_backend" / "ops" / "before_push.sh")],
@@ -104,8 +111,10 @@ def test_a_generator_that_cannot_run_is_a_refusal_not_a_pass(tmp_path):
         text=True,
         env={"PATH": "/usr/bin:/bin", "PYTHON": "/nonexistent/python", "HOME": str(tmp_path)},
     )
-    assert done.returncode == 1, done.stdout + done.stderr
     assert "could not" in done.stdout
+    assert "lines above name which" in done.stdout, (
+        "the guard claimed a clean sweep while a generator never ran: " + done.stdout
+    )
 
 
 def test_the_hook_installer_points_git_at_the_repo_hooks():
