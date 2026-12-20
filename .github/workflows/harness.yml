@@ -42,4 +42,13 @@ jobs:
           PGHOST: 127.0.0.1
           PGPORT: "5432"
           CHROME_PATH: /usr/bin/google-chrome
+          # The four settings the app and alembic read before anything runs.
+          # These are harness-only values, not secrets: the job runs a throwaway
+          # database on the runner and never reaches a provider. ENCRYPTION_KEY
+          # is a real Fernet key shape (32 url-safe base64 bytes) because the
+          # app constructs a cipher from it at import.
+          ENCRYPTION_KEY: "aGFybmVzcy1vbmx5LWtleS1ub3QtYS1zZWNyZXQtMzI="
+          JWT_SECRET_KEY: "harness-only-jwt-key-not-a-secret"
+          WHATSAPP_APP_SECRET: "harness-only-app-secret"
+          WHATSAPP_VERIFY_TOKEN: "harness-only-verify-token"
         run: bash crm_backend/ops/harness/run_harness.sh
