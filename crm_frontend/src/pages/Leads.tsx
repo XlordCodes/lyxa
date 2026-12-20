@@ -257,7 +257,48 @@ export function Leads() {
                 error={error}
                 onRetry={() => refetch()}
             >
-                <Table>
+                {/* At 640 the table's last column - the only action on a lead -
+                    was past the right edge with nothing saying so, which showed
+                    leads you could not act on. Below md the rows are cards with
+                    the action beside the name; above it, the table as before. */}
+                <ul className="divide-y divide-line md:hidden" aria-label="Leads">
+                    {leads.map((lead) => (
+                        <li key={lead.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                            <div className="min-w-0">
+                                <div className="truncate font-medium text-ink">{lead.name}</div>
+                                <div className="truncate text-micro text-ink-3">
+                                    {lead.phone ?? lead.email ?? 'No contact details'}
+                                </div>
+                                <div className="mt-0.5 text-micro capitalize text-ink-4">{lead.status}</div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setTrailFor(lead.id)}
+                                    aria-label={`Trail for ${lead.name}`}
+                                >
+                                    <History className="size-4" strokeWidth={1.75} />
+                                </Button>
+                                {lead.status === 'converted' ? (
+                                    <span className="self-center text-caption text-ink-4">Converted</span>
+                                ) : (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setConfirmFor(lead)}
+                                        disabled={convertLead.isPending}
+                                    >
+                                        Convert
+                                        <ArrowRight className="ml-1 size-3.5" strokeWidth={1.75} />
+                                    </Button>
+                                )}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+
+                <Table className="hidden md:table">
                     <TableHeader>
                         <TableRow>
                             <TableHead>Name</TableHead>

@@ -111,10 +111,13 @@ The capability tranche from the checklist's missing table stakes, in the order M
    Tests include the one that matters: the ids a view shows equal the ids the same filters give when passed to
    the list endpoint directly. The control is on Leads (with a new status filter, because a view of "everything"
    is the screen you already have) and on Contacts; Deals has no filter UI yet so it has no bar - a control there
-   would save nothing. NOT done, found while driving the screen: 205 seeded demo leads had a NULL status and
-   LeadOut types status as an enum, so GET /leads answered a response-validation error for that workspace. Real
-   leads always get status from the model default; the demo seeder did not set it. Needs a data fix and a server
-   default on the column, as its own item.
+   would save nothing. Driving it at 640 showed the table's last column - the only action on a lead - past the
+   right edge with nothing saying so; below md the rows are cards with the trail and Convert beside the name, the
+   same pattern the contacts table already used. Also fixed here: leads.status had no database default, so any
+   insert that did not name it wrote NULL and one NULL row failed the list endpoint's response validation for the
+   whole workspace (205 seeded rows were that). Now server_default 'new' with a backfill, and a test that creates
+   a lead through all three doors - typed in, imported, the website form - and then inserts one with no status at
+   all to prove the database fills it.
 
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 

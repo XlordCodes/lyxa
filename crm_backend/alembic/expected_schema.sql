@@ -1410,7 +1410,7 @@ CREATE TABLE public.leads (
     name character varying NOT NULL,
     email character varying,
     phone character varying,
-    status character varying,
+    status character varying DEFAULT 'new'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
     owner_id integer,
     contact_id integer
