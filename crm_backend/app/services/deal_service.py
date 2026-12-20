@@ -8,9 +8,11 @@ Wraps the DealRepo to provide a proper service layer for the API router.
 """
 
 from app.core.errors import Refusal
+from app.schemas.crm import STAGE_PROBABILITY
+from app.services import deal_identity
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from app.models.crm import Lead
+from app.models.crm import Contact, Lead
 from app.repos.deal_repo import DealRepo
 
 
@@ -34,37 +36,14 @@ class DealService:
 
     def _with_lead_names(self, deals: List) -> List:
         """
-        Attach the lead's name and the contact behind it.
+        Attach the lead's name and the customer behind the deal.
 
-        The deal belongs to the lead, and the lead is what knows which contact
-        it is, so the customer is read through it. A second link on the deal
-        would let the two disagree about who the customer is.
+        One definition, in app/services/deal_identity.py: a deal belongs to a
+        lead or to a contact, and every read - the list, the detail, the export,
+        the forecast - has to agree about which. This method stays as the name
+        the service already used so its callers do not each learn a new one.
         """
-        ids = {deal.lead_id for deal in deals if deal.lead_id}
-        if not ids:
-            return deals
-        rows = (
-            self.db.query(Lead.id, Lead.name, Lead.contact_id)
-            .filter(Lead.id.in_(ids))
-            .all()
-        )
-        lead_names = {row[0]: row[1] for row in rows}
-        contact_ids = {row[2] for row in rows if row[2]}
-        contact_names = {}
-        if contact_ids:
-            from app.models.crm import Contact
-
-            contact_names = dict(
-                self.db.query(Contact.id, Contact.name)
-                .filter(Contact.id.in_(contact_ids))
-                .all()
-            )
-        for deal in deals:
-            deal.lead_name = lead_names.get(deal.lead_id)
-            linked = next((row[2] for row in rows if row[0] == deal.lead_id), None)
-            deal.contact_id = linked
-            deal.contact_name = contact_names.get(linked) if linked else None
-        return deals
+        return deal_identity.resolve(self.db, deals)
 
     def list_deals(self, tenant_id: int, skip: int = 0, limit: int = 100, q: str | None = None,
                    lead_id: int | None = None, contact_id: int | None = None) -> List:
@@ -99,23 +78,47 @@ class DealService:
 
     def create_deal(self, tenant_id: int, schema, seller_id: int):
         """
-        Opens a deal by hand. The lead has to be in this workspace: a deal
-        pointing at somebody else's lead is a 404 waiting to happen.
+        Opens a deal by hand, for a lead or for a customer with no lead.
+
+        Whichever it is has to be in this workspace: a deal pointing at somebody
+        else's lead or contact is a 404 waiting to happen. The schema has already
+        refused a payload that names both or neither.
+
+        The probability is stored here, once: the stage's suggestion when nobody
+        said, the rep's own number when they did. Every screen and the forecast
+        read the stored value - a screen that worked it out from the stage would
+        be a second answer to the same question.
         """
-        lead = (
-            self.db.query(Lead)
-            .filter(Lead.id == schema.lead_id, Lead.tenant_id == tenant_id)
-            .first()
-        )
-        if not lead:
-            raise Refusal(f"No lead with id {schema.lead_id} in this workspace.")
+        if schema.lead_id is not None:
+            lead = (
+                self.db.query(Lead)
+                .filter(Lead.id == schema.lead_id, Lead.tenant_id == tenant_id)
+                .first()
+            )
+            if not lead:
+                raise Refusal(f"No lead with id {schema.lead_id} in this workspace.")
+        else:
+            contact = (
+                self.db.query(Contact)
+                .filter(Contact.id == schema.contact_id, Contact.tenant_id == tenant_id)
+                .first()
+            )
+            if not contact:
+                raise Refusal(f"No customer with id {schema.contact_id} in this workspace.")
+
+        probability = schema.probability
+        if probability is None:
+            probability = STAGE_PROBABILITY.get(schema.stage, 0)
 
         deal = self.repo.create(
             tenant_id=tenant_id,
             lead_id=schema.lead_id,
+            contact_id=schema.contact_id,
             value_cents=schema.value_cents,
             seller_id=schema.seller_id or seller_id,
             stage=schema.stage,
+            expected_close_date=schema.expected_close_date,
+            probability=probability,
         )
         # The row goes in before the commit. It used to come after it, so a deal
         # created by hand wrote no Deal create row at all: the insert happened
@@ -132,6 +135,11 @@ class DealService:
                 "stage": deal.stage,
                 "seller_id": deal.seller_id,
                 "lead_id": deal.lead_id,
+                "contact_id": deal.contact_id,
+                "expected_close_date": (
+                    deal.expected_close_date.isoformat() if deal.expected_close_date else None
+                ),
+                "probability": deal.probability,
             },
         )
         self.db.commit()
@@ -174,6 +182,9 @@ class DealService:
             value_cents=schema.value_cents,
             stage=schema.stage,
             seller_id=schema.seller_id,
+            expected_close_date=schema.expected_close_date,
+            probability=schema.probability,
+            lost_reason=schema.lost_reason,
         )
         after = {"value_cents": updated.value_cents, "stage": updated.stage, "seller_id": updated.seller_id}
         self._audit(tenant_id, updated, actor_id, "update", before, after)
@@ -244,7 +255,9 @@ class DealService:
                 return previous
         return "negotiation"
 
-    def close_deal(self, tenant_id: int, deal_id: int, actor_id=None, outcome: str = "won"):
+    def close_deal(
+        self, tenant_id: int, deal_id: int, actor_id=None, outcome: str = "won", lost_reason=None
+    ):
         """
         End a deal, on purpose, and say what it was worth when it ended.
 
@@ -266,7 +279,18 @@ class DealService:
             raise Refusal(f"{outcome} is not a closing outcome. Closing means won or lost.")
 
         before = {"stage": deal.stage, "value_cents": deal.value_cents}
-        updated = self.repo.update(deal, stage=outcome)
+        changes_extra = {}
+        if outcome == "lost":
+            # The schema refuses a lost close with no reason, so this is always
+            # a sentence by the time it gets here. Stored on the row because a
+            # reason nobody can read back is a question asked for nothing.
+            reason = (lost_reason or "").strip()
+            if not reason:
+                raise Refusal("Say why the deal was lost - one line is enough.")
+            updated = self.repo.update(deal, stage=outcome, lost_reason=reason)
+            changes_extra["lost_reason"] = {"old": None, "new": reason}
+        else:
+            updated = self.repo.update(deal, stage=outcome)
         self._audit(
             tenant_id,
             updated,
@@ -275,6 +299,7 @@ class DealService:
             before,
             {"stage": updated.stage, "value_cents": updated.value_cents},
             changes={
+                **changes_extra,
                 "stage": {"old": before["stage"], "new": updated.stage},
                 # The amount the deal closed at, on the row, so the trail answers
                 # "what did we win" without joining another table.

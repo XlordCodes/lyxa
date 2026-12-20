@@ -18,12 +18,15 @@ from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
+    CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -213,8 +216,17 @@ class Deal(Base):
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, index=True, nullable=False)
     
-    # Link to Lead (One-to-Many: One Lead can have multiple Deals)
-    lead_id = Column(Integer, ForeignKey("leads.id"), nullable=False, index=True)
+    # Where the deal came from. Nullable since 0072: a repeat order from an
+    # existing customer has no lead, and refusing it meant the only way to open
+    # a deal was to convert a lead first. A deal has this or contact_id, never
+    # neither and never both - the check constraint and the API enforce it, and
+    # app/services/deal_identity.py is the one place that reads which one.
+    lead_id = Column(Integer, ForeignKey("leads.id"), nullable=True, index=True)
+
+    #: The customer, when there is no lead behind the deal. Read through
+    #: deal_identity.resolve(), never off this column directly: the resolver is
+    #: the one definition of whose deal it is.
+    contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=True, index=True)
     
     # Financials (Stored as integers to prevent floating point errors)
     #: Bigint, because a 32-bit cent value tops out around 2.1 crore and one
@@ -237,9 +249,35 @@ class Deal(Base):
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    #: When the deal is expected to close. What a forecast is read against; a
+    #: deal with no date is not in this month's number rather than guessed into
+    #: it.
+    expected_close_date = Column(Date, nullable=True)
+
+    #: How likely this is to close, 0-100. Stored, not derived: the stage
+    #: suggests a number when the deal is created, and after that the number on
+    #: the row is the number every screen and the forecast show. A screen that
+    #: worked it out from the stage instead would be a second answer to the same
+    #: question, which is the deals-board defect in a different column.
+    probability = Column(SmallInteger, nullable=True)
+
+    #: Why it was lost. Asked for by the close dialog and refused without one
+    #: when the outcome is lost: "lost" with no reason is a row nobody can learn
+    #: anything from.
+    lost_reason = Column(String(200), nullable=True)
+
     __table_args__ = (
         # The board groups by stage within one workspace.
         Index("ix_deals_tenant_stage", "tenant_id", "stage"),
+        # A deal always has an owner, and never two.
+        CheckConstraint(
+            "lead_id IS NOT NULL OR contact_id IS NOT NULL", name="ck_deals_has_an_owner"
+        ),
+        CheckConstraint(
+            "probability IS NULL OR (probability >= 0 AND probability <= 100)",
+            name="ck_deals_probability_is_a_percentage",
+        ),
+        Index("ix_deals_tenant_contact", "tenant_id", "contact_id"),
         # One conversion per lead, enforced where it cannot be raced. Partial on
         # purpose: a lead may have other deals, and a constraint on lead_id would
         # forbid the product its own rule.

@@ -8,7 +8,7 @@ Ensures strict typing and validation for API requests and responses.
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator, model_validator
 from typing import Dict, Any, List, Optional, Literal
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 import re
 
@@ -283,6 +283,11 @@ class LeadOut(BaseModel):
     # said; the screen says that in words rather than showing a blank.
     contact_id: Optional[int] = None
     contact_name: Optional[str] = None
+    expected_close_date: Optional[date] = None
+    #: The stored number. A screen that shows a forecast shows this, not a guess
+    #: from the stage: one number for one deal.
+    probability: Optional[int] = None
+    lost_reason: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -338,12 +343,52 @@ DEAL_STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")
 DealStage = Literal["new", "qualified", "proposal", "negotiation", "won", "lost"]
 
 
+#: What each stage suggests when a deal is created, as a percentage.
+#: A suggestion only: the number is stored on the row and every screen and the
+#: forecast read that number, never this table. A deal whose stage moved does
+#: not silently re-weight the forecast behind the rep's back.
+STAGE_PROBABILITY = {
+    "new": 10,
+    "qualified": 30,
+    "proposal": 50,
+    "negotiation": 70,
+    "won": 100,
+    "lost": 0,
+}
+
+
 class DealCreate(BaseModel):
-    """A deal someone opens by hand, rather than by converting a lead."""
-    lead_id: int = Field(..., description="The lead this deal belongs to")
+    """
+    A deal someone opens by hand, rather than by converting a lead.
+
+    It belongs to a lead or to a contact: exactly one of the two, because a
+    second link would let the two disagree about who the customer is.
+    """
+
+    lead_id: Optional[int] = Field(default=None, description="The lead this deal came from")
+    contact_id: Optional[int] = Field(
+        default=None, description="The customer, when there is no lead behind the deal"
+    )
     value_cents: int = Field(default=0, ge=0, description="Deal value in cents")
     stage: DealStage = Field(default="new")
     seller_id: Optional[int] = Field(default=None, description="Defaults to you")
+    expected_close_date: Optional[date] = Field(
+        default=None, description="When it is expected to close, if anyone knows"
+    )
+    probability: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="0-100. Defaults from the stage at creation, then it is the row's own number",
+    )
+
+    @model_validator(mode="after")
+    def _one_owner(self):
+        if (self.lead_id is None) == (self.contact_id is None):
+            raise ValueError(
+                "A deal belongs to a lead or to a contact, and to exactly one of them."
+            )
+        return self
 
 
 class DealUpdate(BaseModel):
@@ -355,6 +400,11 @@ class DealUpdate(BaseModel):
     value_cents: Optional[int] = Field(default=None, ge=0)
     stage: Optional[DealStage] = None
     seller_id: Optional[int] = None
+    expected_close_date: Optional[date] = None
+    #: Set by hand when a rep knows better than the stage. The stored number is
+    #: what the forecast reads, so this is the only way it changes.
+    probability: Optional[int] = Field(default=None, ge=0, le=100)
+    lost_reason: Optional[str] = Field(default=None, max_length=200)
 
 
 class DealClose(BaseModel):
@@ -366,6 +416,10 @@ class DealClose(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     outcome: DealStage = "won"
+    #: Why it was lost. Required when the outcome is lost, refused as empty
+    #: rather than defaulted to a blank: a lost deal with no reason teaches
+    #: nobody anything, and the prompt is the only moment the rep knows it.
+    lost_reason: Optional[str] = Field(default=None, max_length=200)
 
     @field_validator("outcome")
     @classmethod
@@ -373,6 +427,12 @@ class DealClose(BaseModel):
         if value not in ("won", "lost"):
             raise ValueError("outcome must be won or lost")
         return value
+
+    @model_validator(mode="after")
+    def _a_loss_says_why(self):
+        if self.outcome == "lost" and not (self.lost_reason or "").strip():
+            raise ValueError("Say why the deal was lost - one line is enough.")
+        return self
 
 
 class DealReopen(BaseModel):
@@ -397,7 +457,9 @@ class DealReopen(BaseModel):
 class DealOut(BaseModel):
     """Response model for Deal details."""
     id: int
-    lead_id: int
+    #: Null when the deal belongs to a customer directly - a repeat order with
+    #: no lead behind it. A row always has one of the two; see deal_identity.
+    lead_id: Optional[int] = None
     value_cents: int
     stage: str = "new"
     seller_id: Optional[int] = None
@@ -410,5 +472,9 @@ class DealOut(BaseModel):
     # two to disagree. Null when the lead names no contact.
     contact_id: Optional[int] = None
     contact_name: Optional[str] = None
+    expected_close_date: Optional[date] = None
+    #: The stored number, never a guess from the stage. One number for one deal.
+    probability: Optional[int] = None
+    lost_reason: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)

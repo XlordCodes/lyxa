@@ -14,6 +14,7 @@ SECURITY CONTROLS:
 """
 
 from app.core.errors import Refusal
+from app.services import deal_identity
 import logging
 from typing import List, Optional
 from fastapi import HTTPException, status
@@ -494,6 +495,12 @@ class LeadService:
                 logger.warning(f"Bulk Delete: Tenant {tenant_id} attempted to delete lead {lead.id} from tenant {lead.tenant_id}")
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="One or more leads do not belong to the tenant.")
         
+        # A deal is a money record; a lead is where it came from. Deleting the
+        # lead hands its deals to the customer the lead named rather than
+        # deleting them or leaving them pointing at nothing. A lead with deals
+        # and no customer is refused here, in words, before anything is deleted.
+        deal_identity.rehome_from_leads(self.db, tenant_id, [lead.id for lead in leads])
+
         deleted_count = len(leads)
         for lead in leads:
             self.db.delete(lead)
