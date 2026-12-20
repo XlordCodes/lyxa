@@ -1728,9 +1728,20 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 149,
+      "line": 156,
       "tag": "Button",
-      "label": "Button at line 149",
+      "label": "Copy",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "Puts the form's public address on the clipboard. Nothing is sent: the address is in the page the shop publishes, and the form it points at is served by POST /capture/{token}, inventoried here as the public route.",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 175,
+      "tag": "Button",
+      "label": "Button at line 175",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1739,7 +1750,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 157,
+      "line": 183,
       "tag": "Button",
       "label": "Copy the HTML",
       "handler": "inline",
@@ -1752,7 +1763,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 165,
+      "line": 191,
       "tag": "Button",
       "label": "New address",
       "handler": "inline",
@@ -1763,9 +1774,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 188,
+      "line": 214,
       "tag": "Button",
-      "label": "Button at line 188",
+      "label": "Button at line 214",
       "handler": "inline",
       "endpoints": [
         {
@@ -1779,7 +1790,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 196,
+      "line": 222,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",

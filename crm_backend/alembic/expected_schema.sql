@@ -1457,7 +1457,7 @@ CREATE TABLE public.lead_provenance (
     imported_by integer,
     imported_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT ck_lead_provenance_basis CHECK (((consent_basis)::text = ANY ((ARRAY['customer_provided'::character varying, 'existing_relationship'::character varying, 'shared_list'::character varying])::text[]))),
-    CONSTRAINT ck_lead_provenance_source CHECK (((source)::text = ANY ((ARRAY['csv_import'::character varying, 'manual'::character varying, 'api'::character varying, 'web_form'::character varying])::text[])))
+    CONSTRAINT ck_lead_provenance_source CHECK (((source)::text = ANY ((ARRAY['csv_import'::character varying, 'manual'::character varying, 'api'::character varying, 'web_form'::character varying, 'webhook'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY public.lead_provenance FORCE ROW LEVEL SECURITY;

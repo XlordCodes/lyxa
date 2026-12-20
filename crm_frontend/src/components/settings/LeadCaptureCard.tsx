@@ -145,6 +145,32 @@ export function LeadCaptureCard() {
                                 </p>
                             </div>
 
+                            <div className="space-y-1.5">
+                                <div className="text-micro font-medium uppercase tracking-wide text-ink-3">
+                                    Already have a form? Point it here
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    <code className="min-w-0 flex-1 break-all rounded-sm border border-line bg-sunken px-2 py-1.5 font-mono text-micro text-ink-2">
+                                        {API_BASE}/capture/hook/{data.token}
+                                    </code>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => copy(`${API_BASE}/capture/hook/${data.token}`, 'Webhook address')}
+                                    >
+                                        <Copy className="h-3.5 w-3.5" /> Copy
+                                    </Button>
+                                </div>
+                                <p className="text-micro text-ink-3">
+                                    Post JSON to this address and the enquiry lands the same way. Your field names can
+                                    stay as they are: name, full_name, your-name, mobile, phone, email, message and
+                                    their common spellings are all understood, and anything else is ignored. Someone
+                                    who writes in twice is one lead, and the door they first came through stays the
+                                    one recorded.
+                                </p>
+                            </div>
+
                             <div className="flex flex-wrap items-center gap-2">
                                 <Button
                                     type="button"

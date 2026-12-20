@@ -36,30 +36,26 @@ router = APIRouter()
 #: hold a megabyte per request, and a real enquiry is a few hundred characters.
 MAX_BODY = 16_384
 
-#: The fields this route reads, in the order the snippet posts them. Anything
-#: else in the body is ignored rather than stored.
-FIELDS = ("name", "phone", "email", "message", "website")
-
-
 async def _fields(request: Request) -> dict:
     """
-    The submission, from a form post or from a script that posted JSON.
+    The submission, in this product's vocabulary, from whatever shape it came in.
 
-    Both, because the thing a shop pastes into its own page is a plain HTML form
-    with no JavaScript on it: a browser posts that as a form, and a route that
-    only understood JSON would answer 422 to every real enquiry. A body over the
-    cap is not read at all - it answers like everything else and writes nothing.
+    A plain HTML form posts a form body with the shop's own field names; a script
+    posts JSON. Both are read here and mapped through the same alias table, so a
+    shop that changes only its form's action URL keeps its own field names. A
+    body over the cap is not read at all - it answers like everything else and
+    writes nothing.
     """
     length = request.headers.get("content-length")
     if length and length.isdigit() and int(length) > MAX_BODY:
         logger.info("lead capture body over the cap", extra={"length": length})
-        return {name: "" for name in FIELDS}
+        return {canonical: "" for canonical in lead_capture.ALIASES}
 
     kind = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
     raw: dict = {}
     if kind in ("application/x-www-form-urlencoded", "multipart/form-data"):
-        form = await request.form()
-        raw = {name: form.get(name) for name in FIELDS}
+        posted = await request.form()
+        raw = {key: posted.get(key) for key in posted.keys()}
     else:
         try:
             parsed = json.loads(await request.body() or b"{}")
@@ -68,12 +64,7 @@ async def _fields(request: Request) -> dict:
         if isinstance(parsed, dict):
             raw = parsed
 
-    # Every field is text and every field has a cap, so a nested object or a
-    # number in the body cannot arrive as one.
-    return {
-        name: (value if isinstance(value, str) else str(value or ""))[:2000]
-        for name, value in ((name, raw.get(name)) for name in FIELDS)
-    }
+    return lead_capture.map_fields(raw)
 
 
 class CaptureAccepted(BaseModel):
@@ -117,6 +108,36 @@ async def submit_lead_capture(
         message=fields["message"],
         honeypot=fields["website"],
         client_ip=client_ip_of(request),
+        source="web_form",
+    )
+
+
+@router.post("/capture/hook/{token}", response_model=CaptureAccepted)
+async def submit_lead_webhook(
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """
+    The same door, for a shop that posts JSON instead of a form.
+
+    A website built after the form era, a Zapier step, a script on the shop's own
+    server - each of those posts JSON, and none of them should have to speak the
+    hosted form's shape. Everything else is the form door: the same ceilings, the
+    same body cap, the same honeypot field if one is posted, and the same single
+    answer, so a stranger still cannot use this to find out which tokens exist.
+    """
+    fields = await _fields(request)
+    return await lead_capture.submit(
+        db,
+        token,
+        name=fields["name"],
+        phone=fields["phone"],
+        email=fields["email"],
+        message=fields["message"],
+        honeypot=fields["website"],
+        client_ip=client_ip_of(request),
+        source="webhook",
     )
 
 
