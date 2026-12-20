@@ -116,14 +116,18 @@ READ_ROUTE_IDS = [_id(r) for r in READ_ROUTES_WITH_PARAMS]
 # this: the bulk routes read bulk_jobs, and /email/queue/{job_id} reads
 # email_queue, so a fixture keyed on the name alone resolved to a row the
 # handler could not find and the positive control caught it.
+# (method, path) -> (the parameter it overrides, the resource it names). The
+# parameter is named because a route can carry two ids in different id spaces:
+# a deal's file is not the deal, and giving both the same number asks the route
+# about a row that does not exist - which answers 404 and looks like a pass.
 RESOURCE_FOR_ROUTE = {
-    ("GET", "/v1/api/email/queue/{job_id}"): "email_job_id",
+    ("GET", "/v1/api/email/queue/{job_id}"): ("job_id", "email_job_id"),
     # The export job routes read export_jobs, not bulk_jobs.
-    ("GET", "/v1/api/exports/jobs/{job_id}"): "export_job_id",
-    ("GET", "/v1/api/exports/jobs/{job_id}/download"): "export_job_id",
-    # The file id on a deal is not the same id space as the deal: it is the
-    # stored file the deal is linked to, and it has to be A's own file.
-    ("GET", "/v1/api/deals/{deal_id}/attachments/{file_id}"): "stored_file_id",
+    ("GET", "/v1/api/exports/jobs/{job_id}"): ("job_id", "export_job_id"),
+    ("GET", "/v1/api/exports/jobs/{job_id}/download"): ("job_id", "export_job_id"),
+    # The file id on a deal is the stored file the deal is linked to, and it has
+    # to be A's own file.
+    ("GET", "/v1/api/deals/{deal_id}/attachments/{file_id}"): ("file_id", "stored_file_id"),
 }
 
 # Routes whose path parameter names something global rather than a row in one
@@ -428,9 +432,11 @@ class Workspace:
         }
 
     def value_for(self, param: str, method: str = "", path: str = "") -> int:
-        key = RESOURCE_FOR_ROUTE.get((method, path))
-        if key is not None and key in self.resources:
-            return self.resources[key]
+        override = RESOURCE_FOR_ROUTE.get((method, path))
+        if override is not None:
+            override_param, key = override
+            if param == override_param and key in self.resources:
+                return self.resources[key]
         return self.resources[RESOURCE_FOR_PARAM[param]]
 
 
