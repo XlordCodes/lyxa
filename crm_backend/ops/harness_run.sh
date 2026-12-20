@@ -11,6 +11,8 @@
 #     running <phase>    a phase is in progress
 #     green              all five phases passed
 #     red <phases>       these phases failed; each log is /tmp/harness-<phase>.log
+#     env-broken <phases> the run could not start - no database, a held port. Not a
+#                        statement about the tree.
 #
 # Usage:
 #   ops/harness_run.sh start            start the five phases in order
@@ -97,6 +99,7 @@ start() {
     unset PYTHONPATH; export PYTHONPATH=/tmp/piltarget
     export PYTHON=${PYTHON:-/tmp/venv311/bin/python}
     failed=""
+    env_broken=""
     reuse="${REUSE:-0}"
     for phase in $phases; do
       echo "running $phase" > "$verdict"
@@ -104,12 +107,26 @@ start() {
       HARNESS_REPO="$repo" REUSE="$reuse" HARNESS_PHASE="$phase" bash "$repo/crm_backend/ops/harness/run_harness.sh" >> "$log" 2>&1
       code=$?
       echo "=== phase $phase exit $code" >> "$log"
-      [ "$code" -ne 0 ] && failed="$failed $phase"
+      if [ "$code" -eq 3 ]; then
+        env_broken="$env_broken $phase"
+      elif [ "$code" -ne 0 ]; then
+        failed="$failed $phase"
+      fi
       reuse=1
     done
     # The verdict names the commit and the tree it built, so a green harness and
     # a green gate can be compared instead of assumed to be about the same thing.
-    if [ -n "$failed" ]; then echo "red$failed $sha $tree" > "$verdict"; else echo "green $sha $tree" > "$verdict"; fi
+    # Three outcomes, not two. A run that could not start because the machine
+    # was not ready is not a statement about the tree, and reading it as one
+    # costs a whole round: the phases above had "could not create harness_..."
+    # and the verdict said "red", which is the wrong sentence entirely.
+    if [ -n "$failed" ]; then
+      echo "red$failed $sha $tree" > "$verdict"
+    elif [ -n "$env_broken" ]; then
+      echo "env-broken$env_broken $sha $tree" > "$verdict"
+    else
+      echo "green $sha $tree" > "$verdict"
+    fi
     echo "done $(date +%H:%M:%S)" >> "$log"
   ' > /dev/null 2>&1 &
   echo "started: verdict $VERDICT, log $LOG"
