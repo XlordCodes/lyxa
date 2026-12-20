@@ -7,8 +7,15 @@ import { notifySessionExpired } from './session';
 // that nobody sits on a spinner wondering.
 export const REQUEST_TIMEOUT_MS = 20000;
 
+// The one place the API's address is decided. A production build sets
+// VITE_API_URL; the localhost value is only what a development build falls back
+// to. Nothing here reads the incoming request's host, so a form address shown to
+// a shop is the address the whole app talks to and not whatever a proxy passed
+// through.
+export const API_BASE: string = import.meta.env.VITE_API_URL || 'http://localhost:8000/v1/api';
+
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/v1/api',
+    baseURL: API_BASE,
     headers: {
         'Content-Type': 'application/json',
     },

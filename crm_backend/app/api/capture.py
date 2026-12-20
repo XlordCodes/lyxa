@@ -16,6 +16,7 @@ real token is a real shop.
 
 import json
 import logging
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
@@ -81,6 +82,10 @@ class FormOut(BaseModel):
     token: str
     label: str
     enabled: bool
+    #: How many enquiries a ceiling refused in the last hour. Shown, because a
+    #: lead capture tool that loses an enquiry in silence is worse than one that
+    #: admits it. None means the counter could not be read, not zero.
+    held_back_last_hour: Optional[int] = None
 
 
 @router.post("/capture/{token}")
@@ -116,7 +121,12 @@ def get_capture_form(
 ):
     """The workspace's form, created off if it has none."""
     form = lead_capture.ensure_form(db, current_user.tenant_id, current_user.id)
-    return {"token": form.token, "label": form.label, "enabled": form.enabled}
+    return {
+        "token": form.token,
+        "label": form.label,
+        "enabled": form.enabled,
+        "held_back_last_hour": lead_capture.held_back_last_hour(form.id),
+    }
 
 
 @router.post("/capture/form/enable", response_model=FormOut)

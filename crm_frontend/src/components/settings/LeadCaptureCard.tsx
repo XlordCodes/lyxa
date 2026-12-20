@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Code2, Copy, RefreshCw } from 'lucide-react'
 
-import api from '@/lib/api'
+import api, { API_BASE } from '@/lib/api'
+import { formSnippet } from '@/lib/form-snippet'
 import { errorMessage } from '@/lib/pagination'
 import { isUnauthorized } from '@/lib/failure'
 import { Button } from '@/components/ui/button'
@@ -26,36 +27,9 @@ interface CaptureForm {
     token: string
     label: string
     enabled: boolean
-}
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/v1/api'
-
-/** The snippet a shop pastes into its own page. No script, no dependency. */
-export function formSnippet(token: string) {
-    return `<form action="${API_BASE}/capture/${token}" method="post" id="northstar-form">
-  <p>
-    <label for="ns-name">Your name</label><br />
-    <input id="ns-name" name="name" required maxlength="200" />
-  </p>
-  <p>
-    <label for="ns-phone">Phone</label><br />
-    <input id="ns-phone" name="phone" maxlength="32" />
-  </p>
-  <p>
-    <label for="ns-email">Email</label><br />
-    <input id="ns-email" name="email" type="email" maxlength="255" />
-  </p>
-  <p>
-    <label for="ns-message">What do you need?</label><br />
-    <textarea id="ns-message" name="message" rows="4" maxlength="2000"></textarea>
-  </p>
-  <!-- Not for people. Anything that fills this is a machine. -->
-  <div style="position:absolute;left:-9999px" aria-hidden="true">
-    <label for="ns-website">Website</label>
-    <input id="ns-website" name="website" tabindex="-1" autocomplete="off" />
-  </div>
-  <button type="submit">Send</button>
-</form>`
+    //: Enquiries a ceiling refused in the last hour. null when it could not be
+    //: counted, which is not the same as none.
+    held_back_last_hour?: number | null
 }
 
 export function LeadCaptureCard() {
@@ -228,10 +202,27 @@ export function LeadCaptureCard() {
                                 </div>
                             ) : null}
 
+                            {data.held_back_last_hour ? (
+                                <div className="rounded-sm border border-attention/60 bg-panel p-3 text-micro text-ink-2">
+                                    <span className="font-medium">
+                                        {data.held_back_last_hour}{' '}
+                                        {data.held_back_last_hour === 1 ? 'enquiry was' : 'enquiries were'} held
+                                        back by the hourly limit in the last hour
+                                    </span>{' '}
+                                    and {data.held_back_last_hour === 1 ? 'was' : 'were'} not saved. Nothing is lost
+                                    silently: this is the count. The limit is a flood stop, so if it keeps happening
+                                    the form is busier than it is meant to be.
+                                </div>
+                            ) : null}
+
                             <div className="rounded-sm border border-line bg-panel p-3 text-micro text-ink-3">
                                 <div className="font-medium text-ink-2">What it will and will not take</div>
                                 <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                                    <li>200 enquiries an hour for this form, and 10 an hour from any one address.</li>
+                                    <li>
+                                        200 enquiries an hour for this form, and a flood stop of 1,000 an hour from
+                                        any one address. A shared or carrier address can carry a busy hour, so the
+                                        address limit is not a business limit.
+                                    </li>
                                     <li>A visitor who fills the hidden field is ignored and nothing is written.</li>
                                     <li>
                                         Every answer looks the same and takes the same time, so nobody can use the

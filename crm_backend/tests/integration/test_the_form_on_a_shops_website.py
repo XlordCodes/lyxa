@@ -343,3 +343,42 @@ async def test_the_pasted_html_form_works_without_javascript(
         for row in db_session.query(Lead).filter(Lead.tenant_id == user.tenant_id).all()
     ]
     assert "Meera from a plain form" in names, "a form post wrote no lead"
+
+
+async def test_an_enquiry_a_ceiling_refused_is_counted_and_shown(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, monkeypatch
+):
+    """
+    A ceiling must not lose an enquiry in silence.
+
+    Twenty enquiries can arrive from one carrier address in an hour, so the
+    network ceiling is a flood stop rather than a business limit - but when it
+    does refuse a submission that looks like a person, the shop is told how many.
+    A bot is not counted: the honeypot already knows it was not a person, and
+    counting it would put a number on the screen that means nothing.
+    """
+    user = make_workspace_user()
+    form = _form(db_session, user, enabled=True)
+    monkeypatch.setattr(lead_capture, "NETWORK_HOURLY", 1)
+
+    allowed = await client.post(
+        f"/v1/api/capture/{form.token}", json={"name": "First", "phone": "+919000000040"}
+    )
+    assert allowed.status_code == 200
+
+    refused = await client.post(
+        f"/v1/api/capture/{form.token}", json={"name": "Second", "phone": "+919000000041"}
+    )
+    assert refused.status_code == 200 and refused.json() == {"ok": True}
+
+    bot = await client.post(
+        f"/v1/api/capture/{form.token}",
+        json={"name": "Third", "phone": "+919000000042", "website": "http://spam.example"},
+    )
+    assert bot.status_code == 200
+
+    shown = await client.get("/v1/api/capture/form", headers=headers_for(user))
+    assert shown.status_code == 200, shown.text
+    assert shown.json()["held_back_last_hour"] == 1, (
+        "the shop is not told that a real enquiry was refused"
+    )

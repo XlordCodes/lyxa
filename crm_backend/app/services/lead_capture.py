@@ -28,11 +28,13 @@ import asyncio
 import logging
 import secrets
 import time
+from datetime import datetime, timezone
 from typing import Optional, Tuple
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.cache import get_counter_sync, increment_counter
 from app.core.context import set_tenant_id
 from app.core.phones import normalise_phone
 from app.database import apply_tenant_context, set_identity_lookup_mode
@@ -61,11 +63,27 @@ MIN_ANSWER_SECONDS = 0.25
 #: stranger at one address must be refused at their own bucket before they can
 #: spend a shop's whole allowance, or one address takes a shop's form offline.
 FORM_HOURLY = 200
-NETWORK_HOURLY = 10
+NETWORK_HOURLY = 1000
+
+#: Where the submissions a ceiling refused are counted, per form and hour. A
+#: lead capture tool cannot lose a real enquiry in silence: the shop is shown the
+#: number, so "my form is quiet" is never the first sign.
+HELD_PREFIX = "capture:held"
 
 #: The field a person does not see. Named like a real one so a form-filler tries
 #: it; the route never shows it, and its CSS hides it from anyone looking.
 HONEYPOT_FIELD = "website"
+
+
+def held_key(form_id: int, now: Optional[datetime] = None) -> str:
+    """The counter for the enquiries a ceiling refused in this hour."""
+    hour = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H")
+    return f"{HELD_PREFIX}:{form_id}:{hour}"
+
+
+def held_back_last_hour(form_id: int) -> Optional[int]:
+    """How many were refused in this hour, or None when it cannot be counted."""
+    return get_counter_sync(held_key(form_id))
 
 
 def _new_token() -> str:
@@ -159,11 +177,10 @@ async def submit(
     set_tenant_id(form.tenant_id)
     apply_tenant_context(db)
 
-    # Both ceilings, counted before anything is written. The network first, and
-    # it is the small one: a stranger at one address is refused at their own
-    # bucket before they can spend the shop's allowance, so a shared address
-    # cannot take the form offline for everybody. The form's own ceiling is the
-    # backstop against a distributed spray.
+    # Both ceilings, counted before anything is written. The form's is the
+    # business limit; the network's is a flood stop well above it, because a
+    # carrier address in this market can carry twenty real enquiries in an hour
+    # and a small network ceiling would answer them 200 and store nothing.
     try:
         await public_rate_limit.check("capture-ip", client_ip, limit=NETWORK_HOURLY)
         await public_rate_limit.check("capture-form", str(form.id), limit=FORM_HOURLY)
@@ -174,6 +191,12 @@ async def submit(
         logger.warning(
             "lead capture over a ceiling", extra={"form_id": form.id, "client_ip": client_ip}
         )
+        # Unless it was plainly a bot, this was somebody's enquiry and the shop
+        # wants to know it was there. The person who wrote it still gets the same
+        # cheerful answer: telling a machine which ceiling it hit teaches it to
+        # stay under that one.
+        if not honeypot.strip() and (name or "").strip():
+            await increment_counter(held_key(form.id), expire_seconds=7200)
         await _pad(started)
         return dict(ACCEPTED)
 
