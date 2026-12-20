@@ -4218,9 +4218,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 172,
+      "line": 176,
       "tag": "Input",
-      "label": "Input at line 172",
+      "label": "Input at line 176",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4229,9 +4229,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 181,
+      "line": 185,
       "tag": "Input",
-      "label": "Input at line 181",
+      "label": "Input at line 185",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4240,9 +4240,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 191,
+      "line": 195,
       "tag": "Input",
-      "label": "Input at line 191",
+      "label": "Input at line 195",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4251,7 +4251,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 198,
+      "line": 202,
       "tag": "Button",
       "label": "submit",
       "handler": "submit",
@@ -4267,7 +4267,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 207,
+      "line": 211,
       "tag": "Input",
       "label": "Search leads",
       "handler": "inline",
@@ -4278,9 +4278,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 275,
+      "line": 279,
       "tag": "Button",
-      "label": "Button at line 275",
+      "label": "Button at line 279",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4289,7 +4289,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 286,
+      "line": 290,
       "tag": "Button",
       "label": "Convert",
       "handler": "inline",
@@ -4300,9 +4300,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 320,
+      "line": 324,
       "tag": "Button",
-      "label": "Button at line 320",
+      "label": "Button at line 324",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4311,7 +4311,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 331,
+      "line": 335,
       "tag": "Button",
       "label": "Convert",
       "handler": "inline",
@@ -4322,9 +4322,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 376,
+      "line": 380,
       "tag": "Input",
-      "label": "Input at line 376",
+      "label": "Input at line 380",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4333,7 +4333,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 388,
+      "line": 392,
       "tag": "Button",
       "label": "Keep as a lead",
       "handler": "inline",
@@ -4344,9 +4344,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 391,
+      "line": 395,
       "tag": "Button",
-      "label": "Button at line 391",
+      "label": "Button at line 395",
       "handler": "inline",
       "endpoints": [
         {
