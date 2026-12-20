@@ -9,6 +9,7 @@ import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
 import { Pagination } from '@/components/ui/pagination';
 import { SavedViewsBar } from '@/components/ui/saved-views-bar';
+import { useIsNarrow } from '@/hooks/useIsNarrow';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,6 +60,9 @@ export function Leads() {
     // nobody has called them yet" is a working list, and it is the one this
     // screen could not ask for before.
     const [status, setStatus] = useState<string>('all');
+    // One layout or the other, never both: two copies of a row means a click can
+    // land on the one nobody can see.
+    const narrow = useIsNarrow();
     const [debounced, setDebounced] = useState('');
     useEffect(() => {
         const timer = setTimeout(() => setDebounced(search.trim()), 250);
@@ -261,7 +265,7 @@ export function Leads() {
                     was past the right edge with nothing saying so, which showed
                     leads you could not act on. Below md the rows are cards with
                     the action beside the name; above it, the table as before. */}
-                <ul className="divide-y divide-line md:hidden" aria-label="Leads">
+                {narrow ? <ul className="divide-y divide-line" aria-label="Leads">
                     {leads.map((lead) => (
                         <li key={lead.id} className="flex items-start justify-between gap-3 px-4 py-3">
                             <div className="min-w-0">
@@ -296,9 +300,9 @@ export function Leads() {
                             </div>
                         </li>
                     ))}
-                </ul>
+                </ul> : null}
 
-                <Table className="hidden md:table">
+                {narrow ? null : <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead>Name</TableHead>
@@ -343,7 +347,7 @@ export function Leads() {
                             </TableRow>
                         ))}
                     </TableBody>
-                </Table>
+                </Table>}
                 <Pagination
                     page={page}
                     pageSize={pageSize}
