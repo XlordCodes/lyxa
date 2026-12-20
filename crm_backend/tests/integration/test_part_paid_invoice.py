@@ -28,7 +28,7 @@ def _workspace(db, user):
     from app.models.tenant import Tenant
 
     tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).one()
-    tenant.legal_name = "Northstar Trading"
+    tenant.legal_name = "Lyxa Trading"
     tenant.gstin = "33AABCN1234M1ZO"
     tenant.state_code = "33"
     tenant.address_line1 = "12 Mount Road"

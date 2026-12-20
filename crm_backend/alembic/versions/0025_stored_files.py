@@ -4,7 +4,7 @@ Revision ID: 0025_stored_files
 Revises: 0024_ai_call_cost
 Create Date: 2026-12-12
 
-Northstar carries documents, it does not issue them: a GST invoice comes from
+Lyxa carries documents, it does not issue them: a GST invoice comes from
 the workspace's accounting tool and is attached here, so the record can point at
 the document the tax authority actually recognises.
 

@@ -23,20 +23,20 @@
 # configured at all, because a backup nobody would notice missing is a backup
 # you do not have.
 #
-# Configuration lives in /etc/northstar/backup.env (0600, written by install.sh):
+# Configuration lives in /etc/lyxa/backup.env (0600, written by install.sh):
 #
-#   COMPOSE_FILE=/opt/northstar/crm_backend/docker-compose.prod.yml
+#   COMPOSE_FILE=/opt/lyxa/crm_backend/docker-compose.prod.yml
 #   POSTGRES_USER=...  POSTGRES_DB=...
-#   RESTIC_REPOSITORY=s3:https://<endpoint>/<bucket>/northstar
+#   RESTIC_REPOSITORY=s3:https://<endpoint>/<bucket>/lyxa
 #   RESTIC_PASSWORD=...
 #   AWS_ACCESS_KEY_ID=...  AWS_SECRET_ACCESS_KEY=...
 #   HEALTHCHECK_PING_URL=https://hc-ping.com/<uuid>
 #   HEALTHCHECK_FAIL_URL=https://hc-ping.com/<uuid>/fail
-#   BACKUP_DIR=/var/backups/northstar
+#   BACKUP_DIR=/var/backups/lyxa
 #
 set -euo pipefail
 
-CONFIG=${NORTHSTAR_BACKUP_ENV:-/etc/northstar/backup.env}
+CONFIG=${LYXA_BACKUP_ENV:-/etc/lyxa/backup.env}
 if [ ! -r "$CONFIG" ]; then
     echo "no config at $CONFIG - run ops/box/install.sh first" >&2
     exit 1
@@ -44,8 +44,8 @@ fi
 # shellcheck disable=SC1090
 set -a; . "$CONFIG"; set +a
 
-COMPOSE_FILE=${COMPOSE_FILE:-/opt/northstar/crm_backend/docker-compose.prod.yml}
-BACKUP_DIR=${BACKUP_DIR:-/var/backups/northstar}
+COMPOSE_FILE=${COMPOSE_FILE:-/opt/lyxa/crm_backend/docker-compose.prod.yml}
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/lyxa}
 STAMP=$(date -u +%Y-%m-%d)
 mkdir -p "$BACKUP_DIR"
 
@@ -87,7 +87,7 @@ echo "[$(date -u +%FT%TZ)] offsite"
 export RESTIC_REPOSITORY="${RESTIC_REPOSITORY:?RESTIC_REPOSITORY missing}"
 export RESTIC_PASSWORD="${RESTIC_PASSWORD:?RESTIC_PASSWORD missing}"
 restic snapshots >/dev/null 2>&1 || restic init || fail "restic init"
-restic backup --tag "northstar-$STAMP" "$DB_DUMP" "$DOCS_TAR" || fail "restic backup"
+restic backup --tag "lyxa-$STAMP" "$DB_DUMP" "$DOCS_TAR" || fail "restic backup"
 # Keep a week of dailies and four weeklies. This is the retention the runbook
 # promises; changing it here changes what a restore can reach.
 restic forget --keep-daily 7 --keep-weekly 4 --prune || fail "restic forget"

@@ -31,7 +31,7 @@ KEY_PREFIX = "inbound:limit"
 #: without reading logs. Deliberately not a notification per refusal - a script
 #: would bury the workspace in them - and deliberately not silent either.
 INBOUND_DROPPED = Counter(
-    "northstar_inbound_dropped_total",
+    "lyxa_inbound_dropped_total",
     "Inbound messages refused because the sender was over the hourly ceiling.",
     ["tenant"],
 )

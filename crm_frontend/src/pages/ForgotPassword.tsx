@@ -85,7 +85,7 @@ export default function ForgotPassword() {
                                     id="email"
                                     type="email"
                                     autoComplete="email"
-                                    placeholder="olivia@northstar.com"
+                                    placeholder="olivia@lyxa.com"
                                     value={email}
                                     onChange={(event) => setEmail(event.target.value)}
                                     required

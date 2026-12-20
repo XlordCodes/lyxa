@@ -27,7 +27,7 @@ from app.tasks.activity_tasks import FeedRefused, _assert_public_url, poll_one
 
 
 RAW_EMAIL = """From: Ravi Kumar <ravi@acmetools.example>
-To: sales@northstar.example
+To: sales@lyxa.example
 Subject: Revised Q1 proposal
 Date: Wed, 09 Dec 2026 10:15:00 +0530
 Message-ID: <ingest-1@acmetools.example>
@@ -37,7 +37,7 @@ Please find the revised numbers below.
 
 ICS = """BEGIN:VCALENDAR
 BEGIN:VEVENT
-UID:ingest-evt-1@northstar
+UID:ingest-evt-1@lyxa
 SUMMARY:Call with Anand Textiles
 DTSTART:20261210T093000Z
 END:VEVENT
@@ -175,7 +175,7 @@ async def test_the_key_can_arrive_as_the_forward_to_address(
     res = await client.post(
         "/v1/api/ingest/email",
         json={
-            "to": f"Northstar <{issued['address']}>",
+            "to": f"Lyxa <{issued['address']}>",
             "from": "ravi@acmetools.example",
             "subject": "Forwarded: revised proposal",
             "text": "Numbers attached.",

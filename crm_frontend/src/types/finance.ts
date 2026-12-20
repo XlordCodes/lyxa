@@ -70,7 +70,7 @@ export interface InvoiceResponse {
     last_email_status?: string | null;
     last_email_error?: string | null;
     last_emailed_at?: string | null;
-    /** The invoice as Northstar issued it. Null on an imported one. */
+    /** The invoice as Lyxa issued it. Null on an imported one. */
     invoice_number?: string | null;
     financial_year?: string | null;
     issued_at?: string | null;

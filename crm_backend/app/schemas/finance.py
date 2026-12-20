@@ -162,7 +162,7 @@ class InvoiceResponse(BaseModel):
     last_email_error: Optional[str] = None
     last_emailed_at: Optional[datetime] = None
     
-    # The invoice as the workspace's accounting tool issued it. Northstar
+    # The invoice as the workspace's accounting tool issued it. Lyxa
     # carries the document; it does not issue one, so these say what the
     # document says rather than anything this product generated.
     document_file_id: Optional[int] = None
@@ -170,7 +170,7 @@ class InvoiceResponse(BaseModel):
     document_number: Optional[str] = None
     document_date: Optional[date] = None
 
-    # The invoice as Northstar issued it. Null on an imported one, which is how
+    # The invoice as Lyxa issued it. Null on an imported one, which is how
     # a caller tells the two apart without asking which endpoint made it.
     invoice_number: Optional[str] = None
     financial_year: Optional[str] = None
@@ -313,7 +313,7 @@ class InvoiceDocumentSent(BaseModel):
 
 
 class IssueLineIn(BaseModel):
-    """One line of an invoice Northstar issues itself."""
+    """One line of an invoice Lyxa issues itself."""
 
     # Three characters, matching what the response model requires and what the
     # printed document needs. At one character the request was accepted, the

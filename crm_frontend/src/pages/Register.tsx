@@ -86,7 +86,7 @@ export default function Register() {
                         Create Account
                     </CardTitle>
                     <CardDescription className="text-ink-3 text-sm">
-                        Get started with Northstar CRM.
+                        Get started with Lyxa CRM.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -124,7 +124,7 @@ export default function Register() {
                                     <Input
                                         id="email"
                                         type="email"
-                                        placeholder="olivia@northstar.com"
+                                        placeholder="olivia@lyxa.com"
                                         value={field.value || ''}
                                         onChange={field.onChange}
                                         onBlur={field.onBlur}

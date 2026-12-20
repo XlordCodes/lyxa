@@ -28,7 +28,7 @@ def _workspace(db: Session, user, **overrides):
 
     tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).one()
     fields = dict(
-        legal_name="Northstar Trading",
+        legal_name="Lyxa Trading",
         gstin="33AABCN1234M1Z5",
         state_code="33",
         address_line1="12 Mount Road",

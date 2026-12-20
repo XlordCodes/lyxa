@@ -1527,7 +1527,7 @@
   "opens_a_dialog": false,
   "file": "pages/Finance.tsx",
   "tag": "form",
-  "label": "Document (PDF) Stored as uploaded. Northstar does not scan files for malware. Is",
+  "label": "Document (PDF) Stored as uploaded. Lyxa does not scan files for malware. Is",
   "handler": "",
   "endpoints": [],
   "opens_a_form": false,

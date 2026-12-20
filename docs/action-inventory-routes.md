@@ -80,6 +80,22 @@ afterwards.
 
 | A form a shop can put on its own website, that writes one lead | 11:47 | built, this PR - the first endpoint anybody on the internet can write to. Off until the workspace turns it on; two ceilings (per network, per form) counted before anything is written; a honeypot answered exactly like a good submission and stored nowhere; field caps on the request model; and ONE answer for a real token, a fake token, a caught bot and a written lead, so the endpoint cannot be used to find out which shops are on this product. A submission becomes a lead on the owning workspace, phone in canonical form, source web_form recorded (the provenance check was widened rather than borrowing "api"), and what the person wrote on the lead's timeline. Seven tests, two proven red by mutation. Still to come in this item: the screen that shows the token and the copy-paste HTML, and the shared styled file picker that Import and the deal panel both need |
 
+## The name
+
+The product is **Lyxa**. The rename landed as its own change, on his instruction: "since it's public, renaming
+is a priority". Everything a person reads says Lyxa - the sidebar, the sign-in and register pages, the invoice
+and email templates, the assistant's own name, the README and DESIGN docs, the CI workflow and the box scripts.
+Three strings deliberately still say northstar, because they are storage and provider identity rather than
+branding, and changing them would move data or send mail from a domain that does not exist:
+
+- `FILE_STORAGE_DIR`'s default (`/tmp/northstar-files`): where files already are on disk.
+- `PLATFORM_SENDING_DOMAIN` (`send.northstar.app`): the domain the product sends from until a real one is set.
+- the local embedding model's tag (`northstar-local-hash-1536`): stored next to every embedding, so renaming it
+  would orphan the index that already exists.
+
+The gate's lock path (`/tmp/northstar-gate.lock`) is left alone for the same kind of reason: it is a runtime
+identifier that tooling already knows, and renaming it mid-flight would be a change with no benefit.
+
 ## What is left, in order
 
 The audit queue is empty. Every item Main set is landed: the paste route, the campaigns board's NULL row, the

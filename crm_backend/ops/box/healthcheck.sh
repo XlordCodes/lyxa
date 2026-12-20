@@ -9,7 +9,7 @@
 #
 set -euo pipefail
 
-CONFIG=${NORTHSTAR_BACKUP_ENV:-/etc/northstar/backup.env}
+CONFIG=${LYXA_BACKUP_ENV:-/etc/lyxa/backup.env}
 # shellcheck disable=SC1090
 set -a; . "$CONFIG"; set +a
 

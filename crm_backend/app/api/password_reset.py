@@ -96,7 +96,7 @@ async def request_password_reset(
                 db=db,
                 tenant_id=user.tenant_id,
                 to_email=user.email,
-                subject="Set a new password for your Northstar account",
+                subject="Set a new password for your Lyxa account",
                 template_name="password_reset",
                 context={
                     "name": user.name,

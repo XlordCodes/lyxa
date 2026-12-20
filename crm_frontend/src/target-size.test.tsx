@@ -28,7 +28,7 @@ import { renderScreen } from '@/test/render-screen';
 const TALL_ENOUGH = /\b(?:tap-24|h-(?:6|7|8|9|10|11|12|14|16|20|24|full)|min-h-(?:6|7|8|9|10|11|12)|size-(?:6|7|8|9|10))\b|h-\[calc\(100%/;
 
 const SCREENS = [
-  { name: 'login', route: '/login', element: <Login />, heading: 'Northstar CRM', content: /Password/i },
+  { name: 'login', route: '/login', element: <Login />, heading: 'Lyxa CRM', content: /Password/i },
   { name: 'register', route: '/register', element: <Register />, heading: 'Create Account', content: /Password/i },
   { name: 'inbox', route: '/inbox', element: <InboxPage />, heading: 'Inbox', content: /Threads/ },
   { name: 'contacts', route: '/contacts', element: <Contacts />, heading: 'Contacts Directory', content: /Chennai Buyer/ },

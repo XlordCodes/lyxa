@@ -76,7 +76,7 @@ def test_the_health_check_reports_from_outside_the_box() -> None:
 
 
 def test_cron_points_at_scripts_that_exist() -> None:
-    text = (BOX / "cron.d-northstar").read_text()
+    text = (BOX / "cron.d-lyxa").read_text()
     referenced = set(re.findall(r"__BOX_DIR__/([\w.-]+\.sh)", text))
     assert referenced == {"backup.sh", "restore-check.sh", "healthcheck.sh"}, referenced
     for name in referenced:
@@ -107,7 +107,7 @@ def test_security_updates_are_unattended() -> None:
     text = (BOX / "install.sh").read_text()
     assert "unattended-upgrades" in text
     assert "20auto-upgrades" in text, "the mechanism is configured but never switched on"
-    conf = (BOX / "51-northstar-unattended-upgrades").read_text()
+    conf = (BOX / "51-lyxa-unattended-upgrades").read_text()
     assert "security" in conf
     assert "Automatic-Reboot" in conf
 

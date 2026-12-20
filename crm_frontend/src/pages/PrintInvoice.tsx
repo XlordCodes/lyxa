@@ -55,8 +55,8 @@ export default function PrintInvoice() {
 
     useEffect(() => {
         document.title = invoice.data?.invoice_number
-            ? `${invoice.data.invoice_number} · Northstar`
-            : 'Invoice · Northstar';
+            ? `${invoice.data.invoice_number} · Lyxa`
+            : 'Invoice · Lyxa';
     }, [invoice.data?.invoice_number]);
 
     if (invoice.isLoading) {
@@ -78,7 +78,7 @@ export default function PrintInvoice() {
     // invoice's own copy wins and the live identity is the fallback for a row
     // that has none (an imported invoice, or one issued before snapshots).
     const supplier = {
-        name: data.issuer_name || liveSupplier.data?.legal_name || 'Northstar',
+        name: data.issuer_name || liveSupplier.data?.legal_name || 'Lyxa',
         address:
             data.issuer_address ||
             [

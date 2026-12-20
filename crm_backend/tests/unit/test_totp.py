@@ -76,7 +76,7 @@ def test_the_provisioning_uri_names_the_issuer_and_carries_the_secret():
 
     assert uri.startswith("otpauth://totp/")
     assert f"secret={secret}" in uri
-    assert "issuer=Northstar" in uri
+    assert "issuer=Lyxa" in uri
     assert "asha%40buyer.example" in uri
 
 

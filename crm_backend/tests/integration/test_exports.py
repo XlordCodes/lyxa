@@ -225,7 +225,7 @@ async def test_the_invoice_export_carries_the_serial_and_the_tax(
 
     me = make_workspace_user()
     tenant = db_session.query(Tenant).filter(Tenant.id == me.tenant_id).one()
-    tenant.legal_name = "Northstar Trading"
+    tenant.legal_name = "Lyxa Trading"
     tenant.gstin = "33AABCN1234M1Z5"
     tenant.state_code = "33"
     tenant.address_line1 = "12 Mount Road"

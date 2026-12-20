@@ -226,16 +226,16 @@ jobs:
         id: build
         run: |
           start=$(date +%s)
-          docker build -t northstar-backend:ci ./crm_backend
+          docker build -t lyxa-backend:ci ./crm_backend
           echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
-          echo "size=$(docker image inspect northstar-backend:ci --format '{{.Size}}' | numfmt --to=iec)" >> "$GITHUB_OUTPUT"
+          echo "size=$(docker image inspect lyxa-backend:ci --format '{{.Size}}' | numfmt --to=iec)" >> "$GITHUB_OUTPUT"
 
       - name: Render an invoice inside that image
         # The script is in the image because the Dockerfile copies the backend
         # into /code. No mount: this is the image's own copy of the code.
         # --entrypoint python on purpose: this job tests the renderer, not the
         # container's startup, and the startup has its own guard in the image.
-        run: docker run --rm --entrypoint python northstar-backend:ci scripts/render_sample_invoice.py
+        run: docker run --rm --entrypoint python lyxa-backend:ci scripts/render_sample_invoice.py
 
       - name: Create the application role the API connects as
         # The API must not connect as the postgres superuser: Postgres lets a
@@ -285,7 +285,7 @@ jobs:
           # No mounted volume in CI, and the startup check refuses one on purpose.
           FILE_STORAGE_ALLOW_UNMOUNTED=true
           ENV
-          docker run -d --name api --network host --env-file /tmp/ci.env northstar-backend:ci
+          docker run -d --name api --network host --env-file /tmp/ci.env lyxa-backend:ci
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8000/ops/health; then
               echo
@@ -316,7 +316,7 @@ jobs:
           docker run --rm --name api-superuser --network host \
             --env-file /tmp/ci.env \
             -e DATABASE_URL='postgresql://postgres:password123@127.0.0.1:5432/crm_test' \
-            northstar-backend:ci > /tmp/refusal.log 2>&1
+            lyxa-backend:ci > /tmp/refusal.log 2>&1
           status=$?
           set -e
           cat /tmp/refusal.log

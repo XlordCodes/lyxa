@@ -91,7 +91,7 @@ const SCREENS = [
   // `content` is a row or label the fixture puts on the screen. Waiting for it
   // is what makes the run meaningful: at the moment the h1 appears the table is
   // usually still empty, and axe would be checking a shell.
-  { name: 'login', route: '/login', element: <Login />, heading: 'Northstar CRM', content: /Password/i },
+  { name: 'login', route: '/login', element: <Login />, heading: 'Lyxa CRM', content: /Password/i },
   { name: 'register', route: '/register', element: <Register />, heading: 'Create Account', content: /Password/i },
   { name: 'inbox', route: '/inbox', element: <InboxPage />, heading: 'Inbox', content: /Unassigned/ },
   { name: 'contacts', route: '/contacts', element: <Contacts />, heading: 'Contacts Directory', content: /Chennai Buyer/ },

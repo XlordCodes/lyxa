@@ -20,7 +20,7 @@
 #
 set -euo pipefail
 
-CONFIG=${NORTHSTAR_BACKUP_ENV:-/etc/northstar/backup.env}
+CONFIG=${LYXA_BACKUP_ENV:-/etc/lyxa/backup.env}
 if [ ! -r "$CONFIG" ]; then
     echo "no config at $CONFIG - run ops/box/install.sh first" >&2
     exit 1
@@ -28,7 +28,7 @@ fi
 # shellcheck disable=SC1090
 set -a; . "$CONFIG"; set +a
 
-COMPOSE_FILE=${COMPOSE_FILE:-/opt/northstar/crm_backend/docker-compose.prod.yml}
+COMPOSE_FILE=${COMPOSE_FILE:-/opt/lyxa/crm_backend/docker-compose.prod.yml}
 SCRATCH=crm_restore_check
 WORK=$(mktemp -d)
 

@@ -3,7 +3,7 @@ export interface AskContext {
     id: number
 }
 
-export const ASK_EVENT = 'northstar:ask'
+export const ASK_EVENT = 'lyxa:ask'
 
 /** Open the panel with a record in view, from anywhere in the app. */
 export function askAbout(context: AskContext) {

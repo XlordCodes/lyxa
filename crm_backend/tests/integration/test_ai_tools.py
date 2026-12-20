@@ -526,7 +526,7 @@ def test_row_level_security_refuses_rows_outside_the_session_tenant(
 
 def test_an_issued_invoice_is_outstanding_and_can_be_listed(db_session, two_workspaces):
     """
-    An invoice Northstar issued itself is money owed like any other.
+    An invoice Lyxa issued itself is money owed like any other.
 
     The status list and the outstanding query both knew only about invoices
     somebody else had issued, so a workspace that issues its own was told it had

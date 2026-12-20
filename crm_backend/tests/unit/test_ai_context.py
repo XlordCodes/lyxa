@@ -63,7 +63,7 @@ def test_every_capitalised_word_is_a_candidate():
     matches nothing, and the carried customer survives it.
     """
     assert name_tokens("Which of those is biggest?") == ["which"]
-    assert name_tokens("Show me the unpaid invoices for the Northstar team") == ["show", "northstar"]
+    assert name_tokens("Show me the unpaid invoices for the Lyxa team") == ["show", "lyxa"]
 
 
 def test_a_company_name_with_an_ampersand_yields_its_words():

@@ -1,6 +1,6 @@
-# Northstar CRM Microservice Ecosystem
+# Lyxa CRM Microservice Ecosystem
 
-**Northstar CRM** is an enterprise-grade, distributed customer relationship management ecosystem engineered with Python and FastAPI. The platform powers high-throughput omni-channel customer messaging (WhatsApp Cloud API integration), idempotent webhook processing, templated email delivery via Resend, and LLM-driven autonomous customer agent workflows.
+**Lyxa CRM** is an enterprise-grade, distributed customer relationship management ecosystem engineered with Python and FastAPI. The platform powers high-throughput omni-channel customer messaging (WhatsApp Cloud API integration), idempotent webhook processing, templated email delivery via Resend, and LLM-driven autonomous customer agent workflows.
 
 ---
 

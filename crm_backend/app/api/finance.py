@@ -103,7 +103,7 @@ def issue_invoice(
     current_user: User = Depends(require_member()),
 ):
     """
-    Issue an invoice: Northstar is the supplier on this one.
+    Issue an invoice: Lyxa is the supplier on this one.
 
     Every refusal is a sentence rather than a default, because the four things
     that go wrong here - an unknown place of supply, an incomplete tax identity,
