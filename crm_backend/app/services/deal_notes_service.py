@@ -122,21 +122,26 @@ def attach_file(
     db: Session,
     tenant_id: int,
     deal_id: int,
+    file_id: int,
     *,
-    filename: str,
-    content: bytes,
     uploaded_by: Optional[int] = None,
 ) -> Tuple[DealAttachment, StoredFile]:
-    """Keep one file and link it to a deal.
+    """Link a file the workspace already stored to a deal.
 
-    The store owns what a file may be - PDF, PNG or JPEG, named as what it is -
-    so nothing here repeats those rules. Attaching the same file to the same
-    deal twice is one link, not two.
+    Uploading is POST /files and it stays the only place a file enters this
+    product: it is where the type is taken from the bytes, the size is capped and
+    the refusal says what was refused. This links the result, so the safety story
+    is written once. Attaching the same file to the same deal twice is one link.
     """
     deal = _deal(db, tenant_id, deal_id)
-    stored = file_store.save(
-        db, tenant_id, filename=filename, content=content, uploaded_by=uploaded_by
+    stored = (
+        db.query(StoredFile)
+        .filter(StoredFile.id == file_id, StoredFile.tenant_id == tenant_id)
+        .first()
     )
+    if stored is None:
+        # Not this workspace's file, or no such file: one answer for both.
+        raise Refusal(f"No file with id {file_id} in this workspace.", status_code=404)
 
     existing = (
         db.query(DealAttachment)
