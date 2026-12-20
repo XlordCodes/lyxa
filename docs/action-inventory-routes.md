@@ -95,7 +95,7 @@ The capability tranche from the checklist's missing table stakes, in the order M
 3. notes and attachments on a deal - landed, this PR. The same panels for a contact and a lead are NOT done;
    the contact timeline already shows activities and is where a note about a customer goes today.
 4. CSV import for contacts - next.
-5. lead capture from a hosted form - BUILT, PR #415, waiting on Main's look before it merges: it is the first
+5. lead capture from a hosted form - landed, #415. It is the first
    public unauthenticated write endpoint in the product. What it does: off until a workspace turns it on; a
    honeypot; a body cap; a ceiling of 200 an hour per form with a flood stop of 1,000 an hour per network; one
    answer for every outcome (unknown token, off, honeypot, over a ceiling, no name, written) with the same time,
@@ -103,7 +103,7 @@ The capability tranche from the checklist's missing table stakes, in the order M
    the snippet a shop pastes has no script in it; and a count of the enquiries a ceiling refused, shown on the
    screen so none is lost in silence. What is NOT done: no captcha, no email or SMS to the person who wrote in,
    no field for which shop location the enquiry belongs to, and the lead always lands unassigned.
-6. saved views and smart lists - BUILT, PR #416, not merged yet. A view stores the list
+6. saved views and smart lists - landed, #416. A view stores the list
    endpoint's own arguments and nothing else (leads: statuses, owner_id, created_after, q; deals: q, lead_id,
    contact_id; contacts: q, sort, order), validated on the way in against that screen's vocabulary, so a view
    can only ever show a list the screen could already show - it is a smart list, re-resolved every time it is
@@ -119,7 +119,7 @@ The capability tranche from the checklist's missing table stakes, in the order M
    a lead through all three doors - typed in, imported, the website form - and then inserts one with no status at
    all to prove the database fills it.
 
-7. automations: trigger, wait, send - BUILT, this PR, not merged yet. A rule watches one thing
+7. automations: trigger, wait, send - landed, #419. A rule watches one thing
    (a lead is added, a deal moves stage), waits a set time, then does one thing (creates a task, or sends a
    message from a template). Five routes: list, create, change, delete, and the runs a rule has made; plus a
    dry run and the worker's run-due door. A new rule is saved OFF and switching it on is a separate click.
@@ -135,6 +135,21 @@ The capability tranche from the checklist's missing table stakes, in the order M
    email templates wired yet - send_template takes a template id the Templates screen already owns, and only
    the WhatsApp channel is wired through the consent service, and nothing in this build touched a real
    provider. Also: the rules are created through the screen or the API only; there is no seed of starter rules.
+
+8. many intake doors, one ledger, first source kept - BUILT, this PR, not merged yet. The hosted form was one
+   door; a shop that already has a website should not have to replace its form to use this product. So there are
+   now two more ways in: the shop's own form with its own field names (your-name, mobile, e-mail, enquiry - all
+   understood, anything unrecognised ignored), changing only the action URL, and a JSON webhook for a script or a
+   tool. Both go through the same abuse story the hosted form already had: one answer for every outcome so a
+   stranger cannot find out which tokens are real, a body cap, a honeypot field if one is posted, and the same
+   per-form and per-network hourly ceilings. The substance is what happens to the person: someone who writes in
+   through the form and then through the webhook is ONE lead, with the second enquiry on their timeline, and the
+   door they first came through is the one recorded - a later door does not overwrite it, or "first source" would
+   mean "latest source". The consent basis on that first receipt is kept for the same reason. The screen's capture
+   card now shows the webhook address beside the form's, with the field names it understands written out.
+   What is NOT done: the payment-provider door (a subscription event dropping a new customer into the ledger) is
+   not built; no page-view or site-behaviour door; the merge is by canonical phone and then by email, so a person
+   who writes in with neither a phone nor an email is a new lead every time; nothing here touched a real provider.
 
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 

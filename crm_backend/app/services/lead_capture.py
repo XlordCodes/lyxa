@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from typing import Optional, Tuple
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.cache import get_counter_sync, increment_counter
@@ -84,6 +85,89 @@ def held_key(form_id: int, now: Optional[datetime] = None) -> str:
 def held_back_last_hour(form_id: int) -> Optional[int]:
     """How many were refused in this hour, or None when it cannot be counted."""
     return get_counter_sync(held_key(form_id))
+
+
+#: What each field is called on somebody else's form.
+#:
+#: The whole point of the existing-form door is that a shop changes one line -
+#: the form's action - and keeps the form it already has. That form's fields are
+#: called your-name, mobile, e-mail or enquiry, because whoever built the page
+#: named them. So the door accepts the names people actually use rather than
+#: asking a shop to rename its own fields, and anything it does not recognise is
+#: ignored rather than stored.
+ALIASES = {
+    "name": (
+        "name", "full_name", "fullname", "your_name",
+        "first_name", "firstname", "contact_name", "customer_name", "naam",
+    ),
+    "phone": (
+        "phone", "mobile", "tel", "telephone", "phone_number", "mobile_number",
+        "whatsapp", "contact_number", "cell", "mob",
+    ),
+    "email": ("email", "e_mail", "email_address", "mail", "emailaddress"),
+    "message": (
+        "message", "notes", "note", "enquiry", "enquiry_details", "query",
+        "requirement", "requirements", "comments", "details", "description",
+    ),
+    "website": ("website", "url", "homepage", "company_website"),
+}
+
+#: The value a field is capped at, whatever shape it arrived in.
+FIELD_CAP = 2000
+
+
+def map_fields(raw: dict) -> dict:
+    """
+    Any body, in this product's vocabulary.
+
+    A form post, a JSON body, a provider's payload - each names its fields its
+    own way. This reads the names it knows, ignores the rest, and returns every
+    canonical field as text so nothing downstream has to wonder what it got.
+    """
+    out = {canonical: "" for canonical in ALIASES}
+    if not isinstance(raw, dict):
+        return out
+    # Keys are compared with their spaces, hyphens and capitals folded out, so a
+    # provider posting "Full Name", a page posting "your-name" and a script
+    # posting "full_name" all reach the same field.
+    lowered = {}
+    for key, value in raw.items():
+        if isinstance(key, str):
+            folded = key.strip().lower().replace(" ", "_").replace("-", "_")
+            lowered.setdefault(folded, value)
+    for canonical, names in ALIASES.items():
+        for name in names:
+            if name in lowered:
+                value = lowered[name]
+                out[canonical] = (value if isinstance(value, str) else str(value or ""))[:FIELD_CAP]
+                break
+    return out
+
+
+def _existing_lead(db: Session, tenant_id: int, phone: Optional[str], email: str):
+    """
+    The lead this person already is, if they are one.
+
+    Many doors, one ledger: the same person writing in through the form and then
+    through a webhook is one enquiry, not two rows a rep has to reconcile. The
+    phone is compared canonically - it is the same number however it was typed -
+    and the email case-insensitively. Nothing is merged on a name.
+    """
+    query = db.query(Lead).filter(Lead.tenant_id == tenant_id)
+    if phone:
+        found = query.filter(Lead.phone == phone).order_by(Lead.id.asc()).first()
+        if found is not None:
+            return found
+    if email:
+        found = (
+            db.query(Lead)
+            .filter(Lead.tenant_id == tenant_id, func.lower(Lead.email) == email.strip().lower())
+            .order_by(Lead.id.asc())
+            .first()
+        )
+        if found is not None:
+            return found
+    return None
 
 
 def _new_token() -> str:
@@ -150,6 +234,7 @@ async def submit(
     message: str = "",
     honeypot: str = "",
     client_ip: str = "unknown",
+    source: str = "web_form",
 ) -> dict:
     """
     One submission, whatever it turns out to be.
@@ -219,15 +304,26 @@ async def submit(
     phone_value = (phone or "").strip()
     canonical = normalise_phone(phone_value) if phone_value else None
 
-    lead = Lead(
-        tenant_id=form.tenant_id,
-        name=clean_name,
-        phone=canonical or (phone_value or None),
-        email=(email or "").strip()[:255] or None,
-        status="new",
-    )
-    db.add(lead)
-    db.flush()
+    email_value = (email or "").strip()[:255]
+    existing = _existing_lead(db, form.tenant_id, canonical, email_value)
+
+    if existing is not None:
+        # The person is already in this ledger. The enquiry still belongs on
+        # their record, and the door they first came through stays the one that
+        # says where they came from: a second door is not a second origin, and
+        # overwriting it would make "first source" mean "latest source".
+        lead = existing
+        db.flush()
+    else:
+        lead = Lead(
+            tenant_id=form.tenant_id,
+            name=clean_name,
+            phone=canonical or (phone_value or None),
+            email=email_value or None,
+            status="new",
+        )
+        db.add(lead)
+        db.flush()
 
     text = (message or "").strip()[:2000]
     if text:
@@ -248,12 +344,19 @@ async def submit(
             )
         )
 
+    if existing is not None:
+        # No second receipt: the first one is the one that answers where this
+        # person came from.
+        db.commit()
+        await _pad(started)
+        return dict(ACCEPTED)
+
     db.add(
         LeadProvenance(
             tenant_id=form.tenant_id,
             lead_id=lead.id,
-            source="web_form",
-            source_file=f"form:{form.id}",
+            source=source,
+            source_file=f"{'form' if source == 'web_form' else source}:{form.id}",
             # The person filled the form in themselves, which is what
             # "customer_provided" means in this product's vocabulary - the one
             # basis a shop can honestly claim for a stranger who typed their own

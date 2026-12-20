@@ -16,7 +16,7 @@ from app.database import Base
 CONSENT_BASES = ("customer_provided", "existing_relationship", "shared_list")
 
 #: Where the row came from.
-SOURCES = ("csv_import", "manual", "api", "web_form")
+SOURCES = ("csv_import", "manual", "api", "web_form", "webhook")
 
 
 class LeadProvenance(Base):
