@@ -255,3 +255,52 @@ async def test_a_lead_with_deals_and_no_customer_cannot_be_deleted(
     assert "No Customer Lead" in res.text
     db_session.expire_all()
     assert db_session.query(Lead).filter(Lead.id == lead_id).count() == 1, "the lead was deleted anyway"
+
+
+async def test_a_customer_with_deals_cannot_be_deleted_quietly(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    The mirror of the lead case, and the one an SMB hits in its first week while
+    cleaning up a duplicate customer. A deal that belongs to a customer has
+    nowhere to go when the customer goes, and the foreign key would answer with
+    a 500 nobody can act on. Refused in words, naming the count and the two ways
+    forward.
+    """
+    user = make_workspace_user()
+    contact = _contact(db_session, user, name="Duplicate Asha")
+    contact_id = contact.id
+    db_session.add(
+        Deal(tenant_id=user.tenant_id, contact_id=contact_id, value_cents=7000, stage="new")
+    )
+    db_session.commit()
+
+    res = await client.delete(
+        f"/v1/api/contacts/{contact_id}", headers=confirmed(headers_for(user))
+    )
+
+    assert res.status_code == 409, res.text
+    assert "1 deal" in res.text, res.text
+    assert "Point them at another customer" in res.text, res.text
+    db_session.expire_all()
+    assert db_session.query(Contact).filter(Contact.id == contact_id).count() == 1, (
+        "the customer was deleted anyway"
+    )
+    assert db_session.query(Deal).filter(Deal.contact_id == contact_id).count() == 1
+
+
+async def test_a_customer_with_no_deals_still_deletes(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """The guard must not become a wall: a customer with nothing on them goes."""
+    user = make_workspace_user()
+    contact = _contact(db_session, user, name="Nobody's Deal")
+    contact_id = contact.id
+
+    res = await client.delete(
+        f"/v1/api/contacts/{contact_id}", headers=confirmed(headers_for(user))
+    )
+
+    assert res.status_code == 200, res.text
+    db_session.expire_all()
+    assert db_session.query(Contact).filter(Contact.id == contact_id).count() == 0

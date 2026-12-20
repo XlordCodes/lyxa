@@ -44,16 +44,22 @@ export type DealStage = "new" | "qualified" | "proposal" | "negotiation" | "won"
 
 export interface DealOut {
     id: number;
-    lead_id: number;
+    /** Null when the deal belongs to a customer directly: a repeat order with no lead. */
+    lead_id: number | null;
     value_cents: number;
     seller_id: number | null;
     tenant_id: number;
     created_at: string;
     stage?: DealStage;
     lead_name?: string | null;
-    /** Read through the lead: the deal has no contact of its own. */
+    /** Whichever way it is attached: resolved on the server by deal_identity. */
     contact_id?: number | null;
     contact_name?: string | null;
+    /** When it is expected to close, and how likely it is. The stored figures: */
+    /** a forecast reads these, never a guess from the stage. */
+    expected_close_date?: string | null;
+    probability?: number | null;
+    lost_reason?: string | null;
 }
 
 // --- Create DTOs (mirrors backend Pydantic schemas) ---

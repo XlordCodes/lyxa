@@ -10,6 +10,7 @@ import { DealOut, DealStage } from '@/types/crm';
 import { useDeals } from '@/hooks/useDeals';
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency';
 import { formatMoneyFromCents } from '@/lib/money';
+import { formatDate } from '@/lib/dates';
 import { RecordTasks } from '@/components/tasks/RecordTasks';
 import { ListState } from '@/components/ui/list-state';
 import { Card, CardContent } from '@/components/ui/card';
@@ -32,6 +33,9 @@ import {
 } from '@/components/ui/select';
 import { askForPassword, passwordHeaders } from "@/lib/confirm-password";
 import { ScrollableTable } from '@/components/ui/scrollable-table'
+import { useContacts } from '@/hooks/useContacts';
+import { useLeads } from '@/hooks/useLeads';
+import { Input } from '@/components/ui/input';
 
 const COLUMNS: { id: DealStage; label: string; rule: string }[] = [
     { id: 'new', label: 'New', rule: 'bg-data-2' },
@@ -69,6 +73,10 @@ export default function Deals() {
     // undoes it. A drag into Won is a gesture, not a decision, so it asks - and
     // the question names the deal and the amount, so the answer is informed.
     const [pendingClose, setPendingClose] = useState<{ deal: DealOut; outcome: DealStage } | null>(null);
+    // Why it was lost, typed once in the dialog that asks. The route refuses a
+    // loss with no reason, so the confirm stays disabled until there is one.
+    const [lostReason, setLostReason] = useState('');
+    const [newDealOpen, setNewDealOpen] = useState(false);
     // Which deal's tasks are open. A deal has no detail screen yet, so the row
     // carries the way in rather than the row being the way in.
     const [tasksDeal, setTasksDeal] = useState<DealOut | null>(null);
@@ -129,8 +137,11 @@ export default function Deals() {
     });
 
     const closeDeal = useMutation({
-        mutationFn: async ({ id, outcome }: { id: number; outcome: DealStage }) => {
-            const response = await api.post(`/deals/${id}/close`, { outcome });
+        mutationFn: async ({ id, outcome, lostReason }: { id: number; outcome: DealStage; lostReason?: string }) => {
+            const response = await api.post(`/deals/${id}/close`, {
+                outcome,
+                ...(outcome === 'lost' ? { lost_reason: lostReason } : {}),
+            });
             return response.data as DealOut;
         },
         onSuccess: () => {
@@ -155,6 +166,21 @@ export default function Deals() {
         },
         onError: (error: unknown) => {
             toast.error(apiErrorMessage(error, 'The deal was not reopened'));
+        },
+    });
+
+    const createDeal = useMutation({
+        mutationFn: async (payload: Record<string, unknown>) => {
+            const response = await api.post('/deals/', payload);
+            return response.data as DealOut;
+        },
+        onSuccess: (deal) => {
+            queryClient.invalidateQueries({ queryKey: ['deals'] });
+            toast.success(`Deal #${deal.id} opened`);
+            setNewDealOpen(false);
+        },
+        onError: (error: unknown) => {
+            toast.error(apiErrorMessage(error, 'The deal was not opened'));
         },
     });
 
@@ -224,6 +250,12 @@ export default function Deals() {
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                    {/* The route existed and no screen called it, so a repeat
+                        order from an existing customer had nowhere to go: a
+                        deal could only appear by converting a lead. */}
+                    <Button size="sm" className="h-8" onClick={() => setNewDealOpen(true)}>
+                        New deal
+                    </Button>
                     {view === 'board' && (
                         <button
                             type="button"
@@ -342,7 +374,7 @@ export default function Deals() {
                     <table className="w-full text-sm">
                         <thead className="bg-canvas">
                             <tr className="border-b border-line">
-                                {['Deal', 'Lead', 'Contact', 'Stage', 'Value', ''].map((heading) => (
+                                {['Deal', 'Lead', 'Contact', 'Stage', 'Value', 'Closes', 'Chance', ''].map((heading) => (
                                     <th scope="col" key={heading} className={`px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${heading === '' ? 'sticky right-0 bg-canvas' : ''}`}>
                                         {heading}
                                     </th>
@@ -393,6 +425,16 @@ export default function Deals() {
                                         )}
                                     </td>
                                     <td className="px-6 py-3 text-ink">{formatMoneyFromCents(deal.value_cents, currency)}</td>
+                                    {/* The stored percentage, not a guess from the
+                                        stage: this is the figure the forecast reads. */}
+                                    <td className="px-6 py-3 text-ink-3">
+                                        {deal.expected_close_date ? formatDate(deal.expected_close_date) : '-'}
+                                    </td>
+                                    <td className="px-6 py-3 text-ink-3">
+                                        {deal.probability === null || deal.probability === undefined
+                                            ? '-'
+                                            : `${deal.probability}%`}
+                                    </td>
                                     {/* The row's controls, held against the right
                                         edge so the columns scroll under them rather
                                         than past them at 640. */}
@@ -439,6 +481,13 @@ export default function Deals() {
                 </DialogContent>
             </Dialog>
 
+            <NewDealDialog
+                open={newDealOpen}
+                onClose={() => setNewDealOpen(false)}
+                pending={createDeal.isPending}
+                onSubmit={(payload) => createDeal.mutate(payload)}
+            />
+
             <Dialog open={pendingClose !== null} onOpenChange={(open) => !open && setPendingClose(null)}>
                 <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-md">
                     <DialogHeader>
@@ -451,6 +500,24 @@ export default function Deals() {
                                 : ''}
                         </DialogDescription>
                     </DialogHeader>
+                    {pendingClose?.outcome === 'lost' ? (
+                        <label className="block text-micro text-ink-3">
+                            Why was it lost?
+                            <Input
+                                aria-label="Why was it lost?"
+                                className="mt-1 h-9"
+                                value={lostReason}
+                                onChange={(event) => setLostReason(event.target.value)}
+                                placeholder="Bought from a competitor"
+                            />
+                            {/* The route refuses a loss with no reason, so the
+                                button waits rather than sending one and showing
+                                an error the person cannot act on. */}
+                            <span className="mt-1 block text-micro text-ink-4">
+                                One line. A lost deal with no reason teaches nobody anything.
+                            </span>
+                        </label>
+                    ) : null}
                     <DialogFooter className="gap-2">
                         <Button variant="ghost" onClick={() => setPendingClose(null)} className="h-9">
                             Keep it open
@@ -458,10 +525,18 @@ export default function Deals() {
                         <Button
                             onClick={() => {
                                 if (!pendingClose) return;
-                                closeDeal.mutate({ id: pendingClose.deal.id, outcome: pendingClose.outcome });
+                                closeDeal.mutate({
+                                    id: pendingClose.deal.id,
+                                    outcome: pendingClose.outcome,
+                                    lostReason,
+                                });
                                 setPendingClose(null);
+                                setLostReason('');
                             }}
-                            disabled={closeDeal.isPending}
+                            disabled={
+                                closeDeal.isPending ||
+                                (pendingClose?.outcome === 'lost' && lostReason.trim() === '')
+                            }
                             className="h-9"
                         >
                             {pendingClose?.outcome === 'lost' ? 'Mark lost' : 'Mark won'}
@@ -571,5 +646,195 @@ function StageSelect({ value, onChange }: { value: DealStage; onChange: (stage: 
                 ))}
             </SelectContent>
         </Select>
+    );
+}
+
+/**
+ * Opening a deal by hand.
+ *
+ * Two table-stakes rows in one dialog. A deal used to appear only by converting
+ * a lead, so a repeat order from a customer who is already in the CRM had
+ * nowhere to go: it now belongs to a lead OR to a customer, exactly one, which
+ * is the rule the API and the table both enforce.
+ *
+ * The probability is the other half. Left blank, the stage suggests one on the
+ * server and that figure is stored; typed, the rep's own is stored. Either way
+ * the row and the forecast read the stored value - the dialog does not carry its
+ * own copy of the stage-to-percentage table, because a second copy is a second
+ * answer.
+ */
+function NewDealDialog({
+    open,
+    onClose,
+    pending,
+    onSubmit,
+}: {
+    open: boolean;
+    onClose: () => void;
+    pending: boolean;
+    onSubmit: (payload: Record<string, unknown>) => void;
+}) {
+    const [owner, setOwner] = useState<'customer' | 'lead'>('customer');
+    const [contactId, setContactId] = useState('');
+    const [leadId, setLeadId] = useState('');
+    const [value, setValue] = useState('');
+    const [stage, setStage] = useState<DealStage>('new');
+    const [closeDate, setCloseDate] = useState('');
+    const [probability, setProbability] = useState('');
+
+    const contacts = useContacts(1, 100);
+    const leads = useLeads(1, 100);
+    const contactRows = contacts.data?.items ?? [];
+    const leadRows = leads.data?.items ?? [];
+
+    const ownerChosen = owner === 'customer' ? contactId !== '' : leadId !== '';
+
+    return (
+        <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+            <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle className="text-ink">New deal</DialogTitle>
+                    <DialogDescription className="text-ink-3">
+                        A deal belongs to a customer or to a lead, not both. A repeat order from
+                        somebody already in the CRM needs no lead.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={owner === 'customer' ? 'default' : 'outline'}
+                            aria-pressed={owner === 'customer'}
+                            onClick={() => setOwner('customer')}
+                        >
+                            Customer
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={owner === 'lead' ? 'default' : 'outline'}
+                            aria-pressed={owner === 'lead'}
+                            onClick={() => setOwner('lead')}
+                        >
+                            Lead
+                        </Button>
+                    </div>
+
+                    {owner === 'customer' ? (
+                        <label className="block text-micro text-ink-3">
+                            Customer
+                            <Select value={contactId} onValueChange={setContactId}>
+                                <SelectTrigger aria-label="Customer" className="mt-1 h-9">
+                                    <SelectValue placeholder="Pick a customer" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {contactRows.map((row) => (
+                                        <SelectItem key={row.id} value={String(row.id)}>
+                                            {row.name || row.phone || `#${row.id}`}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </label>
+                    ) : (
+                        <label className="block text-micro text-ink-3">
+                            Lead
+                            <Select value={leadId} onValueChange={setLeadId}>
+                                <SelectTrigger aria-label="Lead" className="mt-1 h-9">
+                                    <SelectValue placeholder="Pick a lead" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {leadRows.map((row) => (
+                                        <SelectItem key={row.id} value={String(row.id)}>
+                                            {row.name || `#${row.id}`}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </label>
+                    )}
+
+                    <label className="block text-micro text-ink-3">
+                        Value
+                        <Input
+                            aria-label="Value"
+                            className="mt-1 h-9"
+                            inputMode="decimal"
+                            value={value}
+                            onChange={(event) => setValue(event.target.value)}
+                            placeholder="0"
+                        />
+                    </label>
+
+                    <div className="flex gap-2">
+                        <label className="block flex-1 text-micro text-ink-3">
+                            Stage
+                            <Select value={stage} onValueChange={(next) => setStage(next as DealStage)}>
+                                <SelectTrigger aria-label="Stage" className="mt-1 h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {(['new', 'qualified', 'proposal', 'negotiation'] as DealStage[]).map((option) => (
+                                        <SelectItem key={option} value={option}>
+                                            {option}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </label>
+                        <label className="block flex-1 text-micro text-ink-3">
+                            Expected close
+                            <Input
+                                aria-label="Expected close"
+                                type="date"
+                                className="mt-1 h-9"
+                                value={closeDate}
+                                onChange={(event) => setCloseDate(event.target.value)}
+                            />
+                        </label>
+                    </div>
+
+                    <label className="block text-micro text-ink-3">
+                        Chance of winning
+                        <Input
+                            aria-label="Chance of winning"
+                            className="mt-1 h-9"
+                            inputMode="numeric"
+                            value={probability}
+                            onChange={(event) => setProbability(event.target.value)}
+                            placeholder="Leave blank and the stage decides"
+                        />
+                        <span className="mt-1 block text-micro text-ink-4">
+                            Stored on the deal. The forecast reads this number, not the stage.
+                        </span>
+                    </label>
+                </div>
+
+                <DialogFooter className="gap-2">
+                    <Button variant="ghost" onClick={onClose} className="h-9">
+                        Cancel
+                    </Button>
+                    <Button
+                        className="h-9"
+                        disabled={!ownerChosen || pending}
+                        onClick={() =>
+                            onSubmit({
+                                ...(owner === 'customer'
+                                    ? { contact_id: Number(contactId) }
+                                    : { lead_id: Number(leadId) }),
+                                value_cents: Math.round(Number(value || '0') * 100),
+                                stage,
+                                ...(closeDate ? { expected_close_date: closeDate } : {}),
+                                ...(probability.trim() ? { probability: Number(probability) } : {}),
+                            })
+                        }
+                    >
+                        Open the deal
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
