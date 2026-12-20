@@ -95,9 +95,14 @@ The capability tranche from the checklist's missing table stakes, in the order M
 3. notes and attachments on a deal - landed, this PR. The same panels for a contact and a lead are NOT done;
    the contact timeline already shows activities and is where a note about a customer goes today.
 4. CSV import for contacts - next.
-5. lead capture from a hosted form - after that, and it comes to Main before it merges: it is the first public
-   unauthenticated write endpoint in the product, so it needs the rate limits, the honeypot, the body cap, the
-   identical response whether or not a workspace exists, and it stays off until a workspace turns it on.
+5. lead capture from a hosted form - BUILT, PR #415, waiting on Main's look before it merges: it is the first
+   public unauthenticated write endpoint in the product. What it does: off until a workspace turns it on; a
+   honeypot; a body cap; a ceiling of 200 an hour per form with a flood stop of 1,000 an hour per network; one
+   answer for every outcome (unknown token, off, honeypot, over a ceiling, no name, written) with the same time,
+   so the endpoint cannot be used to find out which tokens are real; a plain form post as well as JSON, because
+   the snippet a shop pastes has no script in it; and a count of the enquiries a ceiling refused, shown on the
+   screen so none is lost in silence. What is NOT done: no captcha, no email or SMS to the person who wrote in,
+   no field for which shop location the enquiry belongs to, and the lead always lands unassigned.
 6. saved views and smart lists - last.
 
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
