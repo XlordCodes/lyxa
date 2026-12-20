@@ -44,6 +44,9 @@ const SCREENS = [
   { path: '/campaigns', name: 'Campaigns', marker: /campaign/i },
   { path: '/templates', name: 'Templates', marker: /template/i },
   { path: '/reports', name: 'Reports', marker: /report|sales|invoiced/i },
+  // The evidence screen. Its marker is the question it asks, because a page
+  // that renders the shell but not the question would pass on the word "page".
+  { path: '/evidence', name: 'Who is looking', marker: /who has been looking|views|page/i },
   { path: '/import', name: 'Import', marker: /import|csv|upload/i },
   { path: '/settings', name: 'Settings', marker: /settings|profile/i },
   { path: '/audit', name: 'Audit', marker: /audit|action|entity/i },
