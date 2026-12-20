@@ -205,26 +205,26 @@ file could not follow.
 | src/pages/Deals.tsx | Board | inline | — | local-ui |
 | src/pages/Deals.tsx | List | inline | — | local-ui |
 | src/pages/Deals.tsx | Reopen | inline | POST /v1/api/deals/{deal_id}/reopen | acts |
-| src/pages/Deals.tsx | StageSelect at line 382 | inline | PATCH /v1/api/deals/{deal_id} | acts |
-| src/pages/Deals.tsx | button at line 396 | inline | — | local-ui |
-| src/pages/Deals.tsx | button at line 404 | inline | — | local-ui |
+| src/pages/Deals.tsx | StageSelect at line 383 | inline | PATCH /v1/api/deals/{deal_id} | acts |
+| src/pages/Deals.tsx | button at line 400 | inline | — | local-ui |
+| src/pages/Deals.tsx | button at line 408 | inline | — | local-ui |
 | src/pages/Deals.tsx | Close | inline | — | local-ui |
 | src/pages/Deals.tsx | Keep it open | inline | — | local-ui |
-| src/pages/Deals.tsx | Button at line 454 | inline | POST /v1/api/deals/{deal_id}/close | acts |
+| src/pages/Deals.tsx | Button at line 458 | inline | POST /v1/api/deals/{deal_id}/close | acts |
 | src/pages/Deals.tsx | Cancel | inline | — | local-ui |
-| src/pages/Deals.tsx | Button at line 483 | inline | DELETE /v1/api/deals/{deal_id} | acts |
+| src/pages/Deals.tsx | Button at line 487 | inline | DELETE /v1/api/deals/{deal_id} | acts |
 | src/pages/Deals.tsx | Reopen | onReopen | — | local-ui |
 | src/pages/Finance.tsx | handleSubmit | handleSubmit | POST /v1/api/finance/invoices | acts |
 | src/pages/Finance.tsx | Change | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 527 | inline | — | local-ui |
-| src/pages/Finance.tsx | button at line 545 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 528 | inline | — | local-ui |
+| src/pages/Finance.tsx | button at line 546 | inline | — | local-ui |
 | src/pages/Finance.tsx | Currency | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 574 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 575 | inline | — | local-ui |
 | src/pages/Finance.tsx | Add | handleAddItem | — | local-ui |
-| src/pages/Finance.tsx | button at line 590 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 597 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 602 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 606 | inline | — | local-ui |
+| src/pages/Finance.tsx | button at line 591 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 598 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 603 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 607 | inline | — | local-ui |
 | src/pages/Finance.tsx | Create your first invoice | inline | — | local-ui |
 | src/pages/Finance.tsx | Money history | inline | — | local-ui |
 | src/pages/Finance.tsx | Copy pay link | inline | GET /v1/api/finance/invoices/{invoice_id}/pay-link | acts |
@@ -236,41 +236,41 @@ file could not follow.
 | src/pages/Finance.tsx | Void invoice | inline | — | local-ui |
 | src/pages/Finance.tsx | Move to another customer | inline | — | local-ui |
 | src/pages/Finance.tsx | Print invoice | inline | — | local-ui |
-| src/pages/Finance.tsx | DropdownMenuItem at line 873 | inline | — | local-ui |
+| src/pages/Finance.tsx | DropdownMenuItem at line 872 | inline | — | local-ui |
 | src/pages/Finance.tsx | Send on WhatsApp | inline | — | local-ui |
-| src/pages/Finance.tsx | form at line 941 | inline | POST /v1/api/finance/payments | acts |
-| src/pages/Finance.tsx | Input at line 949 | inline | — | local-ui |
+| src/pages/Finance.tsx | form at line 940 | inline | POST /v1/api/finance/payments | acts |
+| src/pages/Finance.tsx | Input at line 948 | inline | — | local-ui |
 | src/pages/Finance.tsx | Cancel | closePaymentDialog | — | local-ui |
-| src/pages/Finance.tsx | form at line 989 | inline | POST /v1/api/finance/invoices/{invoice_id}/issue | acts |
-| src/pages/Finance.tsx | Input at line 1007 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 1018 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 1029 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 1045 | inline | — | local-ui |
+| src/pages/Finance.tsx | form at line 988 | inline | POST /v1/api/finance/invoices/{invoice_id}/issue | acts |
+| src/pages/Finance.tsx | Input at line 1006 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 1017 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 1028 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 1044 | inline | — | local-ui |
 | src/pages/Finance.tsx | Cancel | closeIssueDialog | — | local-ui |
 | src/pages/Finance.tsx | Keep the draft | closeDiscardDialog | — | local-ui |
-| src/pages/Finance.tsx | Button at line 1098 | inline | DELETE /v1/api/finance/invoices/{invoice_id} | acts |
+| src/pages/Finance.tsx | Button at line 1097 | inline | DELETE /v1/api/finance/invoices/{invoice_id} | acts |
 | src/pages/Finance.tsx | Keep the link | inline | — | local-ui |
 | src/pages/Finance.tsx | confirmRevokePayLink | confirmRevokePayLink | POST /v1/api/finance/invoices/{invoice_id}/pay-link/revoke | acts |
-| src/pages/Finance.tsx | form at line 1164 | inline | POST /v1/api/finance/invoices/{invoice_id}/void | acts |
-| src/pages/Finance.tsx | Input at line 1172 | inline | — | local-ui |
+| src/pages/Finance.tsx | form at line 1163 | inline | POST /v1/api/finance/invoices/{invoice_id}/void | acts |
+| src/pages/Finance.tsx | Input at line 1171 | inline | — | local-ui |
 | src/pages/Finance.tsx | Cancel | closeVoidDialog | — | local-ui |
-| src/pages/Finance.tsx | form at line 1211 | inline | PATCH /v1/api/finance/invoices/{invoice_id}/customer | acts |
+| src/pages/Finance.tsx | form at line 1210 | inline | PATCH /v1/api/finance/invoices/{invoice_id}/customer | acts |
 | src/pages/Finance.tsx | Change | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 1242 | inline | — | local-ui |
-| src/pages/Finance.tsx | button at line 1255 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 1241 | inline | — | local-ui |
+| src/pages/Finance.tsx | button at line 1254 | inline | — | local-ui |
 | src/pages/Finance.tsx | Cancel | inline | — | local-ui |
-| src/pages/Finance.tsx | form at line 1299 | inline | POST /v1/api/finance/invoices/{invoice_id}/send-email | acts |
-| src/pages/Finance.tsx | Input at line 1310 | inline | — | local-ui |
+| src/pages/Finance.tsx | form at line 1298 | inline | POST /v1/api/finance/invoices/{invoice_id}/send-email | acts |
+| src/pages/Finance.tsx | Input at line 1309 | inline | — | local-ui |
 | src/pages/Finance.tsx | Cancel | inline | — | local-ui |
-| src/pages/Finance.tsx | form at line 1368 | inline | POST /v1/api/files<br>PUT /v1/api/finance/invoices/{invoice_id}/document | acts |
-| src/pages/Finance.tsx | Input at line 1377 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 1394 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 1404 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 1414 | inline | — | local-ui |
+| src/pages/Finance.tsx | form at line 1367 | inline | POST /v1/api/files<br>PUT /v1/api/finance/invoices/{invoice_id}/document | acts |
+| src/pages/Finance.tsx | Input at line 1376 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 1393 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 1403 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 1413 | inline | — | local-ui |
 | src/pages/Finance.tsx | Cancel | closeDocumentDialog | — | local-ui |
-| src/pages/Finance.tsx | form at line 1457 | inline | POST /v1/api/finance/invoices/{invoice_id}/send-document | acts |
-| src/pages/Finance.tsx | Input at line 1466 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 1491 | inline | — | local-ui |
+| src/pages/Finance.tsx | form at line 1456 | inline | POST /v1/api/finance/invoices/{invoice_id}/send-document | acts |
+| src/pages/Finance.tsx | Input at line 1465 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 1490 | inline | — | local-ui |
 | src/pages/Finance.tsx | Cancel | closeSendDialog | — | local-ui |
 | src/pages/ForgotPassword.tsx | submit | submit | POST /v1/api/auth/password-reset/request | acts |
 | src/pages/ForgotPassword.tsx | Input at line 84 | inline | — | local-ui |

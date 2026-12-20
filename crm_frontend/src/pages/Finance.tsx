@@ -52,6 +52,7 @@ import {
     DialogTitle,
     DialogFooter,
 } from "@/components/ui/dialog"
+import { ScrollableTable } from "@/components/ui/scrollable-table"
 
 export function Finance() {
     const [page, setPage] = useState(1);
@@ -681,12 +682,7 @@ export function Finance() {
                     the reader had to reach them by tabbing to a control that
                     did not exist. tabIndex makes the scroller itself a stop,
                     and the ring says so when it is. */}
-                <div
-                    className="overflow-x-auto rounded-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                    tabIndex={0}
-                    role="region"
-                    aria-label="Invoice table, scrollable"
-                >
+                <ScrollableTable label="Invoice table, scrollable" className="rounded-sm">
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-panel-alt border-b border-line">
@@ -698,7 +694,7 @@ export function Finance() {
                             <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">STATUS</th>
                             <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight">ISSUED DOCUMENT</th>
                             <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right">DUE DATE</th>
-                            <th scope="col" className="px-4 py-4 text-[12px] font-semibold text-ink tracking-tight text-right w-16">ACTIONS</th>
+                            <th scope="col" className="sticky right-0 w-16 bg-panel-alt px-4 py-4 text-right text-[12px] font-semibold tracking-tight text-ink">ACTIONS</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
@@ -749,7 +745,10 @@ export function Finance() {
                                         )}
                                     </td>
                                     <td className="px-4 py-4 text-[13px] text-ink-3 text-right">{formatDate(inv.due_date) || 'N/A'}</td>
-                                    <td className="px-4 py-4 text-right">
+                                    {/* The one control on the row, held against the
+                                        right edge: at 640 the columns scroll under it
+                                        instead of the menu being past the edge. */}
+                                    <td className="sticky right-0 bg-panel px-4 py-4 text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <Button
@@ -910,7 +909,7 @@ export function Finance() {
                             ))}
                     </tbody>
                 </table>
-                </div>
+                </ScrollableTable>
                 </ListState>
                 {!isError && total > 0 ? (
                     <Pagination

@@ -31,6 +31,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { askForPassword, passwordHeaders } from "@/lib/confirm-password";
+import { ScrollableTable } from '@/components/ui/scrollable-table'
 
 const COLUMNS: { id: DealStage; label: string; rule: string }[] = [
     { id: 'new', label: 'New', rule: 'bg-data-2' },
@@ -337,12 +338,12 @@ export default function Deals() {
                     </div>
                 </DragDropContext>
             ) : (
-                <div className="overflow-auto rounded-md border border-line bg-panel">
+                <ScrollableTable label="Deals table, scrollable" className="rounded-md border border-line bg-panel">
                     <table className="w-full text-sm">
                         <thead className="bg-canvas">
                             <tr className="border-b border-line">
                                 {['Deal', 'Lead', 'Contact', 'Stage', 'Value', ''].map((heading) => (
-                                    <th scope="col" key={heading} className="px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3">
+                                    <th scope="col" key={heading} className={`px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${heading === '' ? 'sticky right-0 bg-canvas' : ''}`}>
                                         {heading}
                                     </th>
                                 ))}
@@ -392,7 +393,10 @@ export default function Deals() {
                                         )}
                                     </td>
                                     <td className="px-6 py-3 text-ink">{formatMoneyFromCents(deal.value_cents, currency)}</td>
-                                    <td className="px-6 py-3 text-right">
+                                    {/* The row's controls, held against the right
+                                        edge so the columns scroll under them rather
+                                        than past them at 640. */}
+                                    <td className="sticky right-0 bg-panel px-6 py-3 text-right">
                                         <button
                                             type="button"
                                             aria-label={`Tasks for deal ${deal.id}`}
@@ -415,7 +419,7 @@ export default function Deals() {
                             ))}
                         </tbody>
                     </table>
-                </div>
+                </ScrollableTable>
             )}
 
             <Dialog open={tasksDeal !== null} onOpenChange={(open) => !open && setTasksDeal(null)}>
