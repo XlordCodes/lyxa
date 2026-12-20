@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import Papa from 'papaparse';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useBulkImportLeads } from '@/hooks/useBulkImportLeads';
 import { Upload } from 'lucide-react';
+import { FilePicker } from '@/components/ui/file-picker';
 import { LeadCreate } from '@/types/crm';
 
 export function CsvImportWizard() {
@@ -22,10 +23,7 @@ export function CsvImportWizard() {
 
     const bulkImport = useBulkImportLeads();
 
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
+    const handleFile = (file: File) => {
         Papa.parse(file, {
             header: true,
             skipEmptyLines: true,
@@ -78,11 +76,13 @@ export function CsvImportWizard() {
                 
                 {step === 1 && (
                     <div className="grid gap-4 py-4">
-                        <input 
-                            type="file" 
-                            accept=".csv" 
-                            onChange={handleFileUpload} 
-                            className="block w-full text-sm text-ink-3 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-sunken file:text-ink-2 hover:file:bg-line cursor-pointer"
+                        <FilePicker
+                            label="Choose a CSV"
+                            accept=".csv"
+                            hint="Comma separated, with the column names in the first row."
+                            onFile={(file) => {
+                                if (file) handleFile(file);
+                            }}
                         />
                     </div>
                 )}

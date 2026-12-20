@@ -78,6 +78,8 @@ afterwards.
 | A deal carries what a forecast is made of: close date, probability, lost reason | 07:45 | landed, #406 (`c219236`) - expected_close_date, probability and lost_reason on the row. Probability defaults from the stage when nobody sets it, is overridable by hand, and is STORED: every screen and the forecast read that number, never the stage's suggestion again. A lost deal refuses to close without a reason. Then the class sweep found the second copy: `app/reports/service_report.py` carried its own STAGE_PROBABILITY (qualified 25, negotiation 75, where the product says 30 and 70) and multiplied the weighted pipeline out from the STAGE, so the report gave a deal a different number from the screen that created it. It now multiplies out the stored probability, the duplicate table is gone, and `test_the_weighted_forecast_reads_the_stored_probability` fails on the old code. 0074 backfills the stage suggestion on OPEN deals only and only where nothing is stored, so the first forecast does not read zero on 212 real deals and a number a rep typed is never overwritten |
 | A deal carries its own notes and its own files | 07:52 | landed, this PR - a note is an `activities` row with channel 'note' and a new `activities.deal_id`, so it belongs to the deal rather than to the customer's record where the next deal on that customer would read it as its own; it is also written on the customer behind it, and whose customer that is comes from deal_identity. A file is `stored_files` - the store expense receipts already use - plus a `deal_attachments` link, so there is one file store in this product rather than one per feature, and the upload keeps its byte-sniffing, size cap and named refusal in the one place that already had them. Five routes: write a note, read the notes, attach a stored file, list the files, download one, detach one; a viewer reads and does not write. A download is scoped to the workspace AND the deal, so a file hanging off another deal is not this deal's to hand out. Deleting a deal leaves the note with the customer (SET NULL) and removes only the link. Eleven tests in `test_a_deal_carries_its_own_notes.py`, each proven red by its own mutation: the stage weighting put back, the deal scope removed from the download, the customer dropped from the note |
 
+| A form a shop can put on its own website, that writes one lead | 11:47 | built, this PR - the first endpoint anybody on the internet can write to. Off until the workspace turns it on; two ceilings (per network, per form) counted before anything is written; a honeypot answered exactly like a good submission and stored nowhere; field caps on the request model; and ONE answer for a real token, a fake token, a caught bot and a written lead, so the endpoint cannot be used to find out which shops are on this product. A submission becomes a lead on the owning workspace, phone in canonical form, source web_form recorded (the provenance check was widened rather than borrowing "api"), and what the person wrote on the lead's timeline. Seven tests, two proven red by mutation. Still to come in this item: the screen that shows the token and the copy-paste HTML, and the shared styled file picker that Import and the deal panel both need |
+
 ## What is left, in order
 
 The audit queue is empty. Every item Main set is landed: the paste route, the campaigns board's NULL row, the
@@ -93,9 +95,14 @@ The capability tranche from the checklist's missing table stakes, in the order M
 3. notes and attachments on a deal - landed, this PR. The same panels for a contact and a lead are NOT done;
    the contact timeline already shows activities and is where a note about a customer goes today.
 4. CSV import for contacts - next.
-5. lead capture from a hosted form - after that, and it comes to Main before it merges: it is the first public
-   unauthenticated write endpoint in the product, so it needs the rate limits, the honeypot, the body cap, the
-   identical response whether or not a workspace exists, and it stays off until a workspace turns it on.
+5. lead capture from a hosted form - BUILT, PR #415, waiting on Main's look before it merges: it is the first
+   public unauthenticated write endpoint in the product. What it does: off until a workspace turns it on; a
+   honeypot; a body cap; a ceiling of 200 an hour per form with a flood stop of 1,000 an hour per network; one
+   answer for every outcome (unknown token, off, honeypot, over a ceiling, no name, written) with the same time,
+   so the endpoint cannot be used to find out which tokens are real; a plain form post as well as JSON, because
+   the snippet a shop pastes has no script in it; and a count of the enquiries a ceiling refused, shown on the
+   screen so none is lost in silence. What is NOT done: no captcha, no email or SMS to the person who wrote in,
+   no field for which shop location the enquiry belongs to, and the lead always lands unassigned.
 6. saved views and smart lists - last.
 
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.

@@ -41,6 +41,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/bulk/quota` | any authenticated role |
 | GET | `/v1/api/campaigns` | any authenticated role |
 | GET | `/v1/api/campaigns/{campaign_id}` | any authenticated role |
+| GET | `/v1/api/capture/form` | admin, member |
 | GET | `/v1/api/chat/conversations` | any authenticated role |
 | GET | `/v1/api/chat/conversations/{cid}` | any authenticated role |
 | GET | `/v1/api/chat/media/{media_id}` | any authenticated role |
@@ -132,6 +133,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/billing/plan` | admin |
 | POST | `/v1/api/bulk/jobs` | admin, member |
 | POST | `/v1/api/campaigns` | admin, member |
+| POST | `/v1/api/capture/form/disable` | admin, member |
+| POST | `/v1/api/capture/form/enable` | admin, member |
+| POST | `/v1/api/capture/form/rotate` | admin, member |
 | POST | `/v1/api/chat/media/{media_id}/retry` | admin, member |
 | POST | `/v1/api/companies` | admin, member |
 | POST | `/v1/api/companies/{company_id}/contacts` | admin, member |

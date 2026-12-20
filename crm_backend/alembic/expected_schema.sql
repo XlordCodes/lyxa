@@ -1329,6 +1329,41 @@ CREATE SEQUENCE public.invoices_id_seq
 ALTER SEQUENCE public.invoices_id_seq OWNED BY public.invoices.id;
 
 --
+-- Name: lead_capture_forms; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.lead_capture_forms (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    token character varying(64) NOT NULL,
+    label character varying(120) DEFAULT 'Website form'::character varying NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.lead_capture_forms FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: lead_capture_forms_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.lead_capture_forms_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: lead_capture_forms_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.lead_capture_forms_id_seq OWNED BY public.lead_capture_forms.id;
+
+--
 -- Name: lead_provenance; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1343,7 +1378,7 @@ CREATE TABLE public.lead_provenance (
     imported_by integer,
     imported_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT ck_lead_provenance_basis CHECK (((consent_basis)::text = ANY ((ARRAY['customer_provided'::character varying, 'existing_relationship'::character varying, 'shared_list'::character varying])::text[]))),
-    CONSTRAINT ck_lead_provenance_source CHECK (((source)::text = ANY ((ARRAY['csv_import'::character varying, 'manual'::character varying, 'api'::character varying])::text[])))
+    CONSTRAINT ck_lead_provenance_source CHECK (((source)::text = ANY ((ARRAY['csv_import'::character varying, 'manual'::character varying, 'api'::character varying, 'web_form'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY public.lead_provenance FORCE ROW LEVEL SECURITY;
@@ -2557,6 +2592,12 @@ ALTER TABLE ONLY public.invoice_schedules ALTER COLUMN id SET DEFAULT nextval('p
 ALTER TABLE ONLY public.invoices ALTER COLUMN id SET DEFAULT nextval('public.invoices_id_seq'::regclass);
 
 --
+-- Name: lead_capture_forms id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_capture_forms ALTER COLUMN id SET DEFAULT nextval('public.lead_capture_forms_id_seq'::regclass);
+
+--
 -- Name: lead_provenance id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2949,6 +2990,13 @@ ALTER TABLE ONLY public.invoices
     ADD CONSTRAINT invoices_pkey PRIMARY KEY (id);
 
 --
+-- Name: lead_capture_forms lead_capture_forms_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_capture_forms
+    ADD CONSTRAINT lead_capture_forms_pkey PRIMARY KEY (id);
+
+--
 -- Name: lead_provenance lead_provenance_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3213,6 +3261,20 @@ ALTER TABLE ONLY public.invoice_reminders
 
 ALTER TABLE ONLY public.invoice_schedule_runs
     ADD CONSTRAINT uq_invoice_schedule_runs_schedule_date UNIQUE (schedule_id, run_on);
+
+--
+-- Name: lead_capture_forms uq_lead_capture_forms_tenant; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_capture_forms
+    ADD CONSTRAINT uq_lead_capture_forms_tenant UNIQUE (tenant_id);
+
+--
+-- Name: lead_capture_forms uq_lead_capture_forms_token; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_capture_forms
+    ADD CONSTRAINT uq_lead_capture_forms_token UNIQUE (token);
 
 --
 -- Name: message_media uq_message_media_tenant_wamid; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3946,6 +4008,12 @@ CREATE INDEX ix_invoices_status ON public.invoices USING btree (status);
 --
 
 CREATE INDEX ix_invoices_tenant_id ON public.invoices USING btree (tenant_id);
+
+--
+-- Name: ix_lead_capture_forms_token; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_lead_capture_forms_token ON public.lead_capture_forms USING btree (token);
 
 --
 -- Name: ix_lead_provenance_lead; Type: INDEX; Schema: public; Owner: -
@@ -4743,6 +4811,13 @@ ALTER TABLE ONLY public.invoices
     ADD CONSTRAINT invoices_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
 
 --
+-- Name: lead_capture_forms lead_capture_forms_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_capture_forms
+    ADD CONSTRAINT lead_capture_forms_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
 -- Name: lead_provenance lead_provenance_imported_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5154,6 +5229,12 @@ ALTER TABLE public.invoice_schedules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: lead_capture_forms; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.lead_capture_forms ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: lead_provenance; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5470,6 +5551,12 @@ CREATE POLICY tenant_isolation ON public.invoice_schedules USING (((NULLIF(curre
 --
 
 CREATE POLICY tenant_isolation ON public.invoices USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: lead_capture_forms tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.lead_capture_forms USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: lead_provenance tenant_isolation; Type: POLICY; Schema: public; Owner: -

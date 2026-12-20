@@ -4,6 +4,7 @@ import api from '@/lib/api'
 import { parseCsv } from '@/lib/csv'
 import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/lib/pagination'
+import { FilePicker } from '@/components/ui/file-picker'
 
 /*
   Importing a list from a spreadsheet.
@@ -174,15 +175,16 @@ export default function ImportPage() {
               </select>
             </label>
 
-            <label className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1">
               <span className="text-[11px] text-ink-3">File (CSV, comma or tab separated)</span>
-              <input
-                type="file"
+              <FilePicker
+                label="Choose a CSV"
                 accept=".csv,text/csv,text/plain"
-                onChange={(event) => void onFile(event.target.files?.[0])}
-                className="text-[12px] text-ink-2 file:mr-2 file:rounded-sm file:border file:border-line file:bg-sunken file:px-2 file:py-1 file:text-[12px] file:text-ink"
+                chosen={fileName}
+                onFile={(file) => void onFile(file ?? undefined)}
+                hint="The first row is the column names. Nothing is written until you press Import."
               />
-            </label>
+            </div>
             {fileName ? (
               <span className="pb-1 text-[11px] text-ink-4">
                 {fileName} · {rows.length} rows

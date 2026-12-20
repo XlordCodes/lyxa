@@ -10,6 +10,8 @@
   "src/components/pipeline/ListView.tsx|Convert": "Opens ConvertLeadDialog with this row's lead. The dialog's own submit calls POST /leads/{id}/convert.",
   "src/components/pipeline/ListView.tsx|Delete": "Opens the bulk-delete confirmation for the selected rows. Its confirm (`handleBulkDelete`) calls POST /leads/bulk-delete.",
   "src/components/settings/IngestKeys.tsx|Revoke": "Opens the revoke confirmation, naming the key. Its confirm asks for the password and calls DELETE /ingest-keys/{id}.",
+  "src/components/settings/LeadCaptureCard.tsx|Copy": "Puts the form's public address on the clipboard. Nothing is sent: the address is in the page the shop publishes, and the form it points at is served by POST /capture/{token}, inventoried here as the public route.",
+  "src/components/settings/LeadCaptureCard.tsx|Copy the HTML": "Puts the paste-into-your-site snippet on the clipboard, built from the same configured address the API client uses. Nothing is sent.",
   "src/components/settings/TwoFactorCard.tsx|I have saved them": "Closes the recovery-codes panel. The codes were stored when the second factor was switched on, by POST /auth/mfa/enrol and POST /auth/mfa/confirm.",
   "src/components/tasks/RecordTasks.tsx|Try again": "Refetches the tasks query after a failure. The request is the list's own, inventoried as the control that loads it.",
   "src/pages/Campaigns.tsx|Remove rule": "Removes the rule from the segment draft on screen. It is persisted when the campaign is saved, through POST /segments and POST /campaigns.",
