@@ -1,0 +1,237 @@
+# tests/integration/test_the_form_on_a_shops_website.py
+"""
+The one endpoint anybody on the internet can write to.
+
+Everything here is the abuse story, because that is what this route is: a form a
+shop puts on its own website, filled in by strangers, writing into the shop's
+workspace.
+
+What has to hold, and is checked here rather than assumed:
+
+- a workspace has no working form until it turns one on, and the form it has is
+  created off;
+- a submission to a form that is off, and a submission to a token that does not
+  exist, get the same answer - otherwise a stranger can find out which tokens are
+  real, and a real token is a real shop;
+- a filled honeypot is answered like a good submission and stored nowhere;
+- a good submission becomes a lead, on the workspace that owns the form, with
+  where it came from recorded and the person's message on the lead's timeline;
+- the ceilings are per network and per form, and either can refuse;
+- rotating the token stops the old one.
+"""
+
+import uuid
+
+import pytest
+from httpx import AsyncClient
+
+from app.models.crm import Lead
+from app.models.lead_capture_form import LeadCaptureForm
+from app.models.lead_provenance import LeadProvenance
+from app.services import lead_capture, public_rate_limit
+
+pytestmark = pytest.mark.asyncio
+
+
+@pytest.fixture(autouse=True)
+async def _a_fresh_hour():
+    """
+    The ceilings are hourly counters in Redis, so two tests in the same hour
+    share one. Each test starts from an empty window rather than inheriting the
+    last one's spending - which is what the first version of these tests did, and
+    it made them fail in whatever order they happened to run.
+    """
+    from app.core.cache import invalidate_cache
+
+    for scope in ("capture-ip", "capture-form"):
+        try:
+            await invalidate_cache(f"public:limit:{scope}:*")
+        except Exception:  # noqa: BLE001 - no Redis in a unit run means no counters either
+            pass
+    yield
+
+
+def _form(db, user, enabled: bool):
+    form = lead_capture.ensure_form(db, user.tenant_id, user.id)
+    form.enabled = enabled
+    db.commit()
+    db.refresh(form)
+    return form
+
+
+async def test_a_form_is_off_until_the_workspace_turns_it_on(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    user = make_workspace_user()
+
+    made = await client.get("/v1/api/capture/form", headers=headers_for(user))
+    assert made.status_code == 200, made.text
+    assert made.json()["enabled"] is False, "a new form must accept nothing"
+
+    token = made.json()["token"]
+    refused = await client.post(
+        f"/v1/api/capture/{token}", json={"name": "A Stranger", "phone": "+919000000001"}
+    )
+    assert refused.status_code == 404, refused.text
+
+    on = await client.post("/v1/api/capture/form/enable", headers=headers_for(user))
+    assert on.status_code == 200 and on.json()["enabled"] is True
+
+
+async def test_an_unknown_token_and_an_off_form_answer_the_same_thing(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """One answer for both, or the endpoint enumerates workspaces."""
+    user = make_workspace_user()
+    form = _form(db_session, user, enabled=False)
+
+    off = await client.post(
+        f"/v1/api/capture/{form.token}", json={"name": "A Stranger", "phone": "+919000000002"}
+    )
+    unknown = await client.post(
+        f"/v1/api/capture/{uuid.uuid4().hex}", json={"name": "A Stranger", "phone": "+919000000002"}
+    )
+
+    assert off.status_code == unknown.status_code == 404
+    # The envelope carries a request id, which differs per request by design.
+    # Everything a stranger could read a difference from must not: same status,
+    # same code, same sentence.
+    assert off.json()["error"]["code"] == unknown.json()["error"]["code"]
+    assert off.json()["error"]["message"] == unknown.json()["error"]["message"], (
+        "a stranger can tell a real token from a fake one by the answer"
+    )
+
+
+async def test_the_honeypot_is_answered_like_a_good_submission_and_stored_nowhere(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    user = make_workspace_user()
+    form = _form(db_session, user, enabled=True)
+    tenant_id = user.tenant_id
+
+    before = db_session.query(Lead).filter(Lead.tenant_id == tenant_id).count()
+    res = await client.post(
+        f"/v1/api/capture/{form.token}",
+        json={
+            "name": "A Robot",
+            "phone": "+919000000003",
+            "website": "http://spam.example",
+        },
+    )
+    assert res.status_code == 200, res.text
+    assert res.json() == {"ok": True}, "a caught bot must not be told it was caught"
+
+    db_session.expire_all()
+    after = db_session.query(Lead).filter(Lead.tenant_id == tenant_id).count()
+    assert after == before, "a honeypot submission wrote a lead"
+
+
+async def test_a_good_submission_becomes_a_lead_with_where_it_came_from(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    user = make_workspace_user()
+    form = _form(db_session, user, enabled=True)
+    tenant_id = user.tenant_id
+
+    res = await client.post(
+        f"/v1/api/capture/{form.token}",
+        json={
+            "name": "Meera from the website",
+            "phone": "09600000009",
+            "email": "meera@example.com",
+            "message": "Do you deliver to Salem?",
+        },
+    )
+    assert res.status_code == 200, res.text
+    assert res.json() == {"ok": True}
+
+    db_session.expire_all()
+    lead = (
+        db_session.query(Lead)
+        .filter(Lead.tenant_id == tenant_id, Lead.name == "Meera from the website")
+        .one()
+    )
+    # The canonical number, so the same person typing it either way is one lead.
+    assert lead.phone == "+919600000009"
+    assert lead.email == "meera@example.com"
+
+    provenance = (
+        db_session.query(LeadProvenance)
+        .filter(LeadProvenance.lead_id == lead.id)
+        .one()
+    )
+    assert provenance.source == "web_form"
+    assert provenance.source_file == f"form:{form.id}"
+
+    from app.models.activity import Activity
+
+    note = (
+        db_session.query(Activity)
+        .filter(Activity.lead_id == lead.id, Activity.channel == "note")
+        .one()
+    )
+    assert "Salem" in note.body
+
+
+async def test_the_form_ceiling_refuses_and_the_lead_is_not_written(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, monkeypatch
+):
+    """Per form, per hour: the ceiling the workspace sets for its own form."""
+    user = make_workspace_user()
+    form = _form(db_session, user, enabled=True)
+    tenant_id = user.tenant_id
+
+    # One allowed submission, then the ceiling. Set through the limiter rather
+    # than by hammering it, so the test is about the refusal and not about speed.
+    monkeypatch.setattr(public_rate_limit, "hourly_limit", lambda: 1)
+
+    first = await client.post(
+        f"/v1/api/capture/{form.token}", json={"name": "First", "phone": "+919000000010"}
+    )
+    assert first.status_code == 200, first.text
+
+    second = await client.post(
+        f"/v1/api/capture/{form.token}", json={"name": "Second", "phone": "+919000000011"}
+    )
+    assert second.status_code == 429, second.text
+
+    db_session.expire_all()
+    names = [
+        row.name
+        for row in db_session.query(Lead).filter(Lead.tenant_id == tenant_id).all()
+    ]
+    assert "First" in names and "Second" not in names
+
+
+async def test_rotating_the_token_stops_the_old_one(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    user = make_workspace_user()
+    form = _form(db_session, user, enabled=True)
+    old = form.token
+
+    rotated = await client.post("/v1/api/capture/form/rotate", headers=headers_for(user))
+    assert rotated.status_code == 200, rotated.text
+    new = rotated.json()["token"]
+    assert new != old
+
+    old_res = await client.post(
+        f"/v1/api/capture/{old}", json={"name": "Old token", "phone": "+919000000012"}
+    )
+    assert old_res.status_code == 404, old_res.text
+
+    new_res = await client.post(
+        f"/v1/api/capture/{new}", json={"name": "New token", "phone": "+919000000013"}
+    )
+    assert new_res.status_code == 200, new_res.text
+
+
+async def test_a_viewer_cannot_turn_the_form_on(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    owner = make_workspace_user()
+    lead_capture.ensure_form(db_session, owner.tenant_id, owner.id)
+    viewer = make_workspace_user(tenant_id=owner.tenant_id, role="viewer")
+
+    res = await client.post("/v1/api/capture/form/enable", headers=headers_for(viewer))
+    assert res.status_code == 403, res.text

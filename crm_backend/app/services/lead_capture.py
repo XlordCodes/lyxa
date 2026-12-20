@@ -1,0 +1,202 @@
+# app/services/lead_capture.py
+"""
+Module: Lead Capture
+Context: A form on a shop's own website that writes one lead
+
+The first public write endpoint in this product, so the abuse story is the
+design, not a later hardening pass:
+
+* **Off by default.** A workspace has a form the moment it asks for one, and it
+  accepts nothing until it is turned on. Nothing about a migration turns it on.
+* **Two ceilings, both per hour.** One per network and one per form. Either can
+  refuse, and neither can be raised by the other.
+* **A honeypot.** A field a browser fills in and a person does not, hidden from
+  the eye and from a screen reader. A submission carrying it is answered exactly
+  as a good one is and stored nowhere - telling a bot it was caught only teaches
+  the next bot.
+* **A body cap.** The route refuses a body over the limit before any of this
+  runs, so a stranger cannot make the server hold a megabyte per request.
+* **One answer.** A token that matches nothing, a form that is off, a submission
+  caught by the honeypot and a lead that was written all answer the same thing,
+  with the same status. Anything else would let a stranger find out which tokens
+  exist, and therefore which shops are on this product.
+"""
+
+import logging
+import secrets
+from typing import Optional, Tuple
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.context import set_tenant_id
+from app.core.errors import Refusal
+from app.core.phones import normalise_phone
+from app.database import apply_tenant_context, set_identity_lookup_mode
+from app.models.crm import Lead
+from app.models.lead_capture_form import LeadCaptureForm
+from app.models.lead_provenance import LeadProvenance
+from app.services import public_rate_limit
+
+logger = logging.getLogger(__name__)
+
+#: What every submission is answered with, whatever happened to it.
+ACCEPTED = {"ok": True}
+
+#: The field a person does not see. Named like a real one so a form-filler tries
+#: it; the route never shows it, and its CSS hides it from anyone looking.
+HONEYPOT_FIELD = "website"
+
+
+def _new_token() -> str:
+    return secrets.token_urlsafe(24)
+
+
+def for_workspace(db: Session, tenant_id: int) -> Optional[LeadCaptureForm]:
+    return (
+        db.query(LeadCaptureForm)
+        .filter(LeadCaptureForm.tenant_id == tenant_id)
+        .first()
+    )
+
+
+def ensure_form(db: Session, tenant_id: int, user_id: Optional[int], label: str = "Website form") -> LeadCaptureForm:
+    """The workspace's form, created off if it has none. Idempotent."""
+    form = for_workspace(db, tenant_id)
+    if form is not None:
+        return form
+    form = LeadCaptureForm(
+        tenant_id=tenant_id,
+        token=_new_token(),
+        label=label,
+        enabled=False,
+        created_by=user_id,
+    )
+    db.add(form)
+    db.commit()
+    db.refresh(form)
+    return form
+
+
+def set_enabled(db: Session, tenant_id: int, enabled: bool) -> LeadCaptureForm:
+    form = ensure_form(db, tenant_id, None)
+    form.enabled = bool(enabled)
+    db.commit()
+    db.refresh(form)
+    return form
+
+
+def rotate(db: Session, tenant_id: int) -> LeadCaptureForm:
+    """A new token. The old one answers like any other unknown token from now on."""
+    form = ensure_form(db, tenant_id, None)
+    form.token = _new_token()
+    db.commit()
+    db.refresh(form)
+    return form
+
+
+def _refuse_like_an_unknown_token() -> None:
+    """The same answer for "no such form" and "the form is off".
+
+    A 404 for one and a 403 for the other would tell a stranger which tokens are
+    real, and a real token is a real shop.
+    """
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+
+async def submit(
+    db: Session,
+    token: str,
+    *,
+    name: str,
+    phone: str = "",
+    email: str = "",
+    message: str = "",
+    honeypot: str = "",
+    client_ip: str = "unknown",
+) -> dict:
+    """
+    One submission, whatever it turns out to be.
+
+    Returns the same body in every case the caller is allowed to see. Raises only
+    when the form does not exist or is off, and does that with one answer for
+    both.
+    """
+    # The token IS the identity here: nobody has signed in, and the workspace is
+    # what the lookup is trying to find. So this one query reads across tenants,
+    # the same way the sign-in lookup does, and the tenant it finds is applied
+    # before anything is written.
+    set_identity_lookup_mode(db)
+    form = (
+        db.query(LeadCaptureForm)
+        .filter(LeadCaptureForm.token == token)
+        .first()
+    )
+    if form is None or not form.enabled:
+        _refuse_like_an_unknown_token()
+    set_tenant_id(form.tenant_id)
+    apply_tenant_context(db)
+
+    # Both ceilings, counted before anything is written: the network first so a
+    # single source cannot spend the form's whole allowance, then the form itself
+    # so a distributed spray cannot either.
+    await public_rate_limit.check("capture-ip", client_ip)
+    await public_rate_limit.check("capture-form", str(form.id))
+
+    if honeypot.strip():
+        # A person cannot see this field, so whatever filled it was not a person.
+        # Answered like a good submission and stored nowhere.
+        logger.info("lead capture honeypot tripped", extra={"form_id": form.id})
+        return dict(ACCEPTED)
+
+    clean_name = (name or "").strip()[:200]
+    if not clean_name:
+        raise Refusal("A name is needed.")
+
+    phone_value = (phone or "").strip()
+    canonical = normalise_phone(phone_value) if phone_value else None
+
+    lead = Lead(
+        tenant_id=form.tenant_id,
+        name=clean_name,
+        phone=canonical or (phone_value or None),
+        email=(email or "").strip()[:255] or None,
+        status="new",
+    )
+    db.add(lead)
+    db.flush()
+
+    text = (message or "").strip()[:2000]
+    if text:
+        # What the person wrote belongs on the lead's own timeline, which is
+        # where a note about a customer lives (activities, channel note).
+        from datetime import datetime, timezone
+
+        from app.models.activity import Activity
+
+        db.add(
+            Activity(
+                tenant_id=form.tenant_id,
+                channel="note",
+                direction="inbound",
+                occurred_at=datetime.now(timezone.utc),
+                body=text,
+                lead_id=lead.id,
+            )
+        )
+
+    db.add(
+        LeadProvenance(
+            tenant_id=form.tenant_id,
+            lead_id=lead.id,
+            source="web_form",
+            source_file=f"form:{form.id}",
+            # The person filled the form in themselves, which is what
+            # "customer_provided" means in this product's vocabulary - the one
+            # basis a shop can honestly claim for a stranger who typed their own
+            # details. Not "shared_list": nobody gave the shop a list.
+            consent_basis="customer_provided",
+        )
+    )
+    db.commit()
+    return dict(ACCEPTED)
