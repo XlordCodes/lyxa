@@ -38,6 +38,7 @@ import { ModulesCard } from '@/components/settings/ModulesCard'
 import { PaymentsCard } from '@/components/settings/PaymentsCard'
 import { IngestKeys } from '@/components/settings/IngestKeys'
 import { LeadCaptureCard } from '@/components/settings/LeadCaptureCard'
+import { AutomationsCard } from '@/components/settings/AutomationsCard'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -337,13 +338,14 @@ export default function Settings() {
             the height follows the rows instead of staying at one row's h-9. */}
         {/* Three across at 640, not seven: a seven-column grid at that width clipped
               "Workspace" and hid the fact that the row continued. */}
-        <TabsList className="grid h-auto! w-full grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
+        <TabsList className="grid h-auto! w-full grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
           <TabsTrigger value="workspace">Workspace</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="capture">Capture</TabsTrigger>
+          <TabsTrigger value="rules">Rules</TabsTrigger>
           <TabsTrigger value="modules">Modules</TabsTrigger>
         </TabsList>
 
@@ -899,6 +901,12 @@ export default function Settings() {
                <LeadCaptureCard />
                <IngestKeys />
              </div>
+           </RoleGuard>
+         </TabsContent>
+
+         <TabsContent value="rules">
+           <RoleGuard allowedRoles={['admin', 'member']}>
+             <AutomationsCard />
            </RoleGuard>
          </TabsContent>
 

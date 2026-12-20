@@ -1369,6 +1369,185 @@
       ]
     },
     {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 162,
+      "tag": "Button",
+      "label": "New rule",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 173,
+      "tag": "Input",
+      "label": "Input at line 173",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 182,
+      "tag": "select",
+      "label": "select at line 182",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 197,
+      "tag": "select",
+      "label": "select at line 197",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 212,
+      "tag": "select",
+      "label": "select at line 212",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 229,
+      "tag": "Input",
+      "label": "Input at line 229",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 238,
+      "tag": "Button",
+      "label": "Save rule",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/automations",
+          "route": "/v1/api/automations"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 245,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 292,
+      "tag": "Button",
+      "label": "Turn off",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/automations/{param}",
+          "route": "/v1/api/automations/{automation_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 301,
+      "tag": "Button",
+      "label": "Turn on",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/automations/{param}",
+          "route": "/v1/api/automations/{automation_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 310,
+      "tag": "Button",
+      "label": "Try it",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 320,
+      "tag": "Button",
+      "label": "Delete this rule",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/automations/{param}",
+          "route": "/v1/api/automations/{automation_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 343,
+      "tag": "Input",
+      "label": "Input at line 343",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 350,
+      "tag": "Button",
+      "label": "Run the check",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/automations/{param}/dry-run",
+          "route": "/v1/api/automations/{automation_id}/dry-run"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
       "file": "src/components/settings/BusinessIdentityCard.tsx",
       "line": 131,
       "tag": "form",
@@ -5027,9 +5206,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 360,
+      "line": 362,
       "tag": "form",
-      "label": "form at line 360",
+      "label": "form at line 362",
       "handler": null,
       "endpoints": [
         {
@@ -5043,9 +5222,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 408,
+      "line": 410,
       "tag": "form",
-      "label": "form at line 408",
+      "label": "form at line 410",
       "handler": null,
       "endpoints": [
         {
@@ -5059,9 +5238,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 480,
+      "line": 482,
       "tag": "Button",
-      "label": "Button at line 480",
+      "label": "Button at line 482",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5070,7 +5249,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 486,
+      "line": 488,
       "tag": "Button",
       "label": "Done",
       "handler": "inline",
@@ -5081,9 +5260,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 495,
+      "line": 497,
       "tag": "form",
-      "label": "form at line 495",
+      "label": "form at line 497",
       "handler": null,
       "endpoints": [
         {
@@ -5097,7 +5276,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 558,
+      "line": 560,
       "tag": "Button",
       "label": "Withdraw",
       "handler": "inline",
@@ -5113,9 +5292,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 656,
+      "line": 658,
       "tag": "Button",
-      "label": "Button at line 656",
+      "label": "Button at line 658",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5124,7 +5303,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 711,
+      "line": 713,
       "tag": "Button",
       "label": "Remove",
       "handler": "inline",
@@ -5135,7 +5314,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 746,
+      "line": 748,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -5146,7 +5325,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 752,
+      "line": 754,
       "tag": "Button",
       "label": "Remove User",
       "handler": "inline",
@@ -5162,9 +5341,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 789,
+      "line": 791,
       "tag": "form",
-      "label": "form at line 789",
+      "label": "form at line 791",
       "handler": null,
       "endpoints": [
         {
@@ -5178,9 +5357,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 917,
+      "line": 925,
       "tag": "form",
-      "label": "form at line 917",
+      "label": "form at line 925",
       "handler": null,
       "endpoints": [
         {
