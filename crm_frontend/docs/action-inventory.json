@@ -4278,9 +4278,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 279,
+      "line": 275,
       "tag": "Button",
-      "label": "Button at line 279",
+      "label": "Button at line 275",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4289,7 +4289,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 290,
+      "line": 286,
       "tag": "Button",
       "label": "Convert",
       "handler": "inline",
@@ -4300,9 +4300,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 335,
-      "tag": "Input",
-      "label": "Input at line 335",
+      "line": 320,
+      "tag": "Button",
+      "label": "Button at line 320",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4311,7 +4311,29 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 347,
+      "line": 331,
+      "tag": "Button",
+      "label": "Convert",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "Opens ConvertLeadDialog for that lead. The dialog's own submit calls POST /leads/{id}/convert.",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 376,
+      "tag": "Input",
+      "label": "Input at line 376",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Leads.tsx",
+      "line": 388,
       "tag": "Button",
       "label": "Keep as a lead",
       "handler": "inline",
@@ -4322,9 +4344,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 350,
+      "line": 391,
       "tag": "Button",
-      "label": "Button at line 350",
+      "label": "Button at line 391",
       "handler": "inline",
       "endpoints": [
         {
