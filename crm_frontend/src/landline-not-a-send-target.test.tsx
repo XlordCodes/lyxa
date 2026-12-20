@@ -51,7 +51,7 @@ describe('a landline is not offered a send', () => {
   });
 
   it('still offers a send box to a mobile', () => {
-    renderTabs({ ...BASE, phone: '+919444285541', whatsapp_reachable: true });
+    renderTabs({ ...BASE, phone: '+919000000001', whatsapp_reachable: true });
 
     expect(screen.queryByTestId('landline-notice')).toBeNull();
     expect(screen.getByPlaceholderText('Type a message...')).toBeTruthy();

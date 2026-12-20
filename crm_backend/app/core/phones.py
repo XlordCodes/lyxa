@@ -156,10 +156,9 @@ def _readings(kind: str, digits: str, country_code: str) -> set[str]:
 
     Both readings are offered whenever both are conceivable, because which one is
     right is decided by which one is a valid number - not by the order they are
-    tried. A national number that happens to begin with the country code
-    ("9197012952") is the case that made this necessary: reading the leading 91
-    as a country code leaves eight digits, and only the other reading is a number
-    at all.
+    tried. A national number that happens to begin with the country code is the
+    case that made this necessary: reading those two digits as a country code
+    leaves eight digits, and only the other reading is a number at all.
     """
     had_trunk_zero = digits.startswith("0")
     stripped = digits.lstrip("0")
