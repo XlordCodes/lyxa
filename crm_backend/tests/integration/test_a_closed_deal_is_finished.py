@@ -56,9 +56,18 @@ async def _deal(client: AsyncClient, headers: dict, lead_id: int, value_cents: i
 
 
 async def _close(client: AsyncClient, headers: dict, deal_id: int, stage: str = "won") -> dict:
-    """Closing is its own action, so this calls the close route."""
+    """
+    Closing is its own action, so this calls the close route.
+
+    A lost close carries a reason because the route refuses one without: the
+    dialog asks for it, and the rule is that a loss with nothing said is a row
+    nobody can learn from.
+    """
+    payload = {"outcome": stage}
+    if stage == "lost":
+        payload["lost_reason"] = "Chose a competitor"
     response = await client.post(
-        f"/v1/api/deals/{deal_id}/close", json={"outcome": stage}, headers=headers
+        f"/v1/api/deals/{deal_id}/close", json=payload, headers=headers
     )
     assert response.status_code == 200, response.text
     return response.json()
@@ -397,7 +406,9 @@ async def test_reopening_a_deal_whose_trail_names_a_stage_we_no_longer_have(
     deal_id = deal.json()["id"]
 
     closed = await client.post(
-        f"/v1/api/deals/{deal_id}/close", json={"outcome": "lost"}, headers=auth_headers
+        f"/v1/api/deals/{deal_id}/close",
+        json={"outcome": "lost", "lost_reason": "Chose a competitor"},
+        headers=auth_headers,
     )
     assert closed.status_code == 200, closed.text
 
