@@ -34,6 +34,26 @@ set -u -o pipefail
 [ -n "${GATE_ENV_FILE:-}" ] && source "$GATE_ENV_FILE"
 
 cd "$(dirname "$0")/.." || { echo "VERDICT ENV BROKEN: cannot find the backend directory" >&2; exit 2; }
+
+# One gate at a time.
+#
+# Two gates sharing one Postgres produced thirty failures that were all noise -
+# every one a test that reads database state, competing with another run doing
+# the same thing. The cost was not the thirty failures: it was that a red
+# verdict stopped meaning anything until somebody re-ran them by hand.
+#
+# The lock is taken before anything else touches the database, and a second
+# attempt says so instead of starting. It is released when this process exits,
+# including on a kill, because flock releases on the file descriptor closing.
+GATE_LOCK=${GATE_LOCK:-/tmp/northstar-gate.lock}
+exec 9>"$GATE_LOCK"
+if ! flock -n 9; then
+    holder=$(cat "$GATE_LOCK" 2>/dev/null || true)
+    echo "VERDICT ENV BROKEN: another gate is already running${holder:+ ($holder)}; not starting a second one" >&2
+    exit 3
+fi
+echo "pid $$ started $(date -Iseconds)" >&9
+
 BACKEND=$(pwd)
 REPO=$(cd .. && pwd)
 SHA=$(cd "$REPO" && git rev-parse --short HEAD)
