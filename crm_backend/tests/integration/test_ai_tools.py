@@ -137,7 +137,7 @@ def test_every_tool_schema_is_closed():
         assert "required" in parameters
 
 
-def test_the_list_is_the_ten_agreed_functions():
+def test_the_list_is_the_eleven_agreed_functions():
     assert sorted(TOOLS) == sorted([
         "contact_timeline",
         "deals_summary",
@@ -149,6 +149,7 @@ def test_the_list_is_the_ten_agreed_functions():
         "revenue_for_period",
         "search_messages",
         "unpaid_total",
+        "who_opened_pages",
     ])
 
 

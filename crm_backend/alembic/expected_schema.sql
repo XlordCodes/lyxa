@@ -1800,6 +1800,39 @@ CREATE SEQUENCE public.notifications_id_seq
 ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
 
 --
+-- Name: page_views; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.page_views (
+    id bigint NOT NULL,
+    tenant_id integer NOT NULL,
+    visitor_id character varying(64) NOT NULL,
+    path character varying(512) NOT NULL,
+    lead_id integer,
+    contact_id integer,
+    occurred_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.page_views FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: page_views_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.page_views_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: page_views_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.page_views_id_seq OWNED BY public.page_views.id;
+
+--
 -- Name: password_resets; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2785,6 +2818,12 @@ ALTER TABLE ONLY public.mfa_recovery_codes ALTER COLUMN id SET DEFAULT nextval('
 ALTER TABLE ONLY public.notifications ALTER COLUMN id SET DEFAULT nextval('public.notifications_id_seq'::regclass);
 
 --
+-- Name: page_views id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.page_views ALTER COLUMN id SET DEFAULT nextval('public.page_views_id_seq'::regclass);
+
+--
 -- Name: password_resets id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3219,6 +3258,13 @@ ALTER TABLE ONLY public.mfa_recovery_codes
 
 ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
+
+--
+-- Name: page_views page_views_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.page_views
+    ADD CONSTRAINT page_views_pkey PRIMARY KEY (id);
 
 --
 -- Name: password_resets password_resets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4395,6 +4441,30 @@ CREATE INDEX ix_notifications_recipient ON public.notifications USING btree (ten
 CREATE INDEX ix_notifications_unread ON public.notifications USING btree (tenant_id, user_id) WHERE (read_at IS NULL);
 
 --
+-- Name: ix_page_views_lead; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_page_views_lead ON public.page_views USING btree (tenant_id, lead_id);
+
+--
+-- Name: ix_page_views_page; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_page_views_page ON public.page_views USING btree (tenant_id, path, occurred_at);
+
+--
+-- Name: ix_page_views_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_page_views_tenant_id ON public.page_views USING btree (tenant_id);
+
+--
+-- Name: ix_page_views_visitor; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_page_views_visitor ON public.page_views USING btree (tenant_id, visitor_id);
+
+--
 -- Name: ix_password_resets_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5114,6 +5184,20 @@ ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
+-- Name: page_views page_views_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.page_views
+    ADD CONSTRAINT page_views_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
+--
+-- Name: page_views page_views_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.page_views
+    ADD CONSTRAINT page_views_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE SET NULL;
+
+--
 -- Name: password_resets password_resets_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5540,6 +5624,12 @@ ALTER TABLE public.mfa_recovery_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: page_views; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.page_views ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: password_resets; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5884,6 +5974,12 @@ CREATE POLICY tenant_isolation ON public.mfa_recovery_codes USING (((NULLIF(curr
 --
 
 CREATE POLICY tenant_isolation ON public.notifications USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: page_views tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.page_views USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: password_resets tenant_isolation; Type: POLICY; Schema: public; Owner: -

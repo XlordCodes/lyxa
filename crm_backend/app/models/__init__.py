@@ -90,3 +90,4 @@ from app.models.recurring import (  # noqa: E402,F401
 from app.models.mfa import MfaRecoveryCode  # noqa: E402,F401
 from app.models.saved_view import SavedView  # noqa: E402,F401
 from app.models.automation import Automation, AutomationRun  # noqa: E402,F401
+from app.models.page_view import PageView  # noqa: E402,F401

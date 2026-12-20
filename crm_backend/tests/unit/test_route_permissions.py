@@ -62,6 +62,11 @@ PUBLIC_ROUTES = {
     # Same token, same ceilings, same single answer (tests/integration/
     # test_intake_doors.py).
     ("POST", "/v1/api/capture/hook/{token}"),
+    # The page-view beacon the same snippet posts to. The visitor reading a
+    # page has no account, and the token in the path is what names a workspace.
+    # It answers every outcome the same way and is capped per form and per
+    # network (tests/integration/test_evidence_of_interest.py).
+    ("POST", "/v1/api/capture/view/{token}"),
     ("GET", "/v1/api/pay/{token}"),
     # The two halves of paying: starting an order and receiving the provider's
     # signed webhook. The customer has no session (they are the customer), the
