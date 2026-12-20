@@ -46,6 +46,7 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("DELETE", "/v1/api/contacts/{contact_id}"): "one-line ack",
     ("DELETE", "/v1/api/finance/invoices/{invoice_id}"): "204, no body; the draft is gone",
     ("DELETE", "/v1/api/quotes/{quote_id}"): "204, no body; the draft quote is gone",
+    ("DELETE", "/v1/api/saved-views/{view_id}"): "204, no body; the view is gone and the records it pointed at are untouched",
     ("DELETE", "/v1/api/deals/{deal_id}"): "one-line ack",
     ("DELETE", "/v1/api/messages/{message_id}"): "one-line ack",
     ("DELETE", "/v1/api/privacy/customers/{contact_id}"): "one-line ack",

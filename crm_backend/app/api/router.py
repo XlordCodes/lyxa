@@ -77,6 +77,7 @@ from app.api.recurring import router as recurring_router
 
 # 10. Modules (which parts of the product this workspace uses)
 from app.api.modules import router as modules_router
+from app.api.saved_views import router as saved_views_router
 from app.core.module_gate import require_module
 
 # --- Initialize Central Router ---
@@ -193,3 +194,7 @@ api_router.include_router(recurring_router, tags=["Recurring invoices"])
 
 # Modules: always available, whatever the workspace has switched off.
 api_router.include_router(modules_router, tags=["Modules"])
+
+# Saved views: the filters a person uses more than once, named. Not a segment:
+# a segment is who a campaign may message, a view is what a list is showing.
+api_router.include_router(saved_views_router, tags=["Saved views"])
