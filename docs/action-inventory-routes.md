@@ -103,14 +103,18 @@ The capability tranche from the checklist's missing table stakes, in the order M
    the snippet a shop pastes has no script in it; and a count of the enquiries a ceiling refused, shown on the
    screen so none is lost in silence. What is NOT done: no captcha, no email or SMS to the person who wrote in,
    no field for which shop location the enquiry belongs to, and the lead always lands unassigned.
-6. saved views and smart lists - BACKEND BUILT, screen still to come, same branch. A view stores the list
+6. saved views and smart lists - BUILT, PR #416, not merged yet. A view stores the list
    endpoint's own arguments and nothing else (leads: statuses, owner_id, created_after, q; deals: q, lead_id,
    contact_id; contacts: q, sort, order), validated on the way in against that screen's vocabulary, so a view
    can only ever show a list the screen could already show - it is a smart list, re-resolved every time it is
    opened, not a saved copy of rows. Name unique per workspace and screen. Viewer reads, member changes.
    Tests include the one that matters: the ids a view shows equal the ids the same filters give when passed to
-   the list endpoint directly. NOT done yet: the control on the three list screens, and the tenant sweep and
-   role matrix are taught but the screen is not there to drive.
+   the list endpoint directly. The control is on Leads (with a new status filter, because a view of "everything"
+   is the screen you already have) and on Contacts; Deals has no filter UI yet so it has no bar - a control there
+   would save nothing. NOT done, found while driving the screen: 205 seeded demo leads had a NULL status and
+   LeadOut types status as an enum, so GET /leads answered a response-validation error for that workspace. Real
+   leads always get status from the model default; the demo seeder did not set it. Needs a data fix and a server
+   default on the column, as its own item.
 
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 
