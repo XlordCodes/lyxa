@@ -11,6 +11,7 @@ validation, the row cap and the ai_calls record all run for real.
 """
 
 import json
+import uuid
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -19,6 +20,7 @@ from httpx import AsyncClient
 
 from app.core.config import settings
 from app.models.ai_call import AiCall
+from app.models.chat import ChatMessage, Conversation
 from app.models.crm import Contact, Deal, Lead
 from app.services.ai_query_service import (
     CANNOT_ANSWER,
@@ -488,3 +490,80 @@ async def test_a_finished_loop_still_answers(
     )
 
     assert res.json()["status"] == "answered"
+
+# --- the record, and the erasure that has to reach it ----------------------
+#
+# The class: a claim about a table proved by inserting the row by hand. The
+# erasure's half was proven on rows the auditor wrote itself, because this route
+# answers 503 without a provider key - so nothing showed that a question asked
+# here lands a row naming a customer at all. If it did not, the erasure would be
+# a promise about a table nothing writes to. This drives the route with the
+# scripted model and then erases the customer the question named.
+
+async def test_the_record_names_the_customer_the_question_named_and_the_erasure_clears_it(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, model
+):
+    user = make_workspace_user()
+    phone = "+919400000031"
+    contact = Contact(tenant_id=user.tenant_id, name="Asha Rao", phone=phone, owner_id=user.id)
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+
+    convo = Conversation(tenant_id=user.tenant_id, customer_number=phone)
+    db_session.add(convo)
+    db_session.commit()
+    db_session.refresh(convo)
+    db_session.add(
+        ChatMessage(
+            tenant_id=user.tenant_id,
+            conversation_id=convo.id,
+            from_number=phone,
+            text="do you ship to Pune?",
+            message_id=f"wamid.{uuid.uuid4().hex}",
+            created_at=datetime.now(timezone.utc),
+        )
+    )
+    db_session.commit()
+    # The ask path closes the session while it waits on the model, so the ids
+    # are taken before the request rather than read off a detached instance.
+    contact_id = contact.id
+
+    model(says("Nothing in this workspace matches that number."))
+
+    asked = f"what did {phone} last ask about?"
+    res = await client.post("/v1/api/ai/ask", json={"question": asked}, headers=headers_for(user))
+    assert res.status_code == 200, res.text
+
+    record = db_session.query(AiCall).filter(AiCall.tenant_id == user.tenant_id).one()
+    assert record.question == asked
+    assert phone in record.question, "the record does not name the customer the question named"
+    assert record.outcome in ("no_match", "empty", "answered")
+    assert record.user_id == user.id
+    assert record.expires_at is not None, "a record with no expiry never lets go of the question"
+
+    # A second question, about nobody in particular, to prove the erasure is
+    # narrow rather than a blanket clear.
+    model(says("Nothing in this workspace matches that."))
+    other = await client.post(
+        "/v1/api/ai/ask", json={"question": "how many deals are open?"}, headers=headers_for(user)
+    )
+    assert other.status_code == 200, other.text
+
+    from app.services.erasure_service import ErasureService
+
+    result = ErasureService(db_session).erase_customer(user.tenant_id, contact_id)
+    assert result.ai_calls == 1, result
+
+    db_session.expire_all()
+    rows = {
+        row.question: row
+        for row in db_session.query(AiCall).filter(AiCall.tenant_id == user.tenant_id).all()
+    }
+    cleared = [row for row in rows.values() if row.question is None]
+    assert len(cleared) == 1, "the erasure did not clear the question that named the customer"
+    kept = cleared[0]
+    assert kept.personal_expired_at is not None
+    assert kept.outcome in ("no_match", "empty", "answered"), "the audit half went with the personal half"
+    assert kept.model == settings.AI_MODEL
+    assert "how many deals are open?" in rows, "the erasure cleared a question about nobody in particular"
