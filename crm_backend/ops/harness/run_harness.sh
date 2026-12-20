@@ -70,6 +70,12 @@ trap cleanup EXIT
 
 fail() { echo "HARNESS FAILED: $*" >&2; exit 1; }
 
+#: The run could not start because the machine is not ready - no database, no
+#: ports, nothing to do with the tree. A distinct exit code, because "the
+#: product is broken" and "Postgres was down" are different answers and the
+#: verdict line is what somebody reads to decide whether to merge.
+fail_env() { echo "HARNESS ENV BROKEN: $*" >&2; exit 3; }
+
 # A port something else already holds is not ours to use.
 #
 # The harness builds its own database and its own processes so a run cannot
@@ -86,7 +92,7 @@ port_held() {
 
 for port in "$API_PORT" "$WEB_PORT"; do
   if port_held "$port"; then
-    fail "a process from an earlier run still holds port $port; stop it and run again"
+    fail_env "a process from an earlier run still holds port $port; stop it and run again"
   fi
 done
 
@@ -138,13 +144,13 @@ MISSING=""
 for name in ENCRYPTION_KEY JWT_SECRET_KEY WHATSAPP_APP_SECRET WHATSAPP_VERIFY_TOKEN; do
   [ -n "${!name:-}" ] || MISSING="$MISSING $name"
 done
-[ -z "$MISSING" ] || fail "missing environment:$MISSING"
+[ -z "$MISSING" ] || fail_env "missing environment:$MISSING"
 
 # Every screen, passing or failing, leaves a picture with the run.
 export SHOT_DIR="${SHOT_DIR:-$LOG_DIR/shots}"
 
 echo "== database"
-psql "postgresql://postgres@/postgres?host=$PGHOST" -q -c "CREATE DATABASE $DB" || fail "could not create $DB"
+psql "postgresql://postgres@/postgres?host=$PGHOST" -q -c "CREATE DATABASE $DB" || fail_env "could not create $DB"
 ( cd "$BACKEND" && DATABASE_URL="postgresql://postgres@/$DB?host=$PGHOST" "$PYTHON" -m alembic upgrade head ) >"$LOG_DIR/migrate.log" 2>&1 \
   || { tail -20 "$LOG_DIR/migrate.log"; fail "alembic upgrade head"; }
 
