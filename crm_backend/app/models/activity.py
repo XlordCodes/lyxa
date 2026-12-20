@@ -75,6 +75,11 @@ class Activity(Base):
 
     contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True)
     lead_id = Column(Integer, ForeignKey("leads.id", ondelete="SET NULL"), nullable=True)
+    #: The deal this was about, when it was about one. A note written on a deal
+    #: belongs to that deal: the contact's record would otherwise carry it and
+    #: the next deal on the same customer would read it as its own. SET NULL, so
+    #: a deleted deal leaves the note with the customer instead of deleting it.
+    deal_id = Column(Integer, ForeignKey("deals.id", ondelete="SET NULL"), nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
@@ -85,5 +90,6 @@ class Activity(Base):
         Index("ix_activities_tenant_occurred", "tenant_id", occurred_at.desc()),
         Index("ix_activities_tenant_contact", "tenant_id", "contact_id"),
         Index("ix_activities_tenant_lead", "tenant_id", "lead_id"),
+        Index("ix_activities_tenant_deal", "tenant_id", "deal_id"),
         Index("ix_activities_tenant_channel", "tenant_id", "channel"),
     )
