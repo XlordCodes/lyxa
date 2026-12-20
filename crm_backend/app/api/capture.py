@@ -109,6 +109,7 @@ async def submit_lead_capture(
         honeypot=fields["website"],
         client_ip=client_ip_of(request),
         source="web_form",
+        visitor_id=fields.get("visitor_id", ""),
     )
 
 
@@ -138,6 +139,7 @@ async def submit_lead_webhook(
         honeypot=fields["website"],
         client_ip=client_ip_of(request),
         source="webhook",
+        visitor_id=fields.get("visitor_id", ""),
     )
 
 

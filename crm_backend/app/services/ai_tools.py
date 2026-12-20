@@ -711,6 +711,41 @@ def _search_messages(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolR
     )
 
 
+def _who_opened_pages(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResult:
+    """
+    Who has been looking, and how often.
+
+    The assistant's answer to "who opened the price page three times this week"
+    is the same evidence the screen shows: a name, a count, and when they were
+    last there. No score, no ranking by intent, no verdict - a person reads the
+    count and decides what it means.
+    """
+    from app.services import page_views
+
+    path = args.get("path") or None
+    min_views = int(args.get("min_views") or 1)
+    days = int(args.get("days") or 7)
+    rows = page_views.who_opened(db, tenant_id, path=path, min_views=min_views, days=days)
+    if not rows:
+        what = f"{path} " if path else "any page "
+        return ToolResult(
+            columns=["Customer", "Views", "First seen", "Last seen"],
+            rows=[],
+            summary=f"Nobody has opened {what}{min_views} or more times in the last {days} days.",
+        )
+    return ToolResult(
+        columns=["Customer", "Views", "First seen", "Last seen"],
+        rows=[
+            [row["name"], str(row["views"]), _stamp(row["first_seen"]), _stamp(row["last_seen"])]
+            for row in rows
+        ],
+        summary=(
+            f"{len(rows)} customer{'s' if len(rows) != 1 else ''} opened "
+            f"{path or 'a page'} {min_views} or more times in the last {days} days."
+        ),
+    )
+
+
 def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResult:
     contact_id = args["contact_id"]
     contact = db.query(Contact).filter(Contact.id == contact_id, Contact.tenant_id == tenant_id).first()
@@ -1036,6 +1071,27 @@ TOOL_LIST: List[Tool] = [
         },
         handler=_contact_timeline,
         label="this customer's activity",
+    ),
+    Tool(
+        name="who_opened_pages",
+        description=(
+            "Who has been looking at the shop's own website: each customer, how many times they "
+            "opened a page, and when they were last there. Use for 'who opened the price page', "
+            "'who keeps coming back', 'who looked at us this week'. It reports counts, not scores."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "The page path, such as /price. Omit for every page."},
+                "min_views": {"type": "integer", "description": "Only people with at least this many views.", "minimum": 1, "maximum": 100},
+                "days": {"type": "integer", "description": "How many days back to look.", "minimum": 1, "maximum": 365},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        handler=_who_opened_pages,
+        label="who has been looking",
+        module="evidence",
     ),
 ]
 

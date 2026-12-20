@@ -110,6 +110,7 @@ ALIASES = {
         "requirement", "requirements", "comments", "details", "description",
     ),
     "website": ("website", "url", "homepage", "company_website"),
+    "visitor_id": ("visitor_id", "visitor", "lyxa_visitor", "northstar_visitor"),
 }
 
 #: The value a field is capped at, whatever shape it arrived in.
@@ -174,6 +175,19 @@ def _new_token() -> str:
     return secrets.token_urlsafe(24)
 
 
+def form_for_token(db: Session, token: str) -> Optional[LeadCaptureForm]:
+    """
+    The form a token names, across tenants.
+
+    The token IS the identity on these doors: nobody has signed in, and the
+    workspace is what the lookup is trying to find. So this reads across tenants
+    the same way the sign-in lookup does, and the caller applies the tenant it
+    finds before writing anything.
+    """
+    set_identity_lookup_mode(db)
+    return db.query(LeadCaptureForm).filter(LeadCaptureForm.token == token).first()
+
+
 def for_workspace(db: Session, tenant_id: int) -> Optional[LeadCaptureForm]:
     return (
         db.query(LeadCaptureForm)
@@ -235,6 +249,7 @@ async def submit(
     honeypot: str = "",
     client_ip: str = "unknown",
     source: str = "web_form",
+    visitor_id: str = "",
 ) -> dict:
     """
     One submission, whatever it turns out to be.
@@ -247,13 +262,8 @@ async def submit(
     # what the lookup is trying to find. So this one query reads across tenants,
     # the same way the sign-in lookup does, and the tenant it finds is applied
     # before anything is written.
-    set_identity_lookup_mode(db)
     started = time.monotonic()
-    form = (
-        db.query(LeadCaptureForm)
-        .filter(LeadCaptureForm.token == token)
-        .first()
-    )
+    form = form_for_token(db, token)
     if form is None or not form.enabled:
         # Answered exactly like a lead that was written. A 404 here would be a
         # list of every shop using this product, one guess at a time.
@@ -346,8 +356,10 @@ async def submit(
 
     if existing is not None:
         # No second receipt: the first one is the one that answers where this
-        # person came from.
+        # person came from. The views this browser made before it identified
+        # itself belong to them now.
         db.commit()
+        _stitch_views(db, form.tenant_id, visitor_id, lead)
         await _pad(started)
         return dict(ACCEPTED)
 
@@ -365,5 +377,24 @@ async def submit(
         )
     )
     db.commit()
+    _stitch_views(db, form.tenant_id, visitor_id, lead)
     await _pad(started)
     return dict(ACCEPTED)
+
+
+def _stitch_views(db: Session, tenant_id: int, visitor_id: str, lead) -> int:
+    """
+    Attach this browser's unnamed views to the person it just became.
+
+    Best effort and after the write: an enquiry that landed is worth more than
+    its page history, so a failure here is logged and never loses the lead.
+    """
+    if not (visitor_id or "").strip():
+        return 0
+    try:
+        from app.services import page_views
+
+        return page_views.stitch(db, tenant_id, visitor_id, lead)
+    except Exception:  # noqa: BLE001 - the lead is written; this is the extra
+        logger.exception("page view stitch failed", extra={"lead_id": getattr(lead, "id", None)})
+        return 0

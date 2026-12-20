@@ -167,6 +167,19 @@ The capability tranche from the checklist's missing table stakes, in the order M
    not built; no page-view or site-behaviour door; the merge is by canonical phone and then by email, so a person
    who writes in with neither a phone nor an email is a new lead every time; nothing here touched a real provider.
 
+9. evidence instead of scores, with revisit alerts - PARTLY BUILT, this PR. The question a shop asks is
+   "who has been looking at the price page", and the answer is the pages and the count, never a score, a ranking by
+   intent or a badge saying somebody is hot. What is built: a page-view beacon the snippet posts to (public,
+   answered the same way whatever happens, capped per form and per network), the views stored against the page's
+   own random visitor id, and the stitch that attaches a browser's unnamed views to the person when that browser
+   writes in through the form - only rows that belong to nobody move, so a shared browser cannot hand one person's
+   history to another. Two read routes: who opened a page (named people only, most views first, inside a window)
+   and one person's pages in order. The assistant has a matching tool, `who_opened_pages`, so "who keeps coming
+   back" is a question it can answer from the same evidence the screen would show.
+   What is NOT done: there is no screen for it yet (no Evidence view, no snippet to paste, no page on the lead
+   record showing what they looked at); the revisit alert - a notification when somebody who looked before comes
+   back - is not built; nothing follows a visitor across devices, and nothing should.
+
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 
 What is not done, and is not a build item: CI is red on every run for the billing reason (private repository,

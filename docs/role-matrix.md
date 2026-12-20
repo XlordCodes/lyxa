@@ -64,6 +64,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/deals/{deal_id}/attachments/{file_id}` | any authenticated role |
 | GET | `/v1/api/deals/{deal_id}/notes` | any authenticated role |
 | GET | `/v1/api/email/queue/{job_id}` | admin, member |
+| GET | `/v1/api/evidence/leads/{lead_id}/pages` | any authenticated role |
+| GET | `/v1/api/evidence/who-opened` | any authenticated role |
 | GET | `/v1/api/exports/jobs/{job_id}` | any authenticated role |
 | GET | `/v1/api/exports/jobs/{job_id}/download` | any authenticated role |
 | GET | `/v1/api/files/{file_id}` | any authenticated role |
