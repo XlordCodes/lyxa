@@ -178,10 +178,13 @@ The capability tranche from the checklist's missing table stakes, in the order M
    back" is a question it can answer from the same evidence the screen would show.
    The screen is "Who's looking", in the sidebar for every workspace with leads: a page, a minimum number of views
    and a window, and the people who match with their counts and the first and last time - counts, never a score,
-   which is the whole point. What is NOT done: the pasteable page-view snippet is not on the capture card yet (the
-   beacon exists and the form snippet's page can post to it, but the snippet a shop copies does not yet include
-   it), the lead record does not show what that person looked at, the revisit alert - a notification when
-   somebody who looked before comes back - is not built, and nothing follows a visitor across devices.
+   which is the whole point. The pasteable page-view script now sits beside the form snippet on the capture card,
+   and "Copy with page views" gives both in one paste: a random id in the visitor's browser, the page it opened,
+   and the hidden field that makes the form submission that person's. The revisit alert is built: when a browser
+   already attached to somebody comes back after a real gap, the person who owns that customer gets one bell a
+   day saying what was opened and when they were last here - and it says what happened, not what it means. What
+   is NOT done: the lead record does not show what that person looked at (the route exists, the panel does not),
+   the alert has no per-workspace switch yet, and nothing follows a visitor across devices.
 
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 

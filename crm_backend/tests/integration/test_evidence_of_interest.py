@@ -230,3 +230,85 @@ async def test_one_workspace_never_sees_another_workspaces_views(
         f"/v1/api/evidence/leads/{their_lead.id}/pages", headers=headers_for(mine)
     )
     assert denied.status_code == 404, "a stranger's lead reads as no such lead"
+
+
+async def test_a_customer_who_comes_back_rings_a_bell_once_a_day(
+    client: AsyncClient, db_session, make_workspace_user
+):
+    """
+    The revisit alert. Somebody who was here before and comes back is worth
+    telling; somebody reading a second page in the same visit is not, and a
+    person who gets a bell for every page stops reading the bells.
+    """
+    from app.models.auth import Role
+    from app.models.notification import Notification
+
+    user = make_workspace_user()
+    form = _form(db_session, user)
+    visitor = f"v-{uuid.uuid4().hex[:8]}"
+
+    lead = Lead(tenant_id=user.tenant_id, name="Karthik Subramanian", status="new", owner_id=user.id)
+    db_session.add(lead)
+    db_session.commit()
+    db_session.refresh(lead)
+
+    yesterday = datetime.now(timezone.utc) - timedelta(days=1)
+    db_session.add(
+        PageView(tenant_id=user.tenant_id, visitor_id=visitor, path="/price", lead_id=lead.id,
+                 occurred_at=yesterday)
+    )
+    db_session.commit()
+
+    res = await client.post(
+        f"/v1/api/capture/view/{form.token}", json={"visitor_id": visitor, "path": "/price"}
+    )
+    assert res.status_code == 200, res.text
+
+    bells = (
+        db_session.query(Notification)
+        .filter(Notification.tenant_id == user.tenant_id, Notification.kind == "page_revisit")
+        .all()
+    )
+    assert len(bells) == 1, "a customer coming back is worth one bell"
+    assert bells[0].user_id == user.id, "the person who owns the customer hears about it"
+    assert "came back" in bells[0].title
+    assert "/price" in (bells[0].body or "")
+    assert "not what it means" in (bells[0].body or ""), "the bell reports the visit, not a verdict"
+
+    # A second page in the same visit is not another bell.
+    await client.post(
+        f"/v1/api/capture/view/{form.token}", json={"visitor_id": visitor, "path": "/contact"}
+    )
+    bells = (
+        db_session.query(Notification)
+        .filter(Notification.tenant_id == user.tenant_id, Notification.kind == "page_revisit")
+        .all()
+    )
+    assert len(bells) == 1, "one visit, one bell"
+
+
+async def test_a_visit_from_somebody_who_was_never_identified_rings_nothing(
+    client: AsyncClient, db_session, make_workspace_user
+):
+    """There is no person to tell anybody about, so nothing is written."""
+    from app.models.notification import Notification
+
+    user = make_workspace_user()
+    form = _form(db_session, user)
+    visitor = f"v-{uuid.uuid4().hex[:8]}"
+
+    db_session.add(
+        PageView(tenant_id=user.tenant_id, visitor_id=visitor, path="/price",
+                 occurred_at=datetime.now(timezone.utc) - timedelta(days=2))
+    )
+    db_session.commit()
+
+    await client.post(
+        f"/v1/api/capture/view/{form.token}", json={"visitor_id": visitor, "path": "/price"}
+    )
+    assert (
+        db_session.query(Notification)
+        .filter(Notification.tenant_id == user.tenant_id, Notification.kind == "page_revisit")
+        .count()
+        == 0
+    )

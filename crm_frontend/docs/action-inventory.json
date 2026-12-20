@@ -1765,6 +1765,20 @@
       "file": "src/components/settings/LeadCaptureCard.tsx",
       "line": 191,
       "tag": "Button",
+      "label": "Copy with page views",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-unverified",
+      "reason": null,
+      "calls": [
+        "formSnippet",
+        "pageViewSnippet"
+      ]
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 201,
+      "tag": "Button",
       "label": "New address",
       "handler": "inline",
       "endpoints": [],
@@ -1774,9 +1788,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 214,
+      "line": 233,
       "tag": "Button",
-      "label": "Button at line 214",
+      "label": "Button at line 233",
       "handler": "inline",
       "endpoints": [
         {
@@ -1790,7 +1804,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 222,
+      "line": 241,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -5583,5 +5597,21 @@
       "reason": null
     }
   ],
-  "problems": []
+  "problems": [
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 191,
+      "tag": "Button",
+      "label": "Copy with page views",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-unverified",
+      "reason": null,
+      "calls": [
+        "formSnippet",
+        "pageViewSnippet"
+      ],
+      "problem": "calls formSnippet, pageViewSnippet and reaches no endpoint this file can see"
+    }
+  ]
 }

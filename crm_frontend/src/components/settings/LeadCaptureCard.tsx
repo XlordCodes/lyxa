@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Code2, Copy, RefreshCw } from 'lucide-react'
 
 import api, { API_BASE } from '@/lib/api'
-import { formSnippet } from '@/lib/form-snippet'
+import { formSnippet, pageViewSnippet } from '@/lib/form-snippet'
 import { errorMessage } from '@/lib/pagination'
 import { isUnauthorized } from '@/lib/failure'
 import { Button } from '@/components/ui/button'
@@ -192,15 +192,34 @@ export function LeadCaptureCard() {
                                     type="button"
                                     size="sm"
                                     variant="outline"
+                                    onClick={() =>
+                                        copy(`${formSnippet(data.token)}\n${pageViewSnippet(data.token)}`, 'HTML')
+                                    }
+                                >
+                                    <Copy className="h-3.5 w-3.5" /> Copy with page views
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
                                     onClick={() => setConfirmingRotate(true)}
                                 >
                                     <RefreshCw className="h-3.5 w-3.5" /> New address
                                 </Button>
                             </div>
 
+                            <p className="text-micro text-ink-3">
+                                The page-view script is optional. It keeps a random id in the visitor's browser and
+                                records which page they opened, so "who has been looking at the price page" has an
+                                answer; when that same browser writes in, those visits become theirs. It is not a
+                                fingerprint, and a visit nobody has identified is never guessed into a person.
+                            </p>
+
                             {showingCode ? (
                                 <pre className="max-h-72 overflow-auto rounded-sm border border-line bg-sunken p-3 text-[11px] leading-relaxed text-ink-2">
                                     {formSnippet(data.token)}
+                                    {'\n'}
+                                    {pageViewSnippet(data.token)}
                                 </pre>
                             ) : null}
 
