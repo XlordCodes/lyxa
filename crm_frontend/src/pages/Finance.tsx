@@ -18,6 +18,7 @@ import api from "@/lib/api"
 import { toast } from "sonner"
 import { useAttachInvoiceDocument, useSendInvoiceDocument } from "@/hooks/useInvoiceDocument"
 import { useWorkspaceCurrency } from "@/hooks/useWorkspaceCurrency"
+import { FilePicker } from "@/components/ui/file-picker"
 import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -1373,12 +1374,13 @@ export function Finance() {
                         <div className="space-y-3 py-4">
                             <div className="space-y-2">
                                 <Label htmlFor="document-file">Document (PDF)</Label>
-                                <Input
+                                <FilePicker
                                     id="document-file"
-                                    type="file"
+                                    label="Choose a PDF"
                                     accept="application/pdf,image/png,image/jpeg"
-                                    onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)}
-                                    className="h-9 text-[13px]"
+                                    chosen={documentFile?.name ?? null}
+                                    onFile={setDocumentFile}
+                                    hint="PDF, PNG or JPEG, up to 10 MB."
                                 />
                                 {/* Said plainly, because a workspace that assumes a
                                     scan would hand its own customer a file nobody

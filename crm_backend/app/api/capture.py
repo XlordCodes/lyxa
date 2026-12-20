@@ -14,14 +14,14 @@ a submission that tripped the honeypot and a lead that was written all answer
 real token is a real shop.
 """
 
+import json
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.client_ip import client_ip as client_ip_of
-from app.core.errors import Refusal
 from app.core.permissions import require_member
 from app.database import get_db
 from app.models.auth import User
@@ -31,22 +31,48 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-#: The largest body this route will look at, in characters across all fields. A
-#: stranger cannot make the server hold a megabyte per request, and a real
-#: enquiry is a few hundred characters.
-MAX_FIELD = 2000
+#: The largest body this route will look at. A stranger cannot make the server
+#: hold a megabyte per request, and a real enquiry is a few hundred characters.
+MAX_BODY = 16_384
+
+#: The fields this route reads, in the order the snippet posts them. Anything
+#: else in the body is ignored rather than stored.
+FIELDS = ("name", "phone", "email", "message", "website")
 
 
-class CaptureSubmission(BaseModel):
-    """What a form on a shop's website sends."""
+async def _fields(request: Request) -> dict:
+    """
+    The submission, from a form post or from a script that posted JSON.
 
-    name: str = Field("", max_length=200)
-    phone: str = Field("", max_length=32)
-    email: str = Field("", max_length=255)
-    message: str = Field("", max_length=MAX_FIELD)
-    #: The honeypot. Hidden from people in the form's own CSS; anything that
-    #: fills it is not a person.
-    website: str = Field("", max_length=200)
+    Both, because the thing a shop pastes into its own page is a plain HTML form
+    with no JavaScript on it: a browser posts that as a form, and a route that
+    only understood JSON would answer 422 to every real enquiry. A body over the
+    cap is not read at all - it answers like everything else and writes nothing.
+    """
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > MAX_BODY:
+        logger.info("lead capture body over the cap", extra={"length": length})
+        return {name: "" for name in FIELDS}
+
+    kind = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    raw: dict = {}
+    if kind in ("application/x-www-form-urlencoded", "multipart/form-data"):
+        form = await request.form()
+        raw = {name: form.get(name) for name in FIELDS}
+    else:
+        try:
+            parsed = json.loads(await request.body() or b"{}")
+        except (ValueError, UnicodeDecodeError):
+            parsed = {}
+        if isinstance(parsed, dict):
+            raw = parsed
+
+    # Every field is text and every field has a cap, so a nested object or a
+    # number in the body cannot arrive as one.
+    return {
+        name: (value if isinstance(value, str) else str(value or ""))[:2000]
+        for name, value in ((name, raw.get(name)) for name in FIELDS)
+    }
 
 
 class FormOut(BaseModel):
@@ -60,7 +86,6 @@ class FormOut(BaseModel):
 @router.post("/capture/{token}")
 async def submit_lead_capture(
     token: str,
-    payload: CaptureSubmission,
     request: Request,
     db: Session = Depends(get_db),
 ):
@@ -68,16 +93,18 @@ async def submit_lead_capture(
     One submission from a form on a shop's website.
 
     No auth, so everything below is the abuse story: the ceiling per network and
-    per form, the honeypot, the field caps on the model, and the single answer.
+    per form, the honeypot, the body cap, the field caps, and the single answer.
+    Nothing this route returns says which token is real.
     """
+    fields = await _fields(request)
     return await lead_capture.submit(
         db,
         token,
-        name=payload.name,
-        phone=payload.phone,
-        email=payload.email,
-        message=payload.message,
-        honeypot=payload.website,
+        name=fields["name"],
+        phone=fields["phone"],
+        email=fields["email"],
+        message=fields["message"],
+        honeypot=fields["website"],
         client_ip=client_ip_of(request),
     )
 

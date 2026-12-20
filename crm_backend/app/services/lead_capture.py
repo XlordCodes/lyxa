@@ -17,9 +17,11 @@ design, not a later hardening pass:
 * **A body cap.** The route refuses a body over the limit before any of this
   runs, so a stranger cannot make the server hold a megabyte per request.
 * **One answer.** A token that matches nothing, a form that is off, a submission
-  caught by the honeypot and a lead that was written all answer the same thing,
-  with the same status. Anything else would let a stranger find out which tokens
-  exist, and therefore which shops are on this product.
+  caught by the honeypot, a submission over a ceiling and a lead that was written
+  all answer the same thing, with the same status and in the same time. Anything
+  else - a 404 for a fake token and a 200 for a real one, or a 429 that only a
+  real one can produce - would let a stranger find out which tokens exist, and
+  therefore which shops are on this product.
 """
 
 import asyncio
@@ -28,11 +30,10 @@ import secrets
 import time
 from typing import Optional, Tuple
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.context import set_tenant_id
-from app.core.errors import Refusal
 from app.core.phones import normalise_phone
 from app.database import apply_tenant_context, set_identity_lookup_mode
 from app.models.crm import Lead
@@ -121,15 +122,6 @@ async def _pad(started: float) -> None:
         await asyncio.sleep(left)
 
 
-def _refuse_like_an_unknown_token() -> None:
-    """The same answer for "no such form" and "the form is off".
-
-    A 404 for one and a 403 for the other would tell a stranger which tokens are
-    real, and a real token is a real shop.
-    """
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-
-
 async def submit(
     db: Session,
     token: str,
@@ -144,9 +136,9 @@ async def submit(
     """
     One submission, whatever it turns out to be.
 
-    Returns the same body in every case the caller is allowed to see. Raises only
-    when the form does not exist or is off, and does that with one answer for
-    both.
+    Returns the same body in every case: no such form, a form that is off, a
+    caught bot, a ceiling, a submission with no name, and a lead that was
+    written. Nothing about which of those happened leaves this function.
     """
     # The token IS the identity here: nobody has signed in, and the workspace is
     # what the lookup is trying to find. So this one query reads across tenants,
@@ -160,8 +152,10 @@ async def submit(
         .first()
     )
     if form is None or not form.enabled:
+        # Answered exactly like a lead that was written. A 404 here would be a
+        # list of every shop using this product, one guess at a time.
         await _pad(started)
-        _refuse_like_an_unknown_token()
+        return dict(ACCEPTED)
     set_tenant_id(form.tenant_id)
     apply_tenant_context(db)
 
@@ -170,8 +164,18 @@ async def submit(
     # bucket before they can spend the shop's allowance, so a shared address
     # cannot take the form offline for everybody. The form's own ceiling is the
     # backstop against a distributed spray.
-    await public_rate_limit.check("capture-ip", client_ip, limit=NETWORK_HOURLY)
-    await public_rate_limit.check("capture-form", str(form.id), limit=FORM_HOURLY)
+    try:
+        await public_rate_limit.check("capture-ip", client_ip, limit=NETWORK_HOURLY)
+        await public_rate_limit.check("capture-form", str(form.id), limit=FORM_HOURLY)
+    except HTTPException:
+        # Over a ceiling: written nowhere, answered like a lead that was. A 429
+        # only a real token can produce is the oracle the rest of this module
+        # exists to close.
+        logger.warning(
+            "lead capture over a ceiling", extra={"form_id": form.id, "client_ip": client_ip}
+        )
+        await _pad(started)
+        return dict(ACCEPTED)
 
     if honeypot.strip():
         # A person cannot see this field, so whatever filled it was not a person.
@@ -182,7 +186,12 @@ async def submit(
 
     clean_name = (name or "").strip()[:200]
     if not clean_name:
-        raise Refusal("A name is needed.")
+        # A person who left the name out gets the same answer as everyone else.
+        # Refusing here would hand a stranger a real token: only a real one can
+        # reach this line.
+        logger.info("lead capture without a name", extra={"form_id": form.id})
+        await _pad(started)
+        return dict(ACCEPTED)
 
     phone_value = (phone or "").strip()
     canonical = normalise_phone(phone_value) if phone_value else None

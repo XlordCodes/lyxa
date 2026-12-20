@@ -72,7 +72,7 @@ async def test_a_form_is_off_until_the_workspace_turns_it_on(
     refused = await client.post(
         f"/v1/api/capture/{token}", json={"name": "A Stranger", "phone": "+919000000001"}
     )
-    assert refused.status_code == 404, refused.text
+    assert refused.status_code == 200 and refused.json() == {"ok": True}, refused.text
 
     on = await client.post("/v1/api/capture/form/enable", headers=headers_for(user))
     assert on.status_code == 200 and on.json()["enabled"] is True
@@ -92,12 +92,9 @@ async def test_an_unknown_token_and_an_off_form_answer_the_same_thing(
         f"/v1/api/capture/{uuid.uuid4().hex}", json={"name": "A Stranger", "phone": "+919000000002"}
     )
 
-    assert off.status_code == unknown.status_code == 404
-    # The envelope carries a request id, which differs per request by design.
-    # Everything a stranger could read a difference from must not: same status,
-    # same code, same sentence.
-    assert off.json()["error"]["code"] == unknown.json()["error"]["code"]
-    assert off.json()["error"]["message"] == unknown.json()["error"]["message"], (
+    assert off.status_code == unknown.status_code == 200
+    # Nothing a stranger could read a difference from: same status, same body.
+    assert off.json() == unknown.json() == {"ok": True}, (
         "a stranger can tell a real token from a fake one by the answer"
     )
 
@@ -194,7 +191,9 @@ async def test_the_form_ceiling_refuses_and_the_lead_is_not_written(
     second = await client.post(
         f"/v1/api/capture/{form.token}", json={"name": "Second", "phone": "+919000000011"}
     )
-    assert second.status_code == 429, second.text
+    # Over the ceiling is answered like a lead that was written. A 429 only a
+    # real token can produce is the enumeration oracle in a different coat.
+    assert second.status_code == 200 and second.json() == {"ok": True}, second.text
 
     db_session.expire_all()
     names = [
@@ -219,7 +218,7 @@ async def test_rotating_the_token_stops_the_old_one(
     old_res = await client.post(
         f"/v1/api/capture/{old}", json={"name": "Old token", "phone": "+919000000012"}
     )
-    assert old_res.status_code == 404, old_res.text
+    assert old_res.status_code == 200 and old_res.json() == {"ok": True}, old_res.text
 
     new_res = await client.post(
         f"/v1/api/capture/{new}", json={"name": "New token", "phone": "+919000000013"}
@@ -272,3 +271,75 @@ async def test_a_viewer_cannot_turn_the_form_on(
 
     res = await client.post("/v1/api/capture/form/enable", headers=headers_for(viewer))
     assert res.status_code == 403, res.text
+
+
+async def test_no_answer_tells_a_stranger_which_tokens_are_real(
+    client: AsyncClient, db_session, make_workspace_user, headers_for, monkeypatch
+):
+    """
+    The class this module exists for: one answer, for every outcome.
+
+    A 404 for a token that does not exist and a 200 for one that does is a list
+    of every shop using this product, one guess at a time. So is a 429 that only
+    a real token can produce, and so is a 422 for a submission with no name in
+    it. Every path below has to come back the same.
+    """
+    user = make_workspace_user()
+    real = _form(db_session, user, enabled=True)
+    off = _form(db_session, make_workspace_user(), enabled=False)
+
+    answers = {}
+
+    answers["unknown token"] = await client.post(
+        f"/v1/api/capture/{uuid.uuid4().hex}", json={"name": "Someone"}
+    )
+    answers["form that is off"] = await client.post(
+        f"/v1/api/capture/{off.token}", json={"name": "Someone"}
+    )
+    answers["honeypot filled"] = await client.post(
+        f"/v1/api/capture/{real.token}", json={"name": "Someone", "website": "http://spam.example"}
+    )
+    answers["no name"] = await client.post(f"/v1/api/capture/{real.token}", json={"phone": "1"})
+    answers["body over the cap"] = await client.post(
+        f"/v1/api/capture/{real.token}", json={"name": "Someone", "message": "x" * 20000}
+    )
+    answers["a lead that was written"] = await client.post(
+        f"/v1/api/capture/{real.token}", json={"name": "Meera", "phone": "+919000000030"}
+    )
+
+    # Then the ceiling, which used to be the loudest difference of all.
+    monkeypatch.setattr(lead_capture, "NETWORK_HOURLY", 1)
+    answers["over the ceiling"] = await client.post(
+        f"/v1/api/capture/{real.token}", json={"name": "Once too often"}
+    )
+
+    for what, res in answers.items():
+        assert res.status_code == 200, f"{what} answered {res.status_code}"
+        assert res.json() == {"ok": True}, f"{what} answered {res.text}"
+
+
+async def test_the_pasted_html_form_works_without_javascript(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    What a shop pastes into its own page is a plain form, and a browser posts
+    that as a form - not as JSON. A route that only understood JSON would answer
+    422 to every real enquiry from the snippet on the settings screen.
+    """
+    user = make_workspace_user()
+    form = _form(db_session, user, enabled=True)
+
+    res = await client.post(
+        f"/v1/api/capture/{form.token}",
+        data={"name": "Meera from a plain form", "phone": "09600000021", "message": "Do you deliver?"},
+        headers={"content-type": "application/x-www-form-urlencoded"},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json() == {"ok": True}
+
+    db_session.expire_all()
+    names = [
+        row.name
+        for row in db_session.query(Lead).filter(Lead.tenant_id == user.tenant_id).all()
+    ]
+    assert "Meera from a plain form" in names, "a form post wrote no lead"

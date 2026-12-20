@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Paperclip, Trash2 } from 'lucide-react';
@@ -8,6 +8,7 @@ import { errorMessage } from '@/lib/pagination';
 import { formatDate } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { FilePicker } from '@/components/ui/file-picker';
 
 type DealNote = {
     id: number;
@@ -44,7 +45,6 @@ export function DealNotesAndFiles({ dealId }: { dealId: number }) {
     const [draft, setDraft] = useState('');
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
-    const fileInput = useRef<HTMLInputElement | null>(null);
 
     // Memoised because they are dependencies of the callbacks below: a fresh
     // array on every render would rebuild them on every render too.
@@ -100,7 +100,6 @@ export function DealNotesAndFiles({ dealId }: { dealId: number }) {
                 toast.error(errorMessage(error) || 'That file was not attached.');
             } finally {
                 setUploading(false);
-                if (fileInput.current) fileInput.current.value = '';
             }
         },
         [dealId, filesKey, queryClient]
@@ -193,22 +192,19 @@ export function DealNotesAndFiles({ dealId }: { dealId: number }) {
 
             <section aria-label="Files on this deal">
                 <h3 className="text-micro font-medium uppercase tracking-wide text-ink-3">Files</h3>
-                <div className="mt-2 flex items-center gap-2">
-                    <input
-                        ref={fileInput}
-                        type="file"
+                <div className="mt-2">
+                    <FilePicker
+                        label="Attach a file"
                         aria-label="Choose a file to attach"
-                        className="text-micro text-ink-3"
-                        onChange={(event) => {
-                            const file = event.target.files?.[0];
+                        accept="application/pdf,image/png,image/jpeg"
+                        disabled={uploading}
+                        onFile={(file) => {
                             if (file) void upload(file);
                         }}
+                        hint="PDF, PNG or JPEG, up to 10 MB. The type is read from the file itself, not its name."
                     />
                     {uploading ? <span className="text-micro text-ink-3">Attaching…</span> : null}
                 </div>
-                <p className="mt-1 text-micro text-ink-4">
-                    PDF, PNG or JPEG, up to the store's size limit. The type is read from the file itself.
-                </p>
                 {files.isLoading ? (
                     <p className="mt-2 text-micro text-ink-3">Loading files…</p>
                 ) : files.isError ? (
