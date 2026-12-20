@@ -968,7 +968,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 212,
+      "line": 216,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -981,7 +981,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 221,
+      "line": 225,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
@@ -3151,6 +3151,50 @@
       "calls": [
         "onSubmit"
       ]
+    },
+    {
+      "file": "src/pages/Evidence.tsx",
+      "line": 78,
+      "tag": "Input",
+      "label": "Input at line 78",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Evidence.tsx",
+      "line": 88,
+      "tag": "Input",
+      "label": "Input at line 88",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Evidence.tsx",
+      "line": 100,
+      "tag": "select",
+      "label": "select at line 100",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Evidence.tsx",
+      "line": 113,
+      "tag": "Button",
+      "label": "Show me",
+      "handler": "ask",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
     },
     {
       "file": "src/pages/Finance.tsx",
