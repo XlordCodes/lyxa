@@ -176,9 +176,12 @@ The capability tranche from the checklist's missing table stakes, in the order M
    history to another. Two read routes: who opened a page (named people only, most views first, inside a window)
    and one person's pages in order. The assistant has a matching tool, `who_opened_pages`, so "who keeps coming
    back" is a question it can answer from the same evidence the screen would show.
-   What is NOT done: there is no screen for it yet (no Evidence view, no snippet to paste, no page on the lead
-   record showing what they looked at); the revisit alert - a notification when somebody who looked before comes
-   back - is not built; nothing follows a visitor across devices, and nothing should.
+   The screen is "Who's looking", in the sidebar for every workspace with leads: a page, a minimum number of views
+   and a window, and the people who match with their counts and the first and last time - counts, never a score,
+   which is the whole point. What is NOT done: the pasteable page-view snippet is not on the capture card yet (the
+   beacon exists and the form snippet's page can post to it, but the snippet a shop copies does not yet include
+   it), the lead record does not show what that person looked at, the revisit alert - a notification when
+   somebody who looked before comes back - is not built, and nothing follows a visitor across devices.
 
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 

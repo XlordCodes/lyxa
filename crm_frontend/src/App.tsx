@@ -11,6 +11,7 @@ import AcceptInvite from "./pages/AcceptInvite"
 import Register from "./pages/Register"
 import Dashboard from "./pages/Dashboard"
 import Reports from "./pages/Reports"
+import { Evidence } from "./pages/Evidence"
 import ImportPage from "./pages/Import"
 import VerifyEmail from "./pages/VerifyEmail"
 import Deals from "./pages/Deals"
@@ -66,6 +67,9 @@ function App() {
                 <Route path="leads" element={<ModuleRoute module="leads"><Leads /></ModuleRoute>} />
                 <Route path="finance" element={<ModuleRoute module="finance"><Finance /></ModuleRoute>} />
                 <Route path="reports" element={<ModuleRoute module="finance"><Reports /></ModuleRoute>} />
+                {/* Not module-gated: what a customer looked at is evidence about
+                    a person, and every workspace with leads can use it. */}
+                <Route path="evidence" element={<Evidence />} />
                 <Route path="import" element={<ImportPage />} />
                 <Route path="inventory" element={<ModuleRoute module="inventory"><Inventory /></ModuleRoute>} />
                 <Route path="inbox" element={<ModuleRoute module="inbox"><InboxPage /></ModuleRoute>} />
