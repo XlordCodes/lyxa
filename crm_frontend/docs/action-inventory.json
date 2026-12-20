@@ -1765,6 +1765,20 @@
       "file": "src/components/settings/LeadCaptureCard.tsx",
       "line": 191,
       "tag": "Button",
+      "label": "Copy with page views",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "Puts the form and the page-view script on the clipboard. Nothing is sent from this screen: the view is posted later by the shop's own page to POST /capture/view/{token}, which the beacon's own test drives.",
+      "calls": [
+        "formSnippet",
+        "pageViewSnippet"
+      ]
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 201,
+      "tag": "Button",
       "label": "New address",
       "handler": "inline",
       "endpoints": [],
@@ -1774,9 +1788,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 214,
+      "line": 233,
       "tag": "Button",
-      "label": "Button at line 214",
+      "label": "Button at line 233",
       "handler": "inline",
       "endpoints": [
         {
@@ -1790,7 +1804,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 222,
+      "line": 241,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",

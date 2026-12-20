@@ -44,6 +44,11 @@ PATH_CAP = 512
 MAX_DAYS = 365
 MAX_MIN_VIEWS = 100
 
+#: How long a person has to have been away before coming back counts as a
+#: revisit. A second page in the same session is reading; a second visit the
+#: next day is somebody coming back, and that is the thing worth a bell.
+REVISIT_GAP = timedelta(hours=12)
+
 
 def clean_path(raw: str) -> str:
     """
@@ -65,15 +70,80 @@ def clean_path(raw: str) -> str:
 
 
 def record(db: Session, tenant_id: int, visitor_id: str, path: str) -> Optional[PageView]:
-    """One view. Returns None when there is no visitor to attach it to."""
+    """One view, and a bell if this is somebody coming back. None when there is no visitor."""
     visitor = (visitor_id or "").strip()[:64]
     if not visitor:
         return None
+
+    # Who this browser has been, and whether they were here a while ago. Read
+    # before the insert so "the last time" is not this view.
+    previous = (
+        db.query(PageView)
+        .filter(PageView.tenant_id == tenant_id, PageView.visitor_id == visitor)
+        .order_by(PageView.occurred_at.desc())
+        .first()
+    )
+
     row = PageView(tenant_id=tenant_id, visitor_id=visitor, path=clean_path(path))
     db.add(row)
     db.commit()
     db.refresh(row)
+
+    if previous is not None and previous.lead_id is not None:
+        _maybe_alert_revisit(db, tenant_id, previous, row)
     return row
+
+
+def _maybe_alert_revisit(db: Session, tenant_id: int, previous: PageView, current: PageView) -> bool:
+    """
+    Tell somebody that a customer they had already heard from came back.
+
+    Only when the gap is real (REVISIT_GAP), only about a person who is already
+    in the ledger, and at most once a day per person: a shop that gets a bell
+    for every page view stops reading the bells. The alert says what was looked
+    at and when they were last here, and it never says what it means.
+    """
+    now = current.occurred_at or datetime.now(timezone.utc)
+    last = previous.occurred_at
+    if last is None or (now - last) < REVISIT_GAP:
+        return False
+
+    lead = db.query(Lead).filter(Lead.tenant_id == tenant_id, Lead.id == previous.lead_id).first()
+    if lead is None:
+        return False
+
+    from app.services.notifications import notify
+
+    when = last.strftime("%d %b")
+    return notify(
+        tenant_id=tenant_id,
+        user_ids=[lead.owner_id] if lead.owner_id else _workspace_admins(db, tenant_id),
+        kind="page_revisit",
+        title=f"{lead.name} came back to your site",
+        body=(
+            f"They were last here on {when}, and just opened {current.path}. "
+            "That is what happened, not what it means."
+        ),
+        link=f"/evidence?lead={lead.id}",
+        dedupe_key=f"page-revisit:{lead.id}:{now.strftime('%Y-%m-%d')}",
+        # The caller's session, so the bell lands in the same transaction as the
+        # view that caused it: a view that is rolled back rings nothing.
+        session=db,
+    )
+
+
+def _workspace_admins(db: Session, tenant_id: int) -> List[int]:
+    """Who to tell when the lead has no owner: the people who run the workspace."""
+    from app.models.auth import Role, User
+
+    rows = (
+        db.query(User.id)
+        .join(Role, User.role_id == Role.id)
+        .filter(User.tenant_id == tenant_id, Role.name == "admin")
+        .limit(10)
+        .all()
+    )
+    return [row[0] for row in rows]
 
 
 def stitch(db: Session, tenant_id: int, visitor_id: str, lead: Lead) -> int:
