@@ -75,8 +75,12 @@ async def test_closing_writes_its_own_row_with_the_value_it_closed_at(committing
 
 async def test_closing_an_already_closed_deal_is_refused(committing_client):
     client, headers, deal_id, _ = await _deal(committing_client)
+    # A lost close names why it was lost: the schema refuses a loss with no
+    # reason, so the request carries one the way the dialog does.
     first = await client.post(
-        f"/v1/api/deals/{deal_id}/close", json={"outcome": "lost"}, headers=headers
+        f"/v1/api/deals/{deal_id}/close",
+        json={"outcome": "lost", "lost_reason": "Bought from a competitor"},
+        headers=headers,
     )
     assert first.status_code == 200, first.text
 

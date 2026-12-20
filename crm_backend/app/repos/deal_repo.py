@@ -29,7 +29,18 @@ class DealRepo:
         """
         self.db = db
 
-    def create(self, tenant_id: int, lead_id: int, value_cents: int, seller_id: Optional[int] = None, stage: str = "new", converted_from_lead: bool = False) -> Deal:
+    def create(
+        self,
+        tenant_id: int,
+        lead_id: Optional[int],
+        value_cents: int,
+        seller_id: Optional[int] = None,
+        stage: str = "new",
+        converted_from_lead: bool = False,
+        contact_id: Optional[int] = None,
+        expected_close_date=None,
+        probability: Optional[int] = None,
+    ) -> Deal:
         """
         Creates a new Deal record linked to a specific Lead.
         Validates that the seller belongs to the correct tenant.
@@ -54,10 +65,13 @@ class DealRepo:
         deal = Deal(
             tenant_id=tenant_id,
             lead_id=lead_id,
+            contact_id=contact_id,
             value_cents=value_cents,
             converted_from_lead=converted_from_lead,
             stage=stage,
-            seller_id=seller_id
+            seller_id=seller_id,
+            expected_close_date=expected_close_date,
+            probability=probability,
         )
         self.db.add(deal)
         # The service owns the transaction: it has an audit row to write beside

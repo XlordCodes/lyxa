@@ -2440,7 +2440,18 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 228,
+      "line": 256,
+      "tag": "Button",
+      "label": "New deal",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 260,
       "tag": "button",
       "label": "Lost →",
       "handler": "inline",
@@ -2451,7 +2462,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 241,
+      "line": 273,
       "tag": "button",
       "label": "Board",
       "handler": "inline",
@@ -2462,7 +2473,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 250,
+      "line": 282,
       "tag": "button",
       "label": "List",
       "handler": "inline",
@@ -2473,7 +2484,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 373,
+      "line": 405,
       "tag": "button",
       "label": "Reopen",
       "handler": "inline",
@@ -2489,9 +2500,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 383,
+      "line": 415,
       "tag": "StageSelect",
-      "label": "StageSelect at line 383",
+      "label": "StageSelect at line 415",
       "handler": "inline",
       "endpoints": [
         {
@@ -2505,9 +2516,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 400,
+      "line": 442,
       "tag": "button",
-      "label": "button at line 400",
+      "label": "button at line 442",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2516,9 +2527,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 408,
+      "line": 450,
       "tag": "button",
-      "label": "button at line 408",
+      "label": "button at line 450",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2527,7 +2538,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 435,
+      "line": 477,
       "tag": "Button",
       "label": "Close",
       "handler": "inline",
@@ -2538,7 +2549,34 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 455,
+      "line": 484,
+      "tag": "NewDealDialog",
+      "label": "NewDealDialog at line 484",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/deals/",
+          "route": "/v1/api/deals/"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 506,
+      "tag": "Input",
+      "label": "Why was it lost?",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 522,
       "tag": "Button",
       "label": "Keep it open",
       "handler": "inline",
@@ -2549,9 +2587,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 458,
+      "line": 525,
       "tag": "Button",
-      "label": "Button at line 458",
+      "label": "Button at line 525",
       "handler": "inline",
       "endpoints": [
         {
@@ -2565,7 +2603,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 484,
+      "line": 559,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -2576,9 +2614,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 487,
+      "line": 562,
       "tag": "Button",
-      "label": "Button at line 487",
+      "label": "Button at line 562",
       "handler": "inline",
       "endpoints": [
         {
@@ -2592,7 +2630,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 542,
+      "line": 617,
       "tag": "button",
       "label": "Reopen",
       "handler": "onReopen",
@@ -2600,6 +2638,85 @@
       "verdict": "local-ui",
       "reason": "changes only what is on the screen",
       "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 705,
+      "tag": "Button",
+      "label": "Customer",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 714,
+      "tag": "Button",
+      "label": "Lead",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 761,
+      "tag": "Input",
+      "label": "Value",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 789,
+      "tag": "Input",
+      "label": "Expected close",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 801,
+      "tag": "Input",
+      "label": "Chance of winning",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 816,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "onClose",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 819,
+      "tag": "Button",
+      "label": "Open the deal",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onSubmit, all props supplied by the component that renders this one",
+      "calls": [
+        "onSubmit"
+      ]
     },
     {
       "file": "src/pages/Finance.tsx",

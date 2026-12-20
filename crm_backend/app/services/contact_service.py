@@ -338,6 +338,28 @@ class ContactService:
                 f"{'s' if schedules != 1 else ''}. End it before deleting the customer."
             )
 
+        # A deal that belongs to this customer directly (no lead behind it) has
+        # nowhere to go if the customer is deleted, and the foreign key would
+        # refuse the delete with a 500 nobody can act on. Refused in words
+        # instead, naming the count and the two ways forward - the same shape as
+        # the invoice-schedule refusal above, and the mirror of the lead side:
+        # there the deal keeps the customer, here the person has to say where
+        # the deals belong.
+        from app.models.crm import Deal
+
+        deals = (
+            self.db.query(Deal)
+            .filter(Deal.contact_id == contact_id, Deal.tenant_id == tenant_id)
+            .count()
+        )
+        if deals:
+            self.db.rollback()
+            raise Refusal(
+                f"This customer has {deals} deal{'s' if deals != 1 else ''} in the "
+                "pipeline. Point them at another customer, or delete them, before "
+                "deleting the customer."
+            )
+
         self.db.delete(contact)
         self.db.commit()
         

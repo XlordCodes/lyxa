@@ -33,6 +33,11 @@ CHILD_PARENTS = {
     "message_status": ("message_id", "chat_messages"),
     "reply_suggestions": ("message_id", "chat_messages"),
     "bulk_messages": ("job_id", "bulk_jobs"),
+    # A deal always has an owner - a lead or a customer - and the table says so
+    # with a check constraint. Seeding one with neither is a row the product
+    # cannot create, so the probe names a lead for it the way it names a parent
+    # for the others.
+    "deals": ("lead_id", "leads"),
 }
 
 @pytest.fixture(autouse=True)

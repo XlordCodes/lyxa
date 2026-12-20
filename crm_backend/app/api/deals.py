@@ -134,7 +134,11 @@ def close_deal(
     """
     try:
         deal = service.close_deal(
-            current_user.tenant_id, deal_id, actor_id=current_user.id, outcome=payload.outcome
+            current_user.tenant_id,
+            deal_id,
+            actor_id=current_user.id,
+            outcome=payload.outcome,
+            lost_reason=payload.lost_reason,
         )
     except Refusal as refused:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
