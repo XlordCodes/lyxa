@@ -76,6 +76,12 @@ async def _fields(request: Request) -> dict:
     }
 
 
+class CaptureAccepted(BaseModel):
+    """What a stranger's submission is answered with, whatever happened to it."""
+
+    ok: bool
+
+
 class FormOut(BaseModel):
     """What a member sees about their own form."""
 
@@ -88,7 +94,7 @@ class FormOut(BaseModel):
     held_back_last_hour: Optional[int] = None
 
 
-@router.post("/capture/{token}")
+@router.post("/capture/{token}", response_model=CaptureAccepted)
 async def submit_lead_capture(
     token: str,
     request: Request,

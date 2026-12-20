@@ -52,6 +52,12 @@ PUBLIC_ROUTES = {
     # user of this product. What authorises it is the signed token in the path,
     # which names one invoice in one workspace and cannot be edited to name
     # another (tests/integration/test_pay_link.py proves that).
+    # The form a shop puts on its own website. The person filling it in is a
+    # stranger with no account, and the token in the path is the only thing that
+    # names a workspace. It is off until the workspace turns it on, it is capped
+    # per form and per network, and every outcome answers the same thing in the
+    # same time (tests/integration/test_the_form_on_a_shops_website.py).
+    ("POST", "/v1/api/capture/{token}"),
     ("GET", "/v1/api/pay/{token}"),
     # The two halves of paying: starting an order and receiving the provider's
     # signed webhook. The customer has no session (they are the customer), the

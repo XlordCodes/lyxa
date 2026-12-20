@@ -49,8 +49,11 @@ export function LeadCaptureCard() {
     }
 
     const setEnabled = useMutation({
+        // Two spelled-out addresses rather than one built from a ternary: the
+        // inventory reads the paths the frontend calls, and a computed one is a
+        // route nobody can check.
         mutationFn: async (on: boolean) =>
-            (await api.post<CaptureForm>(`/capture/form/${on ? 'enable' : 'disable'}`)).data,
+            (await api.post<CaptureForm>(on ? '/capture/form/enable' : '/capture/form/disable')).data,
         onSuccess: (data) => {
             toast.success(data.enabled ? 'The form is on' : 'The form is off')
             refresh()
