@@ -150,7 +150,7 @@ export function LeadCaptureCard() {
                                     This form's address
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                    <code className="min-w-0 flex-1 truncate rounded-sm border border-line bg-sunken px-2 py-1.5 font-mono text-micro text-ink-2">
+                                    <code className="min-w-0 flex-1 break-all rounded-sm border border-line bg-sunken px-2 py-1.5 font-mono text-micro text-ink-2">
                                         {API_BASE}/capture/{data.token}
                                     </code>
                                     <Button
