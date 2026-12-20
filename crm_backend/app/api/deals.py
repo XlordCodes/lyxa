@@ -271,13 +271,13 @@ def attach_deal_file(
         )
     except Refusal as refused:
         raise HTTPException(status_code=refused.status_code, detail=str(refused))
-    return {
-        "file_id": stored.id,
-        "filename": stored.filename,
-        "mime_type": stored.mime_type,
-        "byte_size": stored.byte_size,
-        "created_at": link.created_at,
-    }
+    return DealAttachmentOut(
+        file_id=stored.id,
+        filename=stored.filename,
+        mime_type=stored.mime_type,
+        byte_size=stored.byte_size,
+        created_at=link.created_at,
+    )
 
 
 @router.get("/{deal_id}/attachments", response_model=List[DealAttachmentOut])
@@ -292,13 +292,13 @@ def list_deal_files(
     except Refusal as refused:
         raise HTTPException(status_code=refused.status_code, detail=str(refused))
     return [
-        {
-            "file_id": stored.id,
-            "filename": stored.filename,
-            "mime_type": stored.mime_type,
-            "byte_size": stored.byte_size,
-            "created_at": link.created_at,
-        }
+        DealAttachmentOut(
+            file_id=stored.id,
+            filename=stored.filename,
+            mime_type=stored.mime_type,
+            byte_size=stored.byte_size,
+            created_at=link.created_at,
+        )
         for link, stored in rows
     ]
 
