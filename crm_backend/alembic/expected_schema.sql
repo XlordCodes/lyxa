@@ -671,6 +671,8 @@ CREATE TABLE public.deal_attachments (
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+ALTER TABLE ONLY public.deal_attachments FORCE ROW LEVEL SECURITY;
+
 --
 -- Name: deal_attachments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
@@ -5050,6 +5052,12 @@ ALTER TABLE public.conversation_merges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: deal_attachments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.deal_attachments ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: deals; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5360,6 +5368,12 @@ CREATE POLICY tenant_isolation ON public.conversation_merges USING (((NULLIF(cur
 --
 
 CREATE POLICY tenant_isolation ON public.conversations USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: deal_attachments tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.deal_attachments USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: deals tenant_isolation; Type: POLICY; Schema: public; Owner: -

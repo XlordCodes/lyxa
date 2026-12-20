@@ -26,6 +26,8 @@ Revises: 0072_deal_owner_and_forecast
 import sqlalchemy as sa
 from alembic import op
 
+from app.core.rls import drop_statements, policy_statements
+
 revision = "0073_deal_notes_and_files"
 down_revision = "0072_deal_owner_and_forecast"
 
@@ -72,8 +74,16 @@ def upgrade() -> None:
     op.create_index("ix_deal_attachments_tenant", "deal_attachments", ["tenant_id"])
     op.create_index("ix_deal_attachments_tenant_deal", "deal_attachments", ["tenant_id", "deal_id"])
 
+    # Every table carrying a tenant_id ships with a policy on it. A new table
+    # without one is a table every workspace can read - the RLS test says so, and
+    # this is the same call every other tenant table's migration makes.
+    for statement in policy_statements("deal_attachments", "tenant_id"):
+        op.execute(statement)
+
 
 def downgrade() -> None:
+    for statement in drop_statements("deal_attachments"):
+        op.execute(statement)
     op.drop_index("ix_deal_attachments_tenant_deal", table_name="deal_attachments")
     op.drop_index("ix_deal_attachments_tenant", table_name="deal_attachments")
     op.drop_table("deal_attachments")
