@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.auth import User
+from app.core.client_ip import client_ip as client_ip_of
 from app.core.permissions import require_viewer
 from app.services import session_service
 
@@ -386,7 +387,7 @@ def verify_mfa(request: Request, payload: ChallengeIn, db: Session = Depends(get
             detail="That code is not right. Try the current one, or use a recovery code.",
         )
 
-    client_ip = request.client.host if request.client else None
+    client_ip = client_ip_of(request)
     token = session_service.issue_access_token(
         db, user=user, user_agent=request.headers.get("user-agent"), ip_address=client_ip
     )

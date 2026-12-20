@@ -20,6 +20,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.authentication import crud, schemas
+from app.core.client_ip import client_ip as client_ip_of
 from app.core.config import settings
 from app.core.context import get_request_id, set_tenant_id
 from app.database import apply_tenant_context, get_db, set_identity_lookup_mode
@@ -70,7 +71,7 @@ async def request_password_reset(
     email provider down - because the difference is exactly what an attacker
     wants to learn from this form.
     """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = client_ip_of(request)
     await public_rate_limit.check("ip", client_ip)
     await public_rate_limit.check("email", payload.email)
 
@@ -136,7 +137,7 @@ async def confirm_password_reset(
     Unknown, expired and already-used tokens all answer the same way, so the
     endpoint cannot be used to test whether a token was ever real.
     """
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = client_ip_of(request)
     await public_rate_limit.check("ip", client_ip)
     # A tighter counter on this route alone: it is the one public form where a
     # wrong answer is a guess at a secret rather than a request for mail.
@@ -197,7 +198,7 @@ async def accept_invite(
     """
     from app.services import invite as invite_service
 
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = client_ip_of(request)
     await public_rate_limit.check("ip", client_ip)
 
     # The invite names a workspace this caller cannot claim to be in yet, so the

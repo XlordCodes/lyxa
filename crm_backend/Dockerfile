@@ -59,4 +59,12 @@ USER appuser
 ENTRYPOINT ["/code/entrypoint.sh"]
 
 # 7. Default Command (can be overridden by docker-compose for celery)
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# --proxy-headers makes uvicorn believe X-Forwarded-For, and ONLY from a peer
+# listed in FORWARDED_ALLOW_IPS. Without it the socket peer is the proxy and
+# every per-IP counter in the product is one bucket for the whole world: twenty
+# wrong passwords from one attacker lock sign-in for every workspace, which the
+# red team proved end to end. Set FORWARDED_ALLOW_IPS to the proxy's own address
+# in the deployment; never "*", which would let any peer claim any address.
+# Left unset here on purpose, so a deployment that has not answered the question
+# keeps the socket peer - wrong behind a proxy, but wrong in the safe direction.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

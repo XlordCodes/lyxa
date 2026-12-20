@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, joinedload
 from app import database
 from app import models
 from app.models.tenant import Tenant
+from app.core.client_ip import client_ip as client_ip_of
 from app.core.config import settings
 from app.core.context import set_tenant_id
 from app.core.reauth import CONFIRM_HEADER, require_password
@@ -622,7 +623,7 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
         tenant_id=new_user.tenant_id,
         user_id=new_user.id,
         accepted=accepted,
-        ip_address=request.client.host if request and request.client else None,
+        ip_address=client_ip_of(request),
         user_agent=request.headers.get("user-agent") if request else None,
     )
     AuditService(db).log_event(
@@ -662,16 +663,11 @@ def login_for_access_token(
     # taking it on faith here would let anyone claim any address.
     username = form_data.username
     now = time.time()
-    client_ip = request.client.host if request.client else "unknown"
+    #: Resolved once, by the server, through app/core/client_ip.py - a header read
+    #: here would be a header anyone could send.
+    client_ip = client_ip_of(request)
     user_key = ("user", username.strip().lower())
     ip_key = ("ip", client_ip)
-
-    if len(_recent_failures(ip_key, now)) >= MAX_IP_ATTEMPTS:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many sign-in attempts from this network. Try again in a few minutes.",
-            headers={"Retry-After": str(LOCKOUT_TIME)},
-        )
 
     # The account lookup has to read across workspaces: at sign-in nobody knows
     # which one yet, and `users` is policed like every other tenant-scoped
@@ -701,7 +697,19 @@ def login_for_access_token(
         )
         # A correct password is never refused: the account counter slows wrong
         # guesses down, and must not become a way to keep someone out of their
-        # own account. The network counter above is the one that stops volume.
+        # own account. The same rule now holds for the network counter, which
+        # used to run BEFORE the password was checked - so one attacker behind a
+        # proxy refused sign-in for every workspace sharing that address, which
+        # is the whole-product outage the red team proved. The network bucket is
+        # read here instead, on a wrong password, where it can only refuse the
+        # caller who is already failing.
+        if len(_recent_failures(ip_key, now)) >= MAX_IP_ATTEMPTS:
+            _record_failure(ip_key, now)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many sign-in attempts from this network. Try again in a few minutes.",
+                headers={"Retry-After": str(LOCKOUT_TIME)},
+            )
         if len(_recent_failures(user_key, now)) >= MAX_ATTEMPTS:
             _record_failure(ip_key, now)
             raise HTTPException(
@@ -717,8 +725,11 @@ def login_for_access_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Clear failed attempts on successful login
+    # Clear failed attempts on successful login, the network's as well: a person
+    # who typed their password correctly has answered the question the counter
+    # was asking.
     _clear_failures(user_key)
+    _clear_failures(ip_key)
 
     # An account that never proved its address has a week from creation, and
     # then it has to: an unproven address is where a password reset goes.
