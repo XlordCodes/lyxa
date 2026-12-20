@@ -111,14 +111,10 @@ class ReportService:
 # The chance of closing, per stage, used for the weighted forecast. A deal in
 # negotiation is likelier than one that is merely qualified. These are the
 # product's defaults, not a promise about any particular deal.
-STAGE_PROBABILITY = {
-    "new": 10,
-    "qualified": 25,
-    "proposal": 50,
-    "negotiation": 75,
-    "won": 100,
-    "lost": 0,
-}
+# The stage's suggestion lives in app/schemas/crm.py and nowhere else. This
+# module used to carry its own copy - 25 and 75 where the product says 30 and 70 -
+# so the report weighted a deal differently from the screen that created it. A
+# second spelling of the same rule is the bug it was meant to prevent.
 
 DEAL_STAGE_ORDER = ("new", "qualified", "proposal", "negotiation", "won", "lost")
 
@@ -362,18 +358,30 @@ class SalesSummaryService:
         pipeline = None
         pipeline_weighted = None
         if is_enabled(self.db, tenant_id, "deals"):
+            # The weighted number is the STORED probability multiplied out, not
+            # the stage's suggestion applied again: the stage suggests a number
+            # when a deal is created and the row keeps whatever the rep said
+            # after that. Recomputing here would give one deal two answers - the
+            # deals-board defect, in the report this time.
             stage_rows = (
-                self.db.query(Deal.stage, func.count(Deal.id), func.coalesce(func.sum(Deal.value_cents), 0))
+                self.db.query(
+                    Deal.stage,
+                    func.count(Deal.id),
+                    func.coalesce(func.sum(Deal.value_cents), 0),
+                    func.coalesce(
+                        func.sum(Deal.value_cents * func.coalesce(Deal.probability, 0)), 0
+                    ),
+                )
                 .filter(Deal.tenant_id == tenant_id)
                 .group_by(Deal.stage)
                 .all()
             )
-            by_stage = {stage: (count, value) for stage, count, value in stage_rows}
+            by_stage = {stage: (count, value, weighted) for stage, count, value, weighted in stage_rows}
             pipeline = []
             pipeline_weighted = 0
             for stage in DEAL_STAGE_ORDER:
-                count, value = by_stage.get(stage, (0, 0))
-                weighted = int(value) * STAGE_PROBABILITY[stage] // 100
+                count, value, weighted_parts = by_stage.get(stage, (0, 0, 0))
+                weighted = int(weighted_parts) // 100
                 pipeline.append(
                     StageValue(
                         stage=stage,

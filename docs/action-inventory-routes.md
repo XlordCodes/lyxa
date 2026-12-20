@@ -74,13 +74,31 @@ afterwards.
 
 | A table that clips its only control on a narrow screen | 05:11 | landed, #404 - three screens, three different failures of one class. The invoice register scrolled and was a tab stop, so its control was past the right edge until you scrolled; the deals list scrolled but was not a tab stop, so a keyboard could not reach the last column at any zoom; the audit trail had `overflow-hidden`, which does not scroll at all, and its last column was cut off with nothing to say so. One wrapper instead of three fixes: `src/components/ui/scrollable-table.tsx` is an `overflow-x-auto` region that is also a tab stop with a name, used by all three, and the register and deals list hold their last column against the right edge with the row's own background so the columns move under the control rather than past it. Checked at 640 in the running app with a screenshot of each: the register shows the actions menu on every row at the right edge with the amount cut behind it, the deals list in list view the same, and the audit trail scrolls to its last column. At 1440 nothing changes. `src/tables-at-640.test.tsx` has one test per screen, asserting the region exists, scrolls and is a tab stop; the deals and audit tests are red on the pre-fix pages, and the register's test pins what was already right rather than proving a change - said here because a test that cannot fail on the old code is not evidence of a fix |
 
+| A deal can be opened for a customer who has no lead, from the Deals screen | 07:45 | landed, #406 (`c219236`) - POST /deals/ existed, tested and unreachable: the only way to open a deal was to convert a lead, so a repeat order from an existing customer had nowhere to go. deals.lead_id is nullable, contact_id arrives for that case, and `ck_deals_has_an_owner` says a deal has one or the other. The New deal dialog is on the Deals screen with the Customer/Lead toggle, and "Open the deal" stays disabled until an owner is picked. One resolver, `app/services/deal_identity.py`, answers whose deal it is for every read - the same reason clock.py exists. Deleting a lead re-homes its deals to the customer the lead named; deleting a contact that still has deals is refused in words ("this customer has 3 deals") rather than taking the deals with it. Both halves proven red by mutation: remove the re-home and both lead-delete tests fail; disable the contact guard and the FK violation is the defect itself |
+| A deal carries what a forecast is made of: close date, probability, lost reason | 07:45 | landed, #406 (`c219236`) - expected_close_date, probability and lost_reason on the row. Probability defaults from the stage when nobody sets it, is overridable by hand, and is STORED: every screen and the forecast read that number, never the stage's suggestion again. A lost deal refuses to close without a reason. Then the class sweep found the second copy: `app/reports/service_report.py` carried its own STAGE_PROBABILITY (qualified 25, negotiation 75, where the product says 30 and 70) and multiplied the weighted pipeline out from the STAGE, so the report gave a deal a different number from the screen that created it. It now multiplies out the stored probability, the duplicate table is gone, and `test_the_weighted_forecast_reads_the_stored_probability` fails on the old code. 0074 backfills the stage suggestion on OPEN deals only and only where nothing is stored, so the first forecast does not read zero on 212 real deals and a number a rep typed is never overwritten |
+| A deal carries its own notes and its own files | 07:52 | landed, this PR - a note is an `activities` row with channel 'note' and a new `activities.deal_id`, so it belongs to the deal rather than to the customer's record where the next deal on that customer would read it as its own; it is also written on the customer behind it, and whose customer that is comes from deal_identity. A file is `stored_files` - the store expense receipts already use - plus a `deal_attachments` link, so there is one file store in this product rather than one per feature, and the upload keeps its byte-sniffing, size cap and named refusal in the one place that already had them. Five routes: write a note, read the notes, attach a stored file, list the files, download one, detach one; a viewer reads and does not write. A download is scoped to the workspace AND the deal, so a file hanging off another deal is not this deal's to hand out. Deleting a deal leaves the note with the customer (SET NULL) and removes only the link. Eleven tests in `test_a_deal_carries_its_own_notes.py`, each proven red by its own mutation: the stage weighting put back, the deal scope removed from the download, the customer dropped from the note |
+
 ## What is left, in order
 
-Nothing on this list. Every item Main set is landed: the paste route, the campaigns board's NULL row, the
+The audit queue is empty. Every item Main set is landed: the paste route, the campaigns board's NULL row, the
 retainer that throws, one definition of today, the broad-catch sweep, the poison row, the landline marker, the
 action inventory in the gate, the route table pinned, the label audit, the erasure's second half, the allow
 reasons written and pinned, the 640 clipping, and the assistant record proved to name the customer it was
 asked about.
+
+The capability tranche from the checklist's missing table stakes, in the order Main approved:
+
+1. create a deal from the Deals screen - landed, #406.
+2. the deal record a rep can fill in - landed, #406, plus the stored-probability sweep.
+3. notes and attachments on a deal - landed, this PR. The same panels for a contact and a lead are NOT done;
+   the contact timeline already shows activities and is where a note about a customer goes today.
+4. CSV import for contacts - next.
+5. lead capture from a hosted form - after that, and it comes to Main before it merges: it is the first public
+   unauthenticated write endpoint in the product, so it needs the rate limits, the honeypot, the body cap, the
+   identical response whether or not a workspace exists, and it stays off until a workspace turns it on.
+6. saved views and smart lists - last.
+
+Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 
 What is not done, and is not a build item: CI is red on every run for the billing reason (private repository,
 exhausted minutes) with zero steps, so the gate and the harness here are the evidence, not GitHub. The

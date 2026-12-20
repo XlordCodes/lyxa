@@ -64,7 +64,10 @@ class StageValue(BaseModel):
     stage: str
     deal_count: int = 0
     value_cents: int = 0
-    # Value times the stage's probability. Zero for lost, the full value for won.
+    # Value times the STORED probability on each deal, added up. Not the stage's
+    # suggestion applied again: the stage suggests a number when a deal is created
+    # and the row keeps what the rep said after that. A deal with nothing stored
+    # contributes nothing rather than being guessed into the forecast.
     weighted_cents: int = 0
 
 

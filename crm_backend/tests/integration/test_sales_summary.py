@@ -209,9 +209,19 @@ async def test_a_draft_quote_is_not_a_lost_sale(
     assert quotes["conversion_percent"] == 33
 
 
-async def test_the_pipeline_is_weighted_by_stage(
+async def test_the_pipeline_is_weighted_by_the_stored_probability(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
+    """
+    The number on the row, not the stage's suggestion applied again.
+
+    This test used to seed deals with no probability and expect the stage's
+    percentage (75 for negotiation) to be multiplied out here. That is the defect
+    #406 removed: the report carried its own copy of the stage table and gave a
+    deal a different number from the screen that created it. A deal created
+    through the API stores the stage's suggestion, so the suggestion still shows
+    up - it is just read from the row.
+    """
     me = make_workspace_user()
     _workspace_in(db_session, me)
     lead = Lead(tenant_id=me.tenant_id, name="Pipeline Lead", owner_id=me.id)
@@ -219,20 +229,28 @@ async def test_the_pipeline_is_weighted_by_stage(
     db_session.commit()
     db_session.refresh(lead)
     db_session.add_all([
-        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=100000, stage="negotiation"),
-        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=200000, stage="won"),
-        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=400000, stage="lost"),
+        # 70 is what the product stores for negotiation when nobody says otherwise.
+        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=100000, stage="negotiation", probability=70),
+        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=200000, stage="won", probability=100),
+        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=400000, stage="lost", probability=0),
+        # Nothing stored: it contributes nothing rather than being guessed into
+        # the forecast.
+        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=500000, stage="qualified", probability=None),
     ])
     db_session.commit()
 
     body = await _summary(client, headers_for(me))
     stages = {row["stage"]: row for row in body["pipeline"]}
 
-    assert stages["negotiation"]["weighted_cents"] == 75000
+    assert stages["negotiation"]["weighted_cents"] == 70000
     assert stages["won"]["weighted_cents"] == 200000
     assert stages["lost"]["weighted_cents"] == 0
+    assert stages["qualified"]["value_cents"] == 500000
+    assert stages["qualified"]["weighted_cents"] == 0, (
+        "a deal with no stored probability is not guessed into the forecast"
+    )
     assert stages["new"]["deal_count"] == 0
-    assert body["pipeline_weighted_cents"] == 275000
+    assert body["pipeline_weighted_cents"] == 270000
 
 
 async def test_a_workspace_without_the_deals_module_has_no_pipeline(

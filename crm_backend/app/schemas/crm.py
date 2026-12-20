@@ -478,3 +478,40 @@ class DealOut(BaseModel):
     lost_reason: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+class DealNoteIn(BaseModel):
+    """A note someone types about one deal."""
+
+    body: str = Field(..., min_length=1, max_length=5000)
+
+
+class DealNoteOut(BaseModel):
+    """One note about a deal, as the panel shows it."""
+
+    id: int
+    body: str
+    occurred_at: datetime
+    created_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DealAttachmentIn(BaseModel):
+    """
+    A file to put on a deal, by the id the upload already returned.
+
+    The upload is POST /files and it stays the only way a file enters this
+    product: the type is taken from the bytes there and the size is capped there.
+    This names the result, so the safety story is written once.
+    """
+
+    file_id: int = Field(..., ge=1)
+
+
+class DealAttachmentOut(BaseModel):
+    """One file on a deal, enough for the panel to list and open it."""
+
+    file_id: int
+    filename: str
+    mime_type: str
+    byte_size: int
+    created_at: datetime

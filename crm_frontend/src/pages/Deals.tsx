@@ -12,9 +12,10 @@ import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency';
 import { formatMoneyFromCents } from '@/lib/money';
 import { formatDate } from '@/lib/dates';
 import { RecordTasks } from '@/components/tasks/RecordTasks';
+import { DealNotesAndFiles } from '@/components/deals/DealNotesAndFiles';
 import { ListState } from '@/components/ui/list-state';
 import { Card, CardContent } from '@/components/ui/card';
-import { LayoutGrid, List, Trash2, ListChecks } from 'lucide-react';
+import { LayoutGrid, List, Trash2, ListChecks, Paperclip } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -80,6 +81,10 @@ export default function Deals() {
     // Which deal's tasks are open. A deal has no detail screen yet, so the row
     // carries the way in rather than the row being the way in.
     const [tasksDeal, setTasksDeal] = useState<DealOut | null>(null);
+    //: The deal whose notes and files dialog is open. A record a rep can fill
+    //: in needs somewhere to write what was said and somewhere to keep the
+    //: document it was about.
+    const [notesDeal, setNotesDeal] = useState<DealOut | null>(null);
     // Six stages do not fit at this width, so the board scrolls. A stage nobody
     // can see is a stage that does not exist for the person using it, so the
     // right edge carries a fade and a way to get there.
@@ -389,6 +394,12 @@ export default function Deals() {
                                     <td className="px-6 py-3">
                                         {deal.contact_name ? (
                                             <span className="text-ink">{deal.contact_name}</span>
+                                        ) : deal.lead_id ? (
+                                            // The deal came from a lead whose person is
+                                            // not linked yet. Saying "No contact linked"
+                                            // next to a named lead reads as a gap; the
+                                            // honest cell is empty.
+                                            <span className="text-ink-4">-</span>
                                         ) : (
                                             <span className="text-ink-3">No contact linked</span>
                                         )}
@@ -441,6 +452,14 @@ export default function Deals() {
                                     <td className="sticky right-0 bg-panel px-6 py-3 text-right">
                                         <button
                                             type="button"
+                                            aria-label={`Notes and files for deal ${deal.id}`}
+                                            onClick={() => setNotesDeal(deal)}
+                                            className="mr-1 rounded-sm p-1 text-ink-3 hover:bg-sunken hover:text-ink"
+                                        >
+                                            <Paperclip className="size-3.5" strokeWidth={1.5} />
+                                        </button>
+                                        <button
+                                            type="button"
                                             aria-label={`Tasks for deal ${deal.id}`}
                                             onClick={() => setTasksDeal(deal)}
                                             className="mr-1 rounded-sm p-1 text-ink-3 hover:bg-sunken hover:text-ink"
@@ -463,6 +482,25 @@ export default function Deals() {
                     </table>
                 </ScrollableTable>
             )}
+
+            <Dialog open={notesDeal !== null} onOpenChange={(open) => !open && setNotesDeal(null)}>
+                <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle className="text-ink">Notes and files</DialogTitle>
+                        <DialogDescription className="text-ink-3">
+                            {notesDeal
+                                ? `Deal #${notesDeal.id}, ${formatMoneyFromCents(notesDeal.value_cents, currency)}. A note is kept on the deal and on the customer behind it.`
+                                : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {notesDeal ? <DealNotesAndFiles dealId={notesDeal.id} /> : null}
+                    <DialogFooter className="gap-2">
+                        <Button variant="ghost" onClick={() => setNotesDeal(null)} className="h-9">
+                            Close
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={tasksDeal !== null} onOpenChange={(open) => !open && setTasksDeal(null)}>
                 <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-md">
