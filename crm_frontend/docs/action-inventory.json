@@ -1768,8 +1768,8 @@
       "label": "Copy with page views",
       "handler": "inline",
       "endpoints": [],
-      "verdict": "local-unverified",
-      "reason": null,
+      "verdict": "local",
+      "reason": "Puts the form and the page-view script on the clipboard. Nothing is sent from this screen: the view is posted later by the shop's own page to POST /capture/view/{token}, which the beacon's own test drives.",
       "calls": [
         "formSnippet",
         "pageViewSnippet"
@@ -5597,21 +5597,5 @@
       "reason": null
     }
   ],
-  "problems": [
-    {
-      "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 191,
-      "tag": "Button",
-      "label": "Copy with page views",
-      "handler": "inline",
-      "endpoints": [],
-      "verdict": "local-unverified",
-      "reason": null,
-      "calls": [
-        "formSnippet",
-        "pageViewSnippet"
-      ],
-      "problem": "calls formSnippet, pageViewSnippet and reaches no endpoint this file can see"
-    }
-  ]
+  "problems": []
 }
