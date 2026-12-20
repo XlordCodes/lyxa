@@ -2192,6 +2192,72 @@
       ]
     },
     {
+      "file": "src/components/ui/saved-views-bar.tsx",
+      "line": 74,
+      "tag": "Input",
+      "label": "Input at line 74",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/saved-views-bar.tsx",
+      "line": 91,
+      "tag": "Button",
+      "label": "Button at line 91",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/saved-views-bar.tsx",
+      "line": 103,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/saved-views-bar.tsx",
+      "line": 108,
+      "tag": "Button",
+      "label": "Save this view",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/saved-views-bar.tsx",
+      "line": 125,
+      "tag": "Button",
+      "label": "Update {…}",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/ui/saved-views-bar.tsx",
+      "line": 134,
+      "tag": "Button",
+      "label": "Button at line 134",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
       "file": "src/pages/AcceptInvite.tsx",
       "line": 83,
       "tag": "form",
@@ -2525,9 +2591,9 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 131,
+      "line": 132,
       "tag": "Input",
-      "label": "Input at line 131",
+      "label": "Input at line 132",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2536,9 +2602,9 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 141,
+      "line": 142,
       "tag": "Input",
-      "label": "Input at line 141",
+      "label": "Input at line 142",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2547,9 +2613,9 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 152,
+      "line": 153,
       "tag": "Input",
-      "label": "Input at line 152",
+      "label": "Input at line 153",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2558,7 +2624,7 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 162,
+      "line": 163,
       "tag": "Button",
       "label": "handleSubmit",
       "handler": "handleSubmit",
@@ -2574,7 +2640,7 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 195,
+      "line": 212,
       "tag": "Button",
       "label": "Back to first page",
       "handler": "inline",
@@ -2585,7 +2651,7 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 199,
+      "line": 216,
       "tag": "Button",
       "label": "Add your first contact",
       "handler": "inline",
@@ -4152,9 +4218,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 158,
+      "line": 172,
       "tag": "Input",
-      "label": "Input at line 158",
+      "label": "Input at line 172",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4163,9 +4229,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 167,
+      "line": 181,
       "tag": "Input",
-      "label": "Input at line 167",
+      "label": "Input at line 181",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4174,9 +4240,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 177,
+      "line": 191,
       "tag": "Input",
-      "label": "Input at line 177",
+      "label": "Input at line 191",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4185,7 +4251,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 184,
+      "line": 198,
       "tag": "Button",
       "label": "submit",
       "handler": "submit",
@@ -4201,7 +4267,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 192,
+      "line": 207,
       "tag": "Input",
       "label": "Search leads",
       "handler": "inline",
@@ -4212,9 +4278,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 230,
+      "line": 279,
       "tag": "Button",
-      "label": "Button at line 230",
+      "label": "Button at line 279",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4223,7 +4289,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 241,
+      "line": 290,
       "tag": "Button",
       "label": "Convert",
       "handler": "inline",
@@ -4234,9 +4300,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 286,
+      "line": 335,
       "tag": "Input",
-      "label": "Input at line 286",
+      "label": "Input at line 335",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4245,7 +4311,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 298,
+      "line": 347,
       "tag": "Button",
       "label": "Keep as a lead",
       "handler": "inline",
@@ -4256,9 +4322,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 301,
+      "line": 350,
       "tag": "Button",
-      "label": "Button at line 301",
+      "label": "Button at line 350",
       "handler": "inline",
       "endpoints": [
         {

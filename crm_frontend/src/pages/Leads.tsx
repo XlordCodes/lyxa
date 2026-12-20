@@ -8,6 +8,8 @@ import { useCreateLead } from '@/hooks/useCreateLead';
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
 import { Pagination } from '@/components/ui/pagination';
+import { SavedViewsBar } from '@/components/ui/saved-views-bar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -53,20 +55,32 @@ export function Leads() {
     const [page, setPage] = useState(1);
     const [pageSize] = useState(DEFAULT_PAGE_SIZE);
     const [search, setSearch] = useState('');
+    // A lead's status is the filter people actually want to keep: "new leads,
+    // nobody has called them yet" is a working list, and it is the one this
+    // screen could not ask for before.
+    const [status, setStatus] = useState<string>('all');
     const [debounced, setDebounced] = useState('');
     useEffect(() => {
         const timer = setTimeout(() => setDebounced(search.trim()), 250);
         return () => clearTimeout(timer);
     }, [search]);
 
+    const statuses = status === 'all' ? undefined : [status];
     const { data, isLoading, isError, error, refetch } = useLeads(
         page,
         pageSize,
-        undefined,
+        statuses,
         undefined,
         undefined,
         debounced,
     );
+
+    // What a saved view on this screen holds: the same two filters the server
+    // is being asked with, and nothing else.
+    const currentFilters: Record<string, unknown> = {
+        ...(debounced ? { q: debounced } : {}),
+        ...(statuses ? { statuses } : {}),
+    };
     const createLead = useCreateLead();
     const convertLead = useConvertLead();
 
@@ -189,16 +203,51 @@ export function Leads() {
                 </Sheet>
             </div>
 
-            <Input
-                aria-label="Search leads"
-                placeholder="Search by name, email or phone"
-                value={search}
-                onChange={(event) => {
-                    setSearch(event.target.value);
-                    setPage(1);
-                }}
-                className="max-w-sm"
-            />
+            <div className="flex flex-wrap items-end gap-2">
+                <Input
+                    aria-label="Search leads"
+                    placeholder="Search by name, email or phone"
+                    value={search}
+                    onChange={(event) => {
+                        setSearch(event.target.value);
+                        setPage(1);
+                    }}
+                    className="max-w-sm"
+                />
+                <div className="space-y-1.5">
+                    <label className="text-[11px] text-ink-3" htmlFor="lead-status">
+                        Status
+                    </label>
+                    <Select
+                        value={status}
+                        onValueChange={(value) => {
+                            setStatus(value);
+                            setPage(1);
+                        }}
+                    >
+                        <SelectTrigger id="lead-status" className="h-8 w-40 text-[12px]">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Any status</SelectItem>
+                            <SelectItem value="new">New</SelectItem>
+                            <SelectItem value="contacted">Contacted</SelectItem>
+                            <SelectItem value="qualified">Qualified</SelectItem>
+                            <SelectItem value="converted">Converted</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                <SavedViewsBar
+                    entity="leads"
+                    filters={currentFilters}
+                    onApply={(filters) => {
+                        setSearch(typeof filters.q === 'string' ? filters.q : '');
+                        const saved = Array.isArray(filters.statuses) ? filters.statuses : [];
+                        setStatus(typeof saved[0] === 'string' ? saved[0] : 'all');
+                        setPage(1);
+                    }}
+                />
+            </div>
 
             <ListState
                 status={state}
