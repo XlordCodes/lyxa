@@ -18,7 +18,10 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: postgres
+          # The same password the other jobs use. The service container does not
+          # accept a passwordless connection, and the harness connects as
+          # postgres, so the two have to agree.
+          POSTGRES_PASSWORD: password123
         options: >-
           --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
         ports: ["5432:5432"]
@@ -42,6 +45,11 @@ jobs:
           PGHOST: 127.0.0.1
           PGPORT: "5432"
           CHROME_PATH: /usr/bin/google-chrome
+          # The service container authenticates, and the harness builds URLs as
+          # postgresql://postgres@/... with no password in them. libpq reads this
+          # for psql and for the Python connections alike.
+          PGPASSWORD: password123
+          POSTGRES_USER: postgres
           # The four settings the app and alembic read before anything runs.
           # These are harness-only values, not secrets: the job runs a throwaway
           # database on the runner and never reaches a provider. ENCRYPTION_KEY
