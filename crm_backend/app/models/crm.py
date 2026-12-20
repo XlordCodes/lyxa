@@ -226,7 +226,7 @@ class Deal(Base):
     #: The customer, when there is no lead behind the deal. Read through
     #: deal_identity.resolve(), never off this column directly: the resolver is
     #: the one definition of whose deal it is.
-    contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=True, index=True)
+    contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=True)
     
     # Financials (Stored as integers to prevent floating point errors)
     #: Bigint, because a 32-bit cent value tops out around 2.1 crore and one
