@@ -216,12 +216,25 @@ else
 fi
 
 echo "== serve the frontend on :$WEB_PORT"
-( cd "$FRONTEND" && npx vite preview --port "$WEB_PORT" --strictPort ) >"$LOG_DIR/web.log" 2>&1 &
+# The project's own binary, not npx: on a clean runner npx will go looking for a
+# package it does not have, and a preview that never starts is invisible until
+# the first browser call fails with ERR_CONNECTION_REFUSED - which is exactly how
+# the hosted harness failed, four fixes deep into its first real run.
+VITE_BIN="$FRONTEND/node_modules/.bin/vite"
+[ -x "$VITE_BIN" ] || fail "no vite at $VITE_BIN: run npm ci in crm_frontend first"
+( cd "$FRONTEND" && "$VITE_BIN" preview --port "$WEB_PORT" --strictPort ) >"$LOG_DIR/web.log" 2>&1 &
 WEB_PID=$!
+WEB_UP=""
 for _ in $(seq 1 40); do
-  curl -sf "http://127.0.0.1:$WEB_PORT/" >/dev/null && break
+  if curl -sf "http://127.0.0.1:$WEB_PORT/" >/dev/null; then WEB_UP=1; break; fi
   sleep 1
 done
+if [ -z "$WEB_UP" ]; then
+  # Say what happened rather than letting the next step report a refused
+  # connection: the preview's own output is the only thing that explains it.
+  tail -20 "$LOG_DIR/web.log" 2>/dev/null
+  fail "the frontend preview did not answer on :$WEB_PORT in 40s"
+fi
 
 export API_BASE="http://127.0.0.1:$API_PORT"
 export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
