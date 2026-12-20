@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Paperclip, Trash2 } from 'lucide-react';
@@ -46,8 +46,10 @@ export function DealNotesAndFiles({ dealId }: { dealId: number }) {
     const [uploading, setUploading] = useState(false);
     const fileInput = useRef<HTMLInputElement | null>(null);
 
-    const notesKey = ['deal-notes', dealId];
-    const filesKey = ['deal-files', dealId];
+    // Memoised because they are dependencies of the callbacks below: a fresh
+    // array on every render would rebuild them on every render too.
+    const notesKey = useMemo(() => ['deal-notes', dealId], [dealId]);
+    const filesKey = useMemo(() => ['deal-files', dealId], [dealId]);
 
     const notes = useQuery({
         queryKey: notesKey,
