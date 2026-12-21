@@ -1068,64 +1068,108 @@ async def _wait_for_state(db_session, row_id, wanted, seconds=20.0):
     return db_session.query(MessageMedia).filter(MessageMedia.id == row_id).first()
 
 
+@pytest.fixture
+def committed_workspace(committing_client):
+    """
+    A workspace a worker can see, because it is really committed.
+
+    Every other test here shares one transaction with the app under test, which
+    is what makes the suite fast and isolated - and what makes a worker, on its
+    own connection, unable to see a single row of it. A worker that cannot see
+    its row returns "Not Found" and looks exactly like a worker that never ran.
+    """
+    import uuid
+
+    _, session = committing_client
+    tenant = Tenant(name="Inbound Media Worker Workspace")
+    tenant.wa_phone_number_id = f"PNID{uuid.uuid4().hex[:10]}"
+    tenant.wa_access_token = "test-token"
+    session.add(tenant)
+    session.commit()
+    session.refresh(tenant)
+    return tenant
+
+
+async def _wait_for_state_committed(fresh_session, row_id, wanted, seconds=25.0):
+    """Poll through a new connection each time: only committed state is visible."""
+    import asyncio
+
+    deadline = asyncio.get_event_loop().time() + seconds
+    row = None
+    while asyncio.get_event_loop().time() < deadline:
+        session = fresh_session()
+        try:
+            row = session.query(MessageMedia).filter(MessageMedia.id == row_id).first()
+        finally:
+            session.close()
+        if row is not None and row.state == wanted:
+            return row
+        await asyncio.sleep(0.25)
+    return row
+
+
 @needs_a_real_broker
 async def test_a_webhook_reaches_a_worker_and_the_file_is_stored(
-    client: AsyncClient, db_session, workspace, graph, store, monkeypatch
+    committing_client, fresh_session, committed_workspace, graph, store, monkeypatch
 ):
     """
     The production path, once: the request queues it and a worker does it.
 
-    The worker is given the test's own session, and that is the one thing here
-    that is not production. Every fixture in this suite lives in a transaction
-    that is rolled back at the end of the test, so a worker with its own
-    connection sees none of it: the task ran, could not find its own row, and
-    returned "Not Found" for three hosted runs while the test only ever said
-    "still pending". What this proves is the path - the webhook queues the id,
-    the broker carries it, a worker picks it up, the task fetches the file from
-    the provider and the bytes reach the volume. What it does not prove is that
-    a worker's own session can see committed rows; `worker_session()` is
-    cross-tenant by construction and that is pinned separately in
-    test_a_worker_session_is_cross_tenant.py.
+    Every write here is committed on a real connection and read back through
+    another one, because a worker opens its own connection and can only see what
+    was actually committed. Handing the worker the test's session instead is what
+    broke this test twice: two threads sharing one Session, and SQLAlchemy
+    refused the second one outright.
     """
     from celery.contrib.testing.worker import start_worker
 
-    import app.tasks.whatsapp_tasks as whatsapp_tasks
     from app.core.celery_app import celery_app
     from app.tasks.whatsapp_tasks import fetch_inbound_media
 
-    monkeypatch.setattr(whatsapp_tasks, "worker_session", lambda: db_session)
-
-    # The suite mocks every delay so no test reaches a broker. This one wants the
-    # broker, so the real publish goes back on for the length of the test.
+    client, _ = committing_client
     published: dict = {}
     monkeypatch.setattr(
         fetch_inbound_media, "delay", _a_publish_the_worker_will_receive(fetch_inbound_media, published)
     )
-
     graph.add("media-queue-1", content=PNG, mime_type="image/png")
 
     with WorkerLog() as log:
         with start_worker(celery_app, pool="solo", perform_ping_check=False, loglevel="info"):
-            # Is anything consuming? Without this question, "the row stayed
-            # pending" is the only symptom, and it reads the same whether the
-            # publish never left, no worker was there, or the task failed.
             assert celery_app.control.ping(timeout=2.0), (
                 "no worker answered the broker, so nothing was consuming the queue"
             )
 
             response = await _post(
                 client,
-                _webhook(workspace, kind="image", media_id="media-queue-1", mime_type="image/png", wamid="wamid.queue.1"),
+                _webhook(
+                    committed_workspace,
+                    kind="image",
+                    media_id="media-queue-1",
+                    mime_type="image/png",
+                    wamid="wamid.queue.1",
+                ),
                 monkeypatch,
             )
             assert response.status_code == 200, response.text
-
             assert published.get("id"), (
                 "the webhook answered 200 but queued nothing: the publish never reached the broker"
             )
 
-            row = _media_row(db_session, workspace, "wamid.queue.1")
-            done = await _wait_for_state(db_session, row.id, "stored")
+            session = fresh_session()
+            try:
+                row_id = (
+                    session.query(MessageMedia)
+                    .filter(
+                        MessageMedia.tenant_id == committed_workspace.id,
+                        MessageMedia.wamid == "wamid.queue.1",
+                    )
+                    .one()
+                    .id
+                )
+            finally:
+                session.close()
+
+            done = await _wait_for_state_committed(fresh_session, row_id, "stored")
 
     assert done is not None and done.state == "stored", (
         f"the task said: {log.say()}; the row says: {getattr(done, 'detail', None)!r}"
@@ -1135,29 +1179,22 @@ async def test_a_webhook_reaches_a_worker_and_the_file_is_stored(
 
 @needs_a_real_broker
 async def test_a_task_whose_message_was_deleted_stores_nothing_and_does_not_retry(
-    client: AsyncClient, db_session, workspace, graph, store, monkeypatch, make_workspace_user, headers_for
+    committing_client, fresh_session, committed_workspace, graph, store, monkeypatch
 ):
     """
     The tombstone's other half, inside the task rather than the handler.
 
     A fetch queued before somebody deleted the message must not resurrect it, and
     must not fail and be retried for ever: it finds no row, says so, and the task
-    completes.
+    completes. The delete route itself is proved elsewhere; what is under test
+    here is what the task does when the row is gone.
     """
     from celery.contrib.testing.worker import start_worker
 
-    import app.tasks.whatsapp_tasks as whatsapp_tasks
     from app.core.celery_app import celery_app
     from app.tasks.whatsapp_tasks import fetch_inbound_media
 
-    # Same reason as the test above: the suite's rows are never committed, so the
-    # worker is handed this test's session instead of opening its own.
-    monkeypatch.setattr(whatsapp_tasks, "worker_session", lambda: db_session)
-
-    user = make_workspace_user(tenant_id=workspace.id)
-    # The real publish, in the shape the caller uses: pointing delay at
-    # apply_async publishes nothing, which made this test pass by never running
-    # the task at all - the same defect the sibling test above was failing on.
+    client, _ = committing_client
     published: dict = {}
     monkeypatch.setattr(
         fetch_inbound_media, "delay", _a_publish_the_worker_will_receive(fetch_inbound_media, published)
@@ -1167,30 +1204,54 @@ async def test_a_task_whose_message_was_deleted_stores_nothing_and_does_not_retr
     # Queued, and nothing is consuming the queue yet.
     await _post(
         client,
-        _webhook(workspace, kind="image", media_id="media-queue-2", mime_type="image/png", wamid="wamid.queue.2"),
+        _webhook(
+            committed_workspace,
+            kind="image",
+            media_id="media-queue-2",
+            mime_type="image/png",
+            wamid="wamid.queue.2",
+        ),
         monkeypatch,
     )
     assert published.get("id"), "the webhook queued nothing, so this test would prove nothing"
-    row = _media_row(db_session, workspace, "wamid.queue.2")
-    message_id = row.message_id
 
-    deleted = await client.delete(f"/v1/api/messages/{message_id}", headers=headers_for(user))
-    assert deleted.status_code == 200, deleted.text
+    session = fresh_session()
+    try:
+        row = (
+            session.query(MessageMedia)
+            .filter(
+                MessageMedia.tenant_id == committed_workspace.id,
+                MessageMedia.wamid == "wamid.queue.2",
+            )
+            .one()
+        )
+        session.query(MessageMedia).filter(MessageMedia.id == row.id).delete()
+        session.commit()
+    finally:
+        session.close()
 
     # Now the worker starts and finds the task waiting for a message that is gone.
     with WorkerLog() as log:
         with start_worker(celery_app, pool="solo", perform_ping_check=False, loglevel="info"):
             import asyncio
 
-            await asyncio.sleep(3.0)
+            await asyncio.sleep(4.0)
 
-    # The task ran, and it ran to completion rather than failing and retrying.
     assert log.events, "the worker never picked the task up, so nothing was proved"
     assert not any("asked to be retried" in line for line in log.events), log.say()
+    assert "Not Found" in log.say(), f"the task did not say it found nothing: {log.say()}"
 
-    db_session.expire_all()
-    assert db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
-    assert sorted(p.name for p in (store.root / str(workspace.id)).glob("*")) == []
+    session = fresh_session()
+    try:
+        assert (
+            session.query(MessageMedia)
+            .filter(MessageMedia.tenant_id == committed_workspace.id)
+            .count()
+            == 0
+        )
+    finally:
+        session.close()
+    assert sorted(p.name for p in (store.root / str(committed_workspace.id)).glob("*")) == []
 
 
 # ---------------------------------------------------------------------------
