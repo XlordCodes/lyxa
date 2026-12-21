@@ -1072,11 +1072,28 @@ async def _wait_for_state(db_session, row_id, wanted, seconds=20.0):
 async def test_a_webhook_reaches_a_worker_and_the_file_is_stored(
     client: AsyncClient, db_session, workspace, graph, store, monkeypatch
 ):
-    """The production path, once: the request queues it and a worker does it."""
+    """
+    The production path, once: the request queues it and a worker does it.
+
+    The worker is given the test's own session, and that is the one thing here
+    that is not production. Every fixture in this suite lives in a transaction
+    that is rolled back at the end of the test, so a worker with its own
+    connection sees none of it: the task ran, could not find its own row, and
+    returned "Not Found" for three hosted runs while the test only ever said
+    "still pending". What this proves is the path - the webhook queues the id,
+    the broker carries it, a worker picks it up, the task fetches the file from
+    the provider and the bytes reach the volume. What it does not prove is that
+    a worker's own session can see committed rows; `worker_session()` is
+    cross-tenant by construction and that is pinned separately in
+    test_a_worker_session_is_cross_tenant.py.
+    """
     from celery.contrib.testing.worker import start_worker
 
+    import app.tasks.whatsapp_tasks as whatsapp_tasks
     from app.core.celery_app import celery_app
     from app.tasks.whatsapp_tasks import fetch_inbound_media
+
+    monkeypatch.setattr(whatsapp_tasks, "worker_session", lambda: db_session)
 
     # The suite mocks every delay so no test reaches a broker. This one wants the
     # broker, so the real publish goes back on for the length of the test.
@@ -1129,8 +1146,13 @@ async def test_a_task_whose_message_was_deleted_stores_nothing_and_does_not_retr
     """
     from celery.contrib.testing.worker import start_worker
 
+    import app.tasks.whatsapp_tasks as whatsapp_tasks
     from app.core.celery_app import celery_app
     from app.tasks.whatsapp_tasks import fetch_inbound_media
+
+    # Same reason as the test above: the suite's rows are never committed, so the
+    # worker is handed this test's session instead of opening its own.
+    monkeypatch.setattr(whatsapp_tasks, "worker_session", lambda: db_session)
 
     user = make_workspace_user(tenant_id=workspace.id)
     # The real publish, in the shape the caller uses: pointing delay at
