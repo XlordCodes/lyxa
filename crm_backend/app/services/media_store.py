@@ -54,7 +54,7 @@ class VolumeMediaStore:
 
     @property
     def root(self) -> Path:
-        root = self._root or (Path(settings.FILE_STORAGE_DIR or "/tmp/northstar-files") / SUBDIRECTORY)
+        root = self._root or (Path(settings.FILE_STORAGE_DIR or "/tmp/lyxa-files") / SUBDIRECTORY)
         root.mkdir(parents=True, exist_ok=True)
         return root
 
