@@ -85,16 +85,27 @@ afterwards.
 The product is **Lyxa**. The rename landed as its own change, on his instruction: "since it's public, renaming
 is a priority". Everything a person reads says Lyxa - the sidebar, the sign-in and register pages, the invoice
 and email templates, the assistant's own name, the README and DESIGN docs, the CI workflow and the box scripts.
-Three strings deliberately still say northstar, because they are storage and provider identity rather than
-branding, and changing them would move data or send mail from a domain that does not exist:
+Four strings were deliberately left saying northstar, as storage and provider identity rather than branding.
+They have since been renamed too, each with its data moved rather than its text swapped:
 
-- `FILE_STORAGE_DIR`'s default (`/tmp/northstar-files`): where files already are on disk.
-- `PLATFORM_SENDING_DOMAIN` (`send.northstar.app`): the domain the product sends from until a real one is set.
-- the local embedding model's tag (`northstar-local-hash-1536`): stored next to every embedding, so renaming it
-  would orphan the index that already exists.
+- `FILE_STORAGE_DIR` now defaults to `/tmp/lyxa-files`, and `ops/move_storage_root.py` moves the bytes that were
+  already written. The keys in the database are relative to the root, so no row changes. The script refuses when
+  both directories exist and the new one is not empty, because two roots is a store where half the files are
+  invisible depending on which line of code looks for them - and it does not leave the old directory behind as a
+  fallback.
+- The local embedding model's tag is `lyxa-local-hash-1536`, moved on the rows by migration
+  `0082_rename_the_embedding_tag`. The model is unchanged - same hashing, same 1536 dimensions, same vector for
+  the same text - so this is a renamed label, not a re-embed. Re-embedding would have spent the workspace's AI
+  budget recomputing answers that were already right, and the rows embedded with the provider's model were left
+  alone because they never carried this tag.
+- `PLATFORM_SENDING_DOMAIN` is `send.lyxa.app`, a placeholder. The behaviour around it is unchanged and is the
+  point: mail refuses to send from a domain nobody has verified, so the placeholder cannot quietly send from a
+  domain that does not exist, and setting it is a deployment step with a DNS record, not a knob.
+- The gate's lock is `/tmp/lyxa-gate.lock`, and `ops/gate.sh` deletes a file left at the old path before it takes
+  its lock, so a killed run from before the rename cannot wedge the next one.
 
-The gate's lock path (`/tmp/northstar-gate.lock`) is left alone for the same kind of reason: it is a runtime
-identifier that tooling already knows, and renaming it mid-flight would be a change with no benefit.
+The whole tree is swept case-insensitively for the old name: what remains is this history and the rename's own
+test, which has to name the old string to prove it is gone.
 
 ## What is left, in order
 
@@ -188,6 +199,7 @@ The capability tranche from the checklist's missing table stakes, in the order M
    is NOT done: nothing follows a visitor across devices, and a returning visitor's earlier views are only
    attributed once they have identified themselves - which is the rule, not a gap.
 | The red team's 11: a campaign ignored the per-contact throttle | 20 Dec | landed, this PR - one contact listed twenty times, one run, twenty template sends and twenty rows marked sent, while `WHATSAPP_PER_CONTACT_PER_MINUTE` is 10 and the single-send route and the invoice path have called `send_throttle` since it was written. The campaign loop now asks it before every send; a refusal waits the window out once (a campaign is a queue, and the window is seconds) and then holds the row with the reason the throttle gave, so the report names every message that did not go out instead of a person's message vanishing. Held is its own status end to end: the message row, the campaign's counts, the not-sent list, a job status of `held` when nothing went out, and a notification that says held rather than failed. And the list itself: twenty spellings of one phone are one person, so `create_job` de-duplicates on the canonical number before the day's allowance is measured, keeping the spelling the person pasted. Proven red first - with the throttle call removed the test sends 20 messages to one number, and with the de-duplication removed 21 rows are queued for two people. What it still does not do: a held row cannot be re-sent by hand yet, it is held with its reason until the campaign is rebuilt; that is a button and a route, and it is queued rather than claimed |
+| A worker killed mid-fetch never retries the file | 21 Dec | queued - the inbound media task's `raise self.retry` and the `task_acks_late` that puts a killed worker's message back are both unproven. Nothing kills a worker mid-download: `test_a_retry_is_not_swallowed_by_the_catch_all` is a unit test about retries in general and `test_another_workspace_cannot_retry_this_file` is the manual retry route, so neither touches this path. The shape of the test: start a worker on the real broker, let the fetch begin against the stub, kill the worker before the bytes arrive, then prove the message went back on the queue and a second worker stored the file once - not twice, and not never |
 
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 

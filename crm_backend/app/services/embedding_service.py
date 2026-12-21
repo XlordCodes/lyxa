@@ -11,7 +11,7 @@ Two embedders, one interface:
 
 - the hosted model (``text-embedding-3-small``) when a provider key is
   configured, because it understands synonyms; and
-- the local one (``northstar-local-hash-1536``) otherwise, and as the fallback
+- the local one (``lyxa-local-hash-1536``) otherwise, and as the fallback
   when a provider call fails, because a deployment with no key still has to be
   able to search.
 

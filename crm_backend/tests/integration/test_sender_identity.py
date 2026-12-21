@@ -43,7 +43,7 @@ class _RecordingClient:
 @pytest.fixture(autouse=True)
 def platform_domain_is_verified(monkeypatch):
     """A verified domain, so the platform-mode tests exercise the identity, not the refusal."""
-    monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN", "send.northstar.app")
+    monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN", "send.lyxa.app")
     monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN_VERIFIED", True)
 
 
@@ -153,8 +153,8 @@ def test_the_platform_domain_must_be_a_subdomain(monkeypatch, db_session, test_u
         sender_identity(db_session, tenant.id)
     assert "not a subdomain" in str(refused.value)
 
-    monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN", "send.northstar.app")
-    assert platform_domain_problem("send.northstar.app") is None
+    monkeypatch.setattr(settings, "PLATFORM_SENDING_DOMAIN", "send.lyxa.app")
+    assert platform_domain_problem("send.lyxa.app") is None
 
 
 @pytest.mark.asyncio

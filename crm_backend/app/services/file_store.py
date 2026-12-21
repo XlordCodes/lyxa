@@ -141,7 +141,7 @@ def reencode_image(content: bytes, mime: str) -> bytes:
 
 
 def storage_root() -> Path:
-    root = Path(settings.FILE_STORAGE_DIR or "/tmp/northstar-files")
+    root = Path(settings.FILE_STORAGE_DIR or "/tmp/lyxa-files")
     root.mkdir(parents=True, exist_ok=True)
     return root
 
@@ -156,7 +156,7 @@ def storage_problem() -> Optional[str]:
     Nothing about that is visible from the app, so it has to be refused before it
     serves a single upload.
     """
-    root = Path(settings.FILE_STORAGE_DIR or "/tmp/northstar-files")
+    root = Path(settings.FILE_STORAGE_DIR or "/tmp/lyxa-files")
     try:
         root.mkdir(parents=True, exist_ok=True)
     except OSError as exc:

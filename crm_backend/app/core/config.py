@@ -143,7 +143,7 @@ class Settings(BaseSettings):
     # The domain platform-key email sends from. Must be a subdomain dedicated to
     # sending and verified in the platform Resend account - never an apex, whose
     # reputation and SPF/DKIM records also carry the real mail. Checked at startup.
-    PLATFORM_SENDING_DOMAIN: str = "send.northstar.app"
+    PLATFORM_SENDING_DOMAIN: str = "send.lyxa.app"
     # Whether that domain is actually verified in the platform Resend account.
     # Off by default: a placeholder domain that nobody verified sends into a
     # void, so a platform-key send refuses until an operator says the domain is
@@ -186,7 +186,7 @@ class Settings(BaseSettings):
     # deployment mounts a volume here and points this at it; startup refuses to
     # serve when the path is not a mount, unless FILE_STORAGE_ALLOW_UNMOUNTED is
     # set for a development machine or a test run.
-    FILE_STORAGE_DIR: str = "/tmp/northstar-files"
+    FILE_STORAGE_DIR: str = "/tmp/lyxa-files"
     FILE_STORAGE_ALLOW_UNMOUNTED: bool = False
     FILE_MAX_BYTES: int = 10 * 1024 * 1024
 

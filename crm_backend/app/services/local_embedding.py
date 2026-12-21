@@ -35,7 +35,7 @@ import math
 import re
 from typing import Dict, List
 
-MODEL_NAME = "northstar-local-hash-1536"
+MODEL_NAME = "lyxa-local-hash-1536"
 DIMS = 1536
 
 WORD_WEIGHT = 1.0

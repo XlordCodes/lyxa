@@ -123,7 +123,7 @@ ALIASES = {
         "requirement", "requirements", "comments", "details", "description",
     ),
     "website": ("website", "url", "homepage", "company_website"),
-    "visitor_id": ("visitor_id", "visitor", "lyxa_visitor", "northstar_visitor"),
+    "visitor_id": ("visitor_id", "visitor", "lyxa_visitor"),
 }
 
 #: The value a field is capped at, whatever shape it arrived in.

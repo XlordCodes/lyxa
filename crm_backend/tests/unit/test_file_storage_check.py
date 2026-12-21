@@ -31,7 +31,7 @@ def test_an_unmounted_path_is_refused(monkeypatch, tmp_path):
 
 def test_the_default_path_is_the_one_that_bites(monkeypatch, tmp_path):
     """The shipped default is /tmp, which is never a mount, so it is refused."""
-    monkeypatch.setattr(settings, "FILE_STORAGE_DIR", "/tmp/northstar-files")
+    monkeypatch.setattr(settings, "FILE_STORAGE_DIR", "/tmp/lyxa-files")
     monkeypatch.setattr(settings, "FILE_STORAGE_ALLOW_UNMOUNTED", False)
     assert file_store.storage_problem() is not None
 

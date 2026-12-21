@@ -45,7 +45,11 @@ cd "$(dirname "$0")/.." || { echo "VERDICT ENV BROKEN: cannot find the backend d
 # The lock is taken before anything else touches the database, and a second
 # attempt says so instead of starting. It is released when this process exits,
 # including on a kill, because flock releases on the file descriptor closing.
-GATE_LOCK=${GATE_LOCK:-/tmp/northstar-gate.lock}
+GATE_LOCK=${GATE_LOCK:-/tmp/lyxa-gate.lock}
+# The lock used to live at /tmp/northstar-gate.lock. A file left there by a
+# killed run must not be able to wedge anything now: it is not the lock this
+# script takes, so it is removed and forgotten rather than trusted.
+rm -f /tmp/northstar-gate.lock 2>/dev/null || true
 exec 9>"$GATE_LOCK"
 if ! flock -n 9; then
     holder=$(cat "$GATE_LOCK" 2>/dev/null || true)
