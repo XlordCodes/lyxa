@@ -1706,9 +1706,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 136,
+      "line": 135,
       "tag": "Button",
-      "label": "Button at line 136",
+      "label": "Button at line 135",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1717,7 +1717,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 160,
+      "line": 159,
       "tag": "Button",
       "label": "Copy",
       "handler": "inline",
@@ -1728,7 +1728,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 183,
+      "line": 181,
       "tag": "Button",
       "label": "Copy",
       "handler": "inline",
@@ -1739,9 +1739,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 210,
+      "line": 203,
       "tag": "Button",
-      "label": "Button at line 210",
+      "label": "Button at line 203",
       "handler": "inline",
       "endpoints": [
         {
@@ -1755,9 +1755,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 222,
+      "line": 215,
       "tag": "Button",
-      "label": "Button at line 222",
+      "label": "Button at line 215",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1766,7 +1766,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 230,
+      "line": 223,
       "tag": "Button",
       "label": "Copy the HTML",
       "handler": "inline",
@@ -1779,7 +1779,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 238,
+      "line": 231,
       "tag": "Button",
       "label": "Copy with page views",
       "handler": "inline",
@@ -1793,7 +1793,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 248,
+      "line": 241,
       "tag": "Button",
       "label": "New address",
       "handler": "inline",
@@ -1804,9 +1804,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 280,
+      "line": 269,
       "tag": "Button",
-      "label": "Button at line 280",
+      "label": "Button at line 269",
       "handler": "inline",
       "endpoints": [
         {
@@ -1820,7 +1820,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 288,
+      "line": 277,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -1863,9 +1863,9 @@
     },
     {
       "file": "src/components/settings/PaymentsCard.tsx",
-      "line": 143,
+      "line": 139,
       "tag": "form",
-      "label": "form at line 143",
+      "label": "form at line 139",
       "handler": "inline",
       "endpoints": [
         {
@@ -1879,9 +1879,9 @@
     },
     {
       "file": "src/components/settings/PaymentsCard.tsx",
-      "line": 154,
+      "line": 150,
       "tag": "Input",
-      "label": "Input at line 154",
+      "label": "Input at line 150",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1890,9 +1890,9 @@
     },
     {
       "file": "src/components/settings/PaymentsCard.tsx",
-      "line": 166,
+      "line": 162,
       "tag": "Input",
-      "label": "Input at line 166",
+      "label": "Input at line 162",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1901,9 +1901,9 @@
     },
     {
       "file": "src/components/settings/PaymentsCard.tsx",
-      "line": 181,
+      "line": 177,
       "tag": "Input",
-      "label": "Input at line 181",
+      "label": "Input at line 177",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1912,7 +1912,7 @@
     },
     {
       "file": "src/components/settings/PaymentsCard.tsx",
-      "line": 195,
+      "line": 191,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -1923,9 +1923,9 @@
     },
     {
       "file": "src/components/settings/PaymentsCard.tsx",
-      "line": 218,
+      "line": 214,
       "tag": "Button",
-      "label": "Button at line 218",
+      "label": "Button at line 214",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1934,7 +1934,7 @@
     },
     {
       "file": "src/components/settings/PaymentsCard.tsx",
-      "line": 222,
+      "line": 218,
       "tag": "Button",
       "label": "Disconnect",
       "handler": "inline",
@@ -5442,9 +5442,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 925,
+      "line": 915,
       "tag": "form",
-      "label": "form at line 925",
+      "label": "form at line 915",
       "handler": null,
       "endpoints": [
         {

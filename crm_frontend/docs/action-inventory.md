@@ -143,24 +143,24 @@ file could not follow.
 | src/components/settings/IngestKeys.tsx | Save feed | inline | PUT /v1/api/ingest-keys/{key_id}/feed | acts |
 | src/components/settings/IngestKeys.tsx | Button at line 314 | inline | POST /v1/api/ingest-keys/{key_id}/rotate<br>DELETE /v1/api/ingest-keys/{key_id} | acts |
 | src/components/settings/IngestKeys.tsx | Cancel | inline | — | local-ui |
-| src/components/settings/LeadCaptureCard.tsx | Button at line 136 | inline | — | local-ui |
+| src/components/settings/LeadCaptureCard.tsx | Button at line 135 | inline | — | local-ui |
 | src/components/settings/LeadCaptureCard.tsx | Copy | inline | — | local-ui |
 | src/components/settings/LeadCaptureCard.tsx | Copy | inline | — | local-ui |
-| src/components/settings/LeadCaptureCard.tsx | Button at line 210 | inline | PATCH /v1/api/tenants/{tenant_id} | acts |
-| src/components/settings/LeadCaptureCard.tsx | Button at line 222 | inline | — | local-ui |
+| src/components/settings/LeadCaptureCard.tsx | Button at line 203 | inline | PATCH /v1/api/tenants/{tenant_id} | acts |
+| src/components/settings/LeadCaptureCard.tsx | Button at line 215 | inline | — | local-ui |
 | src/components/settings/LeadCaptureCard.tsx | Copy the HTML | inline | — | local |
 | src/components/settings/LeadCaptureCard.tsx | Copy with page views | inline | — | local |
 | src/components/settings/LeadCaptureCard.tsx | New address | inline | — | local-ui |
-| src/components/settings/LeadCaptureCard.tsx | Button at line 280 | inline | POST /v1/api/capture/form/rotate | acts |
+| src/components/settings/LeadCaptureCard.tsx | Button at line 269 | inline | POST /v1/api/capture/form/rotate | acts |
 | src/components/settings/LeadCaptureCard.tsx | Cancel | inline | — | local-ui |
 | src/components/settings/ModulesCard.tsx | Button at line 58 | inline | PATCH /v1/api/modules/{module} | acts |
 | src/components/settings/ModulesCard.tsx | Button at line 74 | inline | POST /v1/api/modules/profile | acts |
-| src/components/settings/PaymentsCard.tsx | form at line 143 | inline | PUT /v1/api/finance/payments-provider | acts |
-| src/components/settings/PaymentsCard.tsx | Input at line 154 | inline | — | local-ui |
-| src/components/settings/PaymentsCard.tsx | Input at line 166 | inline | — | local-ui |
-| src/components/settings/PaymentsCard.tsx | Input at line 181 | inline | — | local-ui |
+| src/components/settings/PaymentsCard.tsx | form at line 139 | inline | PUT /v1/api/finance/payments-provider | acts |
+| src/components/settings/PaymentsCard.tsx | Input at line 150 | inline | — | local-ui |
+| src/components/settings/PaymentsCard.tsx | Input at line 162 | inline | — | local-ui |
+| src/components/settings/PaymentsCard.tsx | Input at line 177 | inline | — | local-ui |
 | src/components/settings/PaymentsCard.tsx | Cancel | inline | — | local-ui |
-| src/components/settings/PaymentsCard.tsx | Button at line 218 | inline | — | local-ui |
+| src/components/settings/PaymentsCard.tsx | Button at line 214 | inline | — | local-ui |
 | src/components/settings/PaymentsCard.tsx | Disconnect | inline | DELETE /v1/api/finance/payments-provider | acts |
 | src/components/settings/PendingInvites.tsx | Resend | inline | POST /v1/api/auth/users/invite/{invite_id}/resend | acts |
 | src/components/settings/PlanCard.tsx | Button at line 112 | inline | POST /v1/api/billing/plan | acts |
@@ -443,7 +443,7 @@ file could not follow.
 | src/pages/Settings.tsx | Cancel | inline | — | local-ui |
 | src/pages/Settings.tsx | Remove User | inline | DELETE /v1/api/auth/users/{user_id} | acts |
 | src/pages/Settings.tsx | form at line 791 | — | PATCH /v1/api/tenants/{tenant_id} | acts |
-| src/pages/Settings.tsx | form at line 925 | — | PATCH /v1/api/tenants/{tenant_id}/credentials | acts |
+| src/pages/Settings.tsx | form at line 915 | — | PATCH /v1/api/tenants/{tenant_id}/credentials | acts |
 | src/pages/Tasks.tsx | button at line 77 | inline | — | local-ui |
 | src/pages/Tasks.tsx | button at line 116 | inline | POST /v1/api/tasks/{task_id}/cancel<br>POST /v1/api/tasks/{task_id}/complete | acts |
 | src/pages/Tasks.tsx | Cancel | inline | POST /v1/api/tasks/{task_id}/cancel<br>POST /v1/api/tasks/{task_id}/complete | acts |
