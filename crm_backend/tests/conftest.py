@@ -95,6 +95,13 @@ def _provision_own_database() -> None:
             "APP_DB_USER": app_user,
             "APP_DB_PASSWORD": app_pass,
             "POSTGRES_DB": name,
+            # The script reads POSTGRES_USER with set -u, so without it the run
+            # dies on an unbound variable, the grants are never applied, and the
+            # next test to connect as the app role fails with "permission denied
+            # for table users" - which reads as a missing grant rather than a
+            # setup script that never ran. The CI job set this only on its own
+            # init step, not for pytest, which is how it went unnoticed.
+            "POSTGRES_USER": os.environ.get("POSTGRES_USER", "postgres"),
             # psql reads these, not DATABASE_URL, and without them the script
             # connected somewhere else and its grants silently did nothing.
             "PGUSER": os.environ.get("POSTGRES_USER", "postgres"),

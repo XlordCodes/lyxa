@@ -228,7 +228,13 @@ echo "== serve the frontend on :$WEB_PORT"
 # the hosted harness failed, four fixes deep into its first real run.
 VITE_BIN="$FRONTEND/node_modules/.bin/vite"
 [ -x "$VITE_BIN" ] || fail "no vite at $VITE_BIN: run npm ci in crm_frontend first"
-( cd "$FRONTEND" && "$VITE_BIN" preview --port "$WEB_PORT" --strictPort ) >"$LOG_DIR/web.log" 2>&1 &
+# --host 127.0.0.1, not the default. vite preview binds to "localhost", which on
+# a GitHub runner resolves to ::1 first: the preview answers there and the probe
+# below - and every browser call after it - asks 127.0.0.1 and gets nothing. The
+# hosted harness failed with "the frontend preview did not answer on :4180 in
+# 40s" for exactly that reason, with the preview's own line in its log reading
+# Local: http://localhost:4180/.
+( cd "$FRONTEND" && "$VITE_BIN" preview --host 127.0.0.1 --port "$WEB_PORT" --strictPort ) >"$LOG_DIR/web.log" 2>&1 &
 WEB_PID=$!
 WEB_UP=""
 for _ in $(seq 1 40); do
