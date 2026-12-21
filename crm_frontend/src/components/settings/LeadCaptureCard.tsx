@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Code2, Copy, RefreshCw } from 'lucide-react'
 
 import api, { API_BASE } from '@/lib/api'
+import { useAuth } from '@/hooks/useAuth'
 import { formSnippet, pageViewSnippet } from '@/lib/form-snippet'
 import { errorMessage } from '@/lib/pagination'
 import { isUnauthorized } from '@/lib/failure'
@@ -34,6 +35,7 @@ interface CaptureForm {
 
 export function LeadCaptureCard() {
     const queryClient = useQueryClient()
+    const { user } = useAuth()
     const [confirmingRotate, setConfirmingRotate] = useState(false)
     const [showingCode, setShowingCode] = useState(false)
 
@@ -42,11 +44,36 @@ export function LeadCaptureCard() {
         queryFn: async () => (await api.get<CaptureForm>('/capture/form')).data,
     })
 
+    // The revisit bell is a workspace setting, not a form setting: it decides
+    // whether the shop hears about a returning customer, and the evidence is
+    // recorded either way.
+    const tenant = useQuery({
+        queryKey: ['tenant-revisit-bell', user?.tenant_id],
+        queryFn: async () =>
+            (await api.get<{ page_revisit_alerts: boolean }>(`/tenants/${user?.tenant_id}`)).data,
+        enabled: Boolean(user?.tenant_id),
+    })
+
     const refresh = () => queryClient.invalidateQueries({ queryKey: ['capture-form'] })
     const failed = (error: unknown) => {
         if (isUnauthorized(error)) return
         toast.error(errorMessage(error))
     }
+
+    const setRevisitBell = useMutation({
+        mutationFn: async (on: boolean) =>
+            (
+                await api.patch<{ page_revisit_alerts: boolean }>(`/tenants/${user?.tenant_id}`, {
+                    page_revisit_alerts: on,
+                })
+            ).data,
+        onSuccess: (data) => {
+            toast.success(data.page_revisit_alerts ? 'You will hear when a customer comes back' : 'The bell is off')
+            queryClient.invalidateQueries({ queryKey: ['tenant-revisit-bell'] })
+        },
+        onError: failed,
+    })
+
 
     const setEnabled = useMutation({
         // Two spelled-out addresses rather than one built from a ternary: the
@@ -169,6 +196,26 @@ export function LeadCaptureCard() {
                                     who writes in twice is one lead, and the door they first came through stays the
                                     one recorded.
                                 </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-sunken/40 p-3">
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-medium">Tell me when a customer comes back</p>
+                                    <p className="text-micro text-ink-3">
+                                        When somebody already in this workspace opens a page again after a real gap,
+                                        whoever owns them gets one notice a day. Turning it off stops the notice, not
+                                        the record: the pages are still there under Who's looking.
+                                    </p>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={tenant.data?.page_revisit_alerts ? 'outline' : 'default'}
+                                    disabled={setRevisitBell.isPending || !tenant.data}
+                                    onClick={() => setRevisitBell.mutate(!tenant.data?.page_revisit_alerts)}
+                                >
+                                    {tenant.data?.page_revisit_alerts ? 'Turn it off' : 'Turn it on'}
+                                </Button>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">

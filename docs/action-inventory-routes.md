@@ -182,9 +182,11 @@ The capability tranche from the checklist's missing table stakes, in the order M
    and "Copy with page views" gives both in one paste: a random id in the visitor's browser, the page it opened,
    and the hidden field that makes the form submission that person's. The revisit alert is built: when a browser
    already attached to somebody comes back after a real gap, the person who owns that customer gets one bell a
-   day saying what was opened and when they were last here - and it says what happened, not what it means. What
-   is NOT done: the lead record does not show what that person looked at (the route exists, the panel does not),
-   the alert has no per-workspace switch yet, and nothing follows a visitor across devices.
+   day saying what was opened and when they were last here - and it says what happened, not what it means. The
+   bell has a workspace switch, and turning it off stops the notice rather than the record. A lead's own record
+   now shows the pages that person opened, counted, with the same "what it means is yours" line. What
+   is NOT done: nothing follows a visitor across devices, and a returning visitor's earlier views are only
+   attributed once they have identified themselves - which is the rule, not a gap.
 
 Not build items and not mine: the repository going public (Syed's click) and Razorpay test keys.
 

@@ -62,6 +62,10 @@ class TenantUpdate(BaseModel):
         None,
         description="ISO 4217 code, three letters, for amounts with no code of their own",
     )
+    page_revisit_alerts: Optional[bool] = Field(
+        None,
+        description="Whether a customer coming back to the shop's own site rings a bell",
+    )
     # The workspace's own tax identity. These are what every issued invoice
     # prints as the supplier, and what /finance/invoices/issue refuses to run
     # without. They stay editable after the first invoice: businesses move and
@@ -187,6 +191,9 @@ class TenantOut(TenantBase):
     id: int
     created_at: datetime
     currency: str = Field("USD", description="Workspace currency, ISO 4217 letters")
+    page_revisit_alerts: bool = Field(
+        True, description="Whether a customer coming back to the shop's own site rings a bell"
+    )
     message_retention_days: Optional[int] = Field(
         None,
         description="Days of WhatsApp history this workspace keeps. Null means forever.",

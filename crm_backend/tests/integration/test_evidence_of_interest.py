@@ -312,3 +312,50 @@ async def test_a_visit_from_somebody_who_was_never_identified_rings_nothing(
         .count()
         == 0
     )
+
+
+async def test_a_workspace_that_turns_the_bell_off_still_records_the_visit(
+    client: AsyncClient, db_session, make_workspace_user, headers_for
+):
+    """
+    The switch silences the bell, not the evidence. A shop that finds the alert
+    noisy should still be able to ask who has been looking.
+    """
+    from app.models.notification import Notification
+    from app.models.tenant import Tenant
+
+    user = make_workspace_user()
+    form = _form(db_session, user)
+    visitor = f"v-{uuid.uuid4().hex[:8]}"
+
+    lead = Lead(tenant_id=user.tenant_id, name="Meera", status="new", owner_id=user.id)
+    db_session.add(lead)
+    db_session.commit()
+    db_session.refresh(lead)
+    db_session.add(
+        PageView(tenant_id=user.tenant_id, visitor_id=visitor, path="/price", lead_id=lead.id,
+                 occurred_at=datetime.now(timezone.utc) - timedelta(days=1))
+    )
+    tenant = db_session.query(Tenant).filter(Tenant.id == user.tenant_id).one()
+    tenant.page_revisit_alerts = False
+    db_session.commit()
+
+    await client.post(
+        f"/v1/api/capture/view/{form.token}", json={"visitor_id": visitor, "path": "/price"}
+    )
+
+    assert (
+        db_session.query(Notification)
+        .filter(Notification.tenant_id == user.tenant_id, Notification.kind == "page_revisit")
+        .count()
+        == 0
+    ), "the bell was turned off"
+
+    rows = db_session.query(PageView).filter(PageView.tenant_id == user.tenant_id).all()
+    assert len(rows) == 2, [ (r.path, r.occurred_at, r.lead_id) for r in rows ]
+
+    found = await client.get(
+        "/v1/api/evidence/who-opened", params={"path": "/price", "min_views": 2}, headers=headers_for(user)
+    )
+    assert found.status_code == 200, found.text
+    assert found.json()[0]["views"] == 2, found.json()

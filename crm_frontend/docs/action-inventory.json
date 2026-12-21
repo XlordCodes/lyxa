@@ -1194,7 +1194,7 @@
     },
     {
       "file": "src/components/pipeline/LeadDrawer.tsx",
-      "line": 207,
+      "line": 208,
       "tag": "form",
       "label": "handleConvert",
       "handler": "handleConvert",
@@ -1210,9 +1210,9 @@
     },
     {
       "file": "src/components/pipeline/LeadDrawer.tsx",
-      "line": 218,
+      "line": 219,
       "tag": "Input",
-      "label": "Input at line 218",
+      "label": "Input at line 219",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1221,9 +1221,9 @@
     },
     {
       "file": "src/components/pipeline/LeadDrawer.tsx",
-      "line": 288,
+      "line": 289,
       "tag": "ContactPicker",
-      "label": "ContactPicker at line 288",
+      "label": "ContactPicker at line 289",
       "handler": "inline",
       "endpoints": [
         {
@@ -1237,7 +1237,7 @@
     },
     {
       "file": "src/components/pipeline/LeadDrawer.tsx",
-      "line": 294,
+      "line": 295,
       "tag": "button",
       "label": "Cancel",
       "handler": "inline",
@@ -1248,7 +1248,7 @@
     },
     {
       "file": "src/components/pipeline/LeadDrawer.tsx",
-      "line": 307,
+      "line": 308,
       "tag": "button",
       "label": "Change",
       "handler": "inline",
@@ -1259,7 +1259,7 @@
     },
     {
       "file": "src/components/pipeline/LeadDrawer.tsx",
-      "line": 314,
+      "line": 315,
       "tag": "button",
       "label": "Remove",
       "handler": "inline",
@@ -1275,7 +1275,7 @@
     },
     {
       "file": "src/components/pipeline/LeadDrawer.tsx",
-      "line": 329,
+      "line": 330,
       "tag": "button",
       "label": "Link a contact",
       "handler": "inline",
@@ -1706,9 +1706,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 109,
+      "line": 136,
       "tag": "Button",
-      "label": "Button at line 109",
+      "label": "Button at line 136",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1717,40 +1717,56 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 133,
+      "line": 160,
       "tag": "Button",
       "label": "Copy",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
       "reason": "Puts the form's public address on the clipboard. Nothing is sent: the address is in the page the shop publishes, and the form it points at is served by POST /capture/{token}, inventoried here as the public route.",
-      "calls": []
-    },
-    {
-      "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 156,
-      "tag": "Button",
-      "label": "Copy",
-      "handler": "inline",
-      "endpoints": [],
-      "verdict": "local-ui",
-      "reason": "Puts the form's public address on the clipboard. Nothing is sent: the address is in the page the shop publishes, and the form it points at is served by POST /capture/{token}, inventoried here as the public route.",
-      "calls": []
-    },
-    {
-      "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 175,
-      "tag": "Button",
-      "label": "Button at line 175",
-      "handler": "inline",
-      "endpoints": [],
-      "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
       "calls": []
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
       "line": 183,
+      "tag": "Button",
+      "label": "Copy",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "Puts the form's public address on the clipboard. Nothing is sent: the address is in the page the shop publishes, and the form it points at is served by POST /capture/{token}, inventoried here as the public route.",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 210,
+      "tag": "Button",
+      "label": "Button at line 210",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/tenants/{param}",
+          "route": "/v1/api/tenants/{tenant_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 222,
+      "tag": "Button",
+      "label": "Button at line 222",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 230,
       "tag": "Button",
       "label": "Copy the HTML",
       "handler": "inline",
@@ -1763,7 +1779,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 191,
+      "line": 238,
       "tag": "Button",
       "label": "Copy with page views",
       "handler": "inline",
@@ -1777,7 +1793,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 201,
+      "line": 248,
       "tag": "Button",
       "label": "New address",
       "handler": "inline",
@@ -1788,9 +1804,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 233,
+      "line": 280,
       "tag": "Button",
-      "label": "Button at line 233",
+      "label": "Button at line 280",
       "handler": "inline",
       "endpoints": [
         {
@@ -1804,7 +1820,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 241,
+      "line": 288,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
