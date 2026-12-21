@@ -57,6 +57,9 @@ const STATUS_TONE: Record<string, StatusTone> = {
   running: 'attention',
   completed: 'positive',
   failed: 'risk',
+  // Every message was held back by the per-minute limit rather than failing:
+  // attention, not risk, because nothing is wrong with the campaign.
+  held: 'attention',
 };
 
 const NEW_SEGMENT = 'new';
@@ -609,6 +612,7 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
     ['Queued', countOf(campaign.counts, 'pending'), 'attention'],
     ['Skipped', countOf(campaign.counts, 'skipped'), 'info'],
     ['Failed', countOf(campaign.counts, 'failed'), 'risk'],
+    ['Held by the per-minute limit', countOf(campaign.counts, 'held'), 'attention'],
   ] as const;
 
   const plain = (text: string | null) =>

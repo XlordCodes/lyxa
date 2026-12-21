@@ -422,8 +422,14 @@ class CampaignService:
             }
 
         delivered = [row_view(row, name) for row, name in rows if row.status == "sent"]
+        # Held is a third way a message does not go out: the per-contact limit
+        # refused it and the worker stopped rather than flooding one phone. It
+        # belongs in the same list as a skip and a failure, because the person
+        # reading this needs to see every message that did not reach anybody.
         not_sent = [
-            row_view(row, name) for row, name in rows if row.status in ("skipped", "failed")
+            row_view(row, name)
+            for row, name in rows
+            if row.status in ("skipped", "failed", "held")
         ]
 
         reasons: Dict[str, int] = {}

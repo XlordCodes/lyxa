@@ -208,18 +208,18 @@ file could not follow.
 | src/pages/AcceptInvite.tsx | Input at line 100 | inline | — | local-ui |
 | src/pages/AcceptInvite.tsx | Input at line 118 | inline | — | local-ui |
 | src/pages/Audit.tsx | Show {…} more | inline | — | local-ui |
-| src/pages/Campaigns.tsx | form at line 213 | inline | POST /v1/api/segments<br>POST /v1/api/campaigns | acts |
-| src/pages/Campaigns.tsx | Input at line 222 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 276 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | textarea at line 280 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 312 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 360 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | form at line 216 | inline | POST /v1/api/segments<br>POST /v1/api/campaigns | acts |
+| src/pages/Campaigns.tsx | Input at line 225 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 279 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | textarea at line 283 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 315 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 363 | inline | — | local-ui |
 | src/pages/Campaigns.tsx | Remove rule | inline | — | local-ui |
 | src/pages/Campaigns.tsx | Add rule | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 401 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 404 | inline | — | local-ui |
 | src/pages/Campaigns.tsx | runPreview | runPreview | POST /v1/api/segments/preview | acts |
 | src/pages/Campaigns.tsx | Build your first campaign | inline | — | local-ui |
-| src/pages/Campaigns.tsx | tr at line 553 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | tr at line 556 | inline | — | local-ui |
 | src/pages/Companies.tsx | Input at line 70 | inline | — | local-ui |
 | src/pages/Companies.tsx | button at line 90 | inline | — | local-ui |
 | src/pages/Companies.tsx | New company | inline | — | local-ui |
