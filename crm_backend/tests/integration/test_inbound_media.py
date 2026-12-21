@@ -1019,7 +1019,18 @@ async def test_a_webhook_reaches_a_worker_and_the_file_is_stored(
 
     # The suite mocks every delay so no test reaches a broker. This one wants the
     # broker, so the real publish goes back on for the length of the test.
-    monkeypatch.setattr(fetch_inbound_media, "delay", fetch_inbound_media.apply_async)
+    #
+    # Through a wrapper, not by pointing delay at apply_async directly. delay()
+    # takes the task's own arguments positionally; apply_async() takes args= and
+    # kwargs=. Handing one to the other published nothing and the handler logged
+    # "argument after ** must be a mapping, not int", so the row stayed pending
+    # for the whole wait. Nothing caught it locally because this test skips when
+    # the broker cannot run Lua, which the local stand-in cannot: hosted CI is the
+    # only place it runs, and it failed there twice before the log was read.
+    def _delay_like_the_caller(*args, **kwargs):
+        return fetch_inbound_media.apply_async(args=args, kwargs=kwargs)
+
+    monkeypatch.setattr(fetch_inbound_media, "delay", _delay_like_the_caller)
 
     graph.add("media-queue-1", content=PNG, mime_type="image/png")
 
