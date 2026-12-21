@@ -188,7 +188,7 @@ export function LeadCaptureCard() {
                                     </Button>
                                 </div>
                                 <p className="text-micro text-ink-3">
-                                    Send JSON here and it lands the same way, with the usual field names
+                                    Point a form or a tool here and it lands the same way
                                 </p>
                             </div>
 

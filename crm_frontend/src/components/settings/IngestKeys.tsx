@@ -167,9 +167,9 @@ export function IngestKeys() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Ingest keys</CardTitle>
+                    <CardTitle>Other ways in</CardTitle>
                     <CardDescription>
-                        Lets email, calendars and scripts add messages, until you revoke the key
+                        Lets email, calendars and other tools add messages
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -232,7 +232,7 @@ export function IngestKeys() {
                                             <TableCell className="text-micro">{when(row.last_used_at)}</TableCell>
                                             <TableCell>
                                                 <StatusPill tone={revoked ? 'neutral' : 'positive'}>
-                                                    {revoked ? 'Revoked' : 'Active'}
+                                                    {revoked ? 'Off' : 'Working'}
                                                 </StatusPill>
                                             </TableCell>
                                             <TableCell className="text-right">
@@ -246,7 +246,7 @@ export function IngestKeys() {
                                                             variant="outline"
                                                             onClick={() => setConfirming({ kind: 'rotate', key: row })}
                                                         >
-                                                            <RefreshCw className="h-3.5 w-3.5" /> Rotate
+                                                            <RefreshCw className="h-3.5 w-3.5" /> Replace
                                                         </Button>
                                                         <Button
                                                             type="button"
@@ -254,7 +254,7 @@ export function IngestKeys() {
                                                             variant="outline"
                                                             onClick={() => setConfirming({ kind: 'revoke', key: row })}
                                                         >
-                                                            <ShieldOff className="h-3.5 w-3.5" /> Revoke
+                                                            <ShieldOff className="h-3.5 w-3.5" /> Switch off
                                                         </Button>
                                                     </div>
                                                 )}
@@ -303,8 +303,8 @@ export function IngestKeys() {
                         <div className="rounded-md border border-line bg-panel p-3">
                             <p className="text-body">
                                 {confirming.kind === 'revoke'
-                                    ? `Revoke the key ${confirming.key.prefix}…? Anything using it stops working immediately.`
-                                    : `Rotate the key ${confirming.key.prefix}…? The old key stops working immediately and you get a new one, shown once.`}
+                                    ?                                    `Switch off ${confirming.key.prefix}…? Anything using it stops working.`
+                                    :                                    `Replace ${confirming.key.prefix}…? The old one stops at once and the new one is shown once.`}
                             </p>
                             <div className="mt-2 flex gap-2">
                                 <Button
