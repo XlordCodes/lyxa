@@ -47,6 +47,14 @@ export const JARGON = [
   'API',
   'schema',
   'migration',
+  // These three are the product's own words for its machinery, not a shop
+  // owner's words for what happens. Whether a screen may use one is a
+  // vocabulary decision, and the decision is written in the allowlist with a
+  // reason - not left off the list because it feels normal to the people who
+  // built it.
+  'trigger',
+  'action',
+  'consent',
 ];
 
 /** Attributes whose value a person reads. */
