@@ -294,7 +294,7 @@ export default function Settings() {
       // password has to be handed over. The dialog says so rather than implying
       // an email went out.
       setTemporaryPassword(response.temporary_password)
-      toast.success('User created. Share the temporary password with them.')
+      toast.success('      User created, so share the temporary password with them')
     } catch (error) {
       toast.error(apiErrorDetail(error) || 'Failed to invite user')
     }
@@ -454,7 +454,7 @@ export default function Settings() {
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                   <CardTitle>Team Members</CardTitle>
-                  <CardDescription>Manage workspace users and invitations</CardDescription>
+                  <CardDescription>                  People in your business, and their invitations</CardDescription>
                 </div>
                 <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
                   <DialogTrigger asChild>
@@ -463,7 +463,7 @@ export default function Settings() {
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>Invite New Team Member</DialogTitle>
-                      <DialogDescription>Send an invitation to join your workspace. A temporary password will be generated.</DialogDescription>
+                      <DialogDescription>                      Send an invitation and a temporary password is made for them</DialogDescription>
                     </DialogHeader>
                     
                     {temporaryPassword ? (
@@ -564,7 +564,7 @@ export default function Settings() {
                             onClick={async () => {
                               try {
                                 await revokeInviteMutation.mutateAsync(invite.id)
-                                toast.success('Invitation withdrawn. The link no longer works.')
+                                toast.success('                                Invitation withdrawn, so the link no longer works')
                               } catch (error) {
                                 toast.error(apiErrorDetail(error) || 'Could not withdraw the invitation')
                               }
@@ -729,7 +729,7 @@ export default function Settings() {
                     no role control, and the last admin cannot be demoted. One
                     line answers both before they are asked. */}
                 <p className="mt-3 text-micro text-ink-3">
-                  You cannot change your own role, and a workspace always keeps at least one admin.
+                  You cannot change your own role, and there is always one admin
                 </p>
                 <PendingInvites />
                </CardContent>
@@ -741,7 +741,7 @@ export default function Settings() {
                  <DialogHeader>
                    <DialogTitle>Remove Team Member</DialogTitle>
                    <DialogDescription>
-                     Are you sure you want to remove <strong>{tenantUsers?.find(u => u.id === deleteConfirmOpen)?.name}</strong>? This action cannot be undone.
+                     Are you sure you want to remove <strong>{tenantUsers?.find(u => u.id === deleteConfirmOpen)?.name}</strong>                     ? It cannot be undone
                    </DialogDescription>
                  </DialogHeader>
                  <DialogFooter className="gap-2 sm:justify-end">
@@ -762,7 +762,7 @@ export default function Settings() {
                          if (!password) return
                          try {
                            await deleteUserMutation.mutateAsync({ userId: deleteConfirmOpen, password })
-                           toast.success('User removed from workspace')
+                           toast.success('                           User removed')
                            setDeleteConfirmOpen(null)
                          } catch (error) {
                            toast.error(apiErrorDetail(error) || 'Failed to remove user')
@@ -785,7 +785,7 @@ export default function Settings() {
                <CardHeader>
                  <CardTitle>Workspace</CardTitle>
                  <CardDescription>
-                   Settings that apply to everyone in this workspace.
+                   Settings for everyone in your business
                  </CardDescription>
                </CardHeader>
                <form onSubmit={workspaceForm.handleSubmit(onWorkspaceSubmit)}>
@@ -800,9 +800,7 @@ export default function Settings() {
                        {...workspaceForm.register('currency')}
                      />
                      <p className="text-xs text-ink-3">
-                       Three letters, such as USD, EUR, GBP or INR. Deals and inventory
-                       prices are shown in this currency. An invoice keeps the currency it
-                       was issued in.
+                       Three letters, like INR, and an invoice keeps the one it was issued in
                      </p>
                      {workspaceForm.formState.errors.currency ? (
                        <p className="text-sm text-red-500">{workspaceForm.formState.errors.currency.message}</p>
@@ -827,10 +825,7 @@ export default function Settings() {
                        <span className="text-sm text-ink-3">days</span>
                      </div>
                      <p className="text-xs text-ink-3">
-                       Leave empty to keep every message. With a number, a nightly job deletes
-                       messages older than that, along with their delivery receipts and the AI
-                       suggestions built from them. Deleting one customer's history on request is
-                       separate: that is the erasure route, and it does not wait for this window.
+                       Leave empty to keep every message, or set how many days to keep
                      </p>
                      {workspaceForm.formState.errors.message_retention_days ? (
                        <p className="text-sm text-red-500">
@@ -851,9 +846,7 @@ export default function Settings() {
                        <span className="text-sm text-ink-3">days</span>
                      </div>
                      <p className="text-xs text-ink-3">
-                       Email, calendar events, pasted notes, calls and transcripts. Leave empty to
-                       keep everything. Measured from when the thing happened, so an old email
-                       forwarded today counts as old.
+                       Leave empty to keep everything, counted from when it happened
                      </p>
                      {workspaceForm.formState.errors.activity_retention_days ? (
                        <p className="text-sm text-red-500">
@@ -873,10 +866,7 @@ export default function Settings() {
                        <span className="text-sm text-ink-3">hours</span>
                      </div>
                      <p className="text-xs text-ink-3">
-                       Counted from the last question asked, so a conversation in use keeps its
-                       thread. After that the assistant no longer refers back: the questions and the
-                       records they named are cleared. The record that a question was asked, which
-                       function ran and what came back stays, because that is how an answer is traced.
+                       Counted from the last question, after which the assistant stops referring back
                      </p>
                      {workspaceForm.formState.errors.ai_context_ttl_hours ? (
                        <p className="text-sm text-red-500">
@@ -920,7 +910,7 @@ export default function Settings() {
              <Card>
                <CardHeader>
                  <CardTitle>Connected Integrations</CardTitle>
-                 <CardDescription>Configure third-party services and webhooks for your workspace.</CardDescription>
+                 <CardDescription>                 Keys for the services you send through</CardDescription>
                </CardHeader>
                <form onSubmit={integrationsForm.handleSubmit(onIntegrationsSubmit)}>
                  <CardContent className="space-y-6">
@@ -937,7 +927,7 @@ export default function Settings() {
                        </div>
                      </div>
                      <div className="space-y-2">
-                       <Label htmlFor="resend_api_key">Resend API Key</Label>
+                       <Label htmlFor="resend_api_key">                       Resend key</Label>
                        <Input id="resend_api_key" type="password" placeholder="re_..." {...integrationsForm.register('resend_api_key')} />
                        <p className="text-xs text-ink-3">Only provide a new key if you want to replace the existing one.</p>
                      </div>
@@ -945,11 +935,11 @@ export default function Settings() {
                    
                    <hr className="border-line-strong" />
                    
-                   {/* WhatsApp Cloud API Details */}
+                   {/*                   WhatsApp sending Details */}
                    <div className="space-y-4">
                      <div className="flex items-center justify-between">
                        <div className="flex items-center gap-2">
-                         <h3 className="text-lg font-medium">WhatsApp Cloud API</h3>
+                         <h3 className="text-lg font-medium">                         WhatsApp sending</h3>
                          {tenant?.has_wa_credentials ? (
                            <span className="text-xs font-semibold bg-green-100 text-green-700 px-2 py-0.5 rounded">Connected</span>
                          ) : (
@@ -970,7 +960,7 @@ export default function Settings() {
                      <div className="space-y-2">
                        <Label htmlFor="wa_access_token">System User Access Token</Label>
                        <Input id="wa_access_token" type="password" placeholder="EAA..." {...integrationsForm.register('wa_access_token')} />
-                       <p className="text-xs text-ink-3">Ensure this token has whatsapp_business_messaging, whatsapp_business_management permissions and is set to never expire.</p>
+                       <p className="text-xs text-ink-3">                       This token needs the messaging permissions and must never expire</p>
                      </div>
                    </div>
                  </CardContent>

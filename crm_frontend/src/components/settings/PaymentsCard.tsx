@@ -92,17 +92,14 @@ export function PaymentsCard() {
         {!connected && !editing ? (
           <div className="space-y-3">
             <p className="text-body text-ink-2">
-              Nothing is connected yet, so invoices carry no pay link and the pay page tells
-              customers to reply to your message. To turn it on you need a Razorpay account.
+              Not connected, so invoices carry no pay link. You need a Razorpay account.
             </p>
             <ol className="list-decimal space-y-1 pl-5 text-micro text-ink-2">
               <li>
-                Create an account at razorpay.com and finish their KYC. Payments cannot be received
-                until that clears, and only you can do it.
+                Make an account at razorpay.com and finish their KYC, which only you can do.
               </li>
               <li>
-                In the Razorpay dashboard open <strong>Account &amp; Settings → API Keys</strong> and
-                generate a key. It gives you a key id and a key secret, shown once.
+                In the Razorpay dashboard open <strong>Account &amp; Settings → API Keys</strong>                and make a key, which shows the id and secret once.
               </li>
               <li>
                 Under <strong>Settings → Webhooks</strong> add this URL, choose the{' '}
@@ -113,7 +110,7 @@ export function PaymentsCard() {
                   {state?.webhook_url ?? 'https://your-app/v1/api/pay/{token}/webhook'}
                 </div>
               </li>
-              <li>Paste the key id, the key secret and the webhook secret here.</li>
+              <li>              Paste the key id, the key secret and the signing secret.</li>
             </ol>
           </div>
         ) : null}
@@ -127,13 +124,12 @@ export function PaymentsCard() {
               <dd className="font-mono text-ink">{state?.key_id}</dd>
               <dt className="text-ink-3">Key secret</dt>
               <dd className="text-ink">Set, and never shown again</dd>
-              <dt className="text-ink-3">Webhook secret</dt>
+              <dt className="text-ink-3">              Signing secret</dt>
               <dd className="text-ink">{state?.webhook_secret_set ? 'Set' : 'Not set'}</dd>
             </dl>
             {!state?.webhook_secret_set ? (
               <p className="text-micro text-ink-2">
-                Without a webhook secret no payment can be confirmed, so invoices will not be marked
-                paid. Add it below.
+                Without a signing secret no payment can be confirmed, so add it below.
               </p>
             ) : null}
           </div>
@@ -227,7 +223,7 @@ export function PaymentsCard() {
               onClick={async () => {
                 try {
                   await disconnect.mutateAsync()
-                  toast.success('Razorpay disconnected. Pay links already sent no longer work.')
+                  toast.success('                  Razorpay disconnected, so pay links already sent stop working.')
                 } catch (caught) {
                   toast.error(errorMessage(caught) || 'Could not disconnect.')
                 }

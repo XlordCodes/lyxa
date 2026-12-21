@@ -92,7 +92,7 @@ export function LeadCaptureCard() {
         mutationFn: async () => (await api.post<CaptureForm>('/capture/form/rotate')).data,
         onSuccess: () => {
             setConfirmingRotate(false)
-            toast.success('New token. The old one stopped working.')
+            toast.success('            New address, and the old one has stopped')
             refresh()
         },
         onError: failed,
@@ -103,7 +103,7 @@ export function LeadCaptureCard() {
             await navigator.clipboard.writeText(value)
             toast.success(`${what} copied`)
         } catch {
-            toast.error('Could not copy. Select the text and copy it yourself.')
+            toast.error('            Could not copy, so select it and copy by hand')
         }
     }
 
@@ -114,8 +114,7 @@ export function LeadCaptureCard() {
             <CardHeader>
                 <CardTitle>Lead form on your website</CardTitle>
                 <CardDescription>
-                    A form you paste into your own site that puts an enquiry straight into this workspace, with
-                    no account and no sign-in for the person filling it in.
+                    Paste this on your site and enquiries land here
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -167,14 +166,13 @@ export function LeadCaptureCard() {
                                     </Button>
                                 </div>
                                 <p className="text-micro text-ink-3">
-                                    Public, because it is in the page you publish. If it ends up somewhere you did
-                                    not put it, rotate it: the old address stops working at once.
+                                    Anyone with this address can send an enquiry, so replace it if it leaks
                                 </p>
                             </div>
 
                             <div className="space-y-1.5">
                                 <div className="text-micro font-medium uppercase tracking-wide text-ink-3">
-                                    Already have a form? Point it here
+                                    Send enquiries from your own form to this address
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                     <code className="min-w-0 flex-1 break-all rounded-sm border border-line bg-sunken px-2 py-1.5 font-mono text-micro text-ink-2">
@@ -190,11 +188,7 @@ export function LeadCaptureCard() {
                                     </Button>
                                 </div>
                                 <p className="text-micro text-ink-3">
-                                    Post JSON to this address and the enquiry lands the same way. Your field names can
-                                    stay as they are: name, full_name, your-name, mobile, phone, email, message and
-                                    their common spellings are all understood, and anything else is ignored. Someone
-                                    who writes in twice is one lead, and the door they first came through stays the
-                                    one recorded.
+                                    Send JSON here and it lands the same way, with the usual field names
                                 </p>
                             </div>
 
@@ -202,9 +196,8 @@ export function LeadCaptureCard() {
                                 <div className="min-w-0 flex-1">
                                     <p className="text-sm font-medium">Tell me when a customer comes back</p>
                                     <p className="text-micro text-ink-3">
-                                        When somebody already in this workspace opens a page again after a real gap,
-                                        whoever owns them gets one notice a day. Turning it off stops the notice, not
-                                        the record: the pages are still there under Who's looking.
+                                        A customer who comes back after a while rings a bell for whoever owns
+                                        them, once a day.
                                     </p>
                                 </div>
                                 <Button
@@ -256,10 +249,7 @@ export function LeadCaptureCard() {
                             </div>
 
                             <p className="text-micro text-ink-3">
-                                The page-view script is optional. It keeps a random id in the visitor's browser and
-                                records which page they opened, so "who has been looking at the price page" has an
-                                answer; when that same browser writes in, those visits become theirs. It is not a
-                                fingerprint, and a visit nobody has identified is never guessed into a person.
+                                Optional, and it records which pages a visitor opens
                             </p>
 
                             {showingCode ? (
@@ -273,8 +263,7 @@ export function LeadCaptureCard() {
                             {confirmingRotate ? (
                                 <div className="rounded-md border border-line bg-panel p-3">
                                     <p className="text-body">
-                                        Give the form a new address? The one on your site stops working the moment
-                                        you do, so the page needs the new HTML in the same sitting.
+                                        A new address stops the old one at once, so swap the HTML too
                                     </p>
                                     <div className="mt-2 flex gap-2">
                                         <Button
@@ -304,9 +293,7 @@ export function LeadCaptureCard() {
                                         {data.held_back_last_hour === 1 ? 'enquiry was' : 'enquiries were'} held
                                         back by the hourly limit in the last hour
                                     </span>{' '}
-                                    and {data.held_back_last_hour === 1 ? 'was' : 'were'} not saved. Nothing is lost
-                                    silently: this is the count. The limit is a flood stop, so if it keeps happening
-                                    the form is busier than it is meant to be.
+                                    and {data.held_back_last_hour === 1 ? 'was' : 'were'}                                    not saved, which only happens when the form is getting too much traffic
                                 </div>
                             ) : null}
 
@@ -314,18 +301,14 @@ export function LeadCaptureCard() {
                                 <div className="font-medium text-ink-2">What it will and will not take</div>
                                 <ul className="mt-1 list-disc space-y-0.5 pl-4">
                                     <li>
-                                        200 enquiries an hour for this form, and a flood stop of 1,000 an hour from
-                                        any one address. A shared or carrier address can carry a busy hour, so the
-                                        address limit is not a business limit.
+                                        200 enquiries an hour for this form, and 1,000 from one address to stop a flood
                                     </li>
                                     <li>A visitor who fills the hidden field is ignored and nothing is written.</li>
                                     <li>
-                                        Every answer looks the same and takes the same time, so nobody can use the
-                                        form to find out which addresses are real.
+                                        Every answer looks the same, so the form cannot be used to probe you
                                     </li>
                                     <li>
-                                        Name, phone, email and message only. No files, and nothing is sent back to
-                                        the person who wrote in.
+                                        Name, phone, email and message only, and no files
                                     </li>
                                 </ul>
                             </div>
