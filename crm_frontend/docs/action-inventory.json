@@ -1565,9 +1565,9 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 145,
+      "line": 144,
       "tag": "Button",
-      "label": "Button at line 145",
+      "label": "Button at line 144",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1576,9 +1576,9 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 154,
+      "line": 153,
       "tag": "Button",
-      "label": "Button at line 154",
+      "label": "Button at line 153",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1587,7 +1587,7 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 163,
+      "line": 161,
       "tag": "Button",
       "label": "I have copied it",
       "handler": "inline",
@@ -1598,9 +1598,9 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 182,
+      "line": 179,
       "tag": "Input",
-      "label": "Input at line 182",
+      "label": "Input at line 179",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1609,9 +1609,9 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 190,
+      "line": 187,
       "tag": "Button",
-      "label": "Button at line 190",
+      "label": "Button at line 187",
       "handler": "inline",
       "endpoints": [
         {
@@ -1625,7 +1625,7 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 246,
+      "line": 243,
       "tag": "Button",
       "label": "Rotate",
       "handler": "inline",
@@ -1636,7 +1636,7 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 254,
+      "line": 251,
       "tag": "Button",
       "label": "Revoke",
       "handler": "inline",
@@ -1647,9 +1647,9 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 275,
+      "line": 272,
       "tag": "Input",
-      "label": "Input at line 275",
+      "label": "Input at line 272",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1658,7 +1658,7 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 285,
+      "line": 282,
       "tag": "Button",
       "label": "Save feed",
       "handler": "inline",
@@ -1674,9 +1674,9 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 314,
+      "line": 310,
       "tag": "Button",
-      "label": "Button at line 314",
+      "label": "Button at line 310",
       "handler": "inline",
       "endpoints": [
         {
@@ -1695,7 +1695,7 @@
     },
     {
       "file": "src/components/settings/IngestKeys.tsx",
-      "line": 334,
+      "line": 330,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -2539,9 +2539,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 216,
+      "line": 233,
       "tag": "form",
-      "label": "form at line 216",
+      "label": "form at line 233",
       "handler": "inline",
       "endpoints": [
         {
@@ -2560,9 +2560,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 225,
+      "line": 242,
       "tag": "Input",
-      "label": "Input at line 225",
+      "label": "Input at line 242",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2571,9 +2571,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 279,
+      "line": 296,
       "tag": "Input",
-      "label": "Input at line 279",
+      "label": "Input at line 296",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2582,9 +2582,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 283,
+      "line": 300,
       "tag": "textarea",
-      "label": "textarea at line 283",
+      "label": "textarea at line 300",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2593,9 +2593,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 315,
+      "line": 330,
       "tag": "Input",
-      "label": "Input at line 315",
+      "label": "Input at line 330",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2604,9 +2604,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 363,
+      "line": 378,
       "tag": "Input",
-      "label": "Input at line 363",
+      "label": "Input at line 378",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2615,7 +2615,7 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 373,
+      "line": 388,
       "tag": "Button",
       "label": "Remove rule",
       "handler": "inline",
@@ -2626,7 +2626,7 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 386,
+      "line": 401,
       "tag": "Button",
       "label": "Add rule",
       "handler": "inline",
@@ -2637,9 +2637,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 404,
+      "line": 419,
       "tag": "Input",
-      "label": "Input at line 404",
+      "label": "Input at line 419",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2648,7 +2648,7 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 425,
+      "line": 438,
       "tag": "Button",
       "label": "runPreview",
       "handler": "runPreview",
@@ -2664,7 +2664,7 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 532,
+      "line": 544,
       "tag": "Button",
       "label": "Build your first campaign",
       "handler": "inline",
@@ -2675,9 +2675,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 556,
+      "line": 568,
       "tag": "tr",
-      "label": "tr at line 556",
+      "label": "tr at line 568",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",

@@ -132,16 +132,16 @@ file could not follow.
 | src/components/settings/AutomationsCard.tsx | Input at line 341 | inline | — | local-ui |
 | src/components/settings/AutomationsCard.tsx | Run the check | inline | POST /v1/api/automations/{automation_id}/dry-run | acts |
 | src/components/settings/BusinessIdentityCard.tsx | save | save | PATCH /v1/api/tenants/{tenant_id} | acts |
-| src/components/settings/IngestKeys.tsx | Button at line 145 | inline | — | local-ui |
-| src/components/settings/IngestKeys.tsx | Button at line 154 | inline | — | local-ui |
+| src/components/settings/IngestKeys.tsx | Button at line 144 | inline | — | local-ui |
+| src/components/settings/IngestKeys.tsx | Button at line 153 | inline | — | local-ui |
 | src/components/settings/IngestKeys.tsx | I have copied it | inline | — | local-ui |
-| src/components/settings/IngestKeys.tsx | Input at line 182 | inline | — | local-ui |
-| src/components/settings/IngestKeys.tsx | Button at line 190 | inline | POST /v1/api/ingest-keys | acts |
+| src/components/settings/IngestKeys.tsx | Input at line 179 | inline | — | local-ui |
+| src/components/settings/IngestKeys.tsx | Button at line 187 | inline | POST /v1/api/ingest-keys | acts |
 | src/components/settings/IngestKeys.tsx | Rotate | inline | — | local-ui |
 | src/components/settings/IngestKeys.tsx | Revoke | inline | — | local-ui |
-| src/components/settings/IngestKeys.tsx | Input at line 275 | inline | — | local-ui |
+| src/components/settings/IngestKeys.tsx | Input at line 272 | inline | — | local-ui |
 | src/components/settings/IngestKeys.tsx | Save feed | inline | PUT /v1/api/ingest-keys/{key_id}/feed | acts |
-| src/components/settings/IngestKeys.tsx | Button at line 314 | inline | POST /v1/api/ingest-keys/{key_id}/rotate<br>DELETE /v1/api/ingest-keys/{key_id} | acts |
+| src/components/settings/IngestKeys.tsx | Button at line 310 | inline | POST /v1/api/ingest-keys/{key_id}/rotate<br>DELETE /v1/api/ingest-keys/{key_id} | acts |
 | src/components/settings/IngestKeys.tsx | Cancel | inline | — | local-ui |
 | src/components/settings/LeadCaptureCard.tsx | Button at line 135 | inline | — | local-ui |
 | src/components/settings/LeadCaptureCard.tsx | Copy | inline | — | local-ui |
@@ -208,18 +208,18 @@ file could not follow.
 | src/pages/AcceptInvite.tsx | Input at line 100 | inline | — | local-ui |
 | src/pages/AcceptInvite.tsx | Input at line 118 | inline | — | local-ui |
 | src/pages/Audit.tsx | Show {…} more | inline | — | local-ui |
-| src/pages/Campaigns.tsx | form at line 216 | inline | POST /v1/api/segments<br>POST /v1/api/campaigns | acts |
-| src/pages/Campaigns.tsx | Input at line 225 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 279 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | textarea at line 283 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 315 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 363 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | form at line 233 | inline | POST /v1/api/segments<br>POST /v1/api/campaigns | acts |
+| src/pages/Campaigns.tsx | Input at line 242 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 296 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | textarea at line 300 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 330 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 378 | inline | — | local-ui |
 | src/pages/Campaigns.tsx | Remove rule | inline | — | local-ui |
 | src/pages/Campaigns.tsx | Add rule | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 404 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 419 | inline | — | local-ui |
 | src/pages/Campaigns.tsx | runPreview | runPreview | POST /v1/api/segments/preview | acts |
 | src/pages/Campaigns.tsx | Build your first campaign | inline | — | local-ui |
-| src/pages/Campaigns.tsx | tr at line 556 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | tr at line 568 | inline | — | local-ui |
 | src/pages/Companies.tsx | Input at line 70 | inline | — | local-ui |
 | src/pages/Companies.tsx | button at line 90 | inline | — | local-ui |
 | src/pages/Companies.tsx | New company | inline | — | local-ui |
