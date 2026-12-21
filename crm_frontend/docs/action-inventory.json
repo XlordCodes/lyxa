@@ -276,7 +276,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 323,
+      "line": 309,
       "tag": "Button",
       "label": "Keep the messages",
       "handler": "inline",
@@ -287,7 +287,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 326,
+      "line": 312,
       "tag": "Button",
       "label": "erase",
       "handler": "erase",
@@ -303,7 +303,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 367,
+      "line": 353,
       "tag": "Button",
       "label": "Delete customer",
       "handler": "inline",
@@ -314,7 +314,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 402,
+      "line": 388,
       "tag": "Button",
       "label": "Keep the customer",
       "handler": "inline",
@@ -325,7 +325,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 405,
+      "line": 391,
       "tag": "Button",
       "label": "remove",
       "handler": "remove",
@@ -1370,7 +1370,7 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 162,
+      "line": 160,
       "tag": "Button",
       "label": "New rule",
       "handler": "inline",
@@ -1381,9 +1381,9 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 173,
+      "line": 171,
       "tag": "Input",
-      "label": "Input at line 173",
+      "label": "Input at line 171",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1392,9 +1392,9 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 182,
+      "line": 180,
       "tag": "select",
-      "label": "select at line 182",
+      "label": "select at line 180",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1403,9 +1403,9 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 197,
+      "line": 195,
       "tag": "select",
-      "label": "select at line 197",
+      "label": "select at line 195",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1414,9 +1414,9 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 212,
+      "line": 210,
       "tag": "select",
-      "label": "select at line 212",
+      "label": "select at line 210",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1425,9 +1425,9 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 229,
+      "line": 227,
       "tag": "Input",
-      "label": "Input at line 229",
+      "label": "Input at line 227",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1436,7 +1436,7 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 238,
+      "line": 236,
       "tag": "Button",
       "label": "Save rule",
       "handler": "inline",
@@ -1452,7 +1452,7 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 245,
+      "line": 243,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -1463,7 +1463,7 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 292,
+      "line": 290,
       "tag": "Button",
       "label": "Turn off",
       "handler": "inline",
@@ -1479,7 +1479,7 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 301,
+      "line": 299,
       "tag": "Button",
       "label": "Turn on",
       "handler": "inline",
@@ -1495,7 +1495,7 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 310,
+      "line": 308,
       "tag": "Button",
       "label": "Try it",
       "handler": "inline",
@@ -1506,7 +1506,7 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 320,
+      "line": 318,
       "tag": "Button",
       "label": "Delete this rule",
       "handler": "inline",
@@ -1522,9 +1522,9 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 343,
+      "line": 341,
       "tag": "Input",
-      "label": "Input at line 343",
+      "label": "Input at line 341",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1533,7 +1533,7 @@
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",
-      "line": 350,
+      "line": 348,
       "tag": "Button",
       "label": "Run the check",
       "handler": "inline",
@@ -3184,9 +3184,9 @@
     },
     {
       "file": "src/pages/Evidence.tsx",
-      "line": 78,
+      "line": 77,
       "tag": "Input",
-      "label": "Input at line 78",
+      "label": "Input at line 77",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3195,9 +3195,9 @@
     },
     {
       "file": "src/pages/Evidence.tsx",
-      "line": 88,
+      "line": 87,
       "tag": "Input",
-      "label": "Input at line 88",
+      "label": "Input at line 87",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3206,9 +3206,9 @@
     },
     {
       "file": "src/pages/Evidence.tsx",
-      "line": 100,
+      "line": 99,
       "tag": "select",
-      "label": "select at line 100",
+      "label": "select at line 99",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3217,7 +3217,7 @@
     },
     {
       "file": "src/pages/Evidence.tsx",
-      "line": 113,
+      "line": 112,
       "tag": "Button",
       "label": "Show me",
       "handler": "ask",
