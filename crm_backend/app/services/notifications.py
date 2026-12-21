@@ -200,6 +200,15 @@ def campaign_finished(db: Session, job) -> bool:
     if job.status == "failed":
         kind, title = "campaign_failed", f"{name} failed"
         body = "No message in this campaign was sent."
+    elif job.status == "held":
+        # Not a failure: the per-minute limit stopped the whole list, and the
+        # report says which numbers and why. Saying "failed" here would send
+        # somebody looking for a broken number.
+        kind, title = "campaign_finished", f"{name} was held back"
+        body = (
+            "Every message waited out the per-minute limit for its number and was held. "
+            "The campaign report names each one."
+        )
     elif job.status == "partial":
         kind, title = "campaign_finished", f"{name} finished with failures"
         body = "Some messages were not delivered. The campaign report has the reason for each one."

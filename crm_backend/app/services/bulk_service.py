@@ -20,7 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.models.bulk import BulkJob, BulkMessage, EmailQueue
 # Import Unified Client
 from app.integrations.whatsapp_client import whatsapp_client
-from app.services import send_quota
+from app.services import send_quota, send_throttle
 from app.services.channel_credentials import whatsapp_credentials
 
 logger = logging.getLogger(__name__)
@@ -101,6 +101,68 @@ def _release(db, job_id: int) -> int:
     return released
 
 
+
+def one_row_per_number(numbers: List[str]) -> List[str]:
+    """
+    Each number once, in the order it first appeared, compared in canonical form.
+
+    "+91 90000 00001" and "+919000000001" are the same phone, so they are the
+    same person and one message. The raw spelling is what gets stored and sent -
+    the provider accepts both - because rewriting the list somebody pasted would
+    make the campaign report unrecognisable to them.
+    """
+    from app.core.phones import normalise_phone
+
+    seen = set()
+    unique: List[str] = []
+    for raw in numbers or []:
+        key = normalise_phone(raw) or (raw or "").strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        unique.append(raw)
+    return unique
+
+
+
+def _wait_for_the_throttle(tenant_id: int, message) -> bool:
+    """
+    One message's turn against the per-contact limit.
+
+    True means send it. False means it was held: the row keeps the sentence the
+    throttle refused with, so the campaign report reads "this number had already
+    had its ten this minute" instead of a person's message vanishing.
+    """
+    from fastapi import HTTPException
+
+    for attempt in (1, 2):
+        try:
+            send_throttle.check(tenant_id, message.to_number)
+            return True
+        except HTTPException as refusal:
+            wait = 0
+            if attempt == 1:
+                try:
+                    wait = int(refusal.headers.get("Retry-After", "0"))
+                except (TypeError, ValueError):
+                    wait = 0
+            if wait > 0:
+                # A campaign is a queue: the window resets in seconds, and
+                # waiting is what a person would do rather than skipping.
+                time.sleep(min(wait, 60))
+                continue
+            message.status = "held"
+            message.last_error = str(refusal.detail)
+            logger.info(
+                "Job message %s held for %s: %s",
+                message.id,
+                message.to_number,
+                refusal.detail,
+            )
+            return False
+    return False
+
+
 class BulkService:
     """
     Service for handling high-volume messaging campaigns.
@@ -127,11 +189,22 @@ class BulkService:
         """
         Creates a new bulk job and queues messages using high-performance Batch Insert.
         """
+        # One person is one message. The same number pasted twenty times is a
+        # data-entry accident, not twenty messages: it spends twenty of the
+        # day's allowance, puts twenty copies on one phone, and hands Meta
+        # twenty identical sends from one number in a minute - the pattern its
+        # spam signals are built to catch. Done before the allowance check, so a
+        # campaign is measured by who it reaches rather than by how many times
+        # somebody's number was in the list.
+        targets = numbers if channel == "whatsapp" else emails
+        if channel == "whatsapp":
+            targets = one_row_per_number(numbers)
+
         # The day's allowance, before anything is written: a campaign that would
         # take the workspace past it is refused with a sentence rather than
         # starting and stopping halfway through.
         if channel == "whatsapp":
-            send_quota.check(tenant_id, len(numbers))
+            send_quota.check(tenant_id, len(targets))
 
         try:
             # 1. Create the Job Parent
@@ -151,7 +224,6 @@ class BulkService:
             self.db.flush() # Flush to generate the job.id required for child messages
 
             # 2. Performance Optimization: Bulk Insert
-            targets = numbers if channel == "whatsapp" else emails
             bulk_messages = [
                 BulkMessage(
                     job_id=job.id,
@@ -338,8 +410,21 @@ class BulkService:
                         continue
                     message_components = rendered.values
 
+                # 4. The per-contact throttle, before the provider call.
+                # The single-send route and the invoice path have called this
+                # since it was written; this loop did not, so a campaign could
+                # put twenty messages on one phone in a minute and mark all
+                # twenty sent. The damage is not to the bill, it is to the person
+                # holding the phone and to the number Meta restricts for it.
+                # A refusal is waited out once, because a campaign is a queue and
+                # the window resets in seconds; if it refuses again the row is
+                # held with the reason rather than dropped, so the report says
+                # what did not go out and why.
+                if not _wait_for_the_throttle(job.tenant_id, m):
+                    continue
+
                 try:
-                    # 4. Send Message (Sync Call)
+                    # 5. Send Message (Sync Call)
                     # Relies on the client's internal retry logic for transient network errors.
                     whatsapp_client.send_template_sync(
                         phone_number_id=creds.phone_number_id,
@@ -392,24 +477,26 @@ class BulkService:
         # Anything still claimed when the loop ends never left. Put it back and
         # count it as unsent rather than reporting the campaign as finished.
         _release(self.db, job_id)
-        unsent = (
-            self.db.query(BulkMessage)
-            .filter(BulkMessage.job_id == job_id, BulkMessage.status == "pending")
-            .count()
+        # One query for every count. Three separate counts were three round
+        # trips for one sentence, and the per-batch query budget test is right
+        # to hold this to a fixed number.
+        by_status = dict(
+            self.db.query(BulkMessage.status, func.count(BulkMessage.id))
+            .filter(BulkMessage.job_id == job_id)
+            .group_by(BulkMessage.status)
+            .all()
         )
-        sent = (
-            self.db.query(BulkMessage)
-            .filter(BulkMessage.job_id == job_id, BulkMessage.status == "sent")
-            .count()
-        )
-        failed = (
-            self.db.query(BulkMessage)
-            .filter(BulkMessage.job_id == job_id, BulkMessage.status == "failed")
-            .count()
-        )
-        if (failed or unsent) and not sent:
-            job.status = "failed"
-        elif failed or unsent:
+        unsent = by_status.get("pending", 0)
+        sent = by_status.get("sent", 0)
+        failed = by_status.get("failed", 0)
+        # A message the per-contact limit held back is not a failure and not a
+        # send. It has its own count so the campaign can say "12 were held back"
+        # rather than folding them into "some messages were not delivered" with
+        # no way to tell a bad number from a limit.
+        held = by_status.get("held", 0)
+        if (failed or unsent or held) and not sent:
+            job.status = "held" if held and not failed and not unsent else "failed"
+        elif failed or unsent or held:
             job.status = "partial"
         else:
             job.status = "completed"
