@@ -153,9 +153,7 @@ export function AutomationsCard() {
                 <div>
                     <CardTitle>Rules</CardTitle>
                     <CardDescription>
-                        When something happens, wait, then do one thing. A new rule starts off. Every
-                        message asks the customer's consent at the moment it goes out, not when the rule
-                        was written.
+                        One trigger, one wait, one action. Off until you turn it on.
                     </CardDescription>
                 </div>
                 {!adding && (

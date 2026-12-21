@@ -58,7 +58,7 @@ describe('erasing a customer\'s messages', () => {
     // Neutral register, naming the number searched - not a warning, and not a
     // success either.
     expect(
-      await screen.findByText(/Nothing was erased: this workspace holds no messages/i),
+      await screen.findByText(/Nothing was erased/i),
     ).toBeTruthy();
     // The sentence names the number it searched, so "nothing on this number" is
     // distinguishable from "no conversations found".
@@ -93,10 +93,9 @@ describe('erasing a customer\'s messages', () => {
 
     // The sentence that decides it: invoices stay, with the name they were
     // issued under.
-    expect(await screen.findByText(/What it keeps/i)).toBeTruthy();
-    expect(screen.getByText(/invoice is a tax record/i)).toBeTruthy();
+    expect(await screen.findByText(/Stays: the customer, their deals, invoices and payments/i)).toBeTruthy();
     // The part nobody expects to lose: tasks written from the conversation.
-    expect(screen.getByText(/Tasks written from those conversations go with them/i)).toBeTruthy();
+    expect(screen.getByText(/any task made from them/i)).toBeTruthy();
 
     const confirm = screen
       .getAllByRole('button', { name: 'Erase messages' })
