@@ -223,7 +223,7 @@ export function PaymentsCard() {
               onClick={async () => {
                 try {
                   await disconnect.mutateAsync()
-                  toast.success('                  Razorpay disconnected, so pay links already sent stop working.')
+                  toast.success('Razorpay disconnected, so pay links already sent stop working.')
                 } catch (caught) {
                   toast.error(errorMessage(caught) || 'Could not disconnect.')
                 }

@@ -294,7 +294,7 @@ export default function Settings() {
       // password has to be handed over. The dialog says so rather than implying
       // an email went out.
       setTemporaryPassword(response.temporary_password)
-      toast.success('      User created, so share the temporary password with them')
+      toast.success('User created, so share the temporary password with them')
     } catch (error) {
       toast.error(apiErrorDetail(error) || 'Failed to invite user')
     }
@@ -564,7 +564,7 @@ export default function Settings() {
                             onClick={async () => {
                               try {
                                 await revokeInviteMutation.mutateAsync(invite.id)
-                                toast.success('                                Invitation withdrawn, so the link no longer works')
+                                toast.success('Invitation withdrawn, so the link no longer works')
                               } catch (error) {
                                 toast.error(apiErrorDetail(error) || 'Could not withdraw the invitation')
                               }
@@ -762,7 +762,7 @@ export default function Settings() {
                          if (!password) return
                          try {
                            await deleteUserMutation.mutateAsync({ userId: deleteConfirmOpen, password })
-                           toast.success('                           User removed')
+                           toast.success('User removed')
                            setDeleteConfirmOpen(null)
                          } catch (error) {
                            toast.error(apiErrorDetail(error) || 'Failed to remove user')

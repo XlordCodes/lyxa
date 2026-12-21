@@ -137,8 +137,8 @@ file could not follow.
 | src/components/settings/IngestKeys.tsx | I have copied it | inline | — | local-ui |
 | src/components/settings/IngestKeys.tsx | Input at line 179 | inline | — | local-ui |
 | src/components/settings/IngestKeys.tsx | Button at line 187 | inline | POST /v1/api/ingest-keys | acts |
-| src/components/settings/IngestKeys.tsx | Rotate | inline | — | local-ui |
-| src/components/settings/IngestKeys.tsx | Revoke | inline | — | local-ui |
+| src/components/settings/IngestKeys.tsx | Replace | inline | — | local-ui |
+| src/components/settings/IngestKeys.tsx | Switch off | inline | — | local-ui |
 | src/components/settings/IngestKeys.tsx | Input at line 272 | inline | — | local-ui |
 | src/components/settings/IngestKeys.tsx | Save feed | inline | PUT /v1/api/ingest-keys/{key_id}/feed | acts |
 | src/components/settings/IngestKeys.tsx | Button at line 310 | inline | POST /v1/api/ingest-keys/{key_id}/rotate<br>DELETE /v1/api/ingest-keys/{key_id} | acts |
