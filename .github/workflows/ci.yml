@@ -96,6 +96,12 @@ jobs:
 
       BACKEND_CORS_ORIGINS: "[]"
 
+      # The suite stores files in a temporary directory it makes itself. Without
+      # this the store refuses a directory that is not a mounted volume - which
+      # is right in production and wrong in a test run - and the media test fails
+      # with a row still pending instead of stored.
+      FILE_STORAGE_ALLOW_UNMOUNTED: "true"
+
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -125,6 +131,23 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Set up Node for the action inventory
+        # tests/unit/test_the_inventory_runs_in_the_gate.py runs
+        # scripts/action-inventory.mjs, which imports typescript from the
+        # frontend's node_modules. Without this the three inventory guards fail
+        # with ERR_MODULE_NOT_FOUND - a red badge for a missing tool rather than
+        # a real finding. Installing the frontend's packages here is what makes
+        # those guards run in the job that already runs pytest.
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: crm_frontend/package-lock.json
+
+      - name: Install the frontend packages the inventory reads
+        run: npm ci
+        working-directory: crm_frontend
 
       - name: Build the schema from the migrations
         run: alembic upgrade head

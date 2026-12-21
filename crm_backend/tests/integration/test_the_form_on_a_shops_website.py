@@ -256,6 +256,10 @@ async def test_an_unknown_token_and_a_real_one_take_the_same_time(
 
     assert real >= lead_capture.MIN_ANSWER_SECONDS - 0.01
     assert fake >= lead_capture.MIN_ANSWER_SECONDS - 0.01
+    # The floor follows the slowest write this process has seen, so on a loaded
+    # machine both answers are padded to that write rather than to a constant.
+    # The tolerance is the noise on top of that, not a licence for the gap the
+    # hosted suite found (0.463s against 0.254s).
     assert abs(real - fake) < 0.1, (
         f"a real token took {real:.3f}s and a fake one {fake:.3f}s: the clock tells "
         "them apart"
