@@ -113,8 +113,7 @@ export function TwoFactorCard() {
       <CardHeader>
         <CardTitle>Two-factor authentication</CardTitle>
         <CardDescription>
-          A six-digit code from your authenticator app, asked for after your password. If someone
-          learns your password, this is the part they still do not have.
+          A six-digit code from your authenticator app, asked for after your password this is the part they still do not have.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -158,8 +157,7 @@ export function TwoFactorCard() {
           {secret ? (
             <form className="space-y-3 rounded-sm border border-line bg-panel-alt p-3" onSubmit={finishSetup}>
               <p className="text-[12px] text-ink-2">
-                Add this to your authenticator app, then enter the six-digit code it shows. Nothing
-                changes until that code is accepted.
+                Add this to your authenticator app, then enter the six-digit code it shows accepted.
               </p>
               <CopyField label="Setup key" value={secret} />
               <CopyField label="Setup link" value={uri ?? ''} />
@@ -207,7 +205,7 @@ export function TwoFactorCard() {
           {codes ? (
             <div className="space-y-2 rounded-sm border border-line bg-panel-alt p-3">
               <p className="text-[12px] font-medium text-ink">
-                Save these recovery codes now. This is the only time they are shown.
+                Save these now, because they are shown once
               </p>
               <p className="text-[12px] text-ink-3">
                 Each one signs you in once if you lose your phone. They are stored hashed, so nobody

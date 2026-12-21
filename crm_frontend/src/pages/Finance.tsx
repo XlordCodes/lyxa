@@ -102,7 +102,7 @@ export function Finance() {
             const url = await revokePayLink.mutateAsync(revokingInvoice.id)
             try {
                 await navigator.clipboard.writeText(url)
-                toast.success('Old pay link cancelled. The new one is copied.')
+                toast.success('                Old pay link cancelled, and the new one is copied')
             } catch {
                 window.prompt('Copy the new pay link', url)
             }
@@ -534,7 +534,7 @@ export function Finance() {
                                             />
                                             {workspaceHasNoContacts ? (
                                                 <p className="text-[12px] text-ink-3">
-                                                    This workspace has no contacts yet.{" "}
+                                                    No customers yet{" "}
                                                     <a href="/contacts" className="underline hover:text-ink">
                                                         Add one first
                                                     </a>
@@ -564,7 +564,7 @@ export function Finance() {
                                         
 </>
                                     )}
-                                    <p className="text-[12px] text-ink-3">Required. An invoice is issued to one contact.</p>
+                                    <p className="text-[12px] text-ink-3">                                    Required, because an invoice goes to one customer</p>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
@@ -1083,7 +1083,7 @@ export function Finance() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-2 py-3 text-body text-ink-2">
-                        <p>It has no invoice number and was never issued, so no customer has seen it and it counts in no total.</p>
+                        <p>                        Never issued, so no customer has seen it and it counts in no total</p>
                         <p>The customer, their other invoices and every report figure stay exactly as they are.</p>
                         {discardError ? (
                             <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
@@ -1268,7 +1268,7 @@ export function Finance() {
                                         </ul>
                                     ) : (
                                         <p className="text-[12px] text-ink-3">
-                                            No other customer matches. Add one on the Contacts screen first.
+                                            No other customer matches, so add one on Contacts first
                                         </p>
                                     )}
                                 </>
@@ -1387,7 +1387,7 @@ export function Finance() {
                                     checked. The type comes from the bytes and the size
                                     is capped; nothing looks inside. */}
                                 <p className="text-[11px] text-ink-3">
-                                    Stored as uploaded. Lyxa does not scan files for malware.
+                                    Stored as uploaded, and not scanned for malware
                                 </p>
                             </div>
                             <div className="space-y-2">
@@ -1482,8 +1482,7 @@ export function Finance() {
                                 !sendToNumber.trim() ? (
                                     <p role="status" className="text-micro text-risk" data-not-on-whatsapp>
                                         {sendingInvoice.contact_phone ?? 'This customer'}{' '}
-                                        is not on WhatsApp, so this invoice will not arrive. Check
-                                        the number, or send it by email instead.
+                                        is not on WhatsApp, so check the number or send it by email
                                     </p>
                                 ) : null}
                             </div>

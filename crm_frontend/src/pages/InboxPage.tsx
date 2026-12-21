@@ -530,7 +530,7 @@ export function InboxPage() {
                                             onClick={() => dismissFollowup.mutate(
                                                 { kind: followup.kind, conversation_id: convo.id },
                                                 {
-                                                    onSuccess: () => toast.success('Hidden for a week. The conversation is untouched.'),
+                                                    onSuccess: () => toast.success('                                                    Hidden for a week, and the conversation is untouched'),
                                                     onError: () => toast.error('Could not dismiss that row.'),
                                                 },
                                             )}
@@ -632,7 +632,7 @@ export function InboxPage() {
                                                 userId: raw === '' ? null : Number(raw),
                                             },
                                             {
-                                                onError: () => toast.error('Not reassigned. The server refused it.'),
+                                                onError: () => toast.error('                                                Not reassigned, because the server refused it'),
                                             },
                                         )
                                     }}
@@ -706,8 +706,7 @@ export function InboxPage() {
                                     refreshes it. */}
                                 {whatsappState === 'not_on' ? (
                                     <p className="mt-1 text-micro text-risk" data-not-on-whatsapp>
-                                        This number is not on WhatsApp, so an invoice sent here will
-                                        not arrive. Check the number, or send it by email instead.
+                                        This number is not on WhatsApp, so check it or send by email
                                     </p>
                                 ) : null}
                                 <div className="mt-1 flex items-center gap-2">
@@ -922,8 +921,7 @@ export function InboxPage() {
                                 <p className="flex items-start gap-1.5 text-micro text-ink-3">
                                     <Info className="mt-px size-3.5 shrink-0" strokeWidth={1.5} />
                                     <span>
-                                        Replies are off. This workspace has no WhatsApp number connected, so
-                                        nothing can be sent from here. Add one in Settings, WhatsApp Cloud API.
+                                        Replies are off, because no WhatsApp number is connected
                                     </span>
                                 </p>
                             )}
@@ -931,8 +929,7 @@ export function InboxPage() {
                                 <p className="flex items-start gap-1.5 text-micro text-ink-3">
                                     <Info className="mt-px size-3.5 shrink-0" strokeWidth={1.5} />
                                     <span>
-                                        Replies are off. The workspace's WhatsApp connection could not be
-                                        checked, so sending is paused.
+                                        Replies are off, because the WhatsApp connection could not be checked
                                     </span>
                                 </p>
                             )}
@@ -986,7 +983,7 @@ export function InboxPage() {
                                                     { title: replyTitle.trim(), body: messageInput.trim() },
                                                     {
                                                         onSuccess: () => {
-                                                            toast.success('Saved. It is in the picker now.')
+                                                            toast.success('                                                            Saved, and it is in the picker now')
                                                             setSavingReply(false)
                                                             setReplyTitle("")
                                                         },

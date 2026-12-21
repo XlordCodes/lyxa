@@ -155,7 +155,7 @@ export function Templates() {
               <SheetHeader>
                 <SheetTitle className="font-semibold tracking-tight text-ink">New template</SheetTitle>
                 <SheetDescription className="text-[13px] tracking-tight text-ink-3">
-                  Written here first. Nothing reaches Meta until you submit it.
+                  Write it here first, and nothing reaches Meta until you submit
                 </SheetDescription>
               </SheetHeader>
 
@@ -170,7 +170,7 @@ export function Templates() {
                     className="h-9 border-line-strong text-[13px]"
                   />
                   <p className="text-[12px] text-ink-3">
-                    Lower case letters, digits and underscores. Meta refuses anything else.
+                    Lower case letters, digits and underscores only
                   </p>
                 </div>
 
@@ -226,7 +226,7 @@ export function Templates() {
                       className="h-9 border-line-strong text-[13px]"
                     />
                     <p className="text-[12px] text-ink-3">
-                      Comma separated, one per variable. Meta will not review a template without them.
+                      Comma separated, one per variable, or Meta will not review it
                     </p>
                   </div>
                 ) : null}
@@ -337,7 +337,7 @@ export function Templates() {
                     <tr className="bg-attention-quiet/30">
                       <td colSpan={5} className="px-6 pb-4">
                         <p className="text-[12px] text-ink-3">
-                          Waiting on Meta. Sync checks the answer; approval is usually minutes, and can take a day.
+                          Waiting on Meta, which usually answers in minutes
                         </p>
                       </td>
                     </tr>
@@ -350,8 +350,7 @@ export function Templates() {
       </div>
 
       <p className="mt-4 text-[12px] text-ink-3">
-        Body previews show the text as written. A template that is not approved cannot be sent, and a
-        free-form message only reaches a customer within 24 hours of their own last message.
+        Unapproved templates cannot be sent, and a free message only reaches someone within 24 hours of theirs
       </p>
     </div>
   );
