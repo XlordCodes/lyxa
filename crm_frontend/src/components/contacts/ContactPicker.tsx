@@ -67,7 +67,7 @@ export function ContactPicker({
             />
             {!isLoading && total === 0 && query.trim() === '' ? (
                 <p className="text-[12px] text-ink-3">
-                    This workspace has no contacts yet.{' '}
+                    No customers yet{' '}
                     <a href="/contacts" className="underline hover:text-ink">
                         Add one first
                     </a>

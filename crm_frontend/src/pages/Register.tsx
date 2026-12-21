@@ -64,7 +64,7 @@ export default function Register() {
                 terms: termsVersion,
                 privacy: privacyVersion,
             });
-            toast.success('Account created successfully. Please sign in.');
+            toast.success('Account created, so sign in');
             navigate('/login', { replace: true });
         } catch (err: unknown) {
             toast.error(errorMessage(err) || 'Registration failed. Please try again.');

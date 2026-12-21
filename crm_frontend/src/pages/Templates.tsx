@@ -350,7 +350,7 @@ export function Templates() {
       </div>
 
       <p className="mt-4 text-[12px] text-ink-3">
-        Unapproved templates cannot be sent, and a free message only reaches someone within 24 hours of theirs
+        Unapproved templates cannot be sent, and free messages need a recent reply
       </p>
     </div>
   );

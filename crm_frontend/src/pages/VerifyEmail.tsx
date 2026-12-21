@@ -58,7 +58,7 @@ export default function VerifyEmail() {
         </p>
         <div className="mt-4 flex items-center gap-3 text-[12px]">
           <Link to="/" className="text-accent underline-offset-2 hover:underline">
-            Go to the workspace
+            Go to your business
           </Link>
           {state === 'failed' ? (
             <Link to="/login" className="text-ink-3 underline-offset-2 hover:underline">

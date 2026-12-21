@@ -122,8 +122,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                     <AlertTriangle className="mb-1 size-6 text-risk" strokeWidth={1.5} />
                     <h1 className="text-title font-semibold text-ink">The app stopped working</h1>
                     <p className="max-w-[460px] text-body text-ink-2">
-                        Something failed while drawing this page, so nothing is shown. Your data was not
-                        changed by this.
+                        Something failed while drawing this page, and your data is unchanged
                     </p>
                     {IS_DEV ? (
                         <pre className="mt-1 max-w-[560px] overflow-x-auto rounded-sm border border-line bg-panel px-3 py-2 text-left font-mono text-micro text-ink-3">
@@ -160,8 +159,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 <AlertTriangle className="mb-1 size-6 text-risk" strokeWidth={1.5} />
                 <h2 className="text-title font-semibold text-ink">This screen stopped working</h2>
                 <p className="max-w-[440px] text-body text-ink-2">
-                    It failed while drawing, so it is showing nothing rather than something wrong. The rest
-                    of the app still works: pick another screen from the sidebar, or try this one again.
+                    It failed while drawing, so nothing is shown rather than something wrong
                 </p>
                 {IS_DEV ? (
                     <pre className="mt-1 max-w-[520px] overflow-x-auto rounded-sm border border-line bg-panel px-3 py-2 text-left font-mono text-micro text-ink-3">

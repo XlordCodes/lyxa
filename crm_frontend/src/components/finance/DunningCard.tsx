@@ -44,10 +44,7 @@ export function DunningCard() {
         <div>
           <h3 className="text-label font-medium text-ink">Payment reminders</h3>
           <p className="mt-1 text-micro text-ink-3">
-            One email per unpaid invoice, a few days before it is due and then at 1, 7, 14 and 30
-            days late. The last one also leaves a task for whoever owns the customer. Nothing is
-            sent until you turn this on, and a marketing unsubscribe does not stop a bill - use
-            "stop chasing" on an invoice instead.
+            One email per unpaid invoice, before it is due and again at 1, 7, 14 and 30 days late
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -77,7 +74,7 @@ export function DunningCard() {
         <p className="mt-3 text-micro text-ink-3">Reading what is due…</p>
       ) : planned.length === 0 ? (
         <p className="mt-3 text-micro text-ink-2">
-          Nothing to chase today. An invoice appears here on the day a reminder would go out.
+          Nothing to chase today, and an invoice appears here on a reminder day
         </p>
       ) : (
         <>

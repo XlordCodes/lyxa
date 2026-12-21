@@ -298,8 +298,7 @@ export function CommandChat({ onExpandedChange, context = null, compact = false 
                 </div>
                 <div className="px-3.5 pb-2.5 pt-1">
                     <p className="text-micro text-ink-3">
-                        Answers come from your records, and every answer shows the rows behind it.
-                        It cannot change anything or send anything.
+                        Answers come from your records and show the rows behind them or send anything.
                     </p>
                     <form onSubmit={handleSend} className="mt-2 flex items-center gap-2">
                         <Input

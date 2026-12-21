@@ -31,7 +31,7 @@ export function ContactCompanies({ contactId }: { contactId: number }) {
   if (rows.length === 0) {
     return (
       <p className="mt-1 text-micro text-ink-3" data-testid="contact-company">
-        No company recorded. Add one on the Companies page and attach this person there.
+        No company yet, so add one on Companies and attach this person
       </p>
     )
   }

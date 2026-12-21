@@ -102,8 +102,7 @@ export function Audit() {
         <div>
           <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Audit trail</h1>
           <p className="text-[13px] font-medium tracking-tight text-ink-3">
-            Every change in this workspace, what it was, who made it and when. Nobody outside this
-            workspace can read it.
+            Every change here, what it was, who made it and when
           </p>
         </div>
         <div className="w-52">
@@ -204,7 +203,7 @@ export function Audit() {
 
       <p className="mt-6 flex items-center gap-1.5 text-micro text-ink-4">
         <ShieldCheck className="size-3.5" strokeWidth={1.5} />
-        Rows are append-only. Nothing on this screen can be edited or removed.
+        Rows are append-only, so nothing here can be edited
       </p>
     </div>
   );

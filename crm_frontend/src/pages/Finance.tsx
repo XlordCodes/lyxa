@@ -102,7 +102,7 @@ export function Finance() {
             const url = await revokePayLink.mutateAsync(revokingInvoice.id)
             try {
                 await navigator.clipboard.writeText(url)
-                toast.success('                Old pay link cancelled, and the new one is copied')
+                toast.success('Old pay link cancelled, and the new one is copied')
             } catch {
                 window.prompt('Copy the new pay link', url)
             }

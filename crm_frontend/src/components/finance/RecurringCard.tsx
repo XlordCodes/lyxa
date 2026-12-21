@@ -80,8 +80,7 @@ export function RecurringCard() {
         <div>
           <h3 className="text-label font-medium text-ink">Recurring invoices</h3>
           <p className="mt-1 text-micro text-ink-3">
-            A standing instruction to bill the same lines on a cadence. Each run issues a real
-            invoice through the same path as a hand-written one.
+            Bills the same lines on a schedule, each run a real invoice
           </p>
         </div>
         <Button type="button" size="sm" onClick={() => setCreating((open) => !open)}>
@@ -99,8 +98,7 @@ export function RecurringCard() {
         <p className="mt-3 text-micro text-ink-3">Reading the schedules…</p>
       ) : rows.length === 0 ? (
         <p className="mt-3 text-micro text-ink-2">
-          Nothing is billed on a cadence yet. A retainer or an AMC goes here once, and then it
-          invoices itself.
+          Nothing repeats yet, so add a retainer and it invoices itself
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-line">

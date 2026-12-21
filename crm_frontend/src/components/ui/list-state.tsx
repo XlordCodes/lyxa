@@ -127,7 +127,7 @@ export function ListState({
           </Button>
         ) : null}
         <p className="mt-2 text-micro text-ink-3">
-          This is a loading failure, not an empty list. Nothing was deleted.
+          This is a loading failure, and nothing was deleted
         </p>
       </div>
     )

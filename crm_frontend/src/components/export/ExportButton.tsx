@@ -94,7 +94,7 @@ export function ExportButton({ kind, filters, label = 'Export CSV', className }:
                     // The file is not lost: it is built on the server and kept
                     // for a day, so the honest thing is to say so.
                     toast.error(
-                        'This export is taking longer than usual. It is still being built and will be ready when you try again in a minute.'
+                        'Still building, so try again in a minute'
                     );
                     return;
                 }

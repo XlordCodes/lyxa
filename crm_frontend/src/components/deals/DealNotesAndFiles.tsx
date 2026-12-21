@@ -201,7 +201,7 @@ export function DealNotesAndFiles({ dealId }: { dealId: number }) {
                         onFile={(file) => {
                             if (file) void upload(file);
                         }}
-                        hint="PDF, PNG or JPEG, up to 10 MB. The type is read from the file itself, not its name."
+                        hint="PDF, PNG or JPEG up to 10 MB, checked by what the file is"
                     />
                     {uploading ? <span className="text-micro text-ink-3">Attaching…</span> : null}
                 </div>

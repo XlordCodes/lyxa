@@ -76,7 +76,7 @@ describe('recurring invoices', () => {
     mockGet([]);
     renderScreen(<RecurringCard />, '/finance');
 
-    expect(await screen.findByText(/Nothing is billed on a cadence yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing repeats yet/i)).toBeInTheDocument();
   });
 
   it('issues an invoice now through the run-now route', async () => {

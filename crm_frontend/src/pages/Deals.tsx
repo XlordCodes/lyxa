@@ -552,7 +552,7 @@ export default function Deals() {
                                 button waits rather than sending one and showing
                                 an error the person cannot act on. */}
                             <span className="mt-1 block text-micro text-ink-4">
-                                One line. A lost deal with no reason teaches nobody anything.
+                                One line, because a lost deal needs a reason
                             </span>
                         </label>
                     ) : null}
@@ -733,8 +733,7 @@ function NewDealDialog({
                 <DialogHeader>
                     <DialogTitle className="text-ink">New deal</DialogTitle>
                     <DialogDescription className="text-ink-3">
-                        A deal belongs to a customer or to a lead, not both. A repeat order from
-                        somebody already in the CRM needs no lead.
+                        A deal belongs to a customer or a lead, and a repeat order needs no lead
                     </DialogDescription>
                 </DialogHeader>
 
@@ -845,7 +844,7 @@ function NewDealDialog({
                             placeholder="Leave blank and the stage decides"
                         />
                         <span className="mt-1 block text-micro text-ink-4">
-                            Stored on the deal. The forecast reads this number, not the stage.
+                            Stored on the deal, and the forecast reads this number
                         </span>
                     </label>
                 </div>

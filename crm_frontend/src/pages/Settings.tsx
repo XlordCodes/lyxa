@@ -741,7 +741,7 @@ export default function Settings() {
                  <DialogHeader>
                    <DialogTitle>Remove Team Member</DialogTitle>
                    <DialogDescription>
-                     Are you sure you want to remove <strong>{tenantUsers?.find(u => u.id === deleteConfirmOpen)?.name}</strong>                     ? It cannot be undone
+                     Remove this person <strong>{tenantUsers?.find(u => u.id === deleteConfirmOpen)?.name}</strong>                     It cannot be undone
                    </DialogDescription>
                  </DialogHeader>
                  <DialogFooter className="gap-2 sm:justify-end">
@@ -958,7 +958,7 @@ export default function Settings() {
                        </div>
                      </div>
                      <div className="space-y-2">
-                       <Label htmlFor="wa_access_token">                       Access token</Label>
+                       <Label htmlFor="wa_access_token">                       Meta access key</Label>
                        <Input id="wa_access_token" type="password" placeholder="EAA..." {...integrationsForm.register('wa_access_token')} />
                        <p className="text-xs text-ink-3">                       It needs the messaging permissions and must never expire</p>
                      </div>

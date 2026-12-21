@@ -57,7 +57,7 @@ export function Companies() {
         <div>
           <h1 className="text-title font-semibold text-ink">Companies</h1>
           <p className="mt-1 text-micro text-ink-3">
-            The firms behind your contacts. One record per firm, found by its domain.
+            The firms behind your customers, one record per firm
           </p>
         </div>
         <NewCompany />

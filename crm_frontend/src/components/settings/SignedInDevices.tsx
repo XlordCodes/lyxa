@@ -52,8 +52,7 @@ export function SignedInDevices() {
       <CardHeader>
         <CardTitle>Where you are signed in</CardTitle>
         <CardDescription>
-          Each device here holds a session of its own. Ending one signs that device out on its next
-          request and leaves the others alone.
+          Each device has its own session, so ending one leaves the rest
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -105,7 +104,7 @@ export function SignedInDevices() {
         </ListState>
         {endOne.error || endOthers.error ? (
           <p role="alert" className="mt-2 text-[12px] text-risk">
-            That did not go through. Try again.
+            That did not go through, so try again
           </p>
         ) : null}
       </CardContent>

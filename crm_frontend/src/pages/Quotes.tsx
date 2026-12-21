@@ -279,7 +279,7 @@ function QuoteSheet({
           >
             {quote.superseded_by_number ?? `quote #${quote.superseded_by_id}`}
           </button>
-          . What is written here is what was agreed at the time.
+          What is written here is what was agreed
         </p>
       ) : null}
 
@@ -468,7 +468,7 @@ function QuoteSheet({
                 // terms that were replaced, and the button sitting next to New
                 // revision gives nobody a reason to know that.
                 <p className="w-full text-body text-ink-2">
-                  Replaced, so it is not invoiced. Invoice{' '}
+                  Replaced, so it is not invoiced, then invoice{' '}
                   <button
                     type="button"
                     className="underline hover:text-ink"

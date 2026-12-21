@@ -163,7 +163,7 @@ export function DealsTable({ deals }: DealsTableProps) {
                     ) : (
                         <TableRow>
                             <TableCell colSpan={columns.length} className="px-6 py-12 text-center text-ink-3">
-                                No deals found. Start converting leads to build your pipeline!
+                                No deals yet, so convert a lead to start
                             </TableCell>
                         </TableRow>
                     )}

@@ -113,7 +113,7 @@ export function TwoFactorCard() {
       <CardHeader>
         <CardTitle>Two-factor authentication</CardTitle>
         <CardDescription>
-          A six-digit code from your authenticator app, asked for after your password this is the part they still do not have.
+          A six-digit code from your authenticator app, asked after your password
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -208,8 +208,7 @@ export function TwoFactorCard() {
                 Save these now, because they are shown once
               </p>
               <p className="text-[12px] text-ink-3">
-                Each one signs you in once if you lose your phone. They are stored hashed, so nobody
-                can show them to you again, not even us.
+                Each one signs you in once if you lose your phone, and cannot be shown again
               </p>
               <ul className="grid grid-cols-2 gap-1 font-mono text-[12px] text-ink">
                 {codes.map((recoveryCode) => (

@@ -114,7 +114,7 @@ export function FollowupQueue({ onOpenConversation }: Props) {
                                 onClick={() => dismiss.mutate(
                                     { kind: row.kind, conversation_id: row.conversation_id },
                                     {
-                                        onSuccess: () => toast.success('Hidden for a week. The conversation is untouched.'),
+                                        onSuccess: () => toast.success('Hidden for a week, and the conversation is untouched'),
                                         onError: () => toast.error('Could not dismiss that row.'),
                                     },
                                 )}

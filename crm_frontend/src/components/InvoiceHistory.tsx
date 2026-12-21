@@ -82,7 +82,7 @@ export function InvoiceHistorySheet({
                     <p className="text-[13px] text-ink-3">Reading the history…</p>
                 ) : isError ? (
                     <p role="alert" className="text-[13px] text-ink-2">
-                        The history could not be read. It is kept in the database; this is the screen failing, not the record.
+                        The history could not be read, and nothing was lost
                     </p>
                 ) : rows.length === 0 ? (
                     <p className="text-[13px] text-ink-3">Nothing has changed on this invoice yet.</p>
