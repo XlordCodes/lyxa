@@ -55,6 +55,16 @@ export const JARGON = [
   'trigger',
   'action',
   'consent',
+  // Words a developer reads and a shop owner does not. Added after the Capture
+  // screen passed the check while still saying "token", "revoke", "rotate",
+  // "JSON" and "ingest" - a check whose word list is too short reports a number
+  // that means less than it looks like it means.
+  'token',
+  'revoke',
+  'rotate',
+  'JSON',
+  'ingest',
+  'script',
 ];
 
 /** Attributes whose value a person reads. */
@@ -102,11 +112,18 @@ export function visibleStrings() {
     );
     const rel = path.relative(ROOT, file);
 
-    const add = (text, node) => {
-      const value = String(text).replace(/\s+/g, ' ').trim();
+    const add = (text, node, isLiteral = false) => {
+      const raw = String(text);
+      const value = raw.replace(/\s+/g, ' ').trim();
       if (value.length < 3) return;
       const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
-      found.push({ file: rel, line: line + 1, text: value });
+      // A quoted string that begins with spaces carries the line's indentation
+      // inside itself. It renders correctly because HTML collapses whitespace,
+      // which is why eight of them shipped before anyone saw one in the source.
+      // One leading space is deliberate in JSX (a separator between words);
+      // two or more is indentation that ended up inside the string.
+      const padded = isLiteral && /^ {2,}/.test(raw);
+      found.push({ file: rel, line: line + 1, text: value, padded });
     };
 
     const visit = (node) => {
@@ -118,11 +135,11 @@ export function visibleStrings() {
       if (ts.isJsxAttribute(node) && node.initializer) {
         const name = node.name.getText(source);
         if (VISIBLE_ATTRS.has(name)) {
-          if (ts.isStringLiteral(node.initializer)) add(node.initializer.text, node);
+          if (ts.isStringLiteral(node.initializer)) add(node.initializer.text, node, true);
           else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
             const expr = node.initializer.expression;
             if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
-              add(expr.text, node);
+              add(expr.text, node, true);
             }
           }
         }
@@ -132,7 +149,7 @@ export function visibleStrings() {
         const callee = node.expression.getText(source);
         if (/^(toast|notify|showToast)(\.|$)/.test(callee)) {
           for (const arg of node.arguments) {
-            if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) add(arg.text, arg);
+            if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) add(arg.text, arg, true);
           }
         }
       }
@@ -168,6 +185,7 @@ function main() {
   const problems = [];
   for (const item of visibleStrings()) {
     const reasons = [];
+    if (item.padded) reasons.push('the string itself starts with spaces');
     if (item.text.length > MAX_CHARS) {
       reasons.push(`${item.text.length} characters (limit ${MAX_CHARS})`);
     }

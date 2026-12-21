@@ -92,7 +92,7 @@ export function LeadCaptureCard() {
         mutationFn: async () => (await api.post<CaptureForm>('/capture/form/rotate')).data,
         onSuccess: () => {
             setConfirmingRotate(false)
-            toast.success('            New address, and the old one has stopped')
+            toast.success('New address, and the old one has stopped')
             refresh()
         },
         onError: failed,
@@ -103,7 +103,7 @@ export function LeadCaptureCard() {
             await navigator.clipboard.writeText(value)
             toast.success(`${what} copied`)
         } catch {
-            toast.error('            Could not copy, so select it and copy by hand')
+            toast.error('Could not copy, so select it and copy by hand')
         }
     }
 
@@ -143,7 +143,7 @@ export function LeadCaptureCard() {
                                 </Button>
                                 <span className="text-micro text-ink-3">
                                     {data.enabled
-                                        ? '                                        Off, so a visitor sees the same thing as a wrong address'
+                                        ? 'Off, so a visitor sees the same thing as a wrong address'
                                         : 'Nothing is accepted until you turn it on.'}
                                 </span>
                             </div>

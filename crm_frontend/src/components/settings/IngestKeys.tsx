@@ -118,7 +118,7 @@ export function IngestKeys() {
             await navigator.clipboard.writeText(value)
             toast.success(`${what} copied`)
         } catch {
-            toast.error('            Could not copy, so select it and copy by hand')
+            toast.error('Could not copy, so select it and copy by hand')
         }
     }
 
