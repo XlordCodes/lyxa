@@ -1627,7 +1627,7 @@
       "file": "src/components/settings/IngestKeys.tsx",
       "line": 243,
       "tag": "Button",
-      "label": "Rotate",
+      "label": "Replace",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1638,11 +1638,11 @@
       "file": "src/components/settings/IngestKeys.tsx",
       "line": 251,
       "tag": "Button",
-      "label": "Revoke",
+      "label": "Switch off",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
-      "reason": "Opens the revoke confirmation, naming the key. Its confirm asks for the password and calls DELETE /ingest-keys/{id}.",
+      "reason": "changes only what is on the screen",
       "calls": []
     },
     {
