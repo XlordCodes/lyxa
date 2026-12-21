@@ -66,8 +66,7 @@ export function Evidence() {
             <header>
                 <h1 className="text-2xl font-semibold">Who has been looking</h1>
                 <p className="mt-1 text-sm text-ink-3">
-                    The pages a customer opened on your own website, and how often. These are counts, not a score:
-                    what it means is yours to decide.
+                    Which pages each customer opened, and how often.
                 </p>
             </header>
 

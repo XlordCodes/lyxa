@@ -118,18 +118,18 @@ file could not follow.
 | src/components/pipeline/ListView.tsx | handleBulkDelete | handleBulkDelete | POST /v1/api/leads/bulk-delete | acts |
 | src/components/pipeline/ListView.tsx | TableRow at line 299 | inline | — | passed-in |
 | src/components/settings/AutomationsCard.tsx | New rule | inline | — | local-ui |
-| src/components/settings/AutomationsCard.tsx | Input at line 173 | inline | — | local-ui |
-| src/components/settings/AutomationsCard.tsx | select at line 182 | inline | — | local-ui |
-| src/components/settings/AutomationsCard.tsx | select at line 197 | inline | — | local-ui |
-| src/components/settings/AutomationsCard.tsx | select at line 212 | inline | — | local-ui |
-| src/components/settings/AutomationsCard.tsx | Input at line 229 | inline | — | local-ui |
+| src/components/settings/AutomationsCard.tsx | Input at line 171 | inline | — | local-ui |
+| src/components/settings/AutomationsCard.tsx | select at line 180 | inline | — | local-ui |
+| src/components/settings/AutomationsCard.tsx | select at line 195 | inline | — | local-ui |
+| src/components/settings/AutomationsCard.tsx | select at line 210 | inline | — | local-ui |
+| src/components/settings/AutomationsCard.tsx | Input at line 227 | inline | — | local-ui |
 | src/components/settings/AutomationsCard.tsx | Save rule | inline | POST /v1/api/automations | acts |
 | src/components/settings/AutomationsCard.tsx | Cancel | inline | — | local-ui |
 | src/components/settings/AutomationsCard.tsx | Turn off | inline | PATCH /v1/api/automations/{automation_id} | acts |
 | src/components/settings/AutomationsCard.tsx | Turn on | inline | PATCH /v1/api/automations/{automation_id} | acts |
 | src/components/settings/AutomationsCard.tsx | Try it | inline | — | local-ui |
 | src/components/settings/AutomationsCard.tsx | Delete this rule | inline | DELETE /v1/api/automations/{automation_id} | acts |
-| src/components/settings/AutomationsCard.tsx | Input at line 343 | inline | — | local-ui |
+| src/components/settings/AutomationsCard.tsx | Input at line 341 | inline | — | local-ui |
 | src/components/settings/AutomationsCard.tsx | Run the check | inline | POST /v1/api/automations/{automation_id}/dry-run | acts |
 | src/components/settings/BusinessIdentityCard.tsx | save | save | PATCH /v1/api/tenants/{tenant_id} | acts |
 | src/components/settings/IngestKeys.tsx | Button at line 145 | inline | — | local-ui |
@@ -261,9 +261,9 @@ file could not follow.
 | src/pages/Deals.tsx | Chance of winning | inline | — | local-ui |
 | src/pages/Deals.tsx | Cancel | onClose | — | local-ui |
 | src/pages/Deals.tsx | Open the deal | inline | — | passed-in |
-| src/pages/Evidence.tsx | Input at line 78 | inline | — | local-ui |
-| src/pages/Evidence.tsx | Input at line 88 | inline | — | local-ui |
-| src/pages/Evidence.tsx | select at line 100 | inline | — | local-ui |
+| src/pages/Evidence.tsx | Input at line 77 | inline | — | local-ui |
+| src/pages/Evidence.tsx | Input at line 87 | inline | — | local-ui |
+| src/pages/Evidence.tsx | select at line 99 | inline | — | local-ui |
 | src/pages/Evidence.tsx | Show me | ask | — | local-ui |
 | src/pages/Finance.tsx | handleSubmit | handleSubmit | POST /v1/api/finance/invoices | acts |
 | src/pages/Finance.tsx | Change | inline | — | local-ui |

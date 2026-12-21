@@ -286,8 +286,7 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
             ) : null}
             {nothingOn !== null ? (
                 <p role="status" className="mt-2 text-micro text-ink-2">
-                    Nothing was erased: this workspace holds no messages, conversations, files
-                    or tasks for {nothingOn}.
+                    Nothing was erased: there are no messages or files for {nothingOn}.
                 </p>
             ) : null}
 
@@ -298,21 +297,8 @@ function EraseMessages({ contact }: { contact: ContactDetail }) {
                         <DialogDescription>This cannot be undone.</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-2 py-3 text-body text-ink-2">
-                        <p>
-                            What this erases: every message this workspace holds for them - the conversations, the
-                            message text, the photos and voice notes they sent, and the summaries and notes built
-                            from them.
-                        </p>
-                        <p>
-                            Tasks written from those conversations go with them. A task to call somebody back about a
-                            conversation that no longer exists has nothing left to open, so it is deleted rather than
-                            left pointing at nothing.
-                        </p>
-                        <p>
-                            What it keeps: the customer record, their deals and leads, and their invoices and payments.
-                            An invoice is a tax record, and it keeps the name it was issued under, so the money side
-                            still reads correctly after the messages are gone.
-                        </p>
+                        <p>Goes: their messages, photos, voice notes, and any task made from them.</p>
+                        <p>Stays: the customer, their deals, invoices and payments.</p>
                         {error ? (
                             <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
                                 {error}
