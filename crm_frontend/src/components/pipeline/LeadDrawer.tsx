@@ -2,7 +2,7 @@
 import { RecordTasks } from '@/components/tasks/RecordTasks'
 import { errorMessage } from '@/lib/pagination'
 import { useState } from 'react';
-import { useQueryClient, useMutation } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { toast } from 'sonner';
 
@@ -166,6 +166,7 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                                 >
                                     <Sparkles className="size-3" /> Ask about this lead
                                 </Button>
+                                <LeadPages leadId={lead.id} />
                             </div>
 
                             <div className="mt-6 border-t border-line pt-4">
@@ -402,6 +403,55 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
             </SheetContent>
         </Sheet>
     );
+}
+
+/**
+ * What this person looked at on the shop's own site.
+ *
+ * Evidence, not a verdict: the pages they opened and when, most recent first,
+ * with no score attached. It renders nothing at all when there is nothing to
+ * show - a lead nobody has watched is the normal case, not an empty state that
+ * needs explaining.
+ */
+function LeadPages({ leadId }: { leadId: number }) {
+    const pages = useQuery({
+        queryKey: ['lead-pages', leadId],
+        queryFn: async () =>
+            (await api.get<{ path: string; at: string }[]>(`/evidence/leads/${leadId}/pages`, {
+                params: { days: 30 },
+            })).data,
+        retry: false,
+    })
+
+    const rows = pages.data ?? []
+    if (rows.length === 0) return null
+
+    const counts = rows.reduce<Record<string, number>>((acc, row) => {
+        acc[row.path] = (acc[row.path] ?? 0) + 1
+        return acc
+    }, {})
+
+    return (
+        <div className="mt-4 rounded-md border border-line bg-sunken/40 p-3">
+            <p className="text-micro font-medium uppercase tracking-wide text-ink-3">Pages they opened</p>
+            <ul className="mt-1 space-y-0.5">
+                {Object.entries(counts)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 5)
+                    .map(([path, count]) => (
+                        <li key={path} className="flex justify-between gap-2 text-sm">
+                            <span className="truncate text-ink-2">{path}</span>
+                            <span className="tabular-nums text-ink-3">
+                                {count === 1 ? 'once' : `${count} times`}
+                            </span>
+                        </li>
+                    ))}
+            </ul>
+            <p className="mt-1 text-micro text-ink-4">
+                In the last 30 days. What it means is yours to decide.
+            </p>
+        </div>
+    )
 }
 
 /**

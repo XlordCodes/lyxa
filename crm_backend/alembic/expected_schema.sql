@@ -2371,6 +2371,7 @@ CREATE TABLE public.tenants (
     payments_key_secret character varying,
     payments_webhook_secret character varying,
     plan character varying(20) DEFAULT 'starter'::character varying NOT NULL,
+    page_revisit_alerts boolean DEFAULT true NOT NULL,
     CONSTRAINT ck_tenants_activity_retention_positive CHECK (((activity_retention_days IS NULL) OR (activity_retention_days >= 1))),
     CONSTRAINT ck_tenants_ai_context_ttl_positive CHECK (((ai_context_ttl_hours >= 1) AND (ai_context_ttl_hours <= 8760))),
     CONSTRAINT ck_tenants_message_retention_positive CHECK (((message_retention_days IS NULL) OR (message_retention_days >= 1)))

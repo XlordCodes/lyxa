@@ -58,6 +58,11 @@ class Tenant(Base):
     #: workspace's customers because a feature shipped.
     dunning_enabled = Column(Boolean, nullable=False, server_default=text("false"))
 
+    #: Whether a customer coming back to the shop's own site rings a bell. On by
+    #: default, because it is the reason the page-view evidence exists; a
+    #: workspace that finds it noisy turns it off without losing the evidence.
+    page_revisit_alerts = Column(Boolean, nullable=False, server_default=text("true"))
+
     # -------------------------------------------------------------------------
     # Tax identity (GST). Null until a workspace starts issuing invoices.
     #

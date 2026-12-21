@@ -84,7 +84,15 @@ def record(db: Session, tenant_id: int, visitor_id: str, path: str) -> Optional[
         .first()
     )
 
-    row = PageView(tenant_id=tenant_id, visitor_id=visitor, path=clean_path(path))
+    row = PageView(
+        tenant_id=tenant_id,
+        visitor_id=visitor,
+        path=clean_path(path),
+        # A browser already known to be somebody stays that person: once the
+        # stitch has happened, later visits are theirs without asking again.
+        lead_id=previous.lead_id if previous is not None else None,
+        contact_id=previous.contact_id if previous is not None else None,
+    )
     db.add(row)
     db.commit()
     db.refresh(row)
@@ -106,6 +114,14 @@ def _maybe_alert_revisit(db: Session, tenant_id: int, previous: PageView, curren
     now = current.occurred_at or datetime.now(timezone.utc)
     last = previous.occurred_at
     if last is None or (now - last) < REVISIT_GAP:
+        return False
+
+    from app.models.tenant import Tenant
+
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    if tenant is not None and not tenant.page_revisit_alerts:
+        # The workspace turned the bell off. The views are still recorded: the
+        # switch silences the bell, it does not stop the evidence.
         return False
 
     lead = db.query(Lead).filter(Lead.tenant_id == tenant_id, Lead.id == previous.lead_id).first()
