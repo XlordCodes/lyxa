@@ -75,6 +75,19 @@ HELD_PREFIX = "capture:held"
 #: it; the route never shows it, and its CSS hides it from anyone looking.
 HONEYPOT_FIELD = "website"
 
+#: The slowest real write this process has seen, in seconds.
+#:
+#: MIN_ANSWER_SECONDS is a floor, and a floor alone stops working on a slow
+#: machine: if a write takes 0.46s on a loaded runner and a fake token is
+#: answered in 0.25s, the clock tells them apart again and the floor has bought
+#: nothing. So the floor rises to meet the slowest write recently seen, capped so
+#: one pathological request cannot make every answer slow afterwards. The hosted
+#: suite caught exactly this - a real token took 0.463s against a fake one's
+#: 0.254s - and the honest fix is for the floor to follow the write, not for the
+#: test to widen its tolerance.
+_SLOWEST_WRITE_SECONDS = 0.0
+SLOWEST_WRITE_CAP = 1.0
+
 
 def held_key(form_id: int, now: Optional[datetime] = None) -> str:
     """The counter for the enquiries a ceiling refused in this hour."""
@@ -231,11 +244,22 @@ def rotate(db: Session, tenant_id: int) -> LeadCaptureForm:
     return form
 
 
+def _floor() -> float:
+    """The minimum an answer may take: the constant, or the slowest write seen."""
+    return min(SLOWEST_WRITE_CAP, max(MIN_ANSWER_SECONDS, _SLOWEST_WRITE_SECONDS))
+
+
 async def _pad(started: float) -> None:
     """Wait out whatever is left of the floor every answer is held to."""
-    left = MIN_ANSWER_SECONDS - (time.monotonic() - started)
+    left = _floor() - (time.monotonic() - started)
     if left > 0:
         await asyncio.sleep(left)
+
+
+def _record_write(elapsed: float) -> None:
+    """Remember a real write's duration, so the next fake answer can match it."""
+    global _SLOWEST_WRITE_SECONDS
+    _SLOWEST_WRITE_SECONDS = max(_SLOWEST_WRITE_SECONDS, min(SLOWEST_WRITE_CAP, elapsed))
 
 
 async def submit(
@@ -377,6 +401,7 @@ async def submit(
         )
     )
     db.commit()
+    _record_write(time.monotonic() - started)
     _stitch_views(db, form.tenant_id, visitor_id, lead)
     await _pad(started)
     return dict(ACCEPTED)
