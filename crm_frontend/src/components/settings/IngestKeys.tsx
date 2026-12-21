@@ -118,7 +118,7 @@ export function IngestKeys() {
             await navigator.clipboard.writeText(value)
             toast.success(`${what} copied`)
         } catch {
-            toast.error('Could not copy. Select the text and copy it yourself.')
+            toast.error('            Could not copy, so select it and copy by hand')
         }
     }
 
@@ -133,8 +133,7 @@ export function IngestKeys() {
                             <KeyRound className="h-4 w-4" /> Your new key
                         </CardTitle>
                         <CardDescription>
-                            Copy it now. This is the only time it is shown: it is stored as a hash, so nobody can
-                            show it again, and rotating is the only way to get a new one.
+                            Copy it now, because it is never shown again
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -156,8 +155,7 @@ export function IngestKeys() {
                                 </Button>
                             </div>
                             <p className="text-micro text-ink-3">
-                                Point a mail rule or your provider's forwarding at this address. Anything sent there
-                                is captured for this workspace.
+                                Point a mail rule or forwarding here, and anything sent in is captured
                             </p>
                         </div>
                         <Button type="button" variant="ghost" onClick={() => setIssued(null)}>
@@ -171,8 +169,7 @@ export function IngestKeys() {
                 <CardHeader>
                     <CardTitle>Ingest keys</CardTitle>
                     <CardDescription>
-                        What lets email, calendars and scripts put a message into this workspace. Each key works for
-                        this workspace only, and stops the moment you revoke or rotate it.
+                        Lets email, calendars and scripts add messages, until you revoke the key
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -298,8 +295,7 @@ export function IngestKeys() {
                             </Button>
                         </div>
                         <p className="text-micro text-ink-3">
-                            The calendar's secret ICS address, attached to your most recent key. It is read every 15
-                            minutes, and only public addresses are fetched.
+                            Your calendar's private address, read every 15 minutes
                         </p>
                     </div>
 
