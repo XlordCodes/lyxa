@@ -169,12 +169,12 @@ file could not follow.
 | src/components/settings/TwoFactorCard.tsx | Button at line 33 | inline | — | local-ui |
 | src/components/settings/TwoFactorCard.tsx | startSetup | startSetup | POST /v1/api/auth/mfa/enrol | acts |
 | src/components/settings/TwoFactorCard.tsx | finishSetup | finishSetup | POST /v1/api/auth/mfa/confirm | acts |
-| src/components/settings/TwoFactorCard.tsx | Input at line 170 | inline | — | local-ui |
+| src/components/settings/TwoFactorCard.tsx | Input at line 168 | inline | — | local-ui |
 | src/components/settings/TwoFactorCard.tsx | Cancel | inline | — | local-ui |
 | src/components/settings/TwoFactorCard.tsx | Copy all | inline | — | local-ui |
 | src/components/settings/TwoFactorCard.tsx | I have saved them | inline | — | local-ui |
 | src/components/settings/TwoFactorCard.tsx | turnOff | turnOff | POST /v1/api/auth/mfa/disable | acts |
-| src/components/settings/TwoFactorCard.tsx | Input at line 250 | inline | — | local-ui |
+| src/components/settings/TwoFactorCard.tsx | Input at line 248 | inline | — | local-ui |
 | src/components/tasks/RecordTasks.tsx | Add task | inline | — | local-ui |
 | src/components/tasks/RecordTasks.tsx | form at line 111 | inline | POST /v1/api/tasks | acts |
 | src/components/tasks/RecordTasks.tsx | Input at line 122 | inline | — | local-ui |
@@ -320,7 +320,7 @@ file could not follow.
 | src/pages/Finance.tsx | Cancel | closeDocumentDialog | — | local-ui |
 | src/pages/Finance.tsx | form at line 1458 | inline | POST /v1/api/finance/invoices/{invoice_id}/send-document | acts |
 | src/pages/Finance.tsx | Input at line 1467 | inline | — | local-ui |
-| src/pages/Finance.tsx | Input at line 1492 | inline | — | local-ui |
+| src/pages/Finance.tsx | Input at line 1491 | inline | — | local-ui |
 | src/pages/Finance.tsx | Cancel | closeSendDialog | — | local-ui |
 | src/pages/ForgotPassword.tsx | submit | submit | POST /v1/api/auth/password-reset/request | acts |
 | src/pages/ForgotPassword.tsx | Input at line 84 | inline | — | local-ui |
@@ -339,10 +339,10 @@ file could not follow.
 | src/pages/InboxPage.tsx | Tasks | inline | — | local-ui |
 | src/pages/InboxPage.tsx | Button at line 658 | inline | GET /v1/api/vector/summarize/{cid} | acts |
 | src/pages/InboxPage.tsx | Close | inline | — | local-ui |
-| src/pages/InboxPage.tsx | input at line 714 | inline | — | local-ui |
-| src/pages/InboxPage.tsx | Button at line 720 | inline | POST /v1/api/finance/invoices/{invoice_id}/send-document | acts |
+| src/pages/InboxPage.tsx | input at line 713 | inline | — | local-ui |
+| src/pages/InboxPage.tsx | Button at line 719 | inline | POST /v1/api/finance/invoices/{invoice_id}/send-document | acts |
 | src/pages/InboxPage.tsx | Cancel | inline | — | local-ui |
-| src/pages/InboxPage.tsx | Button at line 796 | inline | — | local-ui |
+| src/pages/InboxPage.tsx | Button at line 795 | inline | — | local-ui |
 | src/pages/InboxPage.tsx | Send again | inline | — | local-ui |
 | src/pages/InboxPage.tsx | Detect mood | inline | POST /v1/api/ai/sentiment/{message_id} | acts |
 | src/pages/InboxPage.tsx | Use this suggested reply as a draft | inline | — | local-ui |
@@ -376,9 +376,9 @@ file could not follow.
 | src/pages/Leads.tsx | Convert | inline | — | local-ui |
 | src/pages/Leads.tsx | Button at line 324 | inline | — | local-ui |
 | src/pages/Leads.tsx | Convert | inline | — | local-ui |
-| src/pages/Leads.tsx | Input at line 380 | inline | — | local-ui |
+| src/pages/Leads.tsx | Input at line 379 | inline | — | local-ui |
 | src/pages/Leads.tsx | Keep as a lead | inline | — | local-ui |
-| src/pages/Leads.tsx | Button at line 395 | inline | POST /v1/api/leads/{lead_id}/convert | acts |
+| src/pages/Leads.tsx | Button at line 394 | inline | POST /v1/api/leads/{lead_id}/convert | acts |
 | src/pages/Login.tsx | handleSecondFactor | handleSecondFactor | GET /auth/users/me | acts |
 | src/pages/Login.tsx | Input at line 112 | inline | — | local-ui |
 | src/pages/Login.tsx | Input at line 129 | inline | — | local-ui |
@@ -401,24 +401,24 @@ file could not follow.
 | src/pages/Quotes.tsx | button at line 123 | inline | — | local-ui |
 | src/pages/Quotes.tsx | button at line 275 | inline | — | passed-in |
 | src/pages/Quotes.tsx | Customer | inline | — | local-ui |
-| src/pages/Quotes.tsx | Button at line 318 | inline | POST /v1/api/quotes/{quote_id}/contact | acts |
+| src/pages/Quotes.tsx | Button at line 317 | inline | POST /v1/api/quotes/{quote_id}/contact | acts |
 | src/pages/Quotes.tsx | saveEdit | saveEdit | PUT /v1/api/quotes/{quote_id} | acts |
 | src/pages/Quotes.tsx | Edit | inline | — | local-ui |
-| src/pages/Quotes.tsx | Button at line 438 | inline | PATCH /v1/api/quotes/{quote_id}/status | acts |
+| src/pages/Quotes.tsx | Button at line 436 | inline | PATCH /v1/api/quotes/{quote_id}/status | acts |
 | src/pages/Quotes.tsx | Mark sent | inline | PATCH /v1/api/quotes/{quote_id}/status | acts |
 | src/pages/Quotes.tsx | Accepted | inline | PATCH /v1/api/quotes/{quote_id}/status | acts |
 | src/pages/Quotes.tsx | Declined | inline | PATCH /v1/api/quotes/{quote_id}/status | acts |
 | src/pages/Quotes.tsx | makeInvoice | makeInvoice | POST /v1/api/quotes/{quote_id}/convert | acts |
-| src/pages/Quotes.tsx | button at line 474 | inline | — | passed-in |
-| src/pages/Quotes.tsx | Button at line 487 | inline | POST /v1/api/quotes/{quote_id}/revise | acts |
+| src/pages/Quotes.tsx | button at line 472 | inline | — | passed-in |
+| src/pages/Quotes.tsx | Button at line 485 | inline | POST /v1/api/quotes/{quote_id}/revise | acts |
 | src/pages/Quotes.tsx | Discard draft | inline | DELETE /v1/api/quotes/{quote_id} | acts |
-| src/pages/Quotes.tsx | form at line 588 | inline | — | passed-in |
-| src/pages/Quotes.tsx | select at line 600 | inline | — | local-ui |
-| src/pages/Quotes.tsx | select at line 624 | inline | — | local-ui |
-| src/pages/Quotes.tsx | Input at line 645 | inline | — | local-ui |
-| src/pages/Quotes.tsx | Input at line 657 | inline | — | local-ui |
-| src/pages/Quotes.tsx | Input at line 673 | inline | — | local-ui |
-| src/pages/Quotes.tsx | Input at line 685 | inline | — | local-ui |
+| src/pages/Quotes.tsx | form at line 585 | inline | — | passed-in |
+| src/pages/Quotes.tsx | select at line 597 | inline | — | local-ui |
+| src/pages/Quotes.tsx | select at line 620 | inline | — | local-ui |
+| src/pages/Quotes.tsx | Input at line 641 | inline | — | local-ui |
+| src/pages/Quotes.tsx | Input at line 653 | inline | — | local-ui |
+| src/pages/Quotes.tsx | Input at line 669 | inline | — | local-ui |
+| src/pages/Quotes.tsx | Input at line 681 | inline | — | local-ui |
 | src/pages/Quotes.tsx | Price | inline | — | local-ui |
 | src/pages/Quotes.tsx | Tax percent | inline | — | local-ui |
 | src/pages/Quotes.tsx | Add a line | inline | — | local-ui |

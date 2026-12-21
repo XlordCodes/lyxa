@@ -2025,7 +2025,7 @@
     },
     {
       "file": "src/components/settings/TwoFactorCard.tsx",
-      "line": 152,
+      "line": 151,
       "tag": "Button",
       "label": "startSetup",
       "handler": "startSetup",
@@ -2041,7 +2041,7 @@
     },
     {
       "file": "src/components/settings/TwoFactorCard.tsx",
-      "line": 159,
+      "line": 158,
       "tag": "form",
       "label": "finishSetup",
       "handler": "finishSetup",
@@ -2057,9 +2057,9 @@
     },
     {
       "file": "src/components/settings/TwoFactorCard.tsx",
-      "line": 170,
+      "line": 168,
       "tag": "Input",
-      "label": "Input at line 170",
+      "label": "Input at line 168",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2068,7 +2068,7 @@
     },
     {
       "file": "src/components/settings/TwoFactorCard.tsx",
-      "line": 190,
+      "line": 188,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -2079,7 +2079,7 @@
     },
     {
       "file": "src/components/settings/TwoFactorCard.tsx",
-      "line": 222,
+      "line": 220,
       "tag": "Button",
       "label": "Copy all",
       "handler": "inline",
@@ -2090,7 +2090,7 @@
     },
     {
       "file": "src/components/settings/TwoFactorCard.tsx",
-      "line": 234,
+      "line": 232,
       "tag": "Button",
       "label": "I have saved them",
       "handler": "inline",
@@ -2101,7 +2101,7 @@
     },
     {
       "file": "src/components/settings/TwoFactorCard.tsx",
-      "line": 242,
+      "line": 240,
       "tag": "form",
       "label": "turnOff",
       "handler": "turnOff",
@@ -2117,9 +2117,9 @@
     },
     {
       "file": "src/components/settings/TwoFactorCard.tsx",
-      "line": 250,
+      "line": 248,
       "tag": "Input",
-      "label": "Input at line 250",
+      "label": "Input at line 248",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3893,9 +3893,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1492,
+      "line": 1491,
       "tag": "Input",
-      "label": "Input at line 1492",
+      "label": "Input at line 1491",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3904,7 +3904,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1507,
+      "line": 1506,
       "tag": "Button",
       "label": "Cancel",
       "handler": "closeSendDialog",
@@ -4139,9 +4139,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 714,
+      "line": 713,
       "tag": "input",
-      "label": "input at line 714",
+      "label": "input at line 713",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4150,9 +4150,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 720,
+      "line": 719,
       "tag": "Button",
-      "label": "Button at line 720",
+      "label": "Button at line 719",
       "handler": "inline",
       "endpoints": [
         {
@@ -4166,7 +4166,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 740,
+      "line": 739,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -4177,9 +4177,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 796,
+      "line": 795,
       "tag": "Button",
-      "label": "Button at line 796",
+      "label": "Button at line 795",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4188,7 +4188,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 845,
+      "line": 844,
       "tag": "button",
       "label": "Send again",
       "handler": "inline",
@@ -4199,7 +4199,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 872,
+      "line": 871,
       "tag": "button",
       "label": "Detect mood",
       "handler": "inline",
@@ -4215,7 +4215,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 906,
+      "line": 905,
       "tag": "button",
       "label": "Use this suggested reply as a draft",
       "handler": "inline",
@@ -4226,7 +4226,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 941,
+      "line": 938,
       "tag": "Button",
       "label": "handleGenerateSuggestions",
       "handler": "handleGenerateSuggestions",
@@ -4242,7 +4242,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 953,
+      "line": 950,
       "tag": "select",
       "label": "Insert a saved reply",
       "handler": "inline",
@@ -4253,7 +4253,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 974,
+      "line": 971,
       "tag": "input",
       "label": "Name this saved reply",
       "handler": "inline",
@@ -4264,7 +4264,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 981,
+      "line": 978,
       "tag": "Button",
       "label": "Save",
       "handler": "inline",
@@ -4280,7 +4280,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 1000,
+      "line": 997,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -4291,7 +4291,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 1006,
+      "line": 1003,
       "tag": "Button",
       "label": "Save as reply",
       "handler": "inline",
@@ -4302,7 +4302,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 1013,
+      "line": 1010,
       "tag": "input",
       "label": "Reply to this contact",
       "handler": "inline",
@@ -4313,7 +4313,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 1028,
+      "line": 1025,
       "tag": "Button",
       "label": "Send message",
       "handler": "handleSendMessage",
@@ -4586,9 +4586,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 380,
+      "line": 379,
       "tag": "Input",
-      "label": "Input at line 380",
+      "label": "Input at line 379",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4597,7 +4597,7 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 392,
+      "line": 391,
       "tag": "Button",
       "label": "Keep as a lead",
       "handler": "inline",
@@ -4608,9 +4608,9 @@
     },
     {
       "file": "src/pages/Leads.tsx",
-      "line": 395,
+      "line": 394,
       "tag": "Button",
-      "label": "Button at line 395",
+      "label": "Button at line 394",
       "handler": "inline",
       "endpoints": [
         {
@@ -4880,7 +4880,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 303,
+      "line": 302,
       "tag": "select",
       "label": "Customer",
       "handler": "inline",
@@ -4891,9 +4891,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 318,
+      "line": 317,
       "tag": "Button",
-      "label": "Button at line 318",
+      "label": "Button at line 317",
       "handler": "inline",
       "endpoints": [
         {
@@ -4907,7 +4907,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 353,
+      "line": 352,
       "tag": "QuoteForm",
       "label": "saveEdit",
       "handler": "saveEdit",
@@ -4923,7 +4923,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 424,
+      "line": 422,
       "tag": "Button",
       "label": "Edit",
       "handler": "inline",
@@ -4934,9 +4934,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 438,
+      "line": 436,
       "tag": "Button",
-      "label": "Button at line 438",
+      "label": "Button at line 436",
       "handler": "inline",
       "endpoints": [
         {
@@ -4950,7 +4950,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 443,
+      "line": 441,
       "tag": "Button",
       "label": "Mark sent",
       "handler": "inline",
@@ -4966,7 +4966,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 449,
+      "line": 447,
       "tag": "Button",
       "label": "Accepted",
       "handler": "inline",
@@ -4982,7 +4982,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 452,
+      "line": 450,
       "tag": "Button",
       "label": "Declined",
       "handler": "inline",
@@ -4998,7 +4998,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 464,
+      "line": 462,
       "tag": "Button",
       "label": "makeInvoice",
       "handler": "makeInvoice",
@@ -5014,9 +5014,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 474,
+      "line": 472,
       "tag": "button",
-      "label": "button at line 474",
+      "label": "button at line 472",
       "handler": "inline",
       "endpoints": [],
       "verdict": "passed-in",
@@ -5027,9 +5027,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 487,
+      "line": 485,
       "tag": "Button",
-      "label": "Button at line 487",
+      "label": "Button at line 485",
       "handler": "inline",
       "endpoints": [
         {
@@ -5043,7 +5043,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 506,
+      "line": 504,
       "tag": "Button",
       "label": "Discard draft",
       "handler": "inline",
@@ -5059,9 +5059,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 588,
+      "line": 585,
       "tag": "form",
-      "label": "form at line 588",
+      "label": "form at line 585",
       "handler": "inline",
       "endpoints": [],
       "verdict": "passed-in",
@@ -5072,9 +5072,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 600,
+      "line": 597,
       "tag": "select",
-      "label": "select at line 600",
+      "label": "select at line 597",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5083,9 +5083,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 624,
+      "line": 620,
       "tag": "select",
-      "label": "select at line 624",
+      "label": "select at line 620",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5094,9 +5094,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 645,
+      "line": 641,
       "tag": "Input",
-      "label": "Input at line 645",
+      "label": "Input at line 641",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5105,9 +5105,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 657,
+      "line": 653,
       "tag": "Input",
-      "label": "Input at line 657",
+      "label": "Input at line 653",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5116,9 +5116,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 673,
+      "line": 669,
       "tag": "Input",
-      "label": "Input at line 673",
+      "label": "Input at line 669",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5127,9 +5127,9 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 685,
+      "line": 681,
       "tag": "Input",
-      "label": "Input at line 685",
+      "label": "Input at line 681",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5138,7 +5138,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 698,
+      "line": 694,
       "tag": "Input",
       "label": "Price",
       "handler": "inline",
@@ -5149,7 +5149,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 712,
+      "line": 708,
       "tag": "Input",
       "label": "Tax percent",
       "handler": "inline",
@@ -5160,7 +5160,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 725,
+      "line": 721,
       "tag": "Button",
       "label": "Add a line",
       "handler": "inline",
@@ -5171,7 +5171,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 747,
+      "line": 743,
       "tag": "Button",
       "label": "Cancel",
       "handler": "onCancel",
@@ -5182,7 +5182,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 821,
+      "line": 817,
       "tag": "Button",
       "label": "New quote",
       "handler": "inline",
@@ -5193,7 +5193,7 @@
     },
     {
       "file": "src/pages/Quotes.tsx",
-      "line": 828,
+      "line": 824,
       "tag": "QuoteForm",
       "label": "submit",
       "handler": "submit",
