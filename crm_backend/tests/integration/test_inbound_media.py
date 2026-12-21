@@ -982,6 +982,67 @@ def _broker_has_lua() -> bool:
         return False
 
 
+class WorkerLog:
+    """
+    What a worker did, in words, so a failure names the half that broke.
+
+    A test that waits for a row to change cannot tell three faults apart: the
+    publish never left, nothing was consuming the queue, or the task ran and
+    failed. All three look like a row that stayed pending - which is how this
+    test failed twice without naming anything.
+    """
+
+    def __init__(self):
+        self.events = []
+
+    def __enter__(self):
+        from celery import signals
+
+        self._signals = signals
+        signals.task_success.connect(self._succeeded)
+        signals.task_failure.connect(self._failed)
+        signals.task_retry.connect(self._retried)
+        return self
+
+    def __exit__(self, *exc_info):
+        signals = self._signals
+        signals.task_success.disconnect(self._succeeded)
+        signals.task_failure.disconnect(self._failed)
+        signals.task_retry.disconnect(self._retried)
+        return False
+
+    def _succeeded(self, sender=None, result=None, **kwargs):
+        self.events.append(f"{sender} finished and returned {result!r}")
+
+    def _failed(self, sender=None, exception=None, traceback=None, **kwargs):
+        last = (traceback or "").strip().splitlines()[-1:] or [""]
+        self.events.append(f"{sender} raised {exception!r} ({last[0].strip()})")
+
+    def _retried(self, sender=None, reason=None, **kwargs):
+        self.events.append(f"{sender} asked to be retried: {reason!r}")
+
+    def say(self) -> str:
+        return "; ".join(self.events) if self.events else "the worker ran no task at all"
+
+
+def _a_publish_the_worker_will_receive(task, published: dict):
+    """
+    Put the real publish back, in the shape the caller uses.
+
+    ``delay()`` takes the task's own arguments positionally and ``apply_async()``
+    takes ``args=`` and ``kwargs=``, so pointing one at the other publishes
+    nothing at all - which is what this suite did, silently, until the handler's
+    own log line named it.
+    """
+
+    def _delay_like_the_caller(*args, **kwargs):
+        result = task.apply_async(args=args, kwargs=kwargs)
+        published["id"] = getattr(result, "id", None)
+        return result
+
+    return _delay_like_the_caller
+
+
 needs_a_real_broker = pytest.mark.skipif(
     not _broker_has_lua(),
     reason=(
@@ -1019,33 +1080,39 @@ async def test_a_webhook_reaches_a_worker_and_the_file_is_stored(
 
     # The suite mocks every delay so no test reaches a broker. This one wants the
     # broker, so the real publish goes back on for the length of the test.
-    #
-    # Through a wrapper, not by pointing delay at apply_async directly. delay()
-    # takes the task's own arguments positionally; apply_async() takes args= and
-    # kwargs=. Handing one to the other published nothing and the handler logged
-    # "argument after ** must be a mapping, not int", so the row stayed pending
-    # for the whole wait. Nothing caught it locally because this test skips when
-    # the broker cannot run Lua, which the local stand-in cannot: hosted CI is the
-    # only place it runs, and it failed there twice before the log was read.
-    def _delay_like_the_caller(*args, **kwargs):
-        return fetch_inbound_media.apply_async(args=args, kwargs=kwargs)
-
-    monkeypatch.setattr(fetch_inbound_media, "delay", _delay_like_the_caller)
+    published: dict = {}
+    monkeypatch.setattr(
+        fetch_inbound_media, "delay", _a_publish_the_worker_will_receive(fetch_inbound_media, published)
+    )
 
     graph.add("media-queue-1", content=PNG, mime_type="image/png")
 
-    with start_worker(celery_app, pool="solo", perform_ping_check=False, loglevel="info"):
-        response = await _post(
-            client,
-            _webhook(workspace, kind="image", media_id="media-queue-1", mime_type="image/png", wamid="wamid.queue.1"),
-            monkeypatch,
-        )
-        assert response.status_code == 200, response.text
+    with WorkerLog() as log:
+        with start_worker(celery_app, pool="solo", perform_ping_check=False, loglevel="info"):
+            # Is anything consuming? Without this question, "the row stayed
+            # pending" is the only symptom, and it reads the same whether the
+            # publish never left, no worker was there, or the task failed.
+            assert celery_app.control.ping(timeout=2.0), (
+                "no worker answered the broker, so nothing was consuming the queue"
+            )
 
-        row = _media_row(db_session, workspace, "wamid.queue.1")
-        done = await _wait_for_state(db_session, row.id, "stored")
+            response = await _post(
+                client,
+                _webhook(workspace, kind="image", media_id="media-queue-1", mime_type="image/png", wamid="wamid.queue.1"),
+                monkeypatch,
+            )
+            assert response.status_code == 200, response.text
 
-    assert done is not None and done.state == "stored", getattr(done, "detail", None)
+            assert published.get("id"), (
+                "the webhook answered 200 but queued nothing: the publish never reached the broker"
+            )
+
+            row = _media_row(db_session, workspace, "wamid.queue.1")
+            done = await _wait_for_state(db_session, row.id, "stored")
+
+    assert done is not None and done.state == "stored", (
+        f"the task said: {log.say()}; the row says: {getattr(done, 'detail', None)!r}"
+    )
     assert store.read(done.storage_key) == PNG
 
 
@@ -1066,7 +1133,13 @@ async def test_a_task_whose_message_was_deleted_stores_nothing_and_does_not_retr
     from app.tasks.whatsapp_tasks import fetch_inbound_media
 
     user = make_workspace_user(tenant_id=workspace.id)
-    monkeypatch.setattr(fetch_inbound_media, "delay", fetch_inbound_media.apply_async)
+    # The real publish, in the shape the caller uses: pointing delay at
+    # apply_async publishes nothing, which made this test pass by never running
+    # the task at all - the same defect the sibling test above was failing on.
+    published: dict = {}
+    monkeypatch.setattr(
+        fetch_inbound_media, "delay", _a_publish_the_worker_will_receive(fetch_inbound_media, published)
+    )
     graph.add("media-queue-2", content=PNG, mime_type="image/png")
 
     # Queued, and nothing is consuming the queue yet.
@@ -1075,6 +1148,7 @@ async def test_a_task_whose_message_was_deleted_stores_nothing_and_does_not_retr
         _webhook(workspace, kind="image", media_id="media-queue-2", mime_type="image/png", wamid="wamid.queue.2"),
         monkeypatch,
     )
+    assert published.get("id"), "the webhook queued nothing, so this test would prove nothing"
     row = _media_row(db_session, workspace, "wamid.queue.2")
     message_id = row.message_id
 
@@ -1082,10 +1156,15 @@ async def test_a_task_whose_message_was_deleted_stores_nothing_and_does_not_retr
     assert deleted.status_code == 200, deleted.text
 
     # Now the worker starts and finds the task waiting for a message that is gone.
-    with start_worker(celery_app, pool="solo", perform_ping_check=False, loglevel="info"):
-        import asyncio
+    with WorkerLog() as log:
+        with start_worker(celery_app, pool="solo", perform_ping_check=False, loglevel="info"):
+            import asyncio
 
-        await asyncio.sleep(3.0)
+            await asyncio.sleep(3.0)
+
+    # The task ran, and it ran to completion rather than failing and retrying.
+    assert log.events, "the worker never picked the task up, so nothing was proved"
+    assert not any("asked to be retried" in line for line in log.events), log.say()
 
     db_session.expire_all()
     assert db_session.query(MessageMedia).filter(MessageMedia.tenant_id == workspace.id).count() == 0
