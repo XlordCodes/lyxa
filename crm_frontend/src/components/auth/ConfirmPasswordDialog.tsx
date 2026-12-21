@@ -74,7 +74,7 @@ export function ConfirmPasswordDialog() {
                 <DialogHeader>
                     <DialogTitle>Confirm it is you</DialogTitle>
                     <DialogDescription>
-                        {pending?.reason}. Enter your password to continue. This cannot be undone.
+                        {pending?.reason}.
                     </DialogDescription>
                 </DialogHeader>
                 <form

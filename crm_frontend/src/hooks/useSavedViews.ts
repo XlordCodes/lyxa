@@ -69,7 +69,7 @@ export function useSavedViews(entity: SavedViewEntity) {
     const remove = useMutation({
         mutationFn: async (id: number) => (await api.delete(`/saved-views/${id}`)).data,
         onSuccess: () => {
-            toast.success('View deleted. The records it pointed at are untouched.')
+            toast.success('View deleted, and the records are untouched')
             refresh()
         },
         onError: failed,

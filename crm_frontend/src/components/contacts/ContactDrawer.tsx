@@ -97,8 +97,7 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                         <div className="rounded-sm border border-line bg-panel-alt p-4">
                             <p className="text-body font-medium text-ink">Contact not found</p>
                             <p className="mt-1 text-micro text-ink-2">
-                                This contact is not in this workspace. The link may be out of date, or it may
-                                belong to another workspace.
+                                This customer is not yours, so the link may be out of date
                             </p>
                             <button
                                 onClick={onClose}
@@ -150,8 +149,7 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                             <h4 className="text-micro font-medium text-ink-3">Deals</h4>
                             {contactDeals.length === 0 ? (
                                 <p className="mt-2 text-micro text-ink-2">
-                                    No deals for this contact yet. A deal appears here once a lead linked to this
-                                    contact is converted.
+                                    No deals yet, and one appears when a lead becomes a deal
                                 </p>
                             ) : (
                                 <ul className="mt-2 space-y-1.5">
@@ -374,10 +372,9 @@ function DeleteCustomer({ contact, onDeleted }: { contact: ContactDetail; onDele
                         delete. The panel above keeps one line. */}
                     <div className="space-y-2 py-3 text-body text-ink-2">
                         <p>
-                            What stays: their invoices, kept with the name they were issued under, and their tasks,
-                            quotes and consent history.
+                            Stays: invoices, tasks and quotes
                         </p>
-                        <p>What stops you: an active invoice schedule. Stop or reassign that first.</p>
+                        <p>                        An active invoice schedule stops this, so stop it first</p>
                         {error ? (
                             <p role="alert" className="rounded-sm border border-risk/30 bg-risk-quiet px-2.5 py-2 text-body text-ink">
                                 {error}

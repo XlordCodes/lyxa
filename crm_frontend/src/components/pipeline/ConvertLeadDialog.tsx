@@ -72,8 +72,7 @@ export function ConvertLeadDialog({ lead, onClose }: ConvertLeadDialogProps) {
                     <DialogHeader className="space-y-3">
                         <DialogTitle className="text-xl font-semibold text-ink">Convert Lead</DialogTitle>
                         <DialogDescription className="text-ink-3 text-sm">
-                            Convert <span className="font-medium text-ink">{lead?.name}</span> into an active
-                            deal. Please enter the expected deal value.
+                            Convert <span className="font-medium text-ink">{lead?.name}</span>                            into a deal, so enter the expected value
                         </DialogDescription>
                     </DialogHeader>
                     <div className="py-6">
@@ -87,7 +86,7 @@ export function ConvertLeadDialog({ lead, onClose }: ConvertLeadDialogProps) {
                             min="0"
                             value={dealValue}
                             onChange={e => setDealValue(e.target.value)}
-                            placeholder="e.g. 5000"
+                            placeholder="5000"
                             required
                             autoFocus
                             className="bg-panel border-line h-11 rounded-md shadow-none px-4 focus-visible:ring-1 focus-visible:ring-slate-900"

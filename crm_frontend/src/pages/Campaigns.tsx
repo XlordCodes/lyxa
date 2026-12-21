@@ -327,7 +327,7 @@ export function Campaigns() {
 
               {usingNewSegment ? (
                 <div className="space-y-3 rounded-md border border-line bg-panel-alt p-3">
-                  <Input value={newSegmentName} onChange={(e) => setNewSegmentName(e.target.value)} placeholder="                  Group name, like Regulars in Chennai" className="h-9 border-line-strong text-[13px]" />
+                  <Input value={newSegmentName} onChange={(e) => setNewSegmentName(e.target.value)} placeholder="Group name, like Regulars in Chennai" className="h-9 border-line-strong text-[13px]" />
                   <div className="flex items-center gap-2 text-[12px] text-ink-3">
                     <span>Match</span>
                     <Select value={match} onValueChange={(v) => setMatch(v as 'all' | 'any')}>

@@ -97,7 +97,7 @@ function WhatsAppChat({ lead }: { lead: LeadOut }) {
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {sortedMessages.length === 0 ? (
           <div className="flex h-full items-center justify-center text-ink-3 text-sm">
-            No messages yet. Send one below!
+            No messages yet, so send the first one
           </div>
         ) : (
           sortedMessages.map((msg) => {
@@ -134,8 +134,7 @@ function WhatsAppChat({ lead }: { lead: LeadOut }) {
           // it - but WhatsApp cannot deliver to one, and a send box here would
           // offer something that cannot happen and find out from Meta.
           <p className="text-sm text-ink-2" data-testid="landline-notice">
-            {lead.phone} is a landline. WhatsApp cannot deliver to it, so there is
-            nothing to send here. A mobile number on the lead is what a message needs.
+            {lead.phone}            is a landline, so WhatsApp cannot reach it
           </p>
         ) : (
         <form onSubmit={handleSend} className="flex gap-2">

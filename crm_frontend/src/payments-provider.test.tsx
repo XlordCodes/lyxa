@@ -44,7 +44,7 @@ describe('connecting Razorpay', () => {
 
     expect(await screen.findByText('Not connected')).toBeInTheDocument();
     expect(screen.getByText(/finish their KYC/i)).toBeInTheDocument();
-    expect(screen.getByText(/Account & Settings → API Keys/i)).toBeInTheDocument();
+    expect(screen.getByText(/Account and Settings, then Keys/i)).toBeInTheDocument();
     // The webhook URL to paste, with the token left as a placeholder.
     expect(screen.getByText(/\/v1\/api\/pay\/\{token\}\/webhook/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Connect Razorpay/i })).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe('connecting Razorpay', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Connect Razorpay/i }));
     fireEvent.change(screen.getByLabelText(/Key id/i), { target: { value: 'rzp_test_FAKE_KEY_FOR_TESTS' } });
     fireEvent.change(screen.getByLabelText(/Key secret/i), { target: { value: 'super-secret' } });
-    fireEvent.change(screen.getByLabelText(/Webhook secret/i), { target: { value: 'whsec_1' } });
+    fireEvent.change(screen.getByLabelText(/Signing secret/i), { target: { value: 'whsec_1' } });
     fireEvent.click(screen.getByRole('button', { name: /Save keys/i }));
 
     await waitFor(() => expect(put).toHaveBeenCalled());

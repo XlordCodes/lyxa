@@ -45,7 +45,7 @@ export function ReceivablesBoard() {
 
             {!isLoading && !isError && rows.length === 0 && (
                 <p className="px-4 py-3 text-micro text-ink-3">
-                    Nothing is owed. Every issued invoice is paid or cancelled.
+                    Nothing is owed, because every invoice is paid or cancelled
                 </p>
             )}
 

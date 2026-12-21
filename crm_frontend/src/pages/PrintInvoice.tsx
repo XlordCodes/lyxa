@@ -66,7 +66,7 @@ export default function PrintInvoice() {
         return (
             <main className="mx-auto max-w-3xl p-10">
                 <p role="alert" className="rounded-md border border-risk/25 bg-risk-quiet px-3 py-2 text-[13px] text-risk">
-                    That invoice could not be read. It may have been deleted, or belong to another workspace.
+                    That invoice could not be read, and it may be gone
                 </p>
             </main>
         );
@@ -276,8 +276,7 @@ export default function PrintInvoice() {
             </footer>
 
             <p className="mt-6 text-[10px] text-ink-3 print:hidden">
-                Print this page to PDF with your browser. Nothing here is generated as a file by the
-                product, so what you see is what the buyer gets.
+                Print this page to PDF, because the product makes no file
             </p>
         </main>
     );

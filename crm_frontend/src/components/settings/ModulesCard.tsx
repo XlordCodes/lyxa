@@ -27,8 +27,7 @@ export function ModulesCard() {
       <CardHeader>
         <CardTitle>Modules</CardTitle>
         <CardDescription>
-          What this workspace uses. A module that is off is gone from the app and from the API,
-          not just hidden: its screens answer 404.
+          What this business uses, and an off module disappears from the app
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

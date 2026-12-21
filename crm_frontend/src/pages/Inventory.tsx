@@ -135,7 +135,7 @@ export function Inventory() {
                         <SheetHeader>
                             <SheetTitle className="text-ink font-semibold tracking-tight">New Product</SheetTitle>
                             <SheetDescription className="text-ink-3 text-[13px] tracking-tight">
-                                Add a new product to your catalog. Initial stock will be 0.
+                                New product, starting with no stock
                             </SheetDescription>
                         </SheetHeader>
                         <form onSubmit={handleSubmit} className="mt-6 space-y-4">

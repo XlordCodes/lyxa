@@ -139,7 +139,7 @@ export default function Pipeline() {
                 instead of opening a drawer with nothing in it. */}
             {focusMissing && (
                 <div role="alert" className="mx-1 mb-3 flex items-center gap-2 rounded-sm border border-risk/40 bg-risk-quiet px-3 py-2">
-                    <span className="text-body text-ink">That lead is not in this workspace. The link may be out of date.</span>
+                    <span className="text-body text-ink">                    That lead is not yours, so the link may be out of date</span>
                     <Button variant="outline" size="sm" className="ml-auto" onClick={() => setLeadParam(null, true)}>
                         Dismiss
                     </Button>

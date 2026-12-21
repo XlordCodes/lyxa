@@ -20,8 +20,8 @@ file could not follow.
 | src/components/auth/ConfirmPasswordDialog.tsx | Input at line 88 | inline | — | local-ui |
 | src/components/auth/ConfirmPasswordDialog.tsx | Cancel | inline | — | local |
 | src/components/auth/SessionExpiredGate.tsx | handleSubmit | handleSubmit | GET /auth/users/me | acts |
-| src/components/auth/SessionExpiredGate.tsx | Input at line 108 | inline | — | local-ui |
-| src/components/auth/SessionExpiredGate.tsx | Input at line 119 | inline | — | local-ui |
+| src/components/auth/SessionExpiredGate.tsx | Input at line 107 | inline | — | local-ui |
+| src/components/auth/SessionExpiredGate.tsx | Input at line 118 | inline | — | local-ui |
 | src/components/auth/SessionExpiredGate.tsx | Sign out | handleSignOut | POST /auth/logout | acts |
 | src/components/contacts/ConsentPanel.tsx | select at line 112 | inline | — | local-ui |
 | src/components/contacts/ConsentPanel.tsx | Input at line 129 | inline | — | local-ui |
@@ -48,10 +48,10 @@ file could not follow.
 | src/components/contacts/ContactsTable.tsx | Clear search | inline | — | local-ui |
 | src/components/contacts/ContactsTable.tsx | li at line 255 | inline | — | local-ui |
 | src/components/dashboard/CommandChat.tsx | handleSend | handleSend | POST /v1/api/ai/ask | acts |
-| src/components/dashboard/CommandChat.tsx | Input at line 305 | inline | — | local-ui |
+| src/components/dashboard/CommandChat.tsx | Input at line 304 | inline | — | local-ui |
 | src/components/dashboard/CommandChat.tsx | startNewConversation | startNewConversation | — | local-ui |
 | src/components/dashboard/CommandChat.tsx | handleSend | handleSend | POST /v1/api/ai/ask | acts |
-| src/components/dashboard/CommandChat.tsx | Input at line 389 | inline | — | local-ui |
+| src/components/dashboard/CommandChat.tsx | Input at line 388 | inline | — | local-ui |
 | src/components/deals/DealNotesAndFiles.tsx | Add a note about this deal | inline | — | local-ui |
 | src/components/deals/DealNotesAndFiles.tsx | Button at line 164 | inline | POST /v1/api/deals/{deal_id}/notes | acts |
 | src/components/deals/DealNotesAndFiles.tsx | button at line 219 | inline | GET /v1/api/deals/{deal_id}/attachments/{file_id} | acts |
@@ -62,23 +62,23 @@ file could not follow.
 | src/components/finance/DunningCard.tsx | toggle | toggle | PATCH /v1/api/finance/dunning | acts |
 | src/components/finance/DunningCard.tsx | Try again | inline | GET /v1/api/finance/dunning | acts |
 | src/components/finance/DunningCard.tsx | Stop chasing | inline | POST /v1/api/finance/invoices/{invoice_id}/chase | acts |
-| src/components/finance/RecurringCard.tsx | Button at line 87 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | Button at line 86 | inline | — | local-ui |
 | src/components/finance/RecurringCard.tsx | Run now | inline | POST /v1/api/finance/recurring-invoices/{schedule_id}/run-now | acts |
-| src/components/finance/RecurringCard.tsx | Button at line 144 | inline | PATCH /v1/api/finance/recurring-invoices/{schedule_id} | acts |
+| src/components/finance/RecurringCard.tsx | Button at line 142 | inline | PATCH /v1/api/finance/recurring-invoices/{schedule_id} | acts |
 | src/components/finance/RecurringCard.tsx | End | inline | DELETE /v1/api/finance/recurring-invoices/{schedule_id} | acts |
-| src/components/finance/RecurringCard.tsx | form at line 243 | inline | POST /v1/api/finance/recurring-invoices | acts |
-| src/components/finance/RecurringCard.tsx | Input at line 255 | inline | — | local-ui |
-| src/components/finance/RecurringCard.tsx | select at line 267 | inline | — | local-ui |
-| src/components/finance/RecurringCard.tsx | select at line 288 | inline | — | local-ui |
-| src/components/finance/RecurringCard.tsx | Input at line 304 | inline | — | local-ui |
-| src/components/finance/RecurringCard.tsx | Input at line 316 | inline | — | local-ui |
-| src/components/finance/RecurringCard.tsx | Input at line 328 | inline | — | local-ui |
-| src/components/finance/RecurringCard.tsx | Input at line 346 | inline | — | local-ui |
-| src/components/finance/RecurringCard.tsx | Input at line 358 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | form at line 241 | inline | POST /v1/api/finance/recurring-invoices | acts |
+| src/components/finance/RecurringCard.tsx | Input at line 253 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | select at line 265 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | select at line 286 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | Input at line 302 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | Input at line 314 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | Input at line 326 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | Input at line 344 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | Input at line 356 | inline | — | local-ui |
 | src/components/finance/RecurringCard.tsx | Price | inline | — | local-ui |
 | src/components/finance/RecurringCard.tsx | Tax percent | inline | — | local-ui |
 | src/components/finance/RecurringCard.tsx | Add a line | inline | — | local-ui |
-| src/components/finance/RecurringCard.tsx | input at line 407 | inline | — | local-ui |
+| src/components/finance/RecurringCard.tsx | input at line 405 | inline | — | local-ui |
 | src/components/finance/RecurringCard.tsx | Cancel | onDone | — | local-ui |
 | src/components/inbox/MessageMedia.tsx | save | save | GET /v1/api/chat/media/{media_id} | acts |
 | src/components/inbox/MessageMedia.tsx | tryAgain | tryAgain | POST /v1/api/chat/media/{media_id}/retry | acts |
@@ -90,9 +90,9 @@ file could not follow.
 | src/components/layout/Sidebar.tsx | Log out | handleLogout | POST /auth/logout | acts |
 | src/components/layout/VerifyEmailBanner.tsx | Button at line 50 | inline | POST /v1/api/auth/email/resend | acts |
 | src/components/pipeline/CommunicationTabs.tsx | handleSend | handleSend | POST /v1/api/whatsapp/send-text | acts |
-| src/components/pipeline/CommunicationTabs.tsx | Input at line 142 | inline | — | local-ui |
+| src/components/pipeline/CommunicationTabs.tsx | Input at line 141 | inline | — | local-ui |
 | src/components/pipeline/ConvertLeadDialog.tsx | handleSubmit | handleSubmit | POST /v1/api/leads/{lead_id}/convert | acts |
-| src/components/pipeline/ConvertLeadDialog.tsx | Input at line 83 | inline | — | local-ui |
+| src/components/pipeline/ConvertLeadDialog.tsx | Input at line 82 | inline | — | local-ui |
 | src/components/pipeline/ConvertLeadDialog.tsx | Cancel | onClose | — | local-ui |
 | src/components/pipeline/CsvImportWizard.tsx | handleImport | handleImport | POST /v1/api/leads/bulk-import | acts |
 | src/components/pipeline/EmailEditor.tsx | Input at line 87 | inline | — | local-ui |
@@ -129,7 +129,7 @@ file could not follow.
 | src/components/settings/AutomationsCard.tsx | Turn on | inline | PATCH /v1/api/automations/{automation_id} | acts |
 | src/components/settings/AutomationsCard.tsx | Try it | inline | — | local-ui |
 | src/components/settings/AutomationsCard.tsx | Delete this rule | inline | DELETE /v1/api/automations/{automation_id} | acts |
-| src/components/settings/AutomationsCard.tsx | Input at line 341 | inline | — | local-ui |
+| src/components/settings/AutomationsCard.tsx | Input at line 340 | inline | — | local-ui |
 | src/components/settings/AutomationsCard.tsx | Run the check | inline | POST /v1/api/automations/{automation_id}/dry-run | acts |
 | src/components/settings/BusinessIdentityCard.tsx | save | save | PATCH /v1/api/tenants/{tenant_id} | acts |
 | src/components/settings/IngestKeys.tsx | Button at line 144 | inline | — | local-ui |
@@ -153,8 +153,8 @@ file could not follow.
 | src/components/settings/LeadCaptureCard.tsx | New address | inline | — | local-ui |
 | src/components/settings/LeadCaptureCard.tsx | Button at line 269 | inline | POST /v1/api/capture/form/rotate | acts |
 | src/components/settings/LeadCaptureCard.tsx | Cancel | inline | — | local-ui |
-| src/components/settings/ModulesCard.tsx | Button at line 58 | inline | PATCH /v1/api/modules/{module} | acts |
-| src/components/settings/ModulesCard.tsx | Button at line 74 | inline | POST /v1/api/modules/profile | acts |
+| src/components/settings/ModulesCard.tsx | Button at line 57 | inline | PATCH /v1/api/modules/{module} | acts |
+| src/components/settings/ModulesCard.tsx | Button at line 73 | inline | POST /v1/api/modules/profile | acts |
 | src/components/settings/PaymentsCard.tsx | form at line 139 | inline | PUT /v1/api/finance/payments-provider | acts |
 | src/components/settings/PaymentsCard.tsx | Input at line 150 | inline | — | local-ui |
 | src/components/settings/PaymentsCard.tsx | Input at line 162 | inline | — | local-ui |
@@ -163,9 +163,9 @@ file could not follow.
 | src/components/settings/PaymentsCard.tsx | Button at line 214 | inline | — | local-ui |
 | src/components/settings/PaymentsCard.tsx | Disconnect | inline | DELETE /v1/api/finance/payments-provider | acts |
 | src/components/settings/PendingInvites.tsx | Resend | inline | POST /v1/api/auth/users/invite/{invite_id}/resend | acts |
-| src/components/settings/PlanCard.tsx | Button at line 112 | inline | POST /v1/api/billing/plan | acts |
+| src/components/settings/PlanCard.tsx | Button at line 111 | inline | POST /v1/api/billing/plan | acts |
 | src/components/settings/SignedInDevices.tsx | End session | inline | DELETE /v1/api/auth/sessions/{session_id} | acts |
-| src/components/settings/SignedInDevices.tsx | Button at line 114 | inline | POST /v1/api/auth/sessions/end-others | acts |
+| src/components/settings/SignedInDevices.tsx | Button at line 113 | inline | POST /v1/api/auth/sessions/end-others | acts |
 | src/components/settings/TwoFactorCard.tsx | Button at line 33 | inline | — | local-ui |
 | src/components/settings/TwoFactorCard.tsx | startSetup | startSetup | POST /v1/api/auth/mfa/enrol | acts |
 | src/components/settings/TwoFactorCard.tsx | finishSetup | finishSetup | POST /v1/api/auth/mfa/confirm | acts |
@@ -174,7 +174,7 @@ file could not follow.
 | src/components/settings/TwoFactorCard.tsx | Copy all | inline | — | local-ui |
 | src/components/settings/TwoFactorCard.tsx | I have saved them | inline | — | local-ui |
 | src/components/settings/TwoFactorCard.tsx | turnOff | turnOff | POST /v1/api/auth/mfa/disable | acts |
-| src/components/settings/TwoFactorCard.tsx | Input at line 248 | inline | — | local-ui |
+| src/components/settings/TwoFactorCard.tsx | Input at line 247 | inline | — | local-ui |
 | src/components/tasks/RecordTasks.tsx | Add task | inline | — | local-ui |
 | src/components/tasks/RecordTasks.tsx | form at line 111 | inline | POST /v1/api/tasks | acts |
 | src/components/tasks/RecordTasks.tsx | Input at line 122 | inline | — | local-ui |
@@ -204,9 +204,9 @@ file could not follow.
 | src/components/ui/saved-views-bar.tsx | Update {…} | inline | — | local-ui |
 | src/components/ui/saved-views-bar.tsx | Button at line 134 | inline | — | local-ui |
 | src/pages/AcceptInvite.tsx | submit | submit | POST /v1/api/auth/invite/accept | acts |
-| src/pages/AcceptInvite.tsx | Input at line 88 | inline | — | local-ui |
-| src/pages/AcceptInvite.tsx | Input at line 100 | inline | — | local-ui |
-| src/pages/AcceptInvite.tsx | Input at line 118 | inline | — | local-ui |
+| src/pages/AcceptInvite.tsx | Input at line 87 | inline | — | local-ui |
+| src/pages/AcceptInvite.tsx | Input at line 99 | inline | — | local-ui |
+| src/pages/AcceptInvite.tsx | Input at line 117 | inline | — | local-ui |
 | src/pages/Audit.tsx | Show {…} more | inline | — | local-ui |
 | src/pages/Campaigns.tsx | form at line 233 | inline | POST /v1/api/segments<br>POST /v1/api/campaigns | acts |
 | src/pages/Campaigns.tsx | Input at line 242 | inline | — | local-ui |
@@ -324,8 +324,8 @@ file could not follow.
 | src/pages/Finance.tsx | Cancel | closeSendDialog | — | local-ui |
 | src/pages/ForgotPassword.tsx | submit | submit | POST /v1/api/auth/password-reset/request | acts |
 | src/pages/ForgotPassword.tsx | Input at line 84 | inline | — | local-ui |
-| src/pages/Import.tsx | select at line 167 | inline | — | local-ui |
-| src/pages/Import.tsx | select at line 205 | inline | — | local-ui |
+| src/pages/Import.tsx | select at line 166 | inline | — | local-ui |
+| src/pages/Import.tsx | select at line 204 | inline | — | local-ui |
 | src/pages/Import.tsx | Preview | inline | POST /v1/api/imports/preview | acts |
 | src/pages/Import.tsx | Import {…} | inline | POST /v1/api/imports/commit | acts |
 | src/pages/InboxPage.tsx | button at line 365 | inline | — | local-ui |
@@ -430,8 +430,8 @@ file could not follow.
 | src/pages/Register.tsx | Input at line 124 | — | — | local-ui |
 | src/pages/Register.tsx | Input at line 148 | — | — | local-ui |
 | src/pages/ResetPassword.tsx | submit | submit | POST /v1/api/auth/password-reset/confirm | acts |
-| src/pages/ResetPassword.tsx | Input at line 87 | inline | — | local-ui |
-| src/pages/ResetPassword.tsx | Input at line 105 | inline | — | local-ui |
+| src/pages/ResetPassword.tsx | Input at line 86 | inline | — | local-ui |
+| src/pages/ResetPassword.tsx | Input at line 104 | inline | — | local-ui |
 | src/pages/Settings.tsx | form at line 362 | — | PUT /v1/api/auth/users/me | acts |
 | src/pages/Settings.tsx | form at line 410 | — | PUT /v1/api/auth/users/password | acts |
 | src/pages/Settings.tsx | Button at line 482 | inline | — | local-ui |

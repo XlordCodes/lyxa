@@ -73,7 +73,7 @@ export function Sidebar() {
                 <span className="text-micro font-medium text-ink-4">CRM</span>
             </div>
 
-            <nav aria-label="Workspace navigation" className="flex flex-col gap-px">
+            <nav aria-label="Main menu" className="flex flex-col gap-px">
                 <NavLink to="/" className={({ isActive }) => navRowClass(isActive)}>
                     <LayoutDashboard className="size-[15px] shrink-0 text-ink-3 group-[.bg-sunken]:text-ink" strokeWidth={1.5} />
                     <span>Dashboard</span>

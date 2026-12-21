@@ -10,7 +10,7 @@ export default function NotFound() {
             <p className="text-micro font-medium uppercase tracking-[0.08em] text-ink-4">404</p>
             <h1 className="mt-2 text-[22px] font-semibold tracking-tight text-ink">This page does not exist</h1>
             <p className="mt-1.5 max-w-[420px] text-body text-ink-3">
-                The address may be mistyped, or the page may have moved. Nothing was changed.
+                This address is wrong or the page moved, and nothing was changed
             </p>
             <Link
                 to="/"

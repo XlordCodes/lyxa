@@ -153,7 +153,7 @@ export function AutomationsCard() {
                 <div>
                     <CardTitle>Rules</CardTitle>
                     <CardDescription>
-                        One trigger, one wait, one action. Off until you turn it on.
+                        When this happens, wait, then do this
                     </CardDescription>
                 </div>
                 {!adding && (
@@ -328,8 +328,7 @@ export function AutomationsCard() {
                                 {dryRunOn === rule.id && (
                                     <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
                                         <p className="text-sm text-muted-foreground">
-                                            What would this rule do to one record right now? Nothing is
-                                            written or sent.
+                                            What this rule would do now, without writing or sending anything
                                         </p>
                                         <div className="flex flex-wrap items-end gap-2">
                                             <div className="space-y-1">

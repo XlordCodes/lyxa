@@ -71,7 +71,7 @@ export function ConsentPanel({ contactId }: { contactId: number }) {
         source,
         note: note.trim() || undefined,
       })
-      toast.success('Marketing consent recorded for WhatsApp')
+      toast.success('Marketing messages allowed on WhatsApp')
       setRecording(false)
       setNote('')
     } catch (error) {
@@ -87,7 +87,7 @@ export function ConsentPanel({ contactId }: { contactId: number }) {
         action: 'revoked',
         note: 'recorded from the contact panel',
       })
-      toast.success('Marketing consent revoked')
+      toast.success('Marketing messages switched off')
     } catch (error) {
       toast.error(errorMessage(error) || 'Could not record that')
     }
@@ -95,7 +95,7 @@ export function ConsentPanel({ contactId }: { contactId: number }) {
 
   return (
     <div className="mt-6 border-t border-line pt-4">
-      <p className="text-micro font-medium text-ink-3">Marketing consent, WhatsApp</p>
+      <p className="text-micro font-medium text-ink-3">      Marketing messages, WhatsApp</p>
       <p className="mt-1 text-body text-ink" data-testid="consent-state">
         {state.filter(Boolean).join(' · ')}
       </p>

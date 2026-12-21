@@ -59,7 +59,7 @@ export default function AcceptInvite() {
                         </div>
                     </div>
                     <CardTitle className="text-xl font-medium tracking-tight text-ink">
-                        Join the workspace
+                        Join your business
                     </CardTitle>
                     <CardDescription className="text-sm text-ink-3">
                         Choose the name your colleagues will see, and a password of your own.
@@ -69,8 +69,7 @@ export default function AcceptInvite() {
                     {!token ? (
                         <div className="space-y-4">
                             <p className="text-sm leading-relaxed text-ink-2" role="alert">
-                                This page needs the link from the invitation email. Open that link, or
-                                ask whoever invited you to send a new one.
+                                Open the link from the invitation email, or ask for a new one
                             </p>
                             <Link
                                 to="/login"
@@ -133,7 +132,7 @@ export default function AcceptInvite() {
                             ) : null}
 
                             <Button type="submit" disabled={isLoading} className="mt-2 w-full" size="lg">
-                                {isLoading ? 'Joining...' : 'Join the workspace'}
+                                {isLoading ? 'Joining...' : 'Join your business'}
                             </Button>
                         </form>
                     )}

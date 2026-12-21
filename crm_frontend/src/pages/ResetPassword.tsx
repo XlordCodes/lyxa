@@ -68,8 +68,7 @@ export default function ResetPassword() {
                     {!token ? (
                         <div className="space-y-4">
                             <p className="text-sm leading-relaxed text-ink-2" role="alert">
-                                This page needs the link from the email. Open that link, or ask for a
-                                new one.
+                                Open the link from the email, or ask for a new one
                             </p>
                             <Link
                                 to="/forgot-password"

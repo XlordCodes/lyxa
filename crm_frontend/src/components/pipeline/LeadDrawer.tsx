@@ -209,7 +209,7 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                                         <DialogHeader className="space-y-3">
                                             <DialogTitle className="text-xl font-semibold text-ink">Convert Lead</DialogTitle>
                                             <DialogDescription className="text-ink-3 text-sm">
-                                                Convert <span className="font-medium text-ink">{lead.name}</span> into an active deal. Please enter the expected deal value.
+                                                Convert <span className="font-medium text-ink">{lead.name}</span>                                                into a deal, so enter the expected value
                                             </DialogDescription>
                                         </DialogHeader>
                                         <div className="py-6">
@@ -223,7 +223,7 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                                                 min="0"
                                                 value={dealValue}
                                                 onChange={(e) => setDealValue(e.target.value)}
-                                                placeholder="e.g. 5000"
+                                                placeholder="5000"
                                                 required
                                                 className="bg-panel border-line h-11 rounded-md shadow-none px-4 focus-visible:ring-1 focus-visible:ring-slate-900"
                                             />
@@ -290,7 +290,7 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                                                         value={null}
                                                         onChange={(picked) => linkContactMutation.mutate(picked)}
                                                         disabled={linkContactMutation.isPending}
-                                                        hint="                                                        Optional, if you know which customer this is"
+                                                        hint="Optional, if you know the customer"
                                                     />
                                                     <button
                                                         type="button"

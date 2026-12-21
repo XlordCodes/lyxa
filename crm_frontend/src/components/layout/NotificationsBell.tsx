@@ -89,7 +89,7 @@ export function NotificationsBell({ children }: NotificationsBellProps) {
                         )}
                     </div>
                     <SheetDescription className="text-ink-3 text-[13px]">
-                        What happened in this workspace, newest first.
+                        What happened lately, newest first
                     </SheetDescription>
                 </SheetHeader>
 

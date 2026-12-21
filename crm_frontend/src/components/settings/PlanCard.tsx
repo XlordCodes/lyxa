@@ -42,8 +42,7 @@ export function PlanCard() {
       <CardHeader>
         <CardTitle>Plan and seats</CardTitle>
         <CardDescription>
-          How many people this workspace can hold. An invitation holds its seat until it is
-          accepted, so the count here is the one the invite button checks.
+          How many people this business can hold, counting invitations
         </CardDescription>
       </CardHeader>
       <CardContent>

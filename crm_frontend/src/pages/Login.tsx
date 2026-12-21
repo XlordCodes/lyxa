@@ -93,7 +93,7 @@ export default function Login() {
                         Lyxa CRM
                     </CardTitle>
                     <CardDescription className="text-ink-3 text-sm">
-                        Welcome back. Please sign in to continue.
+                        Sign in to continue
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

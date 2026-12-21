@@ -530,7 +530,7 @@ export function InboxPage() {
                                             onClick={() => dismissFollowup.mutate(
                                                 { kind: followup.kind, conversation_id: convo.id },
                                                 {
-                                                    onSuccess: () => toast.success('                                                    Hidden for a week, and the conversation is untouched'),
+                                                    onSuccess: () => toast.success('Hidden for a week, and the conversation is untouched'),
                                                     onError: () => toast.error('Could not dismiss that row.'),
                                                 },
                                             )}
@@ -632,7 +632,7 @@ export function InboxPage() {
                                                 userId: raw === '' ? null : Number(raw),
                                             },
                                             {
-                                                onError: () => toast.error('                                                Not reassigned, because the server refused it'),
+                                                onError: () => toast.error('Not reassigned, because the server refused it'),
                                             },
                                         )
                                     }}
@@ -983,7 +983,7 @@ export function InboxPage() {
                                                     { title: replyTitle.trim(), body: messageInput.trim() },
                                                     {
                                                         onSuccess: () => {
-                                                            toast.success('                                                            Saved, and it is in the picker now')
+                                                            toast.success('Saved, and it is in the picker now')
                                                             setSavingReply(false)
                                                             setReplyTitle("")
                                                         },

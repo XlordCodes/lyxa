@@ -93,6 +93,6 @@ describe('the company on the contact', () => {
     renderScreen(<ContactCompanies contactId={9} />, '/contacts');
 
     const line = await screen.findByTestId('contact-company');
-    expect(line.textContent).toContain('No company recorded');
+    expect(line.textContent).toContain('No company yet');
   });
 });

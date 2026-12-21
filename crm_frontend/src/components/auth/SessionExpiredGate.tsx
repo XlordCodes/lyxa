@@ -97,8 +97,7 @@ export function SessionExpiredGate() {
                             Your session expired
                         </DialogTitle>
                         <DialogDescription>
-                            Sign in again to carry on. This screen keeps what you have typed, and its data
-                            reloads once you are back.
+                            Sign in again, and what you typed is kept
                         </DialogDescription>
                     </DialogHeader>
 

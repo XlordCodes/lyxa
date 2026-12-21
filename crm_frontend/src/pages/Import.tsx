@@ -155,8 +155,7 @@ export default function ImportPage() {
         <header>
           <h1 className="text-[15px] font-medium text-ink">Import</h1>
           <p className="mt-0.5 text-[12px] text-ink-4">
-            Bring in a list of contacts, companies or deals from a spreadsheet. Nothing is saved until you
-            press Import, and every row that is not taken is reported with the reason.
+            Bring in a spreadsheet, and every row not taken is reported with the reason
           </p>
         </header>
 
@@ -182,7 +181,7 @@ export default function ImportPage() {
                 accept=".csv,text/csv,text/plain"
                 chosen={fileName}
                 onFile={(file) => void onFile(file ?? undefined)}
-                hint="The first row is the column names. Nothing is written until you press Import."
+                hint="The first row is the column names, and nothing is written until you press Import"
               />
             </div>
             {fileName ? (

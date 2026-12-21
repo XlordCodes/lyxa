@@ -113,8 +113,7 @@ export function BusinessIdentityCard() {
       <CardHeader>
         <CardTitle>Business identity</CardTitle>
         <CardDescription>
-          Your registered name, GSTIN, state and address. This is what every invoice you issue prints
-          as the supplier, and an invoice cannot be issued until it is complete.
+          Your registered name, GSTIN, state and address, printed on every invoice
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -155,7 +154,7 @@ export function BusinessIdentityCard() {
                   required
                 />
                 <p className="text-[11px] text-ink-4">
-                  The two-digit GST state code, not the name. 33 is Tamil Nadu.
+                  The two-digit GST state code, where 33 is Tamil Nadu
                 </p>
               </div>
               <div className="space-y-1.5">
