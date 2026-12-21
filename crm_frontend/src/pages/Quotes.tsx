@@ -79,7 +79,7 @@ export function Quotes() {
         <div>
           <h1 className="text-title font-semibold text-ink">Quotes</h1>
           <p className="mt-1 text-micro text-ink-3">
-            A price you offered, with the date it stops being one. An accepted quote becomes an invoice.
+            A price you offered, until the date it stops being one
           </p>
         </div>
         <NewQuote />
@@ -296,8 +296,7 @@ function QuoteSheet({
           className="rounded-sm border border-risk/30 bg-risk-quiet px-3 py-2"
         >
           <p className="text-body text-ink">
-            This quote was accepted with nobody on it, so it cannot become an invoice. Name the customer it was
-            for - the amounts do not change.
+            Add the customer this was for, and the amounts stay as they are
           </p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <select
@@ -416,8 +415,7 @@ function QuoteSheet({
                   person telling the product what they did outside it. */}
               {quote.edited_since_sent ? (
                 <p role="status" className="w-full rounded-sm border border-risk/25 bg-risk-quiet px-3 py-2 text-micro text-ink">
-                  This quote was edited after it was marked sent, so the copy your customer holds may be out of
-                  date. Re-send it, then mark it sent again.
+                  Edited after it was sent, so send it again and mark it sent
                 </p>
               ) : null}
               {quote.status === 'draft' || quote.status === 'sent' ? (
@@ -470,7 +468,7 @@ function QuoteSheet({
                 // terms that were replaced, and the button sitting next to New
                 // revision gives nobody a reason to know that.
                 <p className="w-full text-body text-ink-2">
-                  This quote was replaced, so it is not invoiced. Invoice{' '}
+                  Replaced, so it is not invoiced. Invoice{' '}
                   <button
                     type="button"
                     className="underline hover:text-ink"
@@ -529,8 +527,7 @@ function QuoteSheet({
           )}
           {quote.status === 'accepted' && !quote.invoice_id ? (
             <p className="text-micro text-ink-3">
-              The invoice takes this quote's lines and its own serial, so the two documents cannot disagree about the
-              amount.
+              The invoice takes these lines, so both documents agree on the amount
             </p>
           ) : null}
         </>
@@ -613,8 +610,7 @@ function QuoteForm({
             ))}
           </select>
           <p className="mt-1 text-micro text-ink-3">
-            Required: a quote is an offer to somebody, and a quote with nobody on it can never become an
-            invoice.
+            Required, because a quote with nobody on it cannot become an invoice
           </p>
         </div>
         <div>

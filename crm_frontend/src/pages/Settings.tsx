@@ -188,7 +188,7 @@ export default function Settings() {
     }
   }, [tenant?.currency, tenant?.message_retention_days, tenant?.activity_retention_days, tenant?.ai_context_ttl_hours, workspaceForm])
 
-  const onWorkspaceSubmit = async (values: z.infer<typeof workspaceSchema>) => {
+  const onSubmitWorkspace = async (values: z.infer<typeof workspaceSchema>) => {
     if (!user?.tenant_id) return
     try {
       await updateTenantMutation.mutateAsync({
@@ -342,7 +342,7 @@ export default function Settings() {
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
-          <TabsTrigger value="workspace">Workspace</TabsTrigger>
+          <TabsTrigger value="workspace">Business</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="capture">Capture</TabsTrigger>
           <TabsTrigger value="rules">Rules</TabsTrigger>
@@ -783,12 +783,12 @@ export default function Settings() {
              <BusinessIdentityCard />
              <Card>
                <CardHeader>
-                 <CardTitle>Workspace</CardTitle>
+                 <CardTitle>Business</CardTitle>
                  <CardDescription>
                    Settings for everyone in your business
                  </CardDescription>
                </CardHeader>
-               <form onSubmit={workspaceForm.handleSubmit(onWorkspaceSubmit)}>
+               <form onSubmit={workspaceForm.handleSubmit(onSubmitWorkspace)}>
                  <CardContent className="space-y-4">
                    <div className="space-y-2">
                      <Label htmlFor="workspace_currency">Currency</Label>
@@ -958,9 +958,9 @@ export default function Settings() {
                        </div>
                      </div>
                      <div className="space-y-2">
-                       <Label htmlFor="wa_access_token">System User Access Token</Label>
+                       <Label htmlFor="wa_access_token">                       Access token</Label>
                        <Input id="wa_access_token" type="password" placeholder="EAA..." {...integrationsForm.register('wa_access_token')} />
-                       <p className="text-xs text-ink-3">                       This token needs the messaging permissions and must never expire</p>
+                       <p className="text-xs text-ink-3">                       It needs the messaging permissions and must never expire</p>
                      </div>
                    </div>
                  </CardContent>

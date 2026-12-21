@@ -153,7 +153,7 @@ export function Leads() {
                 <div>
                     <h1 className="text-[22px] font-semibold tracking-tight text-ink">Leads</h1>
                     <p className="mt-0.5 text-body text-ink-3">
-                        People who have not bought yet. Converting one opens a deal and leaves a trail.
+                        People who have not bought yet, and converting one opens a deal
                     </p>
                 </div>
                 <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
@@ -167,7 +167,7 @@ export function Leads() {
                         <SheetHeader>
                             <SheetTitle>New lead</SheetTitle>
                             <SheetDescription>
-                                A name is enough. Add an email or phone if you have one.
+                                A name is enough, with an email or phone if you have one
                             </SheetDescription>
                         </SheetHeader>
                         <div className="mt-4 space-y-3">
@@ -371,8 +371,7 @@ export function Leads() {
                     <DialogHeader>
                         <DialogTitle>Convert {confirmFor?.name} to a deal?</DialogTitle>
                         <DialogDescription>
-                            This marks the lead converted and opens a deal for it. The lead keeps its history,
-                            and the trail records both halves of the change.
+                            Marks it converted and opens a deal, and the lead keeps its history
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-1.5 py-2">
@@ -385,7 +384,7 @@ export function Leads() {
                             onChange={(event) => setDealValue(event.target.value)}
                         />
                         <p className="text-caption text-ink-4">
-                            An estimate is enough. It is what the deal starts at in the pipeline.
+                            An estimate is enough, and it is where the deal starts
                         </p>
                     </div>
                     <DialogFooter>
@@ -420,7 +419,7 @@ export function Leads() {
                     <SheetHeader>
                         <SheetTitle>What happened to this lead</SheetTitle>
                         <SheetDescription>
-                            Every row here was written by the action that caused it, in the same commit.
+                            Every row here was written by the change that caused it
                         </SheetDescription>
                     </SheetHeader>
                     <div className="mt-4 space-y-2">

@@ -290,7 +290,7 @@ export function LeadDrawer({ lead, isOpen, onClose, onLeadUpdate }: LeadDrawerPr
                                                         value={null}
                                                         onChange={(picked) => linkContactMutation.mutate(picked)}
                                                         disabled={linkContactMutation.isPending}
-                                                        hint="Optional. Choose the contact this lead is."
+                                                        hint="                                                        Optional, if you know which customer this is"
                                                     />
                                                     <button
                                                         type="button"
@@ -448,7 +448,7 @@ function LeadPages({ leadId }: { leadId: number }) {
                     ))}
             </ul>
             <p className="mt-1 text-micro text-ink-4">
-                In the last 30 days. What it means is yours to decide.
+                In the last 30 days
             </p>
         </div>
     )
