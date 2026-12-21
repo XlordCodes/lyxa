@@ -218,6 +218,32 @@ if [ -f "$FRONTEND/scripts/action-inventory.mjs" ]; then
   fi
 fi
 
+# --- every string a person reads is plain and short ------------------------
+# The copy check arrived as a script and reached zero once, by hand. A check
+# nobody runs is a snapshot, not a rule: the next screen someone adds would
+# quietly be the exception, and nothing would say so. It reads the frontend's
+# own source and needs no database, so it belongs here beside the build.
+# The marker is keyed on what the check reads, for the same reason the build
+# marker is: a marker from a different tree would claim a green about a tree it
+# never looked at.
+copy_fingerprint() {
+  ( cd "$FRONTEND" 2>/dev/null && \
+    find src scripts/copy-check.mjs docs/copy-allow.json \
+      -type f 2>/dev/null | sort | xargs sha1sum 2>/dev/null | sha1sum | cut -d' ' -f1 )
+}
+if [ -f "$FRONTEND/scripts/copy-check.mjs" ]; then
+  CFP=$(copy_fingerprint)
+  marker="$STATE/copy-$CFP.ok"
+  if [ ! -f "$marker" ]; then
+    echo "--- slice copy: every string a person reads is plain and short ---" >> "$LOG"
+    if ! ( cd "$FRONTEND" && node scripts/copy-check.mjs ) >> "$LOG" 2>&1; then
+      verdict "VERDICT DONE RED $SHA 0 failed 0 passed: a string a person reads is jargon, more than one sentence, or over the limit without a reason (node scripts/copy-check.mjs in crm_frontend, see $LOG)"
+      exit 1
+    fi
+    touch "$marker"
+  fi
+fi
+
 # --- the suite, in contiguous slices in file order --------------------------
 if [ -n "$PYTEST_ARGS" ]; then
   read -r -a FILES <<< "$PYTEST_ARGS"
