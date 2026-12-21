@@ -60,6 +60,24 @@ const STATUS_TONE: Record<string, StatusTone> = {
   // Every message was held back by the per-minute limit rather than failing:
   // attention, not risk, because nothing is wrong with the campaign.
   held: 'attention',
+  partial: 'attention',
+};
+
+/**
+ * The word a person reads for a campaign's state.
+ *
+ * "Held" is what the code calls a message the per-minute limit stopped; a shop
+ * owner reads "not sent". A status name that describes the system is the thing
+ * this whole sweep is about.
+ */
+const STATUS_WORD: Record<string, string> = {
+  queued: 'Waiting to send',
+  scheduled: 'Scheduled',
+  running: 'Sending',
+  completed: 'Sent',
+  failed: 'Could not send',
+  partial: 'Partly sent',
+  held: 'Not sent',
 };
 
 const NEW_SEGMENT = 'new';
@@ -194,7 +212,7 @@ export function Campaigns() {
         <div>
           <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Campaigns</h1>
           <p className="text-[13px] font-medium tracking-tight text-ink-3">
-            One message to a segment of customers, with the consent and the template checked before it queues.
+            One message to a group of customers, checked before it queues
           </p>
         </div>
         <Sheet open={isOpen} onOpenChange={(open) => { setIsOpen(open); if (!open) reset(); }}>
@@ -208,8 +226,7 @@ export function Campaigns() {
             <SheetHeader>
               <SheetTitle className="font-semibold tracking-tight text-ink">New campaign</SheetTitle>
               <SheetDescription className="text-[13px] tracking-tight text-ink-3">
-                Pick who it is for and what it says. Nothing is sent until you press send, and the
-                preview shows exactly who would receive it.
+                Pick who it is for and what it says, then preview it before anything sends
               </SheetDescription>
             </SheetHeader>
 
@@ -304,15 +321,13 @@ export function Campaigns() {
                   </p>
                 ) : null}
                 <p className="text-[12px] text-ink-3">
-                  A segment picks the records. Whether each person agreed to be messaged is checked
-                  separately for every recipient when you send, and the preview below shows who it
-                  will leave out.
+                  A group picks the records, and each person's permission is checked when you send
                 </p>
               </div>
 
               {usingNewSegment ? (
                 <div className="space-y-3 rounded-md border border-line bg-panel-alt p-3">
-                  <Input value={newSegmentName} onChange={(e) => setNewSegmentName(e.target.value)} placeholder="Segment name, e.g. Regulars in Chennai" className="h-9 border-line-strong text-[13px]" />
+                  <Input value={newSegmentName} onChange={(e) => setNewSegmentName(e.target.value)} placeholder="                  Group name, like Regulars in Chennai" className="h-9 border-line-strong text-[13px]" />
                   <div className="flex items-center gap-2 text-[12px] text-ink-3">
                     <span>Match</span>
                     <Select value={match} onValueChange={(v) => setMatch(v as 'all' | 'any')}>
@@ -414,9 +429,7 @@ export function Campaigns() {
                     />
                   ))}
                   <p className="text-[12px] text-ink-3">
-                    One value per variable. <span className="font-mono">{'{field|fallback}'}</span> fills from the
-                    customer and uses the fallback when the field is empty; without a fallback, a customer
-                    missing that field is skipped rather than sent a message with a gap.
+                    One value per variable. <span className="font-mono">{'{field|fallback}'}</span>                    fills from the customer, or uses the fallback when that field is empty
                   </p>
                 </div>
               ) : null}
@@ -452,8 +465,7 @@ export function Campaigns() {
                   <p className="text-[12px] font-medium text-ink">What the first few will read</p>
                   {preview.data.sample.some((s) => /\{\{\d+\}\}/.test(s.text ?? '')) ? (
                     <p className="mt-1 text-[12px] text-ink-2">
-                      The template still has a variable with no value, so there is no real message to
-                      show yet. Fill the variable above and preview again.
+                      One field still has no value, so fill it above and preview again
                     </p>
                   ) : (
                     preview.data.sample.map((s) => (
@@ -566,7 +578,9 @@ export function Campaigns() {
                       </p>
                     </td>
                     <td className="px-6 py-4">
-                      <StatusPill tone={STATUS_TONE[campaign.status] ?? 'neutral'}>{campaign.status}</StatusPill>
+                      <StatusPill tone={STATUS_TONE[campaign.status] ?? 'neutral'}>
+                        {STATUS_WORD[campaign.status] ?? campaign.status}
+                      </StatusPill>
                     </td>
                     <td className="px-6 py-4 text-[13px] text-ink">
                       {sent}
@@ -612,7 +626,7 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
     ['Queued', countOf(campaign.counts, 'pending'), 'attention'],
     ['Skipped', countOf(campaign.counts, 'skipped'), 'info'],
     ['Failed', countOf(campaign.counts, 'failed'), 'risk'],
-    ['Held by the per-minute limit', countOf(campaign.counts, 'held'), 'attention'],
+    ['Too many at once', countOf(campaign.counts, 'held'), 'attention'],
   ] as const;
 
   const plain = (text: string | null) =>

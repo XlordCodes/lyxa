@@ -143,7 +143,7 @@ export function LeadCaptureCard() {
                                 </Button>
                                 <span className="text-micro text-ink-3">
                                     {data.enabled
-                                        ? 'A form that is off answers a visitor exactly like a token that does not exist.'
+                                        ? '                                        Off, so a visitor sees the same thing as a wrong address'
                                         : 'Nothing is accepted until you turn it on.'}
                                 </span>
                             </div>
