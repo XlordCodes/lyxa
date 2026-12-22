@@ -23,6 +23,8 @@ import hashlib
 import hmac
 import secrets
 import struct
+import time
+from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
@@ -36,6 +38,65 @@ PERIOD = 30
 #: One step either side: a phone whose clock is half a minute out still works.
 WINDOW = 1
 ALGORITHM = "sha1"
+
+#: How many wrong codes an account may try, and for how long it is refused
+#: after that.
+#:
+#: A six-digit code is a million possibilities, which sounds like enough until
+#: the red team sent 120 wrong ones and got 120 ordinary refusals with the right
+#: code still waiting to be tried. Nothing bounded the guessing, so the number
+#: of digits was the only thing between an attacker with the password and the
+#: account. Five in fifteen minutes is a bounded, and useless, rate.
+MAX_FAILURES = 5
+FAILURE_WINDOW_SECONDS = 15 * 60
+#: Counters live in process memory, so they are bounded: an attacker cannot grow
+#: the map by presenting challenges for accounts that do not exist.
+MAX_TRACKED_ACCOUNTS = 10_000
+
+_mfa_failures: "OrderedDict[int, list[float]]" = OrderedDict()
+
+
+def _recent_failures(user_id: int, now: Optional[float] = None) -> list[float]:
+    moment = now if now is not None else time.time()
+    stamps = [ts for ts in _mfa_failures.get(user_id, ()) if moment - ts < FAILURE_WINDOW_SECONDS]
+    if stamps:
+        _mfa_failures[user_id] = stamps
+        _mfa_failures.move_to_end(user_id)
+    else:
+        _mfa_failures.pop(user_id, None)
+    return stamps
+
+
+def record_failure(user_id: int, now: Optional[float] = None) -> None:
+    """One wrong code for this account."""
+    moment = now if now is not None else time.time()
+    _recent_failures(user_id, moment)
+    _mfa_failures.setdefault(user_id, []).append(moment)
+    _mfa_failures.move_to_end(user_id)
+    while len(_mfa_failures) > MAX_TRACKED_ACCOUNTS:
+        _mfa_failures.popitem(last=False)
+
+
+def clear_failures(user_id: int) -> None:
+    """A right code, or a spent recovery code, answers the question."""
+    _mfa_failures.pop(user_id, None)
+
+
+def locked_for(user_id: int, now: Optional[float] = None) -> int:
+    """
+    Seconds this account is refused for, or 0 when it may try.
+
+    Refused means the code is not checked at all: an attempt that is still
+    compared with the real code is still a guess, and a lockout that keeps
+    guessing is a lockout in name.
+    """
+    moment = now if now is not None else time.time()
+    stamps = _recent_failures(user_id, moment)
+    if len(stamps) < MAX_FAILURES:
+        return 0
+    oldest = stamps[-MAX_FAILURES]
+    return max(1, int(FAILURE_WINDOW_SECONDS - (moment - oldest)) + 1)
+
 
 #: How many recovery codes a person gets, and how long each one is.
 RECOVERY_COUNT = 10
