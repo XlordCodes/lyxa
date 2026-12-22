@@ -78,54 +78,65 @@ def _committed_session():
 
 @pytest.fixture
 def row():
+    """
+    A pending media row, committed for real.
+
+    Written through the models, not by hand: ``wa_access_token`` is a Fernet
+    column, and a plaintext INSERT gives the worker a token it cannot decrypt,
+    which fails the fetch before it reaches the provider. The first version of
+    this test did exactly that and failed in the hosted job with no download
+    ever starting.
+    """
+    from app.models.chat import ChatMessage, Conversation
+    from app.models.crm import Contact
+    from app.models.message_media import MessageMedia
+    from app.models.tenant import Tenant
+
     engine, db = _committed_session()
-    tenant_id = None
+    tenant = None
     try:
-        tenant_id = db.execute(
-            text(
-                "INSERT INTO tenants (name, wa_phone_number_id, wa_access_token, created_at) "
-                "VALUES ('Killed Worker', '1234500009', 'test-token', now()) RETURNING id"
-            )
-        ).scalar_one()
-        contact_id = db.execute(
-            text(
-                "INSERT INTO contacts (tenant_id, name, phone, created_at) "
-                "VALUES (:t, 'Customer', '919999999998', now()) RETURNING id"
-            ),
-            {"t": tenant_id},
-        ).scalar_one()
-        conversation_id = db.execute(
-            text(
-                "INSERT INTO conversations (tenant_id, customer_number, created_at) "
-                "VALUES (:t, '919999999998', now()) RETURNING id"
-            ),
-            {"t": tenant_id},
-        ).scalar_one()
-        message_id = db.execute(
-            text(
-                "INSERT INTO chat_messages (tenant_id, conversation_id, message_id, from_number, text, "
-                "message_type, created_at) VALUES (:t, :c, 'wamid.killed.real', '919999999998', "
-                "'Photo', 'image', now()) RETURNING id"
-            ),
-            {"t": tenant_id, "c": conversation_id},
-        ).scalar_one()
-        media_id = db.execute(
-            text(
-                "INSERT INTO message_media (tenant_id, message_id, wamid, provider_media_id, kind, "
-                "mime_type, state, created_at) VALUES (:t, :m, 'wamid.killed.real', 'media-killed-real', "
-                "'image', 'image/png', 'pending', now()) RETURNING id"
-            ),
-            {"t": tenant_id, "m": message_id},
-        ).scalar_one()
+        tenant = Tenant(name="Killed Worker")
+        tenant.wa_phone_number_id = "1234500009"
+        tenant.wa_access_token = "test-token"
+        db.add(tenant)
         db.commit()
-        yield {"tenant_id": tenant_id, "media_id": media_id, "contact_id": contact_id}
+        db.refresh(tenant)
+
+        contact = Contact(tenant_id=tenant.id, name="Customer", phone="919999999998")
+        db.add(contact)
+        db.commit()
+        db.refresh(contact)
+
+        conversation = Conversation(tenant_id=tenant.id, customer_number="919999999998")
+        db.add(conversation)
+        db.commit()
+        db.refresh(conversation)
+
+        message = ChatMessage(
+            tenant_id=tenant.id, conversation_id=conversation.id, message_id="wamid.killed.real",
+            from_number="919999999998", text="Photo", message_type="image",
+        )
+        db.add(message)
+        db.commit()
+        db.refresh(message)
+
+        media = MessageMedia(
+            tenant_id=tenant.id, message_id=message.id, wamid="wamid.killed.real",
+            provider_media_id="media-killed-real", kind="image", mime_type="image/png",
+            state="pending",
+        )
+        db.add(media)
+        db.commit()
+        db.refresh(media)
+
+        yield {"tenant_id": tenant.id, "media_id": media.id}
     finally:
-        if tenant_id is not None:
-            db.execute(text("DELETE FROM message_media WHERE tenant_id = :t"), {"t": tenant_id})
-            db.execute(text("DELETE FROM chat_messages WHERE tenant_id = :t"), {"t": tenant_id})
-            db.execute(text("DELETE FROM conversations WHERE tenant_id = :t"), {"t": tenant_id})
-            db.execute(text("DELETE FROM contacts WHERE tenant_id = :t"), {"t": tenant_id})
-            db.execute(text("DELETE FROM tenants WHERE id = :t"), {"t": tenant_id})
+        if tenant is not None:
+            db.execute(text("DELETE FROM message_media WHERE tenant_id = :t"), {"t": tenant.id})
+            db.execute(text("DELETE FROM chat_messages WHERE tenant_id = :t"), {"t": tenant.id})
+            db.execute(text("DELETE FROM conversations WHERE tenant_id = :t"), {"t": tenant.id})
+            db.execute(text("DELETE FROM contacts WHERE tenant_id = :t"), {"t": tenant.id})
+            db.execute(text("DELETE FROM tenants WHERE id = :t"), {"t": tenant.id})
             db.commit()
         db.close()
         engine.dispose()
@@ -231,7 +242,9 @@ def test_a_worker_killed_inside_the_fetch_leaves_the_file_stored_once(tmp_path, 
 
         fetch_inbound_media.apply_async((row["tenant_id"], row["media_id"]), queue="celery")
 
-        assert provider["started"].wait(timeout=60), "the worker never began the download"
+        if not provider["started"].wait(timeout=60):
+            log = log_path.read_text(errors="ignore")[-4000:]
+            raise AssertionError(f"the worker never began the download. Worker log:\n{log}")
 
         # The kill: the child that is inside the download, not the parent that
         # supervises it. This is the process an OOM killer or a deploy takes.
