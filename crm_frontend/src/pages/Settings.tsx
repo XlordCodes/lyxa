@@ -332,13 +332,13 @@ export default function Settings() {
       <h1 className="text-2xl font-semibold mb-6">Settings</h1>
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        {/* Seven tabs in a seven-column grid do not fit 408px - the width left by
-            the sidebar on a 640 screen - so the labels ran into each other and the
-            last two spilled past the card. Three columns until there is room, and
-            the height follows the rows instead of staying at one row's h-9. */}
-        {/* Three across at 640, not seven: a seven-column grid at that width clipped
-              "Workspace" and hid the fact that the row continued. */}
-        <TabsList className="grid h-auto! w-full grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8">
+        {/* One row, scrolling sideways if it must. The grid this replaced was
+            answering a question that no longer gets asked: it split the row
+            because 408px was all the sidebar left on a 640 screen, and eight
+            labels cannot share 408px. The rail is a drawer below lg now, so the
+            row has the width it needs, and a single row that scrolls beats
+            three rows of half-width buttons at any width in between. */}
+        <TabsList className="flex h-auto! w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto [&>*]:shrink-0">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
           <TabsTrigger value="team">Team</TabsTrigger>
