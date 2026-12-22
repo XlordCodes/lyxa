@@ -274,6 +274,7 @@ for ((i = 0; i < CHUNKS; i++)); do
   fi
 
   echo "--- slice $i: ${#slice[@]} files ---" >> "$LOG"
+  before=$(wc -c < "$LOG")
   TEST_DB_PER_RUN=0 \
   RLS_APP_DATABASE_URL="postgresql://$APP_USER:$APP_PASS@/$DB?host=$PGHOST&port=$PGPORT" \
   APP_DB_USER=$APP_USER APP_DB_PASSWORD=$APP_PASS POSTGRES_USER=$PGUSER POSTGRES_DB=$DB PGHOST=$PGHOST PGPORT=$PGPORT \
@@ -282,6 +283,12 @@ for ((i = 0; i < CHUNKS; i++)); do
 
   if [ "$slice_exit" -eq 0 ]; then
     touch "$marker"
+    # This slice's own count, written beside its marker: a run that resumes
+    # counts the slices an earlier invocation finished as well as its own. The
+    # log of a resumed run holds only what this invocation printed, and summing
+    # that alone reported 1,105 tests for a suite of 2,159.
+    slice_count=$(tail -c +$((before + 1)) "$LOG" | grep -oE '[0-9]+ passed' | tail -1 | cut -d' ' -f1)
+    printf '%s' "${slice_count:-}" > "$STATE/slice-$i.count"
     GREEN=$((GREEN + 1))
     continue
   fi
@@ -305,14 +312,26 @@ done
 # line in the whole log, which is the last slice's count: a run of 2,149 tests
 # printed "3 passed" and called itself green. ops/count_slice_passes.sh also
 # names any slice that reported no count instead of adding it as zero.
-COUNTS=$(bash ops/count_slice_passes.sh "$LOG")
-PASSED_COUNT=$(printf '%s' "$COUNTS" | sed -n 's/.*TOTAL=\([0-9][0-9]*\).*/\1/p')
-PASSED_COUNT=${PASSED_COUNT:-0}
-COUNTED_SLICES=$(printf '%s' "$COUNTS" | sed -n 's/.*COUNTED=\([0-9][0-9]*\).*/\1/p')
-UNCOUNTED=$(printf '%s' "$COUNTS" | sed -n 's/.*UNCOUNTED=\([^ ]*\).*/\1/p')
+# Each slice's count lives beside its marker, so a resumed run counts the
+# slices an earlier invocation finished too. A state directory from before this
+# existed has markers with no counts: those are named as uncounted rather than
+# guessed at, and the run that follows writes counts for every slice it runs.
+PASSED_COUNT=0
+COUNTED_SLICES=0
+UNCOUNTED=""
+for i in $(seq 0 $((SLICES_ACTUAL - 1))); do
+  count_file="$STATE/slice-$i.count"
+  if [ -f "$count_file" ] && [ -s "$count_file" ]; then
+    PASSED_COUNT=$((PASSED_COUNT + $(cat "$count_file")))
+    COUNTED_SLICES=$((COUNTED_SLICES + 1))
+  else
+    UNCOUNTED="${UNCOUNTED}${UNCOUNTED:+,}$i"
+  fi
+done
+[ -n "$UNCOUNTED" ] || UNCOUNTED="-"
 COUNT_NOTE=""
-if [ -n "${UNCOUNTED:-}" ] && [ "$UNCOUNTED" != "-" ]; then
-  COUNT_NOTE=" from $COUNTED_SLICES slices; slice(s) $UNCOUNTED reported no count"
+if [ "$UNCOUNTED" != "-" ]; then
+  COUNT_NOTE=" from $COUNTED_SLICES of $SLICES_ACTUAL slices; slice(s) $UNCOUNTED have no count"
 fi
 
 {
@@ -329,14 +348,19 @@ mkdir -p "$HISTORY_DIR"
 HISTORY_FILE="$HISTORY_DIR/$(printf '%s' "$BRANCH" | tr '/' '-').count"
 PREVIOUS_COUNT=$(cat "$HISTORY_FILE" 2>/dev/null || true)
 
-if [ -z "$FAILED_IDS" ] && [ "$GREEN" -eq "$SLICES_ACTUAL" ] \
+# The floor only applies when every slice reported a count: an incomplete count
+# is not evidence that tests stopped running, and treating it as one would turn
+# a resumed run's honest gap into a false alarm.
+if [ -z "$FAILED_IDS" ] && [ "$GREEN" -eq "$SLICES_ACTUAL" ] && [ "$UNCOUNTED" = "-" ] \
    && [ -n "$PREVIOUS_COUNT" ] && [ "$PASSED_COUNT" -lt "$PREVIOUS_COUNT" ]; then
   verdict "VERDICT SUSPECT $SHA: $PASSED_COUNT passed${COUNT_NOTE}, fewer than the $PREVIOUS_COUNT of the last green run on $BRANCH. Tests that stopped running are not tests that passed; see $LOG"
   exit 1
 fi
 
 if [ -z "$FAILED_IDS" ] && [ "$GREEN" -eq "$SLICES_ACTUAL" ]; then
-  echo "$PASSED_COUNT" > "$HISTORY_FILE"
+  if [ "$UNCOUNTED" = "-" ]; then
+    echo "$PASSED_COUNT" > "$HISTORY_FILE"
+  fi
   verdict "VERDICT DONE GREEN $SHA $PASSED_COUNT passed${COUNT_NOTE}"
   psql_admin postgres -q -c "DROP DATABASE IF EXISTS $DB" >> "$LOG" 2>&1
   rm -rf "$STATE"
