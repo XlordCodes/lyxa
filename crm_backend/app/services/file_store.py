@@ -272,8 +272,23 @@ def save(
     digest = hashlib.sha256(content).hexdigest()
     stored_name = f"{uuid.uuid4().hex}"
     path = storage_root() / stored_name
-    path.write_bytes(content)
 
+    # The bytes go down beside the name they will have, and are moved into place
+    # only after the row that points at them is committed.
+    #
+    # The order matters for erasure. Written first and committed second, a failed
+    # commit - a database that went away, a request cancelled, a process killed -
+    # left the file on the volume with no row naming it. Nothing could find it:
+    # not the download route, not retention, and not the erasure path, which
+    # deletes what rows point at. A customer who asked to be erased kept their
+    # document. The reverse order can leave a row whose file is not there, and
+    # that is a state the product already reports ("That file is no longer
+    # stored here") instead of a file nobody can account for.
+    #
+    # A kill during the write itself leaves a ``.part`` file, which no row names
+    # either, so ``sweep_partials`` ages those out.
+    temporary = path.with_name(path.name + ".part")
+    temporary.write_bytes(content)
     row = StoredFile(
         tenant_id=tenant_id,
         filename=safe_display_name(filename),
@@ -283,8 +298,13 @@ def save(
         sha256=digest,
         uploaded_by=uploaded_by,
     )
-    db.add(row)
-    db.commit()
+    try:
+        db.add(row)
+        db.commit()
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+    os.replace(temporary, path)
     db.refresh(row)
     return row
 
@@ -305,3 +325,26 @@ def read(db: Session, tenant_id: int, file_id: int) -> Tuple[StoredFile, bytes]:
     if not path.exists():
         raise FileRefused("That file is no longer stored here.")
     return row, path.read_bytes()
+
+
+def sweep_partials(older_than_seconds: int = 24 * 3600) -> int:
+    """
+    Remove half-written files a killed upload left behind.
+
+    A ``.part`` file is written before its row is committed, so a process that
+    dies mid-write leaves bytes nothing points at. No row names them, which
+    means erasure cannot find them either; the only thing that can is time. This
+    is called from the retention task, which already runs on a schedule.
+    """
+    import time
+
+    cutoff = time.time() - older_than_seconds
+    removed = 0
+    for path in storage_root().glob("*.part"):
+        try:
+            if path.stat().st_mtime < cutoff:
+                path.unlink()
+                removed += 1
+        except FileNotFoundError:
+            continue
+    return removed

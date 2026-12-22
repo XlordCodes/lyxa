@@ -153,6 +153,13 @@ celery_app.conf.beat_schedule = {
         "task": "prune_messages_past_retention",
         "schedule": 86400.0,
     },
+    # Half-written uploads: a document is moved into place only after its row is
+    # committed, so a kill mid-write leaves a .part file no row names. Nothing
+    # that deletes by row can reach it, so the sweeper ages it out.
+    "sweep-half-written-files-daily": {
+        "task": "sweep_half_written_files",
+        "schedule": 86400.0,
+    },
     # Finished exports: delete the file a day after it was built. The row stays.
     "sweep-expired-exports-daily": {
         "task": "sweep_expired_exports",
