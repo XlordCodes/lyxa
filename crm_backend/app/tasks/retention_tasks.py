@@ -323,3 +323,18 @@ def prune_messages_past_retention() -> dict:
         return prune_all(db)
     finally:
         db.close()
+
+
+@celery_app.task(name="sweep_half_written_files")
+def sweep_half_written_files() -> dict:
+    """
+    Once a day: remove the half-written files a killed upload left behind.
+
+    A document is written beside its name and moved into place after its row is
+    committed, so a process that dies mid-write leaves a ``.part`` file that no
+    row names. Nothing that deletes by row can reach it - not the download
+    route, not retention, not erasure - so time is what removes it.
+    """
+    from app.services import file_store
+
+    return {"removed": file_store.sweep_partials()}
