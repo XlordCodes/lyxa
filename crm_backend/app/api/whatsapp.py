@@ -22,7 +22,7 @@ from app.services import whatsapp_gate
 from app.core.errors import internal_error
 from app.core.permissions import require_member
 from app.services.consent_service import ConsentRefused, ConsentService
-from app.services import send_throttle
+from app.services import send_quota, send_throttle
 from app.services.idempotency import IdempotencyConflict, complete, release, reserve
 from app.models.auth import User
 from sqlalchemy.orm import Session
@@ -292,6 +292,9 @@ async def send_whatsapp_template(
 
     _require_consent(db, current_user.tenant_id, payload.to, payload.purpose)
     send_throttle.check(current_user.tenant_id, payload.to)
+    # The day's allowance is the workspace's, not a campaign's: a hand-sent
+    # template spends the same allowance a campaign does.
+    send_quota.check(current_user.tenant_id, 1)
 
     endpoint = "POST /v1/api/whatsapp/send-template"
     try:
@@ -330,6 +333,10 @@ async def send_whatsapp_template(
             components=payload.parameters
         )
         
+        # Counted here, after the provider took it: the allowance is for messages
+        # actually sent, so a refusal must not spend one.
+        send_quota.record(current_user.tenant_id)
+
         # An accepted template is an accepted send: the number received it, so
         # the record says so rather than keeping an older "not on WhatsApp".
         # The field here is `to`, not `to_number` - the first version of this
@@ -411,6 +418,7 @@ async def send_whatsapp_text(
         # One conversation has one budget per minute: a loop, a stuck worker or
         # an impatient hand must not send this person forty messages.
         send_throttle.check(current_user.tenant_id, payload.to_number)
+        send_quota.check(current_user.tenant_id, 1)
 
         response = await whatsapp_client.send_text_message(
             phone_number_id=creds.phone_number_id,
@@ -419,6 +427,8 @@ async def send_whatsapp_text(
             message=payload.message
         )
         
+        send_quota.record(current_user.tenant_id)
+
         from app.services.chat_service import ChatService
         from app.models.chat import ChatMessage
         from datetime import datetime, timezone
