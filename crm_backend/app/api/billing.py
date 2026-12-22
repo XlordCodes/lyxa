@@ -118,6 +118,27 @@ def change_plan(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No workspace.")
 
     target = plans.PLAN_CATALOGUE[plan_id]
+
+    # A workspace admin may move the workspace down, never up.
+    #
+    # The red team, signed in as an ordinary workspace admin, posted
+    # {"plan": "scale"} and got the top plan: fifty seats and a thousand AI
+    # calls a day, for nothing. The catalogue is public and the route was the
+    # only thing between an admin and any plan in it.
+    #
+    # Moving up is a purchase, and this product has no way to take one yet. Until
+    # it does, the honest answer is that the move needs a payment this workspace
+    # cannot make here - not a silent grant, and not a button that pretends.
+    current = plans.get(tenant.plan)
+    if plans.PLAN_ORDER.index(target.id) > plans.PLAN_ORDER.index(current.id):
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=(
+                f"Moving from {current.name} to {target.name} needs a payment, and this "
+                "workspace cannot take one here yet. Nothing has changed."
+            ),
+        )
+
     used = plans.seats_used(db, tenant.id)
     if used > target.seats_included:
         raise HTTPException(

@@ -10,6 +10,7 @@ workspace over its own limit with no warning.
 import pytest
 from httpx import AsyncClient
 
+from app import models
 from app.services import plans
 
 pytestmark = pytest.mark.asyncio
@@ -121,8 +122,17 @@ async def test_an_invitation_nobody_has_accepted_still_holds_its_seat(
 
 
 async def test_a_bigger_plan_makes_room(
-    client: AsyncClient, make_workspace_user, headers_for, role_id_for
+    client: AsyncClient, db_session, make_workspace_user, headers_for, role_id_for
 ):
+    """
+    A bigger plan makes room for the next invitation.
+
+    The upgrade is written to the row here rather than posted to the route: a
+    route that grants an upgrade for nothing is the red team's finding, so the
+    move up is a purchase this product cannot take yet. What this still checks
+    is the seat arithmetic - a bigger plan really does make the next invitation
+    fit - which is the part that has nothing to do with who paid.
+    """
     me = make_workspace_user()
     starter = plans.PLAN_CATALOGUE[plans.DEFAULT_PLAN]
     for index in range(starter.seats_included - 1):
@@ -132,11 +142,16 @@ async def test_a_bigger_plan_makes_room(
             headers=headers_for(me),
         )
 
-    changed = await client.post(
-        "/v1/api/billing/plan", json={"plan": "growth"}, headers=headers_for(me)
+    full = await client.post(
+        "/v1/api/auth/users/invite",
+        json={"name": "Too Many", "email": "toomany@example.com", "role_id": role_id_for(me, "member")},
+        headers=headers_for(me),
     )
-    assert changed.status_code == 200, changed.text
-    assert changed.json()["plan"]["id"] == "growth"
+    assert full.status_code in (402, 403, 409), full.text
+
+    tenant = db_session.query(models.Tenant).filter(models.Tenant.id == me.tenant_id).one()
+    tenant.plan = "growth"
+    db_session.commit()
 
     now = await client.post(
         "/v1/api/auth/users/invite",
@@ -147,10 +162,14 @@ async def test_a_bigger_plan_makes_room(
 
 
 async def test_a_downgrade_below_the_people_already_here_is_refused(
-    client: AsyncClient, make_workspace_user, headers_for, role_id_for
+    client: AsyncClient, db_session, make_workspace_user, headers_for, role_id_for
 ):
     me = make_workspace_user()
-    await client.post("/v1/api/billing/plan", json={"plan": "scale"}, headers=headers_for(me))
+    # On Scale already, written to the row: posting the upgrade is refused now,
+    # and this test is about the downgrade, not about how the workspace got big.
+    tenant = db_session.query(models.Tenant).filter(models.Tenant.id == me.tenant_id).one()
+    tenant.plan = "scale"
+    db_session.commit()
     starter = plans.PLAN_CATALOGUE[plans.DEFAULT_PLAN]
     for index in range(starter.seats_included):
         await client.post(
