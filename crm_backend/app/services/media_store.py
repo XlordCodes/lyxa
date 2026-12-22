@@ -78,6 +78,22 @@ class VolumeMediaStore:
         suffix = f".{extension.lstrip('.')}" if extension else ""
         return f"{int(tenant_id)}/{uuid.uuid4().hex}{suffix}"
 
+    def key_for(self, tenant_id: int, row_id: int, extension: str = "") -> str:
+        """The key one row's bytes live at, the same key every time it is asked for.
+
+        A fresh uuid per attempt is a second copy of the same file when the
+        first attempt died between writing the bytes and recording the key: the
+        worker is killed, the message goes back on the queue, and the retry
+        cannot know which name the dead process chose. Naming the file after the
+        row makes the retry write over its own bytes instead of beside them, and
+        a half-finished attempt leaves one file, not two.
+
+        The name is not a secret and does not need to be: reading goes through
+        the row, which is looked up under the workspace that owns it.
+        """
+        suffix = f".{extension.lstrip('.')}" if extension else ""
+        return f"{int(tenant_id)}/row-{int(row_id)}{suffix}"
+
     def put(self, key: str, content: bytes) -> str:
         """
         Write the bytes and answer with the key.

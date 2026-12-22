@@ -280,7 +280,10 @@ def fetch_and_store(db: Session, tenant_id: int, media_row_id: int) -> Optional[
             "It is kept as what it actually is."
         )
 
-    key = media_store.new_key(tenant_id, _extension_for(mime_type))
+    # Named for the row, not for this attempt: a worker killed between this write
+    # and the commit below leaves one file, and the retry overwrites it rather
+    # than leaving a second copy nobody's row points at.
+    key = media_store.key_for(tenant_id, row.id, _extension_for(mime_type))
     try:
         media_store.put(key, content)
     except MediaStoreError as exc:

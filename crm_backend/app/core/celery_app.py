@@ -62,6 +62,11 @@ celery_app.conf.update(
     task_soft_time_limit=300,
     task_time_limit=360,
     task_acks_late=True,
+    # Acks late alone puts a killed worker's message back only when the broker's
+    # visibility timeout runs out - an hour by default, which for a file Meta
+    # stops serving after seven days is most of its life. Rejecting on worker
+    # loss puts it back when the process dies.
+    task_reject_on_worker_lost=True,
     # One prefetch, so a worker takes the next job only when it has finished
     # this one: a batch of slow sends cannot pile up behind a single slot.
     worker_prefetch_multiplier=1,
