@@ -166,7 +166,7 @@ file could not follow.
 | src/components/settings/PaymentsCard.tsx | Button at line 214 | inline | — | local-ui |
 | src/components/settings/PaymentsCard.tsx | Disconnect | inline | DELETE /v1/api/finance/payments-provider | acts |
 | src/components/settings/PendingInvites.tsx | Resend | inline | POST /v1/api/auth/users/invite/{invite_id}/resend | acts |
-| src/components/settings/PlanCard.tsx | Button at line 111 | inline | POST /v1/api/billing/plan | acts |
+| src/components/settings/PlanCard.tsx | Button at line 120 | inline | POST /v1/api/billing/plan | acts |
 | src/components/settings/SignedInDevices.tsx | End session | inline | DELETE /v1/api/auth/sessions/{session_id} | acts |
 | src/components/settings/SignedInDevices.tsx | Button at line 113 | inline | POST /v1/api/auth/sessions/end-others | acts |
 | src/components/settings/TwoFactorCard.tsx | Button at line 33 | inline | — | local-ui |

@@ -30,6 +30,14 @@ export function PlanCard() {
   // Saying "full" would hide that, so it is named.
   const over = Boolean(data && data.seats_used > data.seats_included)
 
+  // The catalogue arrives cheapest first, so a plan after the current one is a
+  // move up, and a move up is a purchase.
+  const catalogue = data?.plans ?? []
+  const currentIndex = catalogue.findIndex((plan) => plan.current)
+  const isUpgrade = (planId: string) =>
+    currentIndex >= 0 && catalogue.findIndex((plan) => plan.id === planId) > currentIndex
+  const upgrades = catalogue.filter((plan) => !plan.current && isUpgrade(plan.id))
+
   const moveTo = (planId: string) => {
     changePlan.mutate(planId, {
       onSuccess: (billing) => toast.success(`This workspace is on ${billing.plan.name} now`),
@@ -104,20 +112,32 @@ export function PlanCard() {
           </p>
         </ListState>
       </CardContent>
-      <CardFooter className="flex flex-wrap items-center gap-2">
-        {(data?.plans ?? [])
-          .filter((plan) => !plan.current)
-          .map((plan) => (
-            <Button
-              key={plan.id}
-              size="sm"
-              variant="outline"
-              disabled={changePlan.isPending}
-              onClick={() => moveTo(plan.id)}
-            >
-              {changePlan.isPending ? 'Moving…' : `Move to ${plan.name}`}
-            </Button>
-          ))}
+      <CardFooter className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(data?.plans ?? [])
+            .filter((plan) => !plan.current && !isUpgrade(plan.id))
+            .map((plan) => (
+              <Button
+                key={plan.id}
+                size="sm"
+                variant="outline"
+                disabled={changePlan.isPending}
+                onClick={() => moveTo(plan.id)}
+              >
+                {changePlan.isPending ? 'Moving…' : `Move to ${plan.name}`}
+              </Button>
+            ))}
+        </div>
+        {/* A button that asks the server for something it will refuse is worse
+            than no button: it promises work, then answers with an error. Moving
+            up is a payment, and this workspace cannot take one here yet, so the
+            screen says that instead of offering the move. */}
+        {upgrades.length > 0 ? (
+          <p className="text-[12px] text-ink-3">
+            To move up to {upgrades.map((plan) => plan.name).join(' or ')} you need a payment, and
+            this business cannot take one here yet.
+          </p>
+        ) : null}
       </CardFooter>
     </Card>
   )
