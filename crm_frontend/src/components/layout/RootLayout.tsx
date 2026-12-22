@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react"
 import { Outlet, useLocation } from "react-router-dom"
 import { Sidebar } from "./Sidebar"
 import { Header } from "./Header"
@@ -13,6 +14,10 @@ export function RootLayout() {
     // The boundary is keyed to the path, so walking to another screen clears a
     // screen that failed instead of leaving the error standing over the new one.
     const { pathname } = useLocation()
+    // Below lg the navigation is a drawer; a link inside it changes the path,
+    // and the drawer closing is the page arriving rather than a second tap.
+    const [navOpen, setNavOpen] = useState(false)
+    useEffect(() => setNavOpen(false), [pathname])
     return (
         <div className="min-h-screen bg-canvas font-sans text-ink">
             {/* First thing in the tab order, and invisible until it has focus:
@@ -25,9 +30,9 @@ export function RootLayout() {
             >
                 Skip to main content
             </a>
-            <Sidebar />
-            <div className="ml-[232px] flex min-h-screen flex-col">
-                <Header />
+            <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
+            <div className="flex min-h-screen flex-col lg:ml-[232px]">
+                <Header onOpenNav={() => setNavOpen(true)} />
                 <VerifyEmailBanner />
                 <main id="main" tabIndex={-1} className="w-full flex-1 bg-canvas outline-none">
                     <ErrorBoundary variant="route" resetKey={pathname}>

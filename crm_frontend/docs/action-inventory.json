@@ -935,6 +935,17 @@
       "calls": []
     },
     {
+      "file": "src/components/layout/Header.tsx",
+      "line": 16,
+      "tag": "button",
+      "label": "Open the menu",
+      "handler": "onOpenNav",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
       "file": "src/components/layout/NotificationsBell.tsx",
       "line": 79,
       "tag": "Button",
@@ -968,7 +979,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 216,
+      "line": 234,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -981,7 +992,39 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 225,
+      "line": 243,
+      "tag": "DropdownMenuItem",
+      "label": "Log out",
+      "handler": "handleLogout",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/auth/logout"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null,
+      "calls": [
+        "logout",
+        "navigate"
+      ]
+    },
+    {
+      "file": "src/components/layout/Sidebar.tsx",
+      "line": 412,
+      "tag": "DropdownMenuItem",
+      "label": "Settings",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "A route change to /settings. Nothing is sent; the screen it opens is inventoried on its own.",
+      "calls": [
+        "navigate"
+      ]
+    },
+    {
+      "file": "src/components/layout/Sidebar.tsx",
+      "line": 421,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
