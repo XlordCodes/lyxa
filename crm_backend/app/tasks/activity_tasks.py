@@ -27,6 +27,7 @@ import logging
 from dataclasses import dataclass
 import socket
 from datetime import datetime, timezone
+from typing import Optional
 from urllib.parse import urlparse
 
 import requests
@@ -49,8 +50,20 @@ class FeedRefused(ValueError):
     """A feed URL the worker will not fetch."""
 
 
-def _assert_public_url(url: str) -> None:
-    """Refuse anything that is not a public http(s) endpoint."""
+def _is_public(address: str) -> bool:
+    ip = ipaddress.ip_address(address)
+    return not (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def _assert_public_url(url: str) -> str:
+    """Refuse anything that is not a public http(s) endpoint, and return the host."""
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
         raise FeedRefused("A feed URL must be http or https.")
@@ -62,29 +75,53 @@ def _assert_public_url(url: str) -> None:
     except socket.gaierror as exc:
         raise FeedRefused("That feed host does not resolve.") from exc
     for address in addresses:
-        ip = ipaddress.ip_address(address)
-        if (
-            ip.is_private
-            or ip.is_loopback
-            or ip.is_link_local
-            or ip.is_reserved
-            or ip.is_multicast
-            or ip.is_unspecified
-        ):
+        if not _is_public(address):
             raise FeedRefused("That feed host is not a public address.")
+    return host
+
+
+def _connected_address(response) -> Optional[str]:
+    """
+    The address this response's socket actually connected to, or None.
+
+    Read from the socket rather than from the URL, because the two can disagree:
+    the guard above resolves the host once and the HTTP client resolves it again,
+    and a host that answers the first lookup with a public address and the second
+    with an internal one is the whole of a DNS-rebinding attack. Checking the
+    socket is the only check that is about the connection that was made.
+    """
+    try:
+        sock = response.raw._connection.sock
+        if sock is None:
+            sock = response.raw._fp.fp.raw._sock
+        return sock.getpeername()[0]
+    except Exception:  # noqa: BLE001 - no socket to read is not a refusal by itself
+        return None
 
 
 def _fetch(url: str) -> str:
     _assert_public_url(url)
+    # Streamed, so the body is not read until the socket has been checked. A
+    # rebinding host that got past the first lookup reaches an internal address,
+    # but nothing it sends back is read or kept.
     response = requests.get(
         url,
         timeout=FEED_TIMEOUT_SECONDS,
         allow_redirects=False,
         headers={"Accept": "text/calendar"},
+        stream=True,
     )
-    if response.status_code != 200:
-        raise FeedRefused(f"The feed answered {response.status_code}.")
-    content = response.content or b""
+    try:
+        peer = _connected_address(response)
+        if peer is not None and not _is_public(peer):
+            raise FeedRefused(
+                "That feed host answered from a private address, so the feed was not read."
+            )
+        if response.status_code != 200:
+            raise FeedRefused(f"The feed answered {response.status_code}.")
+        content = response.content or b""
+    finally:
+        response.close()
     if len(content) > MAX_FEED_BYTES:
         raise FeedRefused("That feed is too large to ingest.")
     return content.decode("utf-8", "replace")
