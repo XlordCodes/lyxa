@@ -52,7 +52,7 @@ from app.services.email_service import EmailSuppressed
 from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
 from app.services.finance_service import FinanceService
 from app.services import gst_summary, invoice_email, invoice_issue
-from app.services import send_throttle
+from app.services import send_quota, send_throttle
 from app.services.idempotency import IdempotencyConflict, complete, release, reserve
 from app.services.whatsapp_gate import (
     note_the_number,
@@ -634,6 +634,9 @@ async def send_invoice_document(
         require_consent(db, current_user.tenant_id, to_number, "service")
         require_open_window(db, current_user.tenant_id, to_number)
         send_throttle.check(current_user.tenant_id, to_number)
+        # An invoice sent on WhatsApp spends the workspace's day like any other
+        # message; the cap is on the number, not on one screen.
+        send_quota.check(current_user.tenant_id, 1)
 
         media_id = await whatsapp_client.upload_media(
             phone_number_id=creds.phone_number_id,
@@ -650,6 +653,8 @@ async def send_invoice_document(
             filename=send_filename,
             caption=payload.caption,
         )
+
+        send_quota.record(current_user.tenant_id)
 
         chat_svc = ChatService(db)
         convo = chat_svc.upsert_conversation(current_user.tenant_id, to_number)

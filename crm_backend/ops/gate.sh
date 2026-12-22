@@ -301,8 +301,19 @@ for ((i = 0; i < CHUNKS; i++)); do
   PENDING="${PENDING:+$PENDING }$i"
 done
 
-passed_line=$(grep -oE '[0-9]+ passed' "$LOG" | tail -1)
-PASSED_COUNT=${passed_line%% *}
+# The suite's own count, summed per slice. It used to be the last "N passed"
+# line in the whole log, which is the last slice's count: a run of 2,149 tests
+# printed "3 passed" and called itself green. ops/count_slice_passes.sh also
+# names any slice that reported no count instead of adding it as zero.
+COUNTS=$(bash ops/count_slice_passes.sh "$LOG")
+PASSED_COUNT=$(printf '%s' "$COUNTS" | sed -n 's/.*TOTAL=\([0-9][0-9]*\).*/\1/p')
+PASSED_COUNT=${PASSED_COUNT:-0}
+COUNTED_SLICES=$(printf '%s' "$COUNTS" | sed -n 's/.*COUNTED=\([0-9][0-9]*\).*/\1/p')
+UNCOUNTED=$(printf '%s' "$COUNTS" | sed -n 's/.*UNCOUNTED=\([^ ]*\).*/\1/p')
+COUNT_NOTE=""
+if [ -n "${UNCOUNTED:-}" ] && [ "$UNCOUNTED" != "-" ]; then
+  COUNT_NOTE=" from $COUNTED_SLICES slices; slice(s) $UNCOUNTED reported no count"
+fi
 
 {
   echo "DB=$DB"
@@ -310,8 +321,23 @@ PASSED_COUNT=${passed_line%% *}
   echo "PASSED_SO_FAR=$PASSED_COUNT"
 } >> "$RESULT"
 
+# A floor under the number: a suite that suddenly runs fewer tests is a red flag
+# wearing a green badge. The last green run on this branch is the reference, and
+# a run below it refuses to call itself green rather than passing quietly.
+HISTORY_DIR=${GATE_HISTORY_DIR:-/tmp/gate-history}
+mkdir -p "$HISTORY_DIR"
+HISTORY_FILE="$HISTORY_DIR/$(printf '%s' "$BRANCH" | tr '/' '-').count"
+PREVIOUS_COUNT=$(cat "$HISTORY_FILE" 2>/dev/null || true)
+
+if [ -z "$FAILED_IDS" ] && [ "$GREEN" -eq "$SLICES_ACTUAL" ] \
+   && [ -n "$PREVIOUS_COUNT" ] && [ "$PASSED_COUNT" -lt "$PREVIOUS_COUNT" ]; then
+  verdict "VERDICT SUSPECT $SHA: $PASSED_COUNT passed${COUNT_NOTE}, fewer than the $PREVIOUS_COUNT of the last green run on $BRANCH. Tests that stopped running are not tests that passed; see $LOG"
+  exit 1
+fi
+
 if [ -z "$FAILED_IDS" ] && [ "$GREEN" -eq "$SLICES_ACTUAL" ]; then
-  verdict "VERDICT DONE GREEN $SHA $PASSED_COUNT passed"
+  echo "$PASSED_COUNT" > "$HISTORY_FILE"
+  verdict "VERDICT DONE GREEN $SHA $PASSED_COUNT passed${COUNT_NOTE}"
   psql_admin postgres -q -c "DROP DATABASE IF EXISTS $DB" >> "$LOG" 2>&1
   rm -rf "$STATE"
   exit 0

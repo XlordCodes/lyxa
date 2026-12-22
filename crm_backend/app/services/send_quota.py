@@ -133,19 +133,36 @@ def check(tenant_id: int, how_many: int) -> None:
 
     if already + how_many > limit:
         remaining = max(0, limit - already)
+        # One sentence, and it has to work for one message as well as for a
+        # campaign of two thousand: "this campaign would send 1" was how the
+        # single-send path read before it called this at all.
+        if how_many == 1:
+            detail = (
+                f"This workspace can send {limit} messages a day and has "
+                f"{remaining} left today, so this one was not sent."
+            )
+        else:
+            detail = (
+                f"This workspace can send {limit} messages a day and has "
+                f"{remaining} left today. This campaign would send {how_many}, "
+                "so it was not started."
+            )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=(
-                f"This workspace can send {limit} messages a day and has "
-                f"{remaining} left today. This campaign would send {how_many}. "
-                "Send fewer, or continue tomorrow."
-            ),
+            detail=detail,
             headers={"Retry-After": str(max(1, seconds_until_reset()))},
         )
 
 
 def record(tenant_id: int, count: int = 1) -> None:
-    """Count messages that were actually handed to the provider."""
+    """
+    Count messages that were actually handed to the provider.
+
+    Called by every path that sends one, not only by campaigns. It was called by
+    campaigns alone, so the counter under-counted the day by every single message
+    a person sent by hand, and the cap it enforces was a cap on campaigns rather
+    than on the workspace's day.
+    """
     if daily_limit() <= 0 or count <= 0:
         return
     increment_counter_sync(quota_key(tenant_id), seconds_until_reset(), amount=count)
