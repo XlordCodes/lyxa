@@ -368,6 +368,23 @@ def verify_mfa(request: Request, payload: ChallengeIn, db: Session = Depends(get
     set_tenant_id(user.tenant_id)
     apply_tenant_context(db)
 
+    # A bounded number of guesses per account, before the code is looked at.
+    #
+    # The red team sent 120 wrong codes and got 120 ordinary refusals, with the
+    # right one still waiting to be tried: six digits is a million, and nothing
+    # stopped anyone from walking through them. Refused attempts are not
+    # compared at all - a lockout that still checks the code is still a guess.
+    wait = mfa.locked_for(user.id)
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Too many wrong codes for this account. Try again in "
+                f"{max(1, wait // 60)} minutes, or sign in again."
+            ),
+            headers={"Retry-After": str(wait)},
+        )
+
     accepted = False
     step = None
     if payload.recovery_code:
@@ -382,10 +399,14 @@ def verify_mfa(request: Request, payload: ChallengeIn, db: Session = Depends(get
             db.commit()
 
     if not accepted:
+        mfa.record_failure(user.id)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="That code is not right. Try the current one, or use a recovery code.",
         )
+
+    # A right code answers the question the counter was asking.
+    mfa.clear_failures(user.id)
 
     client_ip = client_ip_of(request)
     token = session_service.issue_access_token(
