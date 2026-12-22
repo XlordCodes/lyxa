@@ -57,6 +57,11 @@ MAX_TRACKED_KEYS = 10_000
 # (kind, value) -> timestamps of recent failures, oldest first.
 _failed_login_attempts: "OrderedDict[tuple[str, str], list[float]]" = OrderedDict()
 
+#: A bcrypt hash nobody's password will match, verified when the address is not
+#: one this product knows. It exists so an unknown address costs the same as a
+#: wrong password: the difference in time was the enumeration oracle.
+_NO_SUCH_ACCOUNT_HASH = hashing.hash_password("no-account-this-is-only-for-timing")
+
 
 def _recent_failures(key: tuple[str, str], now: float) -> list[float]:
     """Failures inside the lockout window, and forget the key when there are none."""
@@ -680,6 +685,12 @@ def login_for_access_token(
     if user is not None:
         set_tenant_id(user.tenant_id)
         database.apply_tenant_context(db)
+    else:
+        # bcrypt runs for an address that is not here too. Without this the
+        # answer time said whether the account exists - roughly 300ms for a
+        # real address and 88ms for an unknown one - which is the whole of what
+        # an enumeration needs, from a request nobody needs an account to make.
+        hashing.verify_password(form_data.password, _NO_SUCH_ACCOUNT_HASH)
     password_ok = bool(user) and hashing.verify_password(form_data.password, user.hashed_password)
 
     if not password_ok:
@@ -725,11 +736,15 @@ def login_for_access_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Clear failed attempts on successful login, the network's as well: a person
-    # who typed their password correctly has answered the question the counter
-    # was asking.
+    # A successful sign-in clears this account's failures and nothing else.
+    #
+    # It used to clear the network's bucket as well, which gave anyone holding
+    # one valid account an unlimited spray: nineteen wrong guesses, one right
+    # sign-in to wipe the network counter, nineteen more. The bucket is for
+    # guesses, and a correct password for one account says nothing about the
+    # other addresses that address is trying. It now empties only as the window
+    # passes.
     _clear_failures(user_key)
-    _clear_failures(ip_key)
 
     # An account that never proved its address has a week from creation, and
     # then it has to: an unproven address is where a password reset goes.
