@@ -3,6 +3,8 @@ import logging
 import os
 import sys
 from datetime import datetime, timezone, timedelta
+from sqlalchemy import text as sa_text
+
 from app.database import worker_session
 from app.authentication.hashing import hash_password
 from app import models
@@ -15,6 +17,23 @@ from app.models.chat import Conversation, ChatMessage
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+#: The workspaces this seed creates. Every user below points at one of these ids:
+#: a user whose workspace row is missing is an account that answers 500 on the
+#: first screen it opens, which is what a fresh setup used to do.
+WORKSPACES = (
+    {"id": 1, "name": "Demo Workspace"},
+    {"id": 2, "name": "Second Workspace"},
+)
+
+#: The accounts, one per role, plus one in a second workspace to test isolation.
+USERS = (
+    {"email": "admin@example.com", "name": "Admin User", "role": "admin", "tenant": 1},
+    {"email": "member@example.com", "name": "Member User", "role": "member", "tenant": 1},
+    {"email": "viewer@example.com", "name": "Viewer User", "role": "viewer", "tenant": 1},
+    {"email": "tenant2@example.com", "name": "Tenant 2 Admin", "role": "admin", "tenant": 2},
+)
 
 
 def seed_password() -> str:
@@ -74,6 +93,32 @@ def seed():
         db.commit()
         logger.info("Old data cleared.")
 
+        # 0. The workspaces the users below point at.
+        #
+        # The seed created users with tenant_id 1 and 2 and no tenants rows, so a
+        # fresh setup had accounts whose workspace did not exist: every read that
+        # joins the workspace - the billing screen, the settings screen, the
+        # module flags - answered 500 on the first sign-in. The red team found it
+        # by following the setup instructions on an empty database.
+        logger.info("Seeding workspaces...")
+        db.query(models.User).delete()
+        db.query(models.Tenant).delete()
+        db.commit()
+        for workspace in WORKSPACES:
+            db.add(models.Tenant(id=workspace["id"], name=workspace["name"]))
+        db.commit()
+        # The sequence behind the id column does not know about rows inserted
+        # with an explicit id, so the next workspace created by the product
+        # would collide with the second one here.
+        db.execute(
+            sa_text(
+                "SELECT setval(pg_get_serial_sequence('tenants', 'id'), "
+                "(SELECT MAX(id) FROM tenants))"
+            )
+        )
+        db.commit()
+        logger.info("Workspaces seeded.")
+
         # 1. Seed Roles
         # The three roles come from app.core.roles - the same list registration
         # seeds into a new workspace, and the same names the routes check. A
@@ -91,13 +136,7 @@ def seed():
 
         # 2. Seed Users with Roles and Tenants
         # We create a user for each role to facilitate testing
-        users_data = [
-            {"email": "admin@example.com", "name": "Admin User", "role": "admin", "tenant": 1},
-            {"email": "member@example.com", "name": "Member User", "role": "member", "tenant": 1},
-            {"email": "viewer@example.com", "name": "Viewer User", "role": "viewer", "tenant": 1},
-            # A user in a different tenant to test isolation later
-            {"email": "tenant2@example.com", "name": "Tenant 2 Admin", "role": "admin", "tenant": 2},
-        ]
+        users_data = list(USERS)
 
         hashed_pass = hash_password(seed_password())  # From SEED_ADMIN_PASSWORD
 
