@@ -62,7 +62,7 @@ export function Evidence() {
     const ask = () => setAsked({ path: path.trim(), minViews, days })
 
     return (
-        <div className="container mx-auto max-w-4xl space-y-4 py-6">
+        <div className="container mx-auto max-w-4xl space-y-4 px-4 py-6 lg:px-8">
             <header>
                 <h1 className="text-2xl font-semibold">Who has been looking</h1>
                 <p className="mt-1 text-sm text-ink-3">
