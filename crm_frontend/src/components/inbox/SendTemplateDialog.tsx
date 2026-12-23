@@ -85,7 +85,7 @@ export function SendTemplateDialog({
                 <DialogHeader>
                     <DialogTitle>Send a template</DialogTitle>
                     <DialogDescription>
-                        To {to}. Templates are the only messages WhatsApp delivers outside the 24-hour reply window.
+                        To {to}: templates are the only messages WhatsApp delivers outside the 24-hour reply window.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3 py-3">
@@ -105,7 +105,7 @@ export function SendTemplateDialog({
                         </Select>
                         {!approved.length && !templates.isLoading ? (
                             <p className="mt-1 text-micro text-ink-3">
-                                Templates have to be approved by Meta before they can be sent. The list is in Settings.
+                                Templates need Meta approval before they can be sent, and the list is in Settings.
                             </p>
                         ) : null}
                     </div>
@@ -122,7 +122,7 @@ export function SendTemplateDialog({
                             </SelectContent>
                         </Select>
                         <p className="mt-1 text-micro text-ink-3">
-                            The send is refused without the customer&apos;s consent for this purpose.
+                            The send is refused unless the customer agreed to this kind of message.
                         </p>
                     </div>
                     {error ? (
