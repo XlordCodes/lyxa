@@ -13,8 +13,21 @@ before and would vanish from a schema-built list.
 """
 
 import logging
+import os
 
-logging.disable(logging.WARNING)
+# CRITICAL, not WARNING: the generators' output is a list of routes, and an
+# error logged at import time - which is what the production CORS check does
+# when no origin is configured - was printed into the file. A timestamped log
+# line in a generated artifact makes it differ on every run, and the staleness
+# check then refuses every push for a file nobody edited.
+logging.disable(logging.CRITICAL)
+
+# The table is the superset: every route the app can serve. Production hides
+# four doors (/docs, /redoc, /openapi.json and the oauth2 redirect), and a table
+# generated in the production posture would say this app does not serve them -
+# which is a claim about the code, not about one deployment. Generated in
+# development, so the table is the same file whoever runs it.
+os.environ.setdefault("ENVIRONMENT", "development")
 
 from app.main import app  # noqa: E402
 

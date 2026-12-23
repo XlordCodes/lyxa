@@ -57,6 +57,9 @@ services:
       - POSTGRES_HOST=db
       - POSTGRES_PORT=5432
       - DATABASE_URL=postgresql://${APP_DB_USER:-crm_app}:${APP_DB_PASSWORD:-crm_app_dev_password}@db:5432/${POSTGRES_DB}
+      # The local stack is the one place that opts into development: the docs,
+      # the schema and a localhost CORS origin are why somebody runs it.
+      - ENVIRONMENT=development
     depends_on:
       db:
         condition: service_healthy
@@ -77,6 +80,9 @@ services:
       - POSTGRES_HOST=db
       - POSTGRES_PORT=5432
       - DATABASE_URL=postgresql://${APP_DB_USER:-crm_app}:${APP_DB_PASSWORD:-crm_app_dev_password}@db:5432/${POSTGRES_DB}
+      # The local stack is the one place that opts into development: the docs,
+      # the schema and a localhost CORS origin are why somebody runs it.
+      - ENVIRONMENT=development
     depends_on:
       - db
       - redis
@@ -95,6 +101,9 @@ services:
       - POSTGRES_HOST=db
       - POSTGRES_PORT=5432
       - DATABASE_URL=postgresql://${APP_DB_USER:-crm_app}:${APP_DB_PASSWORD:-crm_app_dev_password}@db:5432/${POSTGRES_DB}
+      # The local stack is the one place that opts into development: the docs,
+      # the schema and a localhost CORS origin are why somebody runs it.
+      - ENVIRONMENT=development
     depends_on:
       - db
       - redis

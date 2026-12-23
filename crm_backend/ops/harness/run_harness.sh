@@ -172,8 +172,14 @@ ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}" ADMIN_PASSWORD="${ADMIN_PASSWORD
 sleep 1
 
 echo "== api on :$API_PORT as the app role"
+# Development, and said out loud. The sweep reads /openapi.json to learn which
+# routes to exercise, and production closes that door - correctly - so a harness
+# stack left on the new production default reported a red sweep that was the
+# harness's own posture and not the code. This stack is not a deployment: it is
+# the thing that calls every route.
 ( cd "$BACKEND" && \
   DATABASE_URL="postgresql://$APP_DB_USER:$APP_DB_PASSWORD@/$DB?host=$PGHOST" \
+  ENVIRONMENT=development \
   ENFORCE_DB_ROLE_SAFETY=false FILE_STORAGE_ALLOW_UNMOUNTED=true \
   BACKEND_CORS_ORIGINS='["http://127.0.0.1:4180","http://localhost:4180"]' \
   "$PYTHON" -m uvicorn app.main:app --port "$API_PORT" --log-level warning ) >"$LOG_DIR/api.log" 2>&1 &

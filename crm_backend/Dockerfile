@@ -4,7 +4,11 @@ FROM python:3.11-slim
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    HF_HOME=/tmp/huggingface
+    HF_HOME=/tmp/huggingface \
+    # This image is what a deployment runs, so it says which posture it is. The
+    # setting defaults to production now, and naming it here means a change to
+    # that default cannot quietly change what this image serves.
+    ENVIRONMENT=production
 
 WORKDIR /code
 

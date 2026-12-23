@@ -58,6 +58,10 @@ services:
       # is files that vanish on the next deploy while the rows pointing at them
       # stay. The backup script copies this volume out nightly.
       - FILE_STORAGE_DIR=/data
+      # Named here as well as defaulted in the settings. A deployment that
+      # relies on a default for its security posture is one settings change away
+      # from serving the route map on a live address.
+      - ENVIRONMENT=production
     # The image runs as appuser, but a fresh named volume arrives owned by root.
     # Starting as root only lets entrypoint.sh take ownership of the mount and
     # hand the process back to appuser with gosu; running the API itself as root

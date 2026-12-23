@@ -1,5 +1,5 @@
 # app/core/health.py
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.database import get_db
@@ -20,15 +20,25 @@ def liveness():
     return {"status": "alive"}
 
 @router.get("/limits")
-def limits():
+def limits(request: Request):
     """
     What the public rate limiter could not count.
 
     The request limiter fails open on purpose, because refusing every password
     reset during a cache outage is worse than the flood it guards. Failing open
     silently is the part that is not allowed: this is where the number shows.
+
+    It is a number about our own machinery, so a production deployment serves it
+    only to a caller with the ops token - the same token /metrics uses. It was
+    anonymous in every environment, which told anyone probing a live address how
+    much of the limiter was down.
     """
+    from app.core.config import is_production
+    from app.metrics.prometheus import ops_token_ok
     from app.services.public_rate_limit import unavailable_report
+
+    if is_production() and not ops_token_ok(request):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="unauthorized")
 
     return {"rate_limit": unavailable_report()}
 
