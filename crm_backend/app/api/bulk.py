@@ -7,6 +7,8 @@ Exposes endpoints to create and monitor broadcast campaigns.
 Delegates logic to BulkService for performance and Celery for async execution.
 """
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
@@ -24,6 +26,8 @@ from app.core.permissions import require_member, require_viewer
 from app.api.pagination import set_total
 from app.services import send_quota
 from app.services.bulk_service import BulkService
+
+logger = logging.getLogger(__name__)
 
 # Import the Celery tasks
 from app.tasks.whatsapp_tasks import process_bulk_whatsapp_job
@@ -95,10 +99,28 @@ def create_bulk_job(
     )
 
     if new_job.status == "queued":
-        if channel == "email":
-            process_bulk_email_job.delay(new_job.id)
-        else:
-            process_bulk_whatsapp_job.delay(new_job.id)
+        # The rows are committed before this line, so a publish that fails used
+        # to leave a job and its messages behind with nothing to run them: a 500
+        # the person could retry, which made a second job, while the first sat
+        # queued forever. The queue is what makes the rows mean anything, so a
+        # failed publish takes the rows with it and says nothing was queued.
+        try:
+            if channel == "email":
+                process_bulk_email_job.delay(new_job.id)
+            else:
+                process_bulk_whatsapp_job.delay(new_job.id)
+        except Exception as exc:  # noqa: BLE001 - any publish failure is the same failure
+            logger.error(
+                "Bulk job %s could not be published; discarding it: %s", new_job.id, exc
+            )
+            service.discard_job(new_job.id)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "The campaign was not started because the queue is unavailable. "
+                    "Nothing was saved, so it is safe to try again."
+                ),
+            )
 
     return new_job
 
