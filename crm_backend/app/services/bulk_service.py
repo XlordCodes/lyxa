@@ -392,6 +392,27 @@ class BulkService:
 
         logger.info(f"Starting execution of Bulk Job {job_id}")
 
+        # The day as it stands around this campaign, read once for the run. The
+        # counter already holds this campaign's whole list, so what the
+        # workspace has spent on everything else is the counter minus the
+        # messages this campaign still owes. Nothing else can move that number
+        # while this run is going: every other door asks the counter first and
+        # is refused while the reservation stands, and a release by another job
+        # only makes this figure too high, which holds a message instead of
+        # sending one.
+        day_used = send_quota.used(job.tenant_id)
+        owed = (
+            self.db.query(func.count(BulkMessage.id))
+            .filter(
+                BulkMessage.job_id == job_id,
+                BulkMessage.status.notin_(("sent", "failed", "skipped", "held")),
+            )
+            .scalar()
+            or 0
+        )
+        spent_elsewhere = None if day_used is None else day_used - owed
+        sent_this_run = 0
+
         from app.services.consent_service import ConsentService
 
         consent_svc = ConsentService(self.db)
@@ -419,6 +440,27 @@ class BulkService:
             )
 
             for m in msgs:
+                # The day, asked again before each message. The reservation was
+                # made when this campaign was created and it is still the
+                # refusal at the door; but a campaign can be accepted and then
+                # outlive the day it was accepted into - an operator lowering
+                # the allowance is the one way, since a second campaign and a
+                # hand send both read the counter that already holds this
+                # reservation and are refused. Without this the campaign sends
+                # its whole list past a smaller day, which is the over-send a
+                # reservation alone cannot catch. A row the day has no room for
+                # is held with the sentence, not dropped, so the report says
+                # what did not go out and why.
+                if not send_quota.the_day_has_room(spent_elsewhere, sent_this_run):
+                    m.status = "held"
+                    m.last_error = send_quota.not_sent_today_sentence(
+                        spent_elsewhere, sent_this_run
+                    )
+                    logger.info(
+                        f"Job {job_id}: held {m.to_number}, the day has no room left"
+                    )
+                    continue
+
                 # A campaign is marketing. Without a recorded yes for this
                 # person, the send does not happen: the message is skipped with
                 # the reason on it, so the job reports what it did not send.
@@ -470,10 +512,13 @@ class BulkService:
                         components=message_components
                     )
                     m.status = "sent"
-                    # Nothing to count here: the campaign reserved its whole
-                    # list at creation, and what does not leave is given back
-                    # when the job finishes. Counting again here spent the
-                    # allowance twice for every message that went out.
+                    # The day is not counted again here: the campaign reserved
+                    # its whole list at creation, and what does not leave is
+                    # given back when the job finishes. What this run counts is
+                    # its own sends, which is what the per-message check above
+                    # needs to know how much of the day this campaign has spent
+                    # so far.
+                    sent_this_run += 1
                     # What this person was sent, for the campaign report.
                     m.rendered = _describe_sent(template_name, message_components)
                     
