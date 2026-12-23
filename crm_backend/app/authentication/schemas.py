@@ -94,11 +94,22 @@ class User(UserBase):
 
 class UserUpdate(BaseModel):
     """
-    Payload for updating user profile information.
-    Email is intentionally excluded to prevent unauthorized changes.
+    Payload for updating your own profile.
+
+    Email is here, and it is the address a password reset goes to: leaving it
+    out of the schema meant a request that carried one was accepted, ignored and
+    answered 200 - so a person who thought they had moved their address would
+    never receive the reset that proves it. The route handles it: the new
+    address has to be free, it is stored unproven, and the old one stops working.
+
+    Anything else in the body is refused rather than ignored, which is the same
+    defect in a different shape: a 200 for a field nothing reads.
     """
     name: Optional[str] = None
     phone_number: Optional[str] = None
+    email: Optional[str] = None
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class PasswordUpdate(BaseModel):

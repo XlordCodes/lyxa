@@ -108,6 +108,32 @@ async def update_user_profile(
     """
     Update current user's profile information.
     """
+    # An address change is not a profile edit: it is the channel a password
+    # reset and every invoice go to, so it is checked, stored unproven, and the
+    # confirmation link goes to the new address. The old address stops working
+    # the moment this commits, because sign-in looks up the address on the row.
+    if user_update.email is not None:
+        wanted = crud.normalise_email(user_update.email)
+        if not wanted or "@" not in wanted:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="That does not look like an email address.",
+            )
+        if wanted != (current_user.email or "").lower():
+            taken = crud.get_user_by_email(db, wanted)
+            if taken is not None and taken.id != current_user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="That address is already on another account.",
+                )
+            current_user.email = wanted
+            # A new address is unproven until somebody opens the link. Until
+            # then the account keeps the grace period a new signup has, and the
+            # confirmation screen can send the link again.
+            current_user.email_verified_at = None
+            db.commit()
+            db.refresh(current_user)
+
     updated_user = crud.update_user_profile(
         db=db,
         user_id=current_user.id,
