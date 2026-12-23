@@ -200,11 +200,16 @@ class BulkService:
         if channel == "whatsapp":
             targets = one_row_per_number(numbers)
 
-        # The day's allowance, before anything is written: a campaign that would
-        # take the workspace past it is refused with a sentence rather than
-        # starting and stopping halfway through.
+        # The day's allowance, taken before anything is written. This reserves
+        # rather than reads: two campaigns created at the same moment used to
+        # both find room in the same number and both be accepted, and the quota
+        # screen said used 0 because nothing had been sent yet. Queued counts as
+        # used from here, and a job that fails to write gives its reservation
+        # back.
+        reserved = 0
         if channel == "whatsapp":
-            send_quota.check(tenant_id, len(targets))
+            send_quota.reserve(tenant_id, len(targets))
+            reserved = len(targets)
 
         try:
             # 1. Create the Job Parent
@@ -247,6 +252,8 @@ class BulkService:
 
         except SQLAlchemyError as e:
             self.db.rollback()
+            if reserved:
+                send_quota.release(tenant_id, reserved)
             logger.error(f"Failed to create bulk job: {e}")
             raise e
 
@@ -338,6 +345,11 @@ class BulkService:
             return None
 
         # 2. Update Status to Running
+        # Whether this job had already finished, before the status moves. A
+        # retry of a finished job must not give its allowance back a second
+        # time, or a workspace loses part of its day to a retry that changed
+        # nothing.
+        already_finished = job.status in ("completed", "partial", "failed", "held")
         job.status = "running"
         self.db.commit()
 
@@ -435,9 +447,10 @@ class BulkService:
                         components=message_components
                     )
                     m.status = "sent"
-                    # Counted only once the provider took it: a message that
-                    # failed never left and does not spend the allowance.
-                    send_quota.record(job.tenant_id)
+                    # Nothing to count here: the campaign reserved its whole
+                    # list at creation, and what does not leave is given back
+                    # when the job finishes. Counting again here spent the
+                    # allowance twice for every message that went out.
                     # What this person was sent, for the campaign report.
                     m.rendered = _describe_sent(template_name, message_components)
                     
@@ -494,6 +507,13 @@ class BulkService:
         # rather than folding them into "some messages were not delivered" with
         # no way to tell a bad number from a limit.
         held = by_status.get("held", 0)
+        # The campaign reserved its whole list before it wrote anything. What
+        # never left was counted anyway, so it is given back now: the day's
+        # allowance should reflect messages that went out, not messages that
+        # were attempted.
+        never_left = unsent + failed + held
+        if never_left and not already_finished:
+            send_quota.release(job.tenant_id, never_left)
         if (failed or unsent or held) and not sent:
             job.status = "held" if held and not failed and not unsent else "failed"
         elif failed or unsent or held:

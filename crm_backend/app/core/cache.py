@@ -223,12 +223,16 @@ def get_counter_sync(key: str) -> Optional[int]:
         return None
 
 
-def decrement_counter_sync(key: str, floor: int = 0) -> Optional[int]:
+def decrement_counter_sync(key: str, floor: int = 0, amount: int = 1) -> Optional[int]:
     """
-    Give one count back, never below the floor.
+    Give counts back, never below the floor.
 
-    Used when something was counted and then did not happen. Best effort like
-    the rest: None means Redis is unavailable and the caller carries on.
+    Used when something was counted and then did not happen: a reservation that
+    was refused, or a campaign whose messages never left. Best effort like the
+    rest: None means Redis is unavailable and the caller carries on.
+
+    `amount` exists so a campaign of a thousand held messages is one round trip
+    rather than a thousand.
     """
     global _sync_client
     try:
@@ -238,7 +242,7 @@ def decrement_counter_sync(key: str, floor: int = 0) -> Optional[int]:
                 **redis_kwargs(),
                 decode_responses=True,
             )
-        value = _sync_client.decr(key)
+        value = _sync_client.decr(key) if amount == 1 else _sync_client.decrby(key, amount)
         if value < floor:
             _sync_client.set(key, floor, keepttl=True)
             return floor
