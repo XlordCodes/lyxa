@@ -652,7 +652,7 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
         ))}
       </div>
       <p className="mt-2 text-[12px] text-ink-3">
-        {total} recipients in total, counted from the send itself rather than from the plan.
+        {total} recipients in total, counted from the send, not the plan.
       </p>
 
       {campaign.reasons.length ? (

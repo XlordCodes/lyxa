@@ -202,7 +202,7 @@ export default function Deals() {
             // 409. Asking first and then failing would be the board offering an
             // action it knows is refused, so it says the truth instead.
             if (deal.stage === 'won' || deal.stage === 'lost') {
-                toast.error(`This deal is already ${deal.stage}. Reopen it first.`);
+                toast.error(`This deal is already ${deal.stage}, so reopen it first.`);
                 return;
             }
             setPendingClose({ deal, outcome: stage });

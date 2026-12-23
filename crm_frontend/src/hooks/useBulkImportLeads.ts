@@ -23,7 +23,7 @@ export function useBulkImportLeads() {
             const skipped = data.duplicates_skipped ?? 0;
             if (skipped > 0) {
                 toast.success(
-                    `Imported ${imported} ${imported === 1 ? 'lead' : 'leads'}, skipped ${skipped} already in this workspace`,
+                    `Imported ${imported} ${imported === 1 ? 'lead' : 'leads'}, skipped ${skipped} already here`,
                 );
             } else {
                 toast.success(`Imported ${imported} ${imported === 1 ? 'lead' : 'leads'}`);

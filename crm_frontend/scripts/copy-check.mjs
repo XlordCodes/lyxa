@@ -18,6 +18,15 @@
  * over 90. Anything longer needs a reason in docs/copy-allow.json, and the
  * reason has to say why the length is doing work.
  *
+ * A string with a value spliced into it is measured at its rendered width, not
+ * its source width. `To {to}: ...` is nine characters of source and a hundred on
+ * a phone, and measuring the literal alone is how a 98-character line passed a
+ * 90-character limit. Each interpolation counts as INTERPOLATION_CHARS - a phone
+ * number in international form is 13, so 16 leaves room for a customer or
+ * business name - and a string with two values in it pays the allowance twice.
+ * In a report an interpolated value shows as `{…}`, which is also how an
+ * allowlist entry for such a string is written.
+ *
  *   node scripts/copy-check.mjs          # report and fail on a problem
  *   node scripts/copy-check.mjs --list   # report every string, fail on nothing
  */
@@ -31,6 +40,19 @@ const SRC = path.join(ROOT, 'src');
 const ALLOW = path.join(ROOT, 'docs', 'copy-allow.json');
 
 export const MAX_CHARS = 90;
+
+/**
+ * The width an interpolation is measured at.
+ *
+ * 16 characters: a phone number in international form (+919876543210) is 13, so
+ * this leaves room for a customer or business name without letting a real value
+ * slip under the limit. The number is a stand-in for what renders, not a guess
+ * about any one screen - if a screen interpolates something longer than a name,
+ * it needs a shorter literal.
+ */
+export const INTERPOLATION_CHARS = 16;
+const VALUE = 'x'.repeat(INTERPOLATION_CHARS);
+const VALUE_IN_REPORT = '{…}';
 
 /** Words that describe the system, not what happened to the person's customer. */
 export const JARGON = [
@@ -99,63 +121,174 @@ function filesUnder(dir) {
   return out;
 }
 
+/**
+ * What an expression renders, with a value standing in for anything computed.
+ *
+ * The value's width is INTERPOLATION_CHARS, so a sentence that is short in
+ * source and long on a phone is measured as the person sees it.
+ */
+function renderedExpression(expr) {
+  if (!expr) return null;
+  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
+    return { display: expr.text, measured: expr.text, interpolated: false };
+  }
+  if (ts.isNumericLiteral(expr)) {
+    return { display: expr.text, measured: expr.text, interpolated: false };
+  }
+  if (ts.isTemplateExpression(expr)) {
+    let display = expr.head.text;
+    let measured = expr.head.text;
+    for (const span of expr.templateSpans) {
+      display += VALUE_IN_REPORT + span.literal.text;
+      measured += VALUE + span.literal.text;
+    }
+    return { display, measured, interpolated: true };
+  }
+  if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = renderedExpression(expr.left);
+    const right = renderedExpression(expr.right);
+    if (!left || !right) {
+      return { display: VALUE_IN_REPORT, measured: VALUE, interpolated: true };
+    }
+    return {
+      display: left.display + right.display,
+      measured: left.measured + right.measured,
+      interpolated: left.interpolated || right.interpolated,
+    };
+  }
+  // A name, a call, a member: something renders, and we cannot see how wide it is.
+  return { display: VALUE_IN_REPORT, measured: VALUE, interpolated: true };
+}
+
+/**
+ * The runs of text an element renders, values counted at their width.
+ *
+ * A run is text and values until an element interrupts it: `<p>Sent to {name}
+ * <b>today</b></p>` is two runs, and a page full of controls is many. Measuring
+ * an element's whole subtree instead would score a whole screen as one label,
+ * which is how the first version of this fix produced a 555-character "string"
+ * made of a page's buttons.
+ */
+function textRuns(node) {
+  const runs = [];
+  let current = null;
+  const flush = () => {
+    if (current) runs.push(current);
+    current = null;
+  };
+  for (const kid of node.children ?? []) {
+    if (ts.isJsxText(kid)) {
+      current = current ?? { display: '', measured: '', interpolated: false, nodes: [] };
+      current.display += kid.text;
+      current.measured += kid.text;
+      current.nodes.push(kid);
+      continue;
+    }
+    if (ts.isJsxExpression(kid)) {
+      const part = renderedExpression(kid.expression);
+      if (!part) continue;
+      current = current ?? { display: '', measured: '', interpolated: false, nodes: [] };
+      current.display += part.display;
+      current.measured += part.measured;
+      current.interpolated = current.interpolated || part.interpolated;
+      continue;
+    }
+    flush();
+  }
+  flush();
+  return runs;
+}
+
+/**
+ * The strings a person can read in one file, with where they came from.
+ *
+ * `length` is what the person sees, so a sentence with a value spliced into it
+ * is measured with the value at INTERPOLATION_CHARS rather than as the short
+ * literal the source shows.
+ */
+export function stringsInSource(sourceText, rel, fileName = 'source.tsx') {
+  const source = ts.createSourceFile(
+    fileName,
+    sourceText,
+    ts.ScriptTarget.Latest,
+    true,
+    fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const found = [];
+  const counted = new Set();
+
+  const add = (display, measured, node, isLiteral = false, raw = null) => {
+    const value = String(display).replace(/\s+/g, ' ').trim();
+    if (value.length < 3) return;
+    const width = String(measured).replace(/\s+/g, ' ').trim().length;
+    const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+    // A quoted string that begins with spaces carries the line's indentation
+    // inside itself. It renders correctly because HTML collapses whitespace,
+    // which is why eight of them shipped before anyone saw one in the source.
+    // One leading space is deliberate in JSX (a separator between words);
+    // two or more is indentation that ended up inside the string.
+    const padded = isLiteral && /^ {2,}/.test(raw ?? display);
+    found.push({ file: rel, line: line + 1, text: value, length: width, padded });
+  };
+
+  const addRendered = (part, node) => {
+    if (!part) return;
+    if (!part.interpolated) {
+      add(part.display, part.measured, node);
+      return;
+    }
+    add(part.display, part.measured, node);
+  };
+
+  const visit = (node) => {
+    // An element with a value spliced into its text is measured as a whole: the
+    // literal pieces alone are how a long line passed.
+    if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
+      for (const run of textRuns(node)) {
+        if (!run.interpolated) continue;
+        // A run of values with no words is a row of cells, not a sentence.
+        if (!/[a-z]/i.test(run.display.split(VALUE_IN_REPORT).join(''))) continue;
+        add(run.display, run.measured, node);
+        for (const text of run.nodes) counted.add(text);
+      }
+    }
+    // Text sitting between tags.
+    if (ts.isJsxText(node) && !counted.has(node)) {
+      add(node.text, node.text, node);
+    }
+    // A string in an attribute a person reads.
+    if (ts.isJsxAttribute(node) && node.initializer) {
+      const name = node.name.getText(source);
+      if (VISIBLE_ATTRS.has(name)) {
+        if (ts.isStringLiteral(node.initializer)) add(node.initializer.text, node.initializer.text, node, true);
+        else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
+          const part = renderedExpression(node.initializer.expression);
+          if (part) addRendered(part, node);
+        }
+      }
+    }
+    // toast.success("...") and friends.
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression.getText(source);
+      if (/^(toast|notify|showToast)(\.|$)/.test(callee)) {
+        for (const arg of node.arguments) {
+          const part = renderedExpression(arg);
+          if (part) addRendered(part, arg);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 /** The strings a person can read, with where they came from. */
 export function visibleStrings() {
   const found = [];
   for (const file of filesUnder(SRC)) {
-    const source = ts.createSourceFile(
-      file,
-      fs.readFileSync(file, 'utf8'),
-      ts.ScriptTarget.Latest,
-      true,
-      file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
     const rel = path.relative(ROOT, file);
-
-    const add = (text, node, isLiteral = false) => {
-      const raw = String(text);
-      const value = raw.replace(/\s+/g, ' ').trim();
-      if (value.length < 3) return;
-      const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
-      // A quoted string that begins with spaces carries the line's indentation
-      // inside itself. It renders correctly because HTML collapses whitespace,
-      // which is why eight of them shipped before anyone saw one in the source.
-      // One leading space is deliberate in JSX (a separator between words);
-      // two or more is indentation that ended up inside the string.
-      const padded = isLiteral && /^ {2,}/.test(raw);
-      found.push({ file: rel, line: line + 1, text: value, padded });
-    };
-
-    const visit = (node) => {
-      // Text sitting between tags.
-      if (ts.isJsxText(node)) {
-        add(node.text, node);
-      }
-      // A string in an attribute a person reads.
-      if (ts.isJsxAttribute(node) && node.initializer) {
-        const name = node.name.getText(source);
-        if (VISIBLE_ATTRS.has(name)) {
-          if (ts.isStringLiteral(node.initializer)) add(node.initializer.text, node, true);
-          else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
-            const expr = node.initializer.expression;
-            if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
-              add(expr.text, node, true);
-            }
-          }
-        }
-      }
-      // toast.success("...") and friends.
-      if (ts.isCallExpression(node)) {
-        const callee = node.expression.getText(source);
-        if (/^(toast|notify|showToast)(\.|$)/.test(callee)) {
-          for (const arg of node.arguments) {
-            if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) add(arg.text, arg, true);
-          }
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+    found.push(...stringsInSource(fs.readFileSync(file, 'utf8'), rel, file));
   }
   return found;
 }
@@ -186,8 +319,8 @@ function main() {
   for (const item of visibleStrings()) {
     const reasons = [];
     if (item.padded) reasons.push('the string itself starts with spaces');
-    if (item.text.length > MAX_CHARS) {
-      reasons.push(`${item.text.length} characters (limit ${MAX_CHARS})`);
+    if (item.length > MAX_CHARS) {
+      reasons.push(`${item.length} characters (limit ${MAX_CHARS})`);
     }
     const count = sentences(item.text);
     if (count > 1) reasons.push(`${count} sentences`);
@@ -201,7 +334,7 @@ function main() {
 
   if (listOnly) {
     for (const item of visibleStrings()) {
-      console.log(`${item.file}:${item.line} ${item.text.length} ${item.text}`);
+      console.log(`${item.file}:${item.line} ${item.length} ${item.text}`);
     }
     return 0;
   }

@@ -293,7 +293,7 @@ export function LeadCaptureCard() {
                                         {data.held_back_last_hour === 1 ? 'enquiry was' : 'enquiries were'} held
                                         back by the hourly limit in the last hour
                                     </span>{' '}
-                                    and {data.held_back_last_hour === 1 ? 'was' : 'were'}                                    not saved, which only happens when the form is getting too much traffic
+                                    and {data.held_back_last_hour === 1 ? 'was' : 'were'}                                    not saved, which only happens when the form gets too much traffic
                                 </div>
                             ) : null}
 

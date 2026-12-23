@@ -43,7 +43,7 @@ export function VerifyEmailBanner() {
       className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-warn-quiet px-4 py-2 text-[12px] text-ink"
     >
       <span>
-        Confirm your email address to finish setting up this account.
+        Confirm your email to finish setting up this account.
         {sent ? <span className="text-ink-3"> {sent}</span> : null}
         {error ? <span className="text-risk"> {error}</span> : null}
       </span>

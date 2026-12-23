@@ -39,7 +39,7 @@ export function PendingInvites() {
             return invite.email;
         },
         onSuccess: (email) => {
-            toast.success(`Invitation sent again to ${email}. The old link no longer works.`);
+            toast.success(`Sent again to ${email}, and the old link no longer works.`);
             queryClient.invalidateQueries({ queryKey: ['open-invites'] });
         },
         onError: (error) => {
