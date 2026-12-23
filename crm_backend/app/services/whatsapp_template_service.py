@@ -84,6 +84,7 @@ class TemplateNotConfigured(TemplateError):
 
 
 def validate_name(name: str) -> str:
+    """The name Meta accepts: lower case letters, digits and underscores."""
     if not isinstance(name, str) or not NAME_PATTERN.match(name):
         raise TemplateError(
             "A template name is lower case letters, digits and underscores, "
@@ -93,6 +94,7 @@ def validate_name(name: str) -> str:
 
 
 def validate_category(category: str) -> str:
+    """The category in Meta's spelling, or a sentence naming the ones it takes."""
     value = (category or "").strip().upper()
     if value not in TEMPLATE_CATEGORIES:
         raise TemplateError(
@@ -164,6 +166,7 @@ class WhatsAppTemplateService:
     # --- reads -------------------------------------------------------------
 
     def list(self, tenant_id: int) -> List[WhatsAppTemplate]:
+        """Every template this workspace wrote, by name and then language."""
         return (
             self.db.query(WhatsAppTemplate)
             .filter(WhatsAppTemplate.tenant_id == tenant_id)
@@ -172,6 +175,7 @@ class WhatsAppTemplateService:
         )
 
     def get(self, tenant_id: int, template_id: int) -> WhatsAppTemplate:
+        """The template, or a 404. Another workspace's id answers the same way."""
         row = (
             self.db.query(WhatsAppTemplate)
             .filter(
@@ -187,6 +191,7 @@ class WhatsAppTemplateService:
         return row
 
     def find(self, tenant_id: int, name: str, language: str) -> Optional[WhatsAppTemplate]:
+        """The template with this name and language, or None."""
         return (
             self.db.query(WhatsAppTemplate)
             .filter(
@@ -208,6 +213,13 @@ class WhatsAppTemplateService:
         language: str = "en_US",
         user_id: Optional[int] = None,
     ) -> WhatsAppTemplate:
+        """
+        Write a draft, checked by Meta's rules before anything is submitted.
+
+        A name and language the workspace already uses is refused here and by
+        the unique constraint, which is what catches two drafts racing past the
+        lookup.
+        """
         name = validate_name((name or "").strip())
         category = validate_category(category)
         language = (language or "en_US").strip() or "en_US"

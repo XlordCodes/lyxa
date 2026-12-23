@@ -131,6 +131,7 @@ def clean_filters(entity: str, filters: Optional[Dict[str, Any]]) -> Dict[str, A
 
 
 def clean_name(name: str) -> str:
+    """The name a view may hold: present, and at most MAX_NAME characters."""
     name = (name or "").strip()
     if not name:
         raise SavedViewError("A view needs a name.")
@@ -141,9 +142,11 @@ def clean_name(name: str) -> str:
 
 class SavedViewService:
     def __init__(self, db: Session):
+        """One service per request, on this session."""
         self.db = db
 
     def list(self, tenant_id: int, entity: Optional[str] = None) -> List[SavedView]:
+        """The workspace's views by name, optionally only one screen's."""
         query = self.db.query(SavedView).filter(SavedView.tenant_id == tenant_id)
         if entity:
             if entity not in VOCABULARY:
@@ -154,6 +157,7 @@ class SavedViewService:
         return query.order_by(SavedView.name.asc()).all()
 
     def get(self, tenant_id: int, view_id: int) -> SavedView:
+        """The view, or a 404 scoped to the workspace."""
         row = (
             self.db.query(SavedView)
             .filter(SavedView.tenant_id == tenant_id, SavedView.id == view_id)
@@ -171,6 +175,12 @@ class SavedViewService:
         filters: Optional[Dict[str, Any]],
         user_id: Optional[int],
     ) -> SavedView:
+        """
+        Save a view once its name and filters pass the screen's vocabulary.
+
+        A name already used on that screen is refused: two views with one name
+        is a list nobody can pick from.
+        """
         row = SavedView(
             tenant_id=tenant_id,
             entity=entity,
@@ -194,6 +204,7 @@ class SavedViewService:
         name: Optional[str] = None,
         filters: Optional[Dict[str, Any]] = None,
     ) -> SavedView:
+        """Change the name, the filters, or both, re-checked against the view's own screen."""
         row = self.get(tenant_id, view_id)
         if name is not None:
             row.name = clean_name(name)
@@ -208,6 +219,7 @@ class SavedViewService:
         return row
 
     def delete(self, tenant_id: int, view_id: int) -> None:
+        """Delete the view. Nothing it was filtering is touched."""
         row = self.get(tenant_id, view_id)
         self.db.delete(row)
         self.db.commit()

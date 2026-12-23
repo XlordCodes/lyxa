@@ -88,17 +88,6 @@
 "read_provider"
 ]
 },
-"app/api/quotes.py": {
-"module": false,
-"functions": [
-"convert_quote",
-"create_quote",
-"get_service",
-"list_quotes",
-"read_quote",
-"set_quote_status"
-]
-},
 "app/api/saved_replies.py": {
 "module": false,
 "functions": [
@@ -532,17 +521,6 @@
 "RetrievalService.search"
 ]
 },
-"app/services/saved_views.py": {
-"module": false,
-"functions": [
-"SavedViewService.create",
-"SavedViewService.delete",
-"SavedViewService.get",
-"SavedViewService.list",
-"SavedViewService.update",
-"clean_name"
-]
-},
 "app/services/send_throttle.py": {
 "module": false,
 "functions": [
@@ -565,17 +543,6 @@
 "TaskService.get",
 "TaskService.list",
 "TaskService.update"
-]
-},
-"app/services/whatsapp_template_service.py": {
-"module": false,
-"functions": [
-"WhatsAppTemplateService.create_draft",
-"WhatsAppTemplateService.find",
-"WhatsAppTemplateService.get",
-"WhatsAppTemplateService.list",
-"validate_category",
-"validate_name"
 ]
 },
 "app/tasks/export_tasks.py": {

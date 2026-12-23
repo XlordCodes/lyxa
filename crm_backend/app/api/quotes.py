@@ -27,6 +27,7 @@ router = APIRouter()
 
 
 def get_service(db: Session = Depends(get_db)) -> QuoteService:
+    """The service for this request, on the request's session."""
     return QuoteService(db)
 
 
@@ -230,6 +231,7 @@ def list_quotes(
     service: QuoteService = Depends(get_service),
     current_user: User = Depends(require_viewer()),
 ):
+    """Every quote in the workspace, optionally narrowed to one status."""
     return [_out(q) for q in service.list(current_user.tenant_id, status_filter)]
 
 
@@ -239,6 +241,12 @@ def create_quote(
     service: QuoteService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """
+    Write a quote.
+
+    The body carries lines, never amounts: the totals are the server's. A
+    refusal from the service comes back as a 400 carrying its sentence.
+    """
     try:
         quote = service.create(current_user.tenant_id, current_user, payload)
     except QuoteRefused as exc:
@@ -252,6 +260,7 @@ def read_quote(
     service: QuoteService = Depends(get_service),
     current_user: User = Depends(require_viewer()),
 ):
+    """One quote with its lines, its customer and its revisions."""
     return _detail(service, current_user.tenant_id, service.get(current_user.tenant_id, quote_id))
 
 
@@ -262,6 +271,7 @@ def set_quote_status(
     service: QuoteService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """Move the quote's status. Which moves are allowed is the service's rule."""
     return _out(service.set_status(current_user.tenant_id, current_user, quote_id, payload.status))
 
 
@@ -343,9 +353,15 @@ def convert_quote(
     service: QuoteService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """
+    Turn an accepted quote into its one invoice.
+
+    The body carries the payment terms the person would have given a
+    hand-written invoice, and is optional so a caller that sends nothing keeps
+    working. A second conversion is refused by the service rather than here.
+    """
     # An accepted quote becomes an invoice with the same payment terms the
-    # person would have given a hand-written one. The body is optional so an
-    # existing caller that sends nothing keeps working.
+    # person would have given a hand-written one.
     service.convert(
         current_user.tenant_id,
         current_user,
