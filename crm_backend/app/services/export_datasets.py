@@ -103,10 +103,12 @@ class Dataset:
 
     @property
     def row_count(self) -> int:
+        """How many rows the file will hold: the count, capped at MAX_ROWS."""
         return min(self.total, MAX_ROWS)
 
 
 def _stamp() -> str:
+    """The date in the filename: the day the export was built."""
     return datetime.now().strftime("%Y-%m-%d")
 
 
@@ -143,6 +145,14 @@ async def pages_async(fetch: Callable[[int, int], Any]) -> Any:
 async def contacts(
     db: Session, tenant_id: int, *, q: Optional[str] = None
 ) -> Dataset:
+    """
+    Every contact in the workspace, narrowed by the list's own search term.
+
+    The company column is read out of the contact's custom fields rather than
+    from a column of its own, and is blank when those fields are not a dict.
+    The contact service's reads are async, which is why this dataset is the one
+    that hands the deliverers a generator they have to await.
+    """
     service = ContactService(db)
 
     async def fetch(skip: int, limit: int):
@@ -183,6 +193,7 @@ def leads(
     created_after: Optional[datetime] = None,
     q: Optional[str] = None,
 ) -> Dataset:
+    """Every lead, narrowed by the same filters the leads list offers."""
     service = LeadService(db)
     safe_statuses = statuses if statuses else None
 
@@ -230,6 +241,7 @@ def leads(
 
 
 def deals(db: Session, tenant_id: int, *, q: Optional[str] = None) -> Dataset:
+    """Every deal in the workspace, narrowed by the list's search term."""
     service = DealService(db)
 
     def fetch(skip: int, limit: int):
@@ -249,6 +261,14 @@ def deals(db: Session, tenant_id: int, *, q: Optional[str] = None) -> Dataset:
 
 
 def _invoice_line(invoice) -> Iterable[Any]:
+    """
+    One invoice as a CSV row.
+
+    Paid and balance are worked out from the invoice's payments here rather than
+    read from a column, so the three cannot disagree with each other. The
+    recipient name falls back to the linked contact's name when the invoice does
+    not carry one of its own.
+    """
     paid = sum((Decimal(str(p.amount)) for p in (invoice.payments or [])), Decimal("0"))
     total = Decimal(str(invoice.total_amount or 0))
     return (
@@ -275,6 +295,7 @@ def _invoice_line(invoice) -> Iterable[Any]:
 
 
 def invoices(db: Session, tenant_id: int) -> Dataset:
+    """Every invoice in the workspace, with the GST fields and its recipient."""
     service = FinanceService(db)
 
     def fetch(skip: int, limit: int):
