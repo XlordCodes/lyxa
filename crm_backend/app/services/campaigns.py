@@ -154,6 +154,7 @@ def _job_fields(job: BulkJob) -> Dict[str, Any]:
 
 class CampaignService:
     def __init__(self, db: Session):
+        """One service per request, on this session, with its segment resolver."""
         self.db = db
         self.segments = SegmentService(db)
 
@@ -171,6 +172,13 @@ class CampaignService:
         tokens: Optional[List[str]] = None,
         sample_size: int = 3,
     ) -> CampaignPlan:
+        """
+        Who the campaign would reach and what it would send, before it exists.
+
+        The answer carries the matched and eligible counts, the skipped people
+        with their reasons, and a sample of the rendered message, which is what
+        the confirmation screen shows before somebody presses the button.
+        """
         if channel not in CHANNELS:
             raise CampaignError(f"Channel is one of: {', '.join(CHANNELS)}.")
 
@@ -239,6 +247,14 @@ class CampaignService:
         email_subject: Optional[str] = None,
         email_body: Optional[str] = None,
     ) -> BulkJob:
+        """
+        Create the campaign, its shape and one message row per recipient.
+
+        The plan is taken first, so a campaign whose template or segment cannot
+        be used is refused before anything is written. The segment, the tokens
+        and the template are stored on the job rather than read back from the
+        segment, so the campaign still explains itself after the segment changes.
+        """
         name = (name or "").strip()
         if not name:
             raise CampaignError("A campaign needs a name.")
@@ -339,6 +355,7 @@ class CampaignService:
     # --- reading -----------------------------------------------------------
 
     def counts(self, tenant_id: int, job_id: int) -> Dict[str, int]:
+        """How many messages are in each state, with an unset state counted as unknown."""
         rows = (
             self.db.query(BulkMessage.status, func.count(BulkMessage.id))
             .join(BulkJob, BulkMessage.job_id == BulkJob.id)
@@ -353,6 +370,7 @@ class CampaignService:
         return {(status or UNKNOWN): count for status, count in rows}
 
     def list(self, tenant_id: int, skip: int = 0, limit: int = 50) -> List[Dict[str, Any]]:
+        """The workspace's campaigns, newest first, in the shape the list draws."""
         jobs = (
             self.db.query(BulkJob)
             .filter(BulkJob.tenant_id == tenant_id)
@@ -382,6 +400,12 @@ class CampaignService:
         failure_limit: int = 25,
         delivered_limit: int = 10,
     ) -> Dict[str, Any]:
+        """
+        One campaign with its counts, its recent failures and a sample of what went out.
+
+        The limits are the caller's because the screen shows a page of each; the
+        counts themselves are always for the whole campaign.
+        """
         job = (
             self.db.query(BulkJob)
             .filter(BulkJob.id == job_id, BulkJob.tenant_id == tenant_id)

@@ -102,17 +102,6 @@
 "get_service"
 ]
 },
-"app/api/tasks.py": {
-"module": false,
-"functions": [
-"cancel_task",
-"complete_task",
-"create_task",
-"get_service",
-"read_task",
-"update_task"
-]
-},
 "app/authentication/crud.py": {
 "module": true,
 "functions": []
@@ -148,17 +137,6 @@
 "app/core/config.py": {
 "module": true,
 "functions": []
-},
-"app/core/context.py": {
-"module": true,
-"functions": [
-"get_request_id",
-"get_tenant_id",
-"get_user_id",
-"set_request_id",
-"set_tenant_id",
-"set_user_id"
-]
 },
 "app/core/event_bus.py": {
 "module": false,
@@ -301,16 +279,6 @@
 "module": false,
 "functions": [
 "ToolResult.row_count"
-]
-},
-"app/services/campaigns.py": {
-"module": false,
-"functions": [
-"CampaignService.counts",
-"CampaignService.create",
-"CampaignService.detail",
-"CampaignService.list",
-"CampaignService.plan"
 ]
 },
 "app/services/email_verification.py": {
