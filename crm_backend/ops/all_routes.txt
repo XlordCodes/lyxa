@@ -1,3 +1,4 @@
+{"time": "2026-12-23T10:42:43Z", "level": "ERROR", "message": "BACKEND_CORS_ORIGINS is empty in production. No cross-origin caller will be allowed, including this product's own frontend. Set it to the origins that serve the app.", "module": "main", "trace_id": null, "user_id": null}
 # Every route this app serves, any method, generated from app.routes - what is
 # actually mounted, not from the OpenAPI schema.
 # Regenerate with:
@@ -22,14 +23,10 @@ DELETE /v1/api/saved-replies/{saved_reply_id}
 DELETE /v1/api/saved-views/{view_id}
 DELETE /v1/api/segments/{segment_id}
 GET /
-GET /docs
-GET /docs/oauth2-redirect
 GET /metrics
-GET /openapi.json
 GET /ops/health
 GET /ops/limits
 GET /ops/ready
-GET /redoc
 GET /v1/api/activities
 GET /v1/api/analytics/avg-response
 GET /v1/api/analytics/dashboard/kpis
@@ -125,10 +122,6 @@ GET /v1/api/vector/summarize/{cid}
 GET /v1/api/webhooks/whatsapp
 GET /v1/api/whatsapp/status
 GET /v1/api/whatsapp/templates
-HEAD /docs
-HEAD /docs/oauth2-redirect
-HEAD /openapi.json
-HEAD /redoc
 PATCH /v1/api/automations/{automation_id}
 PATCH /v1/api/companies/{company_id}
 PATCH /v1/api/deals/{deal_id}

@@ -1,3 +1,4 @@
+{"time": "2026-12-23T10:42:41Z", "level": "ERROR", "message": "BACKEND_CORS_ORIGINS is empty in production. No cross-origin caller will be allowed, including this product's own frontend. Set it to the origins that serve the app.", "module": "main", "trace_id": null, "user_id": null}
 # Every route this app serves with a write method, generated from app.routes -
 # what is actually mounted, not from the OpenAPI schema, because a route can be
 # served with include_in_schema=False and never appear in the schema.
