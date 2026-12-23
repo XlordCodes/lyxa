@@ -38,3 +38,29 @@ tree_state() {  # tree_state <repo>
 tree_dirty_files() {  # tree_dirty_files <repo> - the first few, for the verdict
   ( cd "$1" && git status --porcelain --untracked-files=no | head -5 | awk '{print $2}' | paste -sd ', ' - )
 }
+
+# Does this attempt continue an earlier one, or start clean?
+#
+# A killed attempt leaves two things behind: markers saying which slices passed,
+# and a database named for the sha with the rows those slices wrote. Reusing
+# both means a resumed run is not the same run as a fresh one - it reports the
+# earlier slices' greens without re-checking them, and the slices that still run
+# see rows from the attempt that died. Two tests failed that way in one day (a
+# fixed message id already present, a table that was not empty), which is a
+# verdict about the database rather than about the tree.
+#
+# So a resume is a restart: the caller drops the database and forgets the
+# markers. It costs the full gate, and it is the only way the verdict is about
+# the tree.
+#
+# Usage:  resume_plan <state-dir> <db-name>
+# Prints: "fresh <db>" or "restart <db>"
+
+resume_plan() {  # resume_plan <state-dir> <db-name>
+  local state=$1 db=$2
+  if [ -d "$state" ] && [ -n "$(ls -A "$state" 2>/dev/null)" ]; then
+    echo "restart $db"
+  else
+    echo "fresh $db"
+  fi
+}

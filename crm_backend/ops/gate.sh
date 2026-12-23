@@ -141,8 +141,20 @@ if ! redis_answers; then
   wait_for redis_answers || env_broken "Redis never answered on $REDIS_HOST:$REDIS_PORT after starting it (four rate-limit and idempotency tests fail without it, for reasons that are not the code)"
 fi
 
-# --- a database named for the tree under test, reused across attempts -------
+# --- a database named for the tree under test -------------------------------
 DB="crm_gate_${SHA}"
+# A killed attempt leaves markers and a database with its rows in it. Continuing
+# from that is how a resumed run reports a green about slices it did not re-run,
+# and how two tests failed on rows a previous attempt left behind. A resume is a
+# restart: drop the database, forget the markers, run every slice.
+read -r RESUME_KIND _ <<< "$(resume_plan "$STATE" "$DB")"
+if [ "$RESUME_KIND" = restart ]; then
+  echo "resume is a restart: dropping $DB and the markers in $STATE, every slice runs again" >> "$LOG"
+  psql_admin postgres -q -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >> "$LOG" 2>&1 \
+    || env_broken "could not drop $DB to restart a resumed run"
+  rm -rf "$STATE"
+  mkdir -p "$STATE"
+fi
 if ! psql_admin postgres -tAc "select 1 from pg_database where datname = '$DB'" | grep -q 1; then
   psql_admin postgres -q -c "CREATE DATABASE $DB" >> "$LOG" 2>&1 || env_broken "could not create $DB"
   FRESH_DB=1
