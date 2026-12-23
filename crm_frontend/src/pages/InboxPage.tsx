@@ -9,6 +9,7 @@ import { useAISuggestions } from "@/hooks/useAISuggestions"
 import { useAiSummary } from "@/hooks/useAiSummary"
 import { useSentiment } from "@/hooks/useSentiment"
 import { useSendWhatsApp } from "@/hooks/useCommunications"
+import { SendTemplateDialog } from '@/components/inbox/SendTemplateDialog'
 import { useWhatsAppStatus } from "@/hooks/useWhatsAppStatus"
 import { RecordTasks } from "@/components/tasks/RecordTasks"
 import { MessageMediaBlock } from "@/components/inbox/MessageMedia"
@@ -165,6 +166,7 @@ export function InboxPage() {
     
     // Message input state
     const [messageInput, setMessageInput] = useState("")
+    const [templateOpen, setTemplateOpen] = useState(false)
     const { data: savedReplies = [] } = useSavedReplies()
     const saveReply = useSaveReply()
     // Saving the box as a canned answer: the title is asked for inline, because a
@@ -1005,6 +1007,18 @@ export function InboxPage() {
                                         </Button>
                                     )
                                 )}
+                                {/* A template is the only thing WhatsApp delivers outside
+                                    the 24-hour window, so the control sits with the reply
+                                    box rather than in a settings screen. */}
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    aria-label="Send a template into this chat"
+                                    onClick={() => setTemplateOpen(true)}
+                                    disabled={!canSend}
+                                >
+                                    Template
+                                </Button>
 
                                 <div className="relative flex-1">
                                     <input 
@@ -1048,6 +1062,13 @@ export function InboxPage() {
                     />
                 )}
             </div>
-        </div>
+        {conversations.find((c) => c.id === selectedConvoId)?.customer_number ? (
+                    <SendTemplateDialog
+                        to={String(conversations.find((c) => c.id === selectedConvoId)?.customer_number)}
+                        open={templateOpen}
+                        onOpenChange={setTemplateOpen}
+                    />
+                ) : null}
+            </div>
     )
 }
