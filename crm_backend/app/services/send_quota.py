@@ -32,7 +32,7 @@ from typing import Optional
 
 from fastapi import HTTPException, status
 
-from app.core.cache import increment_counter_sync
+from app.core.cache import decrement_counter_sync, increment_counter_sync
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -152,6 +152,74 @@ def check(tenant_id: int, how_many: int) -> None:
             detail=detail,
             headers={"Retry-After": str(max(1, seconds_until_reset()))},
         )
+
+
+def reserve(tenant_id: int, how_many: int) -> None:
+    """
+    Take the day's allowance for a campaign before anything is written.
+
+    The check this replaces read the counter and then let the caller write. Two
+    campaigns created at the same moment both read the same number, both found
+    room, and both were accepted: under a 1,000 allowance, two 600-message
+    campaigns went through and the quota screen still said used 0, because
+    nothing had been sent yet. The allowance was a rule about the past.
+
+    So the count happens first and the refusal comes after: INCRBY is atomic, so
+    two creators serialise on the counter and the second sees the first's
+    reservation. A reservation over the limit is given back before the refusal,
+    so a refused campaign costs nothing. Queued messages count as used from the
+    moment the job exists, which is what makes the quota screen tell the truth.
+
+    Redis down still means allow: a campaign refused because a cache blipped is
+    worse than the risk this guards against, and the failure is logged.
+    """
+    limit = daily_limit()
+    if limit <= 0 or how_many <= 0:
+        return
+
+    key = quota_key(tenant_id)
+    after = increment_counter_sync(key, seconds_until_reset(), amount=how_many)
+    if after is None:
+        logger.warning(
+            "Send quota unavailable; allowing a campaign of %s for tenant %s.",
+            how_many,
+            tenant_id,
+        )
+        return
+
+    if after > limit:
+        release(tenant_id, how_many)
+        remaining = max(0, limit - (after - how_many))
+        if how_many == 1:
+            detail = (
+                f"This workspace can send {limit} messages a day and has "
+                f"{remaining} left today, so this one was not sent."
+            )
+        else:
+            detail = (
+                f"This workspace can send {limit} messages a day and has "
+                f"{remaining} left today. This campaign would send {how_many}, "
+                "so it was not started."
+            )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=detail,
+            headers={"Retry-After": str(max(1, seconds_until_reset()))},
+        )
+
+
+def release(tenant_id: int, count: int = 1) -> None:
+    """
+    Give back allowance that was reserved and not spent.
+
+    A campaign reserves its whole list up front; the messages that never left -
+    held by the per-contact limit, failed at the provider, or never claimed -
+    were counted and should not stay counted, or the workspace loses part of its
+    day to a campaign that did not happen.
+    """
+    if daily_limit() <= 0 or count <= 0:
+        return
+    decrement_counter_sync(quota_key(tenant_id), floor=0, amount=count)
 
 
 def record(tenant_id: int, count: int = 1) -> None:

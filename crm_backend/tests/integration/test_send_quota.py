@@ -46,6 +46,13 @@ class FakeRedis:
     def expire(self, key, seconds):
         return True
 
+    def decr(self, key):
+        return self.decrby(key, 1)
+
+    def decrby(self, key, amount=1):
+        self.store[key] = max(0, self.store.get(key, 0) - amount)
+        return self.store[key]
+
 
 @pytest.fixture
 def counter(monkeypatch):
@@ -133,15 +140,19 @@ def test_the_day_is_counted_by_what_the_provider_took(
             basis="explicit", source="in_person", wording="Yes, send me offers.", actor_id=me.id,
         )
 
-    job = BulkJob(tenant_id=me.tenant_id, template_name="offer", language_code="en_US")
-    db_session.add(job)
-    db_session.commit()
-    db_session.refresh(job)
-    db_session.add_all([
-        BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number="+919700000001", status="pending"),
-        BulkMessage(job_id=job.id, tenant_id=job.tenant_id, to_number="+919700000002", status="pending"),
-    ])
-    db_session.commit()
+    # Through the real path: a campaign reserves its list before it writes a
+    # row, so the day starts with two messages in it and ends with the one the
+    # provider took.
+    job = BulkService(db_session).create_job(
+        tenant_id=me.tenant_id,
+        channel="whatsapp",
+        template_name="offer",
+        language_code="en_US",
+        components=[],
+        numbers=["+919700000001", "+919700000002"],
+        emails=[],
+    )
+    assert counter.store.get(send_quota.quota_key(me.tenant_id), 0) == 2, "reserved before the rows"
 
     import app.services.bulk_service as bulk_module
 
