@@ -23,6 +23,13 @@ os.environ["REDIS_HOST"] = "localhost"
 os.environ.setdefault("ENFORCE_DB_ROLE_SAFETY", "false")
 # A test run has no mounted volume, and the startup check refuses one on purpose.
 os.environ.setdefault("FILE_STORAGE_ALLOW_UNMOUNTED", "true")
+# The suite runs in development posture, and says so rather than relying on a
+# default. Production became the default in the settings, so a suite that left
+# this unset would be testing a production build - docs off, metrics behind a
+# token, the ops limits report refusing - and every test that wanted a dev
+# convenience would fail for a reason that is not its own. The production
+# posture has its own tests, and they set this explicitly.
+os.environ.setdefault("ENVIRONMENT", "development")
 
 # ---------------------------------------------------------------------------
 # One database per run

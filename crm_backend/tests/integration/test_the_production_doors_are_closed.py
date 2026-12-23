@@ -47,13 +47,24 @@ def test_the_docs_and_the_schema_are_off_in_production(as_production):
     assert docs_enabled() is False
 
 
-def test_the_docs_are_on_anywhere_else(monkeypatch):
-    """Development keeps them: they are the reason a person can use the API at all."""
+def test_the_docs_are_on_where_somebody_asked_for_development(monkeypatch):
+    """
+    Development keeps them: they are the reason a person can use the API at all.
+
+    Unset is not development any more. It used to be, and that is how a
+    deployment that never set the variable served the route map on a live
+    address; unset now reads as production, and the closed door is the one you
+    get by not deciding.
+    """
     from app.main import docs_enabled
 
-    for environment in ("development", "staging", "", None):
+    for environment in ("development", "staging"):
         monkeypatch.setattr(settings, "ENVIRONMENT", environment)
         assert docs_enabled() is True, environment
+
+    for environment in ("", None):
+        monkeypatch.setattr(settings, "ENVIRONMENT", environment)
+        assert docs_enabled() is False, environment
 
 
 def test_the_app_serves_the_schema_only_when_the_docs_are_on():

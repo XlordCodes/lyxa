@@ -17,7 +17,7 @@ from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from app.core.config import settings
+from app.core.config import is_production, settings
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,22 @@ TOKEN_HEADER = "x-ops-token"
 
 
 def _is_production() -> bool:
-    return (settings.ENVIRONMENT or "").lower() in {"production", "prod"}
+    return is_production()
+
+
+def ops_token_ok(request: Request) -> bool:
+    """
+    Whether this caller carries the ops token.
+
+    One check for both ops doors - the metrics scrape and the limits report -
+    because a token that opens one and not the other is two rules with one name.
+    With no token configured, production refuses and development allows.
+    """
+    expected = settings.OPS_METRICS_TOKEN
+    if not expected:
+        return not is_production()
+    provided = request.headers.get(TOKEN_HEADER, "")
+    return hmac.compare_digest(provided, expected)
 
 
 def metrics_allowed(request: Request) -> bool:
@@ -36,11 +51,7 @@ def metrics_allowed(request: Request) -> bool:
     development answers so a local scrape works, and production refuses: a
     missing setting must close the door, not open it.
     """
-    expected = settings.OPS_METRICS_TOKEN
-    if not expected:
-        return not _is_production()
-    provided = request.headers.get(TOKEN_HEADER, "")
-    return hmac.compare_digest(provided, expected)
+    return ops_token_ok(request)
 
 
 def init_metrics(app):

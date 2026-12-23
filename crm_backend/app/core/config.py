@@ -216,7 +216,14 @@ class Settings(BaseSettings):
     SENTRY_DSN: Optional[str] = None
     # Sentry tags events with this. main.py read settings.ENVIRONMENT, which was
     # not a field here, so enabling Sentry raised AttributeError at startup.
-    ENVIRONMENT: str = "development"
+    #
+    # Production is the default, and development is what a deployment opts into.
+    # It was the other way round, so a deployment that never set this - which is
+    # what the Dockerfile and docker-compose.prod.yml shipped - served the docs,
+    # the schema and the metrics scrape anonymously, and allowed a development
+    # CORS origin, on a live address. A default that opens the route map is the
+    # wrong default: the safe posture has to be the one you get by not deciding.
+    ENVIRONMENT: str = "production"
 
     # --- CORS Configuration ---
     # SECURITY: Whitelist of allowed origins. Defaults to empty list (fail-closed).
@@ -233,3 +240,18 @@ class Settings(BaseSettings):
 
 # Instantiate the settings object to be imported by other modules
 settings = Settings()
+
+
+def is_production() -> bool:
+    """
+    Whether this process is a production deployment.
+
+    One resolver, because the rule is one rule: it was spelled four different
+    ways across main.py, the metrics module and the CORS block, and each spelling
+    treated an unset value differently. Unset now means production, so the door
+    that is closed by accident is the one that should be closed.
+    """
+    value = (settings.ENVIRONMENT or "").strip().lower()
+    # Unset, empty and whitespace all read as production: a variable somebody
+    # meant to set and did not is the case this default exists for.
+    return value in {"", "production", "prod"}

@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # --- CORE IMPORTS ---
 from app.core.logging import configure_logging
 from app.metrics.prometheus import init_metrics
-from app.core.config import settings
+from app.core.config import is_production, settings
 from app.core.middleware import RequestContextMiddleware
 from app.core.body_limit import BodySizeLimitMiddleware
 from app.core.errors import install_error_handlers
@@ -68,7 +68,7 @@ async def lifespan(app: FastAPI):
     # unprotected. This is a warning, not a refusal: whether a host needs TLS to
     # its database depends on the network it sits in, and that is the operator's
     # call. But it should never be a surprise after the fact.
-    if (settings.ENVIRONMENT or "").lower() in {"production", "prod"}:
+    if is_production():
         if settings.DATABASE_SSLMODE not in {"verify-full", "verify-ca", "require"}:
             logger.warning(
                 "Database transport is not verified: DATABASE_SSLMODE is %r. Set it to "
@@ -149,7 +149,7 @@ async def lifespan(app: FastAPI):
 # deployment, so production turns them off and everything else keeps them.
 def docs_enabled() -> bool:
     """Whether the interactive docs and the schema are served."""
-    return (settings.ENVIRONMENT or "development").lower() not in {"production", "prod"}
+    return not is_production()
 
 
 _DOCS_ENABLED = docs_enabled()
@@ -183,7 +183,7 @@ def cors_origins() -> list:
         # in production now means no cross-origin caller is allowed, which is the
         # closed direction, and it is logged as an error because the frontend will
         # not work until somebody sets it.
-        if (settings.ENVIRONMENT or "").lower() in {"production", "prod"}:
+        if is_production():
             logger.error(
                 "BACKEND_CORS_ORIGINS is empty in production. No cross-origin caller "
                 "will be allowed, including this product's own frontend. Set it to the "
