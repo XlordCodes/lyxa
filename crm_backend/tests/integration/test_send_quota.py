@@ -260,3 +260,94 @@ async def test_the_allowance_endpoint_answers_before_a_campaign(
     assert body["used"] == 5
     assert body["remaining"] == 15
     assert body["percent_used"] == 25
+
+
+def test_a_campaign_the_day_shrank_under_is_stopped_per_message(
+    db_session, make_workspace_user, counter, monkeypatch
+):
+    """
+    The over-send half: a campaign accepted into a day that then got smaller.
+
+    A campaign reserves its list when it is created, and that reservation is
+    what refuses the next campaign and the hand send: both read the same
+    counter, see the reservation, and are turned away. The one way the day can
+    shrink underneath a campaign that is already queued is the allowance itself
+    going down - an operator lowering SEND_DAILY_QUOTA is how that happens in
+    practice. A campaign that then sends its whole list is the over-send the
+    reservation cannot catch, because the reservation was true when it was made.
+
+    So the send loop asks the day again before each message and holds the ones
+    that no longer fit, with the sentence the person reads next to the bar.
+    """
+    from app.models.crm import Contact
+    from app.models.tenant import Tenant
+    from app.services.consent_service import ConsentService
+
+    monkeypatch.setattr(settings, "SEND_DAILY_QUOTA", 5)
+    me = make_workspace_user()
+    workspace = db_session.get(Tenant, me.tenant_id)
+    workspace.wa_access_token = "test-token"
+    workspace.wa_phone_number_id = f"PNID{uuid.uuid4().hex[:10]}"
+    db_session.commit()
+
+    numbers = [f"+9198000{i:05d}" for i in range(5)]
+    consent = ConsentService(db_session)
+    for number in numbers:
+        contact = Contact(
+            tenant_id=me.tenant_id, owner_id=me.id, name=f"Person {number[-2:]}", phone=number
+        )
+        db_session.add(contact)
+        db_session.commit()
+        db_session.refresh(contact)
+        consent.record(
+            me.tenant_id, contact.id, "whatsapp", "marketing", "granted",
+            basis="explicit", source="in_person", wording="Yes, send me offers.",
+            actor_id=me.id,
+        )
+
+    job = BulkService(db_session).create_job(
+        tenant_id=me.tenant_id,
+        channel="whatsapp",
+        template_name="offer",
+        language_code="en_US",
+        components=[],
+        numbers=numbers,
+        emails=[],
+    )
+    key = send_quota.quota_key(me.tenant_id)
+    assert counter.store.get(key, 0) == 5, "the campaign reserved its whole list"
+
+    # The day shrinks underneath the queued campaign, after it was accepted.
+    monkeypatch.setattr(settings, "SEND_DAILY_QUOTA", 2)
+
+    import app.services.bulk_service as bulk_module
+
+    sent = []
+
+    def _send(**kwargs):
+        sent.append(kwargs["to_number"])
+        return {"messages": [{"id": f"wamid.{uuid.uuid4().hex}"}]}
+
+    monkeypatch.setattr(bulk_module.whatsapp_client, "send_template_sync", _send)
+    monkeypatch.setattr(bulk_module, "_raise_credential_event", lambda *a, **k: None)
+
+    BulkService(db_session).run_job(job.id)
+
+    assert sent == numbers[:2], (
+        f"the campaign sent {len(sent)} messages into a day of 2: {sent}"
+    )
+
+    rows = (
+        db_session.query(BulkMessage)
+        .filter(BulkMessage.job_id == job.id)
+        .order_by(BulkMessage.id)
+        .all()
+    )
+    held = [row for row in rows if row.status == "held"]
+    assert len(held) == 3, [row.status for row in rows]
+    for row in held:
+        assert "has 0 left today" in (row.last_error or ""), row.last_error
+        assert "not sent" in (row.last_error or ""), row.last_error
+
+    # What the day ends with is what left the building, not what was reserved.
+    assert counter.store.get(key, 0) == 2, counter.store.get(key, 0)

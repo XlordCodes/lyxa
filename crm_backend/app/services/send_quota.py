@@ -154,6 +154,43 @@ def check(tenant_id: int, how_many: int) -> None:
         )
 
 
+def the_day_has_room(spent_elsewhere: Optional[int], sent_this_run: int) -> bool:
+    """
+    Whether the day can take one more message from a campaign already running.
+
+    `spent_elsewhere` is what the workspace spent on everything except this
+    campaign, and `sent_this_run` is how much of the campaign has gone out since
+    the run started. Their sum is the day as it stands at this message, which is
+    the number a reservation made at creation cannot see: the reservation was
+    true when it was made, and a day that shrank underneath it - an operator
+    lowering the allowance, a release that handed part of the day back to
+    another door - leaves a campaign holding more room than the day has.
+
+    None means the count could not be read, and the message goes ahead, as every
+    other path here does when Redis is down.
+    """
+    limit = daily_limit()
+    if limit <= 0 or spent_elsewhere is None:
+        return True
+    return spent_elsewhere + sent_this_run < limit
+
+
+def not_sent_today_sentence(spent_elsewhere: Optional[int], sent_this_run: int) -> str:
+    """
+    One sentence for a message the day no longer has room for.
+
+    The same words a refusal at the door uses, because a held row is read next
+    to the allowance bar and the two have to agree about what is left.
+    """
+    limit = daily_limit()
+    spent = max(0, (spent_elsewhere or 0) + sent_this_run)
+    remaining = max(0, limit - spent)
+    return (
+        f"This workspace can send {limit} messages a day and has "
+        f"{remaining} left today, so this one was not sent."
+    )
+
+
 def reserve(tenant_id: int, how_many: int) -> None:
     """
     Take the day's allowance for a campaign before anything is written.
