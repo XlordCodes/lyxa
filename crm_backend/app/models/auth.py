@@ -12,7 +12,7 @@ Security Note:
 - Roles are scoped to Tenants to allow custom permission sets per organization.
 """
 
-from sqlalchemy import BigInteger, Column, Integer, String, Text, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import func, BigInteger, Column, Index, Integer, String, Text, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.database import Base
@@ -50,7 +50,15 @@ class User(Base):
     phone_number = Column(String, nullable=True)
     
     # Global Uniqueness on Email simplifies the Login flow (No need to ask "Which Workspace?").
+    # Declared lowercased as well: email is case-insensitive in the world, and a
+    # unique index on lower(email) is what stops Admin@ and admin@ being two
+    # accounts for one mailbox. The plain unique index stays because existing
+    # lookups use it.
     email = Column(String, unique=True, index=True, nullable=False)
+
+    __table_args__ = (
+        Index("ix_users_email_lower", func.lower(email), unique=True),
+    )
     hashed_password = Column(String, nullable=False)
 
     # The version a token was minted against. Bumping it makes every token issued
