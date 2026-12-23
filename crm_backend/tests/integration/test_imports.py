@@ -311,7 +311,7 @@ async def test_a_deal_for_somebody_not_in_the_workspace_is_refused(
 
     assert body["created"] == 0
     assert body["invalid_skipped"] == 1
-    assert "no customer in this workspace matches" in body["rows"][0]["reason"]
+    assert "no customer in this business matches" in body["rows"][0]["reason"]
     db_session.expire_all()
     assert db_session.query(Deal).filter(Deal.tenant_id == me.tenant_id).count() == 0
 

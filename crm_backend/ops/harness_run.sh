@@ -27,7 +27,7 @@ VERDICT=${HARNESS_VERDICT:-/tmp/harness-verdict.txt}
 PIDFILE=${HARNESS_PIDFILE:-/tmp/harness-run.pid}
 LOG=${HARNESS_LOG:-/tmp/harness-all.log}
 REPO=${HARNESS_REPO:-$(cd "$(dirname "$0")/../.." && pwd)}
-PHASES=${PHASES:-"sweep flows screens invoices leads"}
+PHASES=${PHASES:-"sweep flows screens invoices leads imports"}
 # shellcheck source=ops/gate_lib.sh
 source "$(cd "$(dirname "$0")" && pwd)/gate_lib.sh"
 

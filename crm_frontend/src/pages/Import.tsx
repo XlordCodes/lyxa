@@ -72,6 +72,17 @@ const ACTION_STYLE: Record<RowDecision['action'], string> = {
   invalid: 'text-risk',
 }
 
+// The Outcome column says what the counts above it say. create, duplicate and
+// invalid are the code's names for the decisions, and a person reading a
+// spreadsheet import has no use for them. Before the import the counts say
+// "to add" and "refused"; after it they say "Added" and "Not usable", so the
+// column follows the table's own state.
+const ACTION_LABEL: Record<RowDecision['action'], { before: string; after: string }> = {
+  create: { before: 'To add', after: 'Added' },
+  duplicate: { before: 'Already here', after: 'Already here' },
+  invalid: { before: 'Refused', after: 'Not usable' },
+}
+
 function guessMapping(entity: Entity, headers: string[]): Record<string, string> {
   const mapping: Record<string, string> = {}
   const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -295,7 +306,9 @@ export default function ImportPage() {
                     <tr key={row.row} className="border-t border-line">
                       <td className="px-3 py-1.5 text-[12px] text-ink-4 tabular-nums">{row.row}</td>
                       <td className="px-3 py-1.5 text-[12px] text-ink-2">{row.name || '—'}</td>
-                      <td className={`px-3 py-1.5 text-[12px] ${ACTION_STYLE[row.action]}`}>{row.action}</td>
+                      <td className={`px-3 py-1.5 text-[12px] ${ACTION_STYLE[row.action]}`}>
+                        {result ? ACTION_LABEL[row.action].after : ACTION_LABEL[row.action].before}
+                      </td>
                       <td className="px-3 py-1.5 text-[12px] text-ink-4">{row.reason ?? '—'}</td>
                     </tr>
                   ))}

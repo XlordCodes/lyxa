@@ -89,6 +89,21 @@ export const JARGON = [
   'script',
 ];
 
+/**
+ * Words that are the code's name for a state, and only wrong when they are the
+ * whole string.
+ *
+ * "Create Invoice" is a verb and a person reads it fine; a table cell that says
+ * "create" is the database talking. A flat word list cannot tell those apart, so
+ * these are checked only when the string is exactly the word.
+ *
+ * Worth knowing what this cannot do: the import table's Outcome column was
+ * `{row.action}`, a value from the API, so no reading of the source would have
+ * caught it - the check only sees literals. The label map and the screen test
+ * are what hold that screen.
+ */
+export const STATUS_WORDS = ['create', 'duplicate', 'invalid'];
+
 /** Attributes whose value a person reads. */
 const VISIBLE_ATTRS = new Set([
   'label',
@@ -299,6 +314,17 @@ function sentences(text) {
   return parts.length;
 }
 
+/**
+ * The status word a string is, or null.
+ *
+ * Only a whole string counts: "Create Invoice" is a verb, "create" is a value
+ * that escaped from the database onto a screen.
+ */
+export function statusWordIn(text) {
+  const whole = String(text).trim().toLowerCase();
+  return STATUS_WORDS.find((word) => whole === word) ?? null;
+}
+
 function jargonIn(text) {
   const hits = [];
   for (const word of JARGON) {
@@ -326,6 +352,8 @@ function main() {
     if (count > 1) reasons.push(`${count} sentences`);
     const jargon = jargonIn(item.text);
     if (jargon.length) reasons.push(`jargon: ${jargon.join(', ')}`);
+    const status = statusWordIn(item.text);
+    if (status) reasons.push(`the code's word for a state, shown as a label: ${status}`);
 
     if (!reasons.length) continue;
     if (allowed.has(item.text)) continue;
