@@ -79,6 +79,7 @@ class QuoteService:
     # --- reads ---------------------------------------------------------
 
     def get(self, tenant_id: int, quote_id: int) -> Quote:
+        """The quote, or a 404. Scoped to the workspace."""
         quote = (
             self.db.query(Quote)
             .filter(Quote.id == quote_id, Quote.tenant_id == tenant_id)
@@ -89,6 +90,7 @@ class QuoteService:
         return quote
 
     def lines(self, tenant_id: int, quote_id: int) -> List[QuoteItem]:
+        """The quote's lines in the order they were written."""
         return (
             self.db.query(QuoteItem)
             .join(Quote, Quote.id == QuoteItem.quote_id)
@@ -98,6 +100,7 @@ class QuoteService:
         )
 
     def list(self, tenant_id: int, status_filter: Optional[str] = None) -> List[Quote]:
+        """The workspace's quotes, optionally narrowed to one status."""
         q = self.db.query(Quote).filter(Quote.tenant_id == tenant_id)
         if status_filter:
             q = q.filter(Quote.status == status_filter)
@@ -202,6 +205,13 @@ class QuoteService:
                 raise QuoteRefused("A line cannot have a negative price.")
 
     def create(self, tenant_id: int, actor, payload) -> Quote:
+        """
+        Write a quote from the lines given.
+
+        The customer and the lines are checked before the row exists, so a quote
+        that cannot be issued is refused with the reason rather than stored and
+        then refused again by whoever reads it.
+        """
         tenant = self.db.query(Tenant).filter(Tenant.id == tenant_id).first()
         if tenant is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
@@ -239,6 +249,13 @@ class QuoteService:
         return quote
 
     def set_status(self, tenant_id: int, actor, quote_id: int, new_status: str) -> Quote:
+        """
+        Move the quote to another status.
+
+        Marking a sent quote sent again is not a no-op: it records a new send
+        time and the revision that went out, which is how somebody records that
+        they re-sent a corrected copy.
+        """
         quote = self.get(tenant_id, quote_id)
         allowed = {DRAFT, SENT, ACCEPTED, DECLINED, EXPIRED}
         if new_status not in allowed:

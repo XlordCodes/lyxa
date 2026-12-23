@@ -53,6 +53,7 @@ class TaskService:
         return self.db.query(Task)
 
     def get(self, tenant_id: int, task_id: int) -> Task:
+        """The task, or a 404. Another workspace's id answers the same as a made-up one."""
         task = self._scoped().filter(Task.tenant_id == tenant_id, Task.id == task_id).first()
         if task is None:
             # 404 for another workspace's id and for a made-up one: the difference
@@ -72,6 +73,13 @@ class TaskService:
         skip: int = 0,
         limit: int = 100,
     ) -> list[Task]:
+        """
+        The workspace's tasks, open work first, then by when it is due.
+
+        The status is ranked rather than sorted, because the column is a word:
+        alphabetically "cancelled" and "done" come before "open", which puts the
+        finished work on top of the work that is left.
+        """
         query = self._scoped().filter(Task.tenant_id == tenant_id)
         if owner_id is not None:
             query = query.filter(Task.owner_id == owner_id)
@@ -155,6 +163,13 @@ class TaskService:
             )
 
     def create(self, tenant_id: int, actor: User, payload) -> Task:
+        """
+        Write a task, owned by the caller unless the body names somebody else.
+
+        The owner and every record the task hangs off are checked against this
+        workspace first, so a task cannot be assigned to, or attached to, a row
+        that belongs to somebody else.
+        """
         owner_id = payload.owner_id or actor.id
         self._user_in_workspace(tenant_id, owner_id)
         for record, (_, column) in RECORD_MODELS.items():
@@ -191,6 +206,12 @@ class TaskService:
         return task.owner_id == actor.id or getattr(actor.role, "name", None) == "admin"
 
     def update(self, tenant_id: int, task_id: int, actor: User, payload) -> Task:
+        """
+        Change the fields that are present, and audit the ones that changed.
+
+        Only the task's owner or an admin may change it, which is the rule the
+        routes rely on rather than repeat.
+        """
         task = self.get(tenant_id, task_id)
         if not self._may_change(task, actor):
             raise HTTPException(
@@ -228,6 +249,12 @@ class TaskService:
         return task
 
     def close(self, tenant_id: int, task_id: int, actor: User, *, cancelled: bool = False) -> Task:
+        """
+        Close the task as done, or as cancelled with ``cancelled`` set.
+
+        Closing something already closed is refused rather than recorded twice:
+        the second close would move the date the task was finished.
+        """
         task = self.get(tenant_id, task_id)
         if not self._may_change(task, actor):
             raise HTTPException(

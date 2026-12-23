@@ -314,16 +314,6 @@
 "path_for"
 ]
 },
-"app/services/file_store.py": {
-"module": false,
-"functions": [
-"max_bytes",
-"path_for",
-"read",
-"save",
-"storage_root"
-]
-},
 "app/services/finance_service.py": {
 "module": false,
 "functions": [
@@ -473,16 +463,6 @@
 "window_key"
 ]
 },
-"app/services/quote_service.py": {
-"module": false,
-"functions": [
-"QuoteService.create",
-"QuoteService.get",
-"QuoteService.lines",
-"QuoteService.list",
-"QuoteService.set_status"
-]
-},
 "app/services/retrieval_service.py": {
 "module": false,
 "functions": [
@@ -501,16 +481,6 @@
 "expires_at_for",
 "new_jti",
 "touch"
-]
-},
-"app/services/task_service.py": {
-"module": false,
-"functions": [
-"TaskService.close",
-"TaskService.create",
-"TaskService.get",
-"TaskService.list",
-"TaskService.update"
 ]
 },
 "app/tasks/export_tasks.py": {

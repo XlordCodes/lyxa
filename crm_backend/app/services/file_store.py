@@ -141,6 +141,7 @@ def reencode_image(content: bytes, mime: str) -> bytes:
 
 
 def storage_root() -> Path:
+    """The directory files are written under, created if it is not there yet."""
     root = Path(settings.FILE_STORAGE_DIR or "/tmp/lyxa-files")
     root.mkdir(parents=True, exist_ok=True)
     return root
@@ -189,6 +190,7 @@ def storage_problem() -> Optional[str]:
 
 
 def max_bytes() -> int:
+    """The largest file the store will keep, read per call so a deployment can change it."""
     return int(settings.FILE_MAX_BYTES or DEFAULT_MAX_BYTES)
 
 
@@ -229,6 +231,13 @@ def save(
     content: bytes,
     uploaded_by: Optional[int] = None,
 ) -> StoredFile:
+    """
+    Keep a file and return its row.
+
+    The bytes are checked before anything is written: empty and oversized files
+    are refused, the type comes from the bytes rather than the name, and the name
+    on disk is one this module made up. The original name is stored as data.
+    """
     if not content:
         raise FileRefused("The file is empty.")
     if len(content) > max_bytes():
@@ -310,10 +319,17 @@ def save(
 
 
 def path_for(row: StoredFile) -> Path:
+    """Where this row's bytes live: the stored name under the storage root."""
     return storage_root() / row.stored_name
 
 
 def read(db: Session, tenant_id: int, file_id: int) -> Tuple[StoredFile, bytes]:
+    """
+    The row and its bytes, for a file in this workspace.
+
+    Another workspace's id and a row whose bytes have gone are both refused with
+    a sentence rather than a bare 404, because the two need different answers.
+    """
     row = (
         db.query(StoredFile)
         .filter(StoredFile.id == file_id, StoredFile.tenant_id == tenant_id)
