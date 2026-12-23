@@ -1,0 +1,587 @@
+{
+"app/api/__init__.py": {
+"module": true,
+"functions": []
+},
+"app/api/activities.py": {
+"module": false,
+"functions": [
+"capture_activity",
+"list_activities"
+]
+},
+"app/api/audit.py": {
+"module": false,
+"functions": [
+"get_audit_service"
+]
+},
+"app/api/automations.py": {
+"module": false,
+"functions": [
+"delete_automation",
+"list_automations",
+"update_automation"
+]
+},
+"app/api/bulk.py": {
+"module": false,
+"functions": [
+"get_service"
+]
+},
+"app/api/campaigns.py": {
+"module": false,
+"functions": [
+"campaign_detail",
+"create_segment",
+"list_campaigns",
+"list_segments"
+]
+},
+"app/api/chat.py": {
+"module": true,
+"functions": []
+},
+"app/api/deals.py": {
+"module": false,
+"functions": [
+"get_service"
+]
+},
+"app/api/emailer.py": {
+"module": false,
+"functions": [
+"get_service"
+]
+},
+"app/api/ingest.py": {
+"module": false,
+"functions": [
+"create_key",
+"list_keys",
+"rotate_key",
+"set_feed"
+]
+},
+"app/api/notifications.py": {
+"module": false,
+"functions": [
+"mark_all_read"
+]
+},
+"app/api/ops.py": {
+"module": true,
+"functions": []
+},
+"app/api/pagination.py": {
+"module": false,
+"functions": [
+"set_total",
+"set_total_value"
+]
+},
+"app/api/payments.py": {
+"module": false,
+"functions": [
+"invoice_pay_link",
+"read_provider"
+]
+},
+"app/api/quotes.py": {
+"module": false,
+"functions": [
+"convert_quote",
+"create_quote",
+"get_service",
+"list_quotes",
+"read_quote",
+"set_quote_status"
+]
+},
+"app/api/saved_replies.py": {
+"module": false,
+"functions": [
+"create_saved_reply",
+"delete_saved_reply",
+"update_saved_reply"
+]
+},
+"app/api/status.py": {
+"module": false,
+"functions": [
+"get_service"
+]
+},
+"app/api/tasks.py": {
+"module": false,
+"functions": [
+"cancel_task",
+"complete_task",
+"create_task",
+"get_service",
+"read_task",
+"update_task"
+]
+},
+"app/authentication/crud.py": {
+"module": true,
+"functions": []
+},
+"app/authentication/hashing.py": {
+"module": true,
+"functions": []
+},
+"app/authentication/router.py": {
+"module": true,
+"functions": [
+"login_for_access_token"
+]
+},
+"app/authentication/schemas.py": {
+"module": true,
+"functions": []
+},
+"app/core/body_limit.py": {
+"module": false,
+"functions": [
+"limit_for"
+]
+},
+"app/core/cache.py": {
+"module": true,
+"functions": []
+},
+"app/core/celery_app.py": {
+"module": true,
+"functions": []
+},
+"app/core/config.py": {
+"module": true,
+"functions": []
+},
+"app/core/context.py": {
+"module": true,
+"functions": [
+"get_request_id",
+"get_tenant_id",
+"get_user_id",
+"set_request_id",
+"set_tenant_id",
+"set_user_id"
+]
+},
+"app/core/event_bus.py": {
+"module": false,
+"functions": [
+"EventBus.build_event",
+"EventBus.handlers_for",
+"EventBus.registered_events"
+]
+},
+"app/core/health.py": {
+"module": true,
+"functions": []
+},
+"app/core/logging.py": {
+"module": true,
+"functions": [
+"JsonFormatter.format"
+]
+},
+"app/core/middleware.py": {
+"module": true,
+"functions": [
+"RequestContextMiddleware.dispatch"
+]
+},
+"app/core/modules.py": {
+"module": false,
+"functions": [
+"is_known",
+"label"
+]
+},
+"app/core/rls.py": {
+"module": false,
+"functions": [
+"drop_statements",
+"policy_statements",
+"remove_tenant_rls"
+]
+},
+"app/database.py": {
+"module": true,
+"functions": []
+},
+"app/integrations/razorpay_client.py": {
+"module": false,
+"functions": [
+"fetch_payment"
+]
+},
+"app/main.py": {
+"module": false,
+"functions": [
+"root"
+]
+},
+"app/models/chat.py": {
+"module": true,
+"functions": []
+},
+"app/models/finance.py": {
+"module": true,
+"functions": []
+},
+"app/models/tenant.py": {
+"module": false,
+"functions": [
+"Tenant.payments_key_secret",
+"Tenant.payments_webhook_secret",
+"Tenant.resend_api_key",
+"Tenant.wa_access_token"
+]
+},
+"app/reports/service_report.py": {
+"module": false,
+"functions": [
+"SalesSummaryService.get_sales_summary"
+]
+},
+"app/schemas/bulk.py": {
+"module": true,
+"functions": []
+},
+"app/schemas/crm.py": {
+"module": false,
+"functions": [
+"ContactUpdate.validate_gstin_shape",
+"ContactUpdate.validate_gstin_state"
+]
+},
+"app/schemas/finance.py": {
+"module": false,
+"functions": [
+"InvoiceCreate.uppercase_currency",
+"InvoiceResponse.amount_paid",
+"InvoiceResponse.balance"
+]
+},
+"app/schemas/inventory.py": {
+"module": false,
+"functions": [
+"StockAdjustment.qty_cannot_be_zero"
+]
+},
+"app/schemas/task.py": {
+"module": false,
+"functions": [
+"TaskCreate.title_is_not_blank",
+"TaskUpdate.title_is_not_blank"
+]
+},
+"app/seeds/seed_database.py": {
+"module": true,
+"functions": []
+},
+"app/services/activity_service.py": {
+"module": false,
+"functions": [
+"ActivityService.for_contact",
+"ActivityService.for_lead",
+"ActivityService.search"
+]
+},
+"app/services/ai_context.py": {
+"module": false,
+"functions": [
+"CarriedPeriod.label",
+"CarriedPeriod.pairs"
+]
+},
+"app/services/ai_cost.py": {
+"module": false,
+"functions": [
+"budget_paise",
+"month_start",
+"spent_this_month"
+]
+},
+"app/services/ai_tools.py": {
+"module": false,
+"functions": [
+"ToolResult.row_count"
+]
+},
+"app/services/campaigns.py": {
+"module": false,
+"functions": [
+"CampaignService.counts",
+"CampaignService.create",
+"CampaignService.detail",
+"CampaignService.list",
+"CampaignService.plan"
+]
+},
+"app/services/email_verification.py": {
+"module": false,
+"functions": [
+"mark_verified",
+"mint"
+]
+},
+"app/services/embedding_service.py": {
+"module": false,
+"functions": [
+"dims_for"
+]
+},
+"app/services/erasure_service.py": {
+"module": false,
+"functions": [
+"ErasureResult.as_dict"
+]
+},
+"app/services/export_guard.py": {
+"module": false,
+"functions": [
+"seconds_until_reset"
+]
+},
+"app/services/export_jobs.py": {
+"module": false,
+"functions": [
+"exports_root",
+"is_expired",
+"path_for"
+]
+},
+"app/services/file_store.py": {
+"module": false,
+"functions": [
+"max_bytes",
+"path_for",
+"read",
+"save",
+"storage_root"
+]
+},
+"app/services/finance_service.py": {
+"module": false,
+"functions": [
+"FinanceService.list_invoices"
+]
+},
+"app/services/followup_queue.py": {
+"module": false,
+"functions": [
+"QueueRow.as_dict",
+"counts"
+]
+},
+"app/services/gst_summary.py": {
+"module": false,
+"functions": [
+"RateRow.tax",
+"Summary.rows",
+"Summary.tax_total"
+]
+},
+"app/services/idempotency.py": {
+"module": false,
+"functions": [
+"fingerprint"
+]
+},
+"app/services/import_service.py": {
+"module": false,
+"functions": [
+"summarise"
+]
+},
+"app/services/inbound_limit.py": {
+"module": false,
+"functions": [
+"window_key"
+]
+},
+"app/services/inbound_media.py": {
+"module": false,
+"functions": [
+"label_for"
+]
+},
+"app/services/ingest_key_service.py": {
+"module": false,
+"functions": [
+"IngestKeyService.list",
+"IngestKeyService.revoke",
+"IngestKeyService.set_feed"
+]
+},
+"app/services/inventory_service.py": {
+"module": false,
+"functions": [
+"InventoryService.get_product",
+"InventoryService.list_products"
+]
+},
+"app/services/invite.py": {
+"module": false,
+"functions": [
+"hash_token",
+"is_expired",
+"ttl_hours"
+]
+},
+"app/services/invoice_pdf.py": {
+"module": false,
+"functions": [
+"place_of_supply_name",
+"render_html"
+]
+},
+"app/services/lead_capture.py": {
+"module": false,
+"functions": [
+"for_workspace",
+"set_enabled"
+]
+},
+"app/services/local_embedding.py": {
+"module": false,
+"functions": [
+"embed_many"
+]
+},
+"app/services/media_store.py": {
+"module": false,
+"functions": [
+"VolumeMediaStore.read",
+"VolumeMediaStore.root"
+]
+},
+"app/services/mfa.py": {
+"module": false,
+"functions": [
+"current_counter",
+"enabled",
+"secret_for",
+"unused_recovery_code_count"
+]
+},
+"app/services/module_service.py": {
+"module": false,
+"functions": [
+"is_enabled"
+]
+},
+"app/services/notifications.py": {
+"module": false,
+"functions": [
+"mark_all_read",
+"unread_count"
+]
+},
+"app/services/password_reset.py": {
+"module": false,
+"functions": [
+"is_expired",
+"ttl_minutes"
+]
+},
+"app/services/pay_link.py": {
+"module": false,
+"functions": [
+"amount_due",
+"paid_amount"
+]
+},
+"app/services/personalisation.py": {
+"module": false,
+"functions": [
+"Rendered.ok"
+]
+},
+"app/services/plans.py": {
+"module": false,
+"functions": [
+"catalogue"
+]
+},
+"app/services/public_rate_limit.py": {
+"module": false,
+"functions": [
+"window_key"
+]
+},
+"app/services/quote_service.py": {
+"module": false,
+"functions": [
+"QuoteService.create",
+"QuoteService.get",
+"QuoteService.lines",
+"QuoteService.list",
+"QuoteService.set_status"
+]
+},
+"app/services/retrieval_service.py": {
+"module": false,
+"functions": [
+"RetrievalService.search"
+]
+},
+"app/services/saved_views.py": {
+"module": false,
+"functions": [
+"SavedViewService.create",
+"SavedViewService.delete",
+"SavedViewService.get",
+"SavedViewService.list",
+"SavedViewService.update",
+"clean_name"
+]
+},
+"app/services/send_throttle.py": {
+"module": false,
+"functions": [
+"seconds_until_reset"
+]
+},
+"app/services/session_service.py": {
+"module": false,
+"functions": [
+"expires_at_for",
+"new_jti",
+"touch"
+]
+},
+"app/services/task_service.py": {
+"module": false,
+"functions": [
+"TaskService.close",
+"TaskService.create",
+"TaskService.get",
+"TaskService.list",
+"TaskService.update"
+]
+},
+"app/services/whatsapp_template_service.py": {
+"module": false,
+"functions": [
+"WhatsAppTemplateService.create_draft",
+"WhatsAppTemplateService.find",
+"WhatsAppTemplateService.get",
+"WhatsAppTemplateService.list",
+"validate_category",
+"validate_name"
+]
+},
+"app/tasks/export_tasks.py": {
+"module": false,
+"functions": [
+"build_export_job"
+]
+}
+}
