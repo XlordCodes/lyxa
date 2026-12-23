@@ -83,7 +83,7 @@ start() {
   sha=$(cd "$REPO" && git rev-parse --short HEAD)
   if [ "$tree_kind" != clean ]; then
     echo "red dirty-tree $sha $tree_hash" > "$VERDICT"
-    echo "the working tree is not $sha - uncommitted changes to $(tree_dirty_files "$REPO"). Commit or stash first."
+    echo "the working tree is not $sha - these files are not in $sha: $(tree_dirty_files "$REPO"). Commit or stash them first."
     return 1
   fi
   : > "$LOG"

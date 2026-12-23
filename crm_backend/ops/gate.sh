@@ -106,7 +106,7 @@ env_broken() {
 read -r TREE_KIND TREE_HASH <<< "$(tree_state "$REPO")"
 if [ "$TREE_KIND" != clean ]; then
   dirty=$(tree_dirty_files "$REPO")
-  verdict "VERDICT DONE RED $SHA 0 failed 0 passed: the working tree is not $SHA - uncommitted changes to $dirty. Commit or stash, then run the gate again: a verdict about this tree would be a claim about a commit nobody can check out."
+  verdict "VERDICT DONE RED $SHA 0 failed 0 passed: these files are not in $SHA - $dirty. Commit or stash them, then run the gate again: a verdict about this tree would be a claim about a commit nobody can check out."
   exit 1
 fi
 
