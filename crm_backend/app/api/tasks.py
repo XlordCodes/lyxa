@@ -28,6 +28,7 @@ router = APIRouter()
 
 
 def get_service(db: Session = Depends(get_db)) -> TaskService:
+    """The service for this request, on the request's session."""
     return TaskService(db)
 
 
@@ -80,6 +81,7 @@ def read_task(
     service: TaskService = Depends(get_service),
     current_user: User = Depends(require_viewer()),
 ):
+    """One task. Another workspace's id is answered as not found, by the service."""
     return service.get(current_user.tenant_id, task_id)
 
 
@@ -89,6 +91,7 @@ def create_task(
     service: TaskService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """Write a task. Who may be assigned one is the service's rule."""
     return service.create(current_user.tenant_id, current_user, payload)
 
 
@@ -99,6 +102,7 @@ def update_task(
     service: TaskService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """Change the fields that are present. Who may reassign or close is the service's rule."""
     return service.update(current_user.tenant_id, task_id, current_user, payload)
 
 
@@ -108,6 +112,7 @@ def complete_task(
     service: TaskService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """Close the task as done."""
     return service.close(current_user.tenant_id, task_id, current_user)
 
 
@@ -117,4 +122,5 @@ def cancel_task(
     service: TaskService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """Close the task as cancelled: the same write with the other outcome."""
     return service.close(current_user.tenant_id, task_id, current_user, cancelled=True)
