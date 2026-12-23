@@ -126,6 +126,7 @@ class Tenant(Base):
 
     @property
     def payments_key_secret(self):
+        """The payments secret: a Fernet token in the column, plain here."""
         return decrypt_value(self._payments_key_secret)
 
     @payments_key_secret.setter
@@ -134,6 +135,7 @@ class Tenant(Base):
 
     @property
     def payments_webhook_secret(self):
+        """The webhook signing secret: a Fernet token in the column, plain here."""
         return decrypt_value(self._payments_webhook_secret)
 
     @payments_webhook_secret.setter
@@ -181,6 +183,7 @@ class Tenant(Base):
 
     @property
     def resend_api_key(self):
+        """This workspace's own Resend key: a Fernet token in the column, plain here."""
         return decrypt_value(self._resend_api_key)
 
     @resend_api_key.setter
@@ -189,6 +192,7 @@ class Tenant(Base):
 
     @property
     def wa_access_token(self):
+        """This workspace's own WhatsApp token: a Fernet token in the column, plain here."""
         return decrypt_value(self._wa_access_token)
 
     @wa_access_token.setter

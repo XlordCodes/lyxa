@@ -89,10 +89,13 @@ class SegmentError(ValueError):
 
 
 class SegmentNotFound(SegmentError):
+    """A segment id that is not in this workspace."""
+
     status_code = 404
 
 
 def _date(value: Any, field_name: str) -> datetime:
+    """A definition's date as an aware datetime; a naive value is taken to be UTC."""
     if isinstance(value, datetime):
         return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
     try:
@@ -183,6 +186,13 @@ def describe_definition(definition: Dict[str, Any]) -> str:
 
 
 def _rule_filter(db: Session, tenant_id: int, rule: Dict[str, Any]):
+    """
+    One rule as a clause over Contact.
+
+    'company' is not a column: it reads the contact's custom fields, which is
+    where a company name typed on a contact lives. Every other field is a column
+    of that name.
+    """
     field_name, op, value = rule["field"], rule["op"], rule["value"]
 
     if field_name == "company":
@@ -215,25 +225,30 @@ class Resolution:
 
     @property
     def matched_count(self) -> int:
+        """How many contacts the rules name."""
         return len(self.matched)
 
     @property
     def eligible_count(self) -> int:
+        """How many of the matched may be messaged on the channel asked about."""
         return len(self.eligible)
 
     @property
     def skipped_count(self) -> int:
+        """How many matched and cannot be messaged, each with its reason."""
         return len(self.skipped)
 
 
 class SegmentService:
     def __init__(self, db: Session):
+        """The session to read through, and the consent gate every send asks."""
         self.db = db
         self.consent = ConsentService(db)
 
     # --- stored segments ---------------------------------------------------
 
     def list(self, tenant_id: int) -> List[Segment]:
+        """Every stored segment in the workspace, by name."""
         return (
             self.db.query(Segment)
             .filter(Segment.tenant_id == tenant_id)
@@ -242,6 +257,7 @@ class SegmentService:
         )
 
     def get(self, tenant_id: int, segment_id: int) -> Segment:
+        """The stored segment, or a 404 scoped to the workspace."""
         row = (
             self.db.query(Segment)
             .filter(Segment.id == segment_id, Segment.tenant_id == tenant_id)
@@ -254,6 +270,12 @@ class SegmentService:
     def create(
         self, tenant_id: int, name: str, definition: Any, user_id: Optional[int] = None
     ) -> Segment:
+        """
+        Store a segment once its definition passes the vocabulary.
+
+        A name the workspace already uses is refused rather than made unique,
+        because two segments with one name is a list nobody can pick from.
+        """
         name = (name or "").strip()
         if not name:
             raise SegmentError("A segment needs a name.")
@@ -278,6 +300,7 @@ class SegmentService:
         return row
 
     def delete(self, tenant_id: int, segment_id: int) -> None:
+        """Delete a stored segment. The contacts it named are not touched."""
         row = self.get(tenant_id, segment_id)
         self.db.delete(row)
         self.db.commit()
@@ -336,6 +359,7 @@ class SegmentService:
         return resolution
 
 def _and(clauses):
+    """The clauses joined with AND."""
     from sqlalchemy import and_
 
     return and_(*clauses)
