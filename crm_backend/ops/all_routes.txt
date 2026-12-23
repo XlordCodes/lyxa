@@ -22,10 +22,14 @@ DELETE /v1/api/saved-replies/{saved_reply_id}
 DELETE /v1/api/saved-views/{view_id}
 DELETE /v1/api/segments/{segment_id}
 GET /
+GET /docs
+GET /docs/oauth2-redirect
 GET /metrics
+GET /openapi.json
 GET /ops/health
 GET /ops/limits
 GET /ops/ready
+GET /redoc
 GET /v1/api/activities
 GET /v1/api/analytics/avg-response
 GET /v1/api/analytics/dashboard/kpis
@@ -121,6 +125,10 @@ GET /v1/api/vector/summarize/{cid}
 GET /v1/api/webhooks/whatsapp
 GET /v1/api/whatsapp/status
 GET /v1/api/whatsapp/templates
+HEAD /docs
+HEAD /docs/oauth2-redirect
+HEAD /openapi.json
+HEAD /redoc
 PATCH /v1/api/automations/{automation_id}
 PATCH /v1/api/companies/{company_id}
 PATCH /v1/api/deals/{deal_id}
