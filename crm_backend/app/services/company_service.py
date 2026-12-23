@@ -31,11 +31,13 @@ logger = logging.getLogger(__name__)
 
 class CompanyService:
     def __init__(self, db: Session):
+        """One service per request: every method writes through this session."""
         self.db = db
 
     # --- reads ---------------------------------------------------------
 
     def get(self, tenant_id: int, company_id: int) -> Company:
+        """The company, or a 404. Another workspace's id answers the same way."""
         company = (
             self.db.query(Company)
             .filter(Company.id == company_id, Company.tenant_id == tenant_id)
@@ -47,6 +49,7 @@ class CompanyService:
         return company
 
     def list(self, tenant_id: int, query: Optional[str] = None) -> List[Company]:
+        """The workspace's companies by name, narrowed by a term that matches name or domain."""
         q = self.db.query(Company).filter(Company.tenant_id == tenant_id)
         if query:
             like = f"%{query.strip()}%"
@@ -93,6 +96,7 @@ class CompanyService:
         )
 
     def contact_count(self, tenant_id: int, company_id: int) -> int:
+        """How many contacts are linked to this company."""
         return (
             self.db.query(func.count(ContactCompany.id))
             .filter(
@@ -106,6 +110,12 @@ class CompanyService:
     # --- writes --------------------------------------------------------
 
     def create(self, tenant_id: int, actor, payload) -> Company:
+        """
+        Create a company, refusing a domain another one already has.
+
+        The domain is the field that keeps one firm to one record, so the clash
+        is checked before the row exists rather than after.
+        """
         domain = (payload.domain or "").strip().lower() or None
         if domain:
             existing = (
@@ -143,6 +153,13 @@ class CompanyService:
         return company
 
     def update(self, tenant_id: int, actor, company_id: int, payload) -> Company:
+        """
+        Apply the fields that are present, and audit only the ones that changed.
+
+        A field set to the value it already has is not written and not audited,
+        so the history of a company is a list of changes rather than a list of
+        saves.
+        """
         company = self.get(tenant_id, company_id)
         changes = {}
         for field in ("name", "website", "notes", "domain"):
@@ -184,6 +201,13 @@ class CompanyService:
         return company
 
     def link(self, tenant_id: int, actor, company_id: int, contact_id: int, *, title=None, is_primary=False):
+        """
+        Put a contact at a company, creating the link or updating the one there.
+
+        Marking the link primary clears the person's primary link at their other
+        companies: the contact record shows one company first, and two firsts is
+        a record that contradicts itself.
+        """
         company = self.get(tenant_id, company_id)
         contact = (
             self.db.query(Contact)
@@ -235,6 +259,7 @@ class CompanyService:
         return link
 
     def unlink(self, tenant_id: int, actor, company_id: int, contact_id: int) -> None:
+        """Remove the link, and write the audit row only when there was one to remove."""
         company = self.get(tenant_id, company_id)
         deleted = (
             self.db.query(ContactCompany)
