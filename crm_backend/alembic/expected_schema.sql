@@ -4676,6 +4676,12 @@ CREATE INDEX ix_user_sessions_user_id ON public.user_sessions USING btree (user_
 CREATE UNIQUE INDEX ix_users_email ON public.users USING btree (email);
 
 --
+-- Name: ix_users_email_lower; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_users_email_lower ON public.users USING btree (lower((email)::text));
+
+--
 -- Name: ix_users_id; Type: INDEX; Schema: public; Owner: -
 --
 
