@@ -24,10 +24,14 @@ tree_hash() {  # tree_hash <repo>
 tree_state() {  # tree_state <repo>
   local repo=$1 hash status
   hash=$(tree_hash "$repo")
-  # Untracked files are not part of the commit and a scratch driver in the tree
-  # is not a change to it, so only tracked modifications count. A new file that
-  # matters is one somebody staged, and that shows up here.
-  status=$( cd "$repo" && git status --porcelain --untracked-files=no )
+  # Anything in the tree that is not in the commit makes the answer "dirty".
+  # Untracked files used to be ignored here, on the reasoning that a scratch
+  # driver in the tree is not a change to the commit. It is not a change - and
+  # pytest collects it anyway, so a run went red on a test file the commit it
+  # named did not contain, and the same hole would let a green rest on a file
+  # nobody can check out. Ignored files stay invisible, which is what a
+  # .gitignore is for.
+  status=$( cd "$repo" && git status --porcelain )
   if [ -n "$status" ]; then
     echo "dirty $hash"
   else
@@ -36,7 +40,7 @@ tree_state() {  # tree_state <repo>
 }
 
 tree_dirty_files() {  # tree_dirty_files <repo> - the first few, for the verdict
-  ( cd "$1" && git status --porcelain --untracked-files=no | head -5 | awk '{print $2}' | paste -sd ', ' - )
+  ( cd "$1" && git status --porcelain | head -5 | awk '{print $2}' | paste -sd ', ' - )
 }
 
 # Does this attempt continue an earlier one, or start clean?
