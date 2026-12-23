@@ -107,7 +107,7 @@ export function AutomationsCard() {
             setAdding(false)
             setName('')
             setTaskTitle('')
-            toast.success(`${row.name} saved. It is off until you switch it on.`)
+            toast.success(`Saved ${row.name}, and it stays off until you switch it on.`)
             refresh()
         },
         onError: failed,

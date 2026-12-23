@@ -74,7 +74,7 @@ export function InvoiceHistorySheet({
                         Money history
                     </SheetTitle>
                     <SheetDescription className="text-ink-3 text-[13px]">
-                        Every change to an amount, a line or a payment on {invoiceLabel}, with the value it replaced.
+                        Every change to {invoiceLabel}, and the value it replaced.
                     </SheetDescription>
                 </SheetHeader>
 

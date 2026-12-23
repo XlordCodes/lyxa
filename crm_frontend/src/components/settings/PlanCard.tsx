@@ -40,7 +40,7 @@ export function PlanCard() {
 
   const moveTo = (planId: string) => {
     changePlan.mutate(planId, {
-      onSuccess: (billing) => toast.success(`This workspace is on ${billing.plan.name} now`),
+      onSuccess: (billing) => toast.success(`This business is on ${billing.plan.name} now`),
       onError: (err) => toast.error(errorMessage(err) || 'That plan change did not go through.'),
     })
   }
@@ -134,8 +134,8 @@ export function PlanCard() {
             screen says that instead of offering the move. */}
         {upgrades.length > 0 ? (
           <p className="text-[12px] text-ink-3">
-            To move up to {upgrades.map((plan) => plan.name).join(' or ')} you need a payment, and
-            this business cannot take one here yet.
+            Moving up to {upgrades.map((plan) => plan.name).join(' or ')} needs a payment, and this
+            business cannot take one yet.
           </p>
         ) : null}
       </CardFooter>

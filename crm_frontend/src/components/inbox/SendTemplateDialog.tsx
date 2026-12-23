@@ -85,7 +85,7 @@ export function SendTemplateDialog({
                 <DialogHeader>
                     <DialogTitle>Send a template</DialogTitle>
                     <DialogDescription>
-                        To {to}: templates are the only messages WhatsApp delivers outside the 24-hour reply window.
+                        To {to}: a template reaches them outside the 24-hour reply window.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3 py-3">
