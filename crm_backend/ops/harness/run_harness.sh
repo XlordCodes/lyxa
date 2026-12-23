@@ -287,12 +287,20 @@ run_phase() {
       echo "== the leads flow"
       ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/leads" node scripts/leads_drive.mjs ) || status=1
       ;;
-    *) fail "unknown HARNESS_PHASE $1 (sweep, flows, screens, invoices, leads, all)" ;;
+    imports)
+      # The import table's words. The Outcome column is an expression over data,
+      # so no reading of the source can see what it says; jsdom would not
+      # populate the file input the way the page reads it; this is a real
+      # browser with a real file, which is where the cell actually renders.
+      echo "== the import table"
+      ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/imports" node scripts/import_drive.mjs ) || status=1
+      ;;
+    *) fail "unknown HARNESS_PHASE $1 (sweep, flows, screens, invoices, leads, imports, all)" ;;
   esac
 }
 
 if [ "$PHASE" = "all" ]; then
-  for one in sweep flows screens invoices leads; do run_phase "$one"; done
+  for one in sweep flows screens invoices leads imports; do run_phase "$one"; done
 else
   run_phase "$PHASE"
 fi
