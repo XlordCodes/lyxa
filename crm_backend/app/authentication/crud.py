@@ -1,7 +1,7 @@
 # app/authentication/crud.py
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from fastapi import HTTPException
 from typing import Optional, List
 
@@ -12,14 +12,32 @@ from ..repos.role_repo import RoleRepo
 from ..core.roles import ROLE_ADMIN, seed_workspace_roles
 
 
+def normalise_email(email: str) -> str:
+    """
+    One mailbox, one spelling.
+
+    Email is case-insensitive in the world and was case-sensitive here: an
+    address typed with a capital letter registered a second account, a second
+    workspace and a second admin, and then the same person could not sign in
+    with the spelling they had just used. Everything that stores or looks up an
+    address goes through this.
+    """
+    return (email or "").strip().lower()
+
+
 def get_user_by_email(db: Session, email: str) -> Optional[models.User]:
     """
     Fetches a single user from the database by their email address.
+
+    Compared case-insensitively as well as stored lowercased: a row written
+    before the migration still answers to either spelling, and the unique index
+    on lower(email) is what stops a second one appearing.
     """
+    wanted = normalise_email(email)
     return (
         db.query(models.User)
         .options(joinedload(models.User.role))
-        .filter(models.User.email == email)
+        .filter(func.lower(models.User.email) == wanted)
         .first()
     )
 
@@ -118,7 +136,7 @@ def invite_user(db: Session, tenant_id: int, invite_data: schemas.UserInvite) ->
 
     user = models.User(
         name=invite_data.name,
-        email=invite_data.email,
+        email=normalise_email(invite_data.email),
         tenant_id=tenant_id,
         role_id=invite_data.role_id,
         hashed_password=hashed_password,
@@ -151,6 +169,7 @@ def create_user(
     Creates a new user instance and adds it to the session.
     Flushes but does NOT commit — caller is responsible for final commit.
     """
+    email = normalise_email(email)
     existing_user = get_user_by_email(db, email)
     if existing_user:
         raise HTTPException(
@@ -160,7 +179,7 @@ def create_user(
 
     db_user = models.User(
         name=name,
-        email=email,
+        email=normalise_email(email),
         hashed_password=hashed_password,
         tenant_id=tenant_id,
         role_id=role_id,
@@ -214,6 +233,7 @@ def register_workspace(
         HTTPException: 500 on database errors.
     """
     # Check for duplicate email before starting the transaction
+    email = normalise_email(email)
     existing_user = get_user_by_email(db, email)
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
