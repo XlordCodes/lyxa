@@ -1,13 +1,4 @@
 {
-  "_comment": "Strings a person reads that the copy check would otherwise refuse, each with the reason its length or word is doing work.",
-  "entries": [
-    {
-      "text": "Imported {…} of {…}. {…} already here, {…} could not be used {…}.",
-      "reason": "The result of an import, and the four counts are the answer: how many landed, how many were already here, how many could not be used, and how many were attached to a business already on file. Cutting it to a sentence of the right length would drop a number a person needs to check their file."
-    },
-    {
-      "text": "{…} rows · {…} to add · {…} already here · {…} refused",
-      "reason": "A row of four counts under a table heading, separated by dots rather than written as a sentence. Each part is a number and a two-word label, and the whole line is read at a glance."
-    }
-  ]
+  "_comment": "Strings a person reads that the copy check would refuse. Each entry needs `text` exactly as the check reports it (a value shows as {…}) and a `reason` that says why the length or the word is doing work. An entry is a debt: rewrite the string first, and prefer a row of labelled counts to a sentence carrying four numbers. Empty is the right size for this file.",
+  "entries": []
 }
