@@ -239,21 +239,45 @@ export default function ImportPage() {
         </section>
 
         {result ? (
-          <p className="text-[12px] text-ink-2">
-            Imported {result.created} of {result.received}. {result.duplicates_skipped} already here,{' '}
-            {result.invalid_skipped} could not be used
-            {result.linked_to_company ? `, ${result.linked_to_company} linked to a company you already had` : ''}.
-          </p>
+          // What an import did is a set of counts, so it reads as a row of them
+          // rather than a sentence. A sentence carrying four numbers is longer
+          // than a person reads at a glance, and it drifts every time one of
+          // them gets a longer name.
+          <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-2">
+            <div className="flex gap-1">
+              <dt className="text-ink-3">Added</dt>
+              <dd className="font-medium text-ink">{result.created}</dd>
+            </div>
+            <div className="flex gap-1">
+              <dt className="text-ink-3">Out of</dt>
+              <dd className="font-medium text-ink">{result.received}</dd>
+            </div>
+            <div className="flex gap-1">
+              <dt className="text-ink-3">Already here</dt>
+              <dd className="font-medium text-ink">{result.duplicates_skipped}</dd>
+            </div>
+            <div className="flex gap-1">
+              <dt className="text-ink-3">Not usable</dt>
+              <dd className="font-medium text-ink">{result.invalid_skipped}</dd>
+            </div>
+            {result.linked_to_company ? (
+              <div className="flex gap-1">
+                <dt className="text-ink-3">Linked to a business you already had</dt>
+                <dd className="font-medium text-ink">{result.linked_to_company}</dd>
+              </div>
+            ) : null}
+          </dl>
         ) : null}
 
         {shown ? (
           <section className="rounded-md border border-line bg-surface">
             <header className="flex items-center justify-between border-b border-line px-3 py-2">
               <h2 className="text-[13px] font-medium text-ink">{result ? 'What was done' : 'What will happen'}</h2>
-              <span className="text-[11px] text-ink-4">
-                {shown.received} rows · {shown.rows.filter((row) => row.action === 'create').length} to add ·{' '}
-                {shown.rows.filter((row) => row.action === 'duplicate').length} already here ·{' '}
-                {shown.rows.filter((row) => row.action === 'invalid').length} refused
+              <span className="flex flex-wrap gap-x-3 text-[11px] text-ink-4">
+                <span>{shown.received} rows</span>
+                <span>{shown.rows.filter((row) => row.action === 'create').length} to add</span>
+                <span>{shown.rows.filter((row) => row.action === 'duplicate').length} already here</span>
+                <span>{shown.rows.filter((row) => row.action === 'invalid').length} refused</span>
               </span>
             </header>
             <div className="max-h-[420px] overflow-auto">
