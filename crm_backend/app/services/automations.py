@@ -57,10 +57,13 @@ class AutomationError(ValueError):
 
 
 class AutomationNotFound(LookupError):
+    """A rule, lead or deal that is not in this workspace."""
+
     pass
 
 
 def _clean_wait(value: Any) -> int:
+    """The wait in minutes, refusing a bool, a fraction and anything out of range."""
     if isinstance(value, bool) or not isinstance(value, int):
         raise AutomationError("The wait must be a whole number of minutes.")
     if value < 0 or value > MAX_WAIT_MINUTES:
@@ -108,16 +111,19 @@ def clean_rule(
 
 
 def due_at_from(now: datetime, wait_minutes: int) -> datetime:
+    """When a run queued at ``now`` becomes due: the wait added to it."""
     return now + timedelta(minutes=wait_minutes)
 
 
 class AutomationService:
     def __init__(self, db: Session):
+        """One service per request or worker pass, on this session."""
         self.db = db
 
     # -- the rules ---------------------------------------------------------
 
     def list(self, tenant_id: int) -> List[Automation]:
+        """Every rule in the workspace, by name."""
         return (
             self.db.query(Automation)
             .filter(Automation.tenant_id == tenant_id)
@@ -126,6 +132,7 @@ class AutomationService:
         )
 
     def get(self, tenant_id: int, automation_id: int) -> Automation:
+        """The rule, or AutomationNotFound. Scoped to the workspace."""
         row = (
             self.db.query(Automation)
             .filter(Automation.tenant_id == tenant_id, Automation.id == automation_id)
@@ -136,6 +143,12 @@ class AutomationService:
         return row
 
     def create(self, tenant_id: int, name: str, user_id: Optional[int], **rule) -> Automation:
+        """
+        Save a rule, off until somebody turns it on.
+
+        The rule is checked by clean_rule first, and a name the workspace
+        already uses is refused rather than made unique.
+        """
         name = (name or "").strip()
         if not name:
             raise AutomationError("A rule needs a name.")
@@ -158,6 +171,14 @@ class AutomationService:
         return row
 
     def update(self, tenant_id: int, automation_id: int, **changes) -> Automation:
+        """
+        Change a rule. The whole rule is re-checked when any part of it changes.
+
+        A change to the trigger, the action, the wait, the channel, the template
+        or the task title is validated as a complete rule rather than field by
+        field, because a combination that is wrong is wrong even when each field
+        on its own is fine.
+        """
         row = self.get(tenant_id, automation_id)
         if "name" in changes and changes["name"] is not None:
             row.name = (changes["name"] or "").strip()[:120] or row.name
@@ -184,6 +205,7 @@ class AutomationService:
         return row
 
     def delete(self, tenant_id: int, automation_id: int) -> None:
+        """Delete the rule itself."""
         row = self.get(tenant_id, automation_id)
         self.db.delete(row)
         self.db.commit()
@@ -308,6 +330,7 @@ class AutomationService:
         return f"create a task for this {subject_type} now"
 
     def _contact_for(self, tenant_id: int, subject_type: str, subject_id: int):
+        """The lead or deal a rule is about, or a refusal naming what is missing."""
         if subject_type == "lead":
             lead = self.db.query(Lead).filter(Lead.tenant_id == tenant_id, Lead.id == subject_id).first()
             if lead is None:
@@ -340,6 +363,7 @@ class AutomationService:
 
     @staticmethod
     def _contact_id(subject) -> Optional[int]:
+        """The customer behind a lead or a deal, or None when it has none."""
         if isinstance(subject, Lead):
             return getattr(subject, "contact_id", None)
         return getattr(subject, "contact_id", None)
@@ -420,6 +444,7 @@ class AutomationService:
         return counts
 
     def _create_task(self, rule: Automation, subject) -> str:
+        """Create the task the rule asks for, and return the line the run records."""
         from app.models.task import Task
 
         task = Task(

@@ -23,10 +23,13 @@ router = APIRouter()
 
 
 def get_service(db: Session = Depends(get_db)) -> CompanyService:
+    """The service for this request, built on the request's session."""
     return CompanyService(db)
 
 
 class CompanyOut(BaseModel):
+    """A company as a list row: the firm and how many people are at it."""
+
     id: int
     name: str
     domain: Optional[str] = None
@@ -36,6 +39,8 @@ class CompanyOut(BaseModel):
 
 
 class CompanyContactOut(BaseModel):
+    """One person at a company, with the title they hold there."""
+
     contact_id: int
     name: str
     email: Optional[str] = None
@@ -45,10 +50,14 @@ class CompanyContactOut(BaseModel):
 
 
 class CompanyDetailOut(CompanyOut):
+    """A company with the people linked to it."""
+
     contacts: List[CompanyContactOut] = Field(default_factory=list)
 
 
 class CompanyIn(BaseModel):
+    """A new company. The domain is what keeps one firm to one record."""
+
     name: str = Field(..., min_length=1, max_length=200)
     domain: Optional[str] = Field(None, max_length=200)
     website: Optional[str] = Field(None, max_length=300)
@@ -56,6 +65,8 @@ class CompanyIn(BaseModel):
 
 
 class CompanyUpdateIn(BaseModel):
+    """A partial change: only the fields that are present are applied."""
+
     name: Optional[str] = Field(None, min_length=1, max_length=200)
     domain: Optional[str] = Field(None, max_length=200)
     website: Optional[str] = Field(None, max_length=300)
@@ -63,12 +74,15 @@ class CompanyUpdateIn(BaseModel):
 
 
 class LinkIn(BaseModel):
+    """A contact to attach to the company, and what they do there."""
+
     contact_id: int
     title: Optional[str] = Field(None, max_length=120)
     is_primary: bool = False
 
 
 def _out(service: CompanyService, tenant_id: int, company) -> CompanyOut:
+    """One company in the list shape, with its contact count read per row."""
     return CompanyOut(
         id=company.id,
         name=company.name,
@@ -113,6 +127,7 @@ def list_companies(
     service: CompanyService = Depends(get_service),
     current_user: User = Depends(require_viewer()),
 ):
+    """Every company in the workspace, narrowed by a name-or-domain term."""
     return [_out(service, current_user.tenant_id, c) for c in service.list(current_user.tenant_id, query)]
 
 
@@ -122,6 +137,7 @@ def create_company(
     service: CompanyService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """Create a company. A domain another company holds is refused, not merged."""
     company = service.create(current_user.tenant_id, current_user, payload)
     return _out(service, current_user.tenant_id, company)
 
@@ -132,6 +148,7 @@ def read_company(
     service: CompanyService = Depends(get_service),
     current_user: User = Depends(require_viewer()),
 ):
+    """One company with the people linked to it."""
     company = service.get(current_user.tenant_id, company_id)
     base = _out(service, current_user.tenant_id, company)
     return CompanyDetailOut(
@@ -147,6 +164,7 @@ def update_company(
     service: CompanyService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """Change the fields that are present, and audit only what actually changed."""
     company = service.update(current_user.tenant_id, current_user, company_id, payload)
     return _out(service, current_user.tenant_id, company)
 
@@ -158,6 +176,7 @@ def link_contact(
     service: CompanyService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """Attach a contact to the company and answer with the company as it now is."""
     service.link(
         current_user.tenant_id,
         current_user,
@@ -176,5 +195,6 @@ def unlink_contact(
     service: CompanyService = Depends(get_service),
     current_user: User = Depends(require_member()),
 ):
+    """Remove a contact from the company and answer with the company as it now is."""
     service.unlink(current_user.tenant_id, current_user, company_id, contact_id)
     return read_company(company_id, service=service, current_user=current_user)
