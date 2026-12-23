@@ -45,6 +45,8 @@ router = APIRouter()
 
 
 class ScheduleLineIn(BaseModel):
+    """One line of a schedule: what is billed, how much, and its GST fields."""
+
     description: str = Field(..., min_length=1, max_length=500)
     quantity: Decimal = Field(Decimal("1"), gt=0)
     unit_price: Decimal = Field(..., ge=0)
@@ -54,10 +56,14 @@ class ScheduleLineIn(BaseModel):
 
 
 class ScheduleLineOut(ScheduleLineIn):
+    """A line as it comes back, with the id a screen needs to edit it."""
+
     id: int
 
 
 class ScheduleIn(BaseModel):
+    """A new schedule: who is billed, how often, from when, and for what."""
+
     name: str = Field(..., min_length=1, max_length=200)
     contact_id: int
     frequency: str
@@ -70,6 +76,8 @@ class ScheduleIn(BaseModel):
 
 
 class ScheduleUpdateIn(BaseModel):
+    """A partial change: only the fields that are present are applied."""
+
     name: Optional[str] = Field(None, min_length=1, max_length=200)
     frequency: Optional[str] = None
     interval_count: Optional[int] = Field(None, ge=1, le=24)
@@ -81,6 +89,8 @@ class ScheduleUpdateIn(BaseModel):
 
 
 class RunOut(BaseModel):
+    """One entry in the history: when it ran, what came of it, and the invoice."""
+
     run_on: date
     status: str
     invoice_id: Optional[int] = None
@@ -88,6 +98,8 @@ class RunOut(BaseModel):
 
 
 class ScheduleOut(BaseModel):
+    """A schedule as the list draws it: the next run, whether it is due, the total."""
+
     id: int
     name: str
     contact_id: int
@@ -107,11 +119,19 @@ class ScheduleOut(BaseModel):
 
 
 class ScheduleDetailOut(ScheduleOut):
+    """A schedule with its lines and its recent runs."""
+
     items: List[ScheduleLineOut] = Field(default_factory=list)
     runs: List[RunOut] = Field(default_factory=list)
 
 
 def _get(db: Session, tenant_id: int, schedule_id: int) -> InvoiceSchedule:
+    """
+    The schedule, or a 404.
+
+    Scoped to the caller's workspace by the query rather than checked after it,
+    so another workspace's id is the same answer as an id that does not exist.
+    """
     schedule = (
         db.query(InvoiceSchedule)
         .filter(InvoiceSchedule.id == schedule_id, InvoiceSchedule.tenant_id == tenant_id)
@@ -123,6 +143,13 @@ def _get(db: Session, tenant_id: int, schedule_id: int) -> InvoiceSchedule:
 
 
 def _total(schedule: InvoiceSchedule) -> Decimal:
+    """
+    The sum of the lines: quantity times unit price.
+
+    Tax is not in this number. The lines carry a tax rate and the invoice adds
+    it when the invoice is issued, so this total and the invoice's total are not
+    the same figure for a taxed line.
+    """
     return sum(
         (Decimal(str(item.quantity)) * Decimal(str(item.unit_price)) for item in schedule.items),
         start=Decimal("0"),
@@ -130,6 +157,13 @@ def _total(schedule: InvoiceSchedule) -> Decimal:
 
 
 def _out(db: Session, schedule: InvoiceSchedule, today: date) -> ScheduleOut:
+    """
+    One schedule in the list shape.
+
+    ``is_due`` is an active schedule whose next run is on or before ``today``;
+    the date is passed in so every row in one response is judged against the
+    same day.
+    """
     contact = db.query(Contact).filter(Contact.id == schedule.contact_id).first()
     return ScheduleOut(
         id=schedule.id,
@@ -152,6 +186,7 @@ def _out(db: Session, schedule: InvoiceSchedule, today: date) -> ScheduleOut:
 
 
 def _detail(db: Session, schedule: InvoiceSchedule, today: date) -> ScheduleDetailOut:
+    """The schedule with its lines and its last 24 runs, newest first."""
     runs = (
         db.query(InvoiceScheduleRun)
         .filter(InvoiceScheduleRun.schedule_id == schedule.id)
@@ -183,6 +218,7 @@ def _detail(db: Session, schedule: InvoiceSchedule, today: date) -> ScheduleDeta
 
 
 def _check_frequency(frequency: str) -> str:
+    """The cadence, or a 422 that lists the ones the sweep knows."""
     if frequency not in FREQUENCIES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -192,6 +228,13 @@ def _check_frequency(frequency: str) -> str:
 
 
 def _replace_items(db: Session, schedule: InvoiceSchedule, items: List[ScheduleLineIn]) -> None:
+    """
+    Replace every line on the schedule with the list given.
+
+    The old rows are deleted and the new ones added, which is what makes an edit
+    a whole list rather than a diff of it. An empty list is refused, in the
+    words the error uses: a schedule with no lines has nothing to bill.
+    """
     if not items:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -220,6 +263,7 @@ def list_schedules(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """Every schedule in the workspace, soonest next run first."""
     today = clock.today()
     schedules = (
         db.query(InvoiceSchedule)
@@ -238,6 +282,13 @@ def create_schedule(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """
+    Create a schedule for one of this workspace's contacts.
+
+    The first run is the start date: ``next_run_on`` begins there and the sweep
+    moves it on. An end date before the start is refused, because the schedule
+    would be created and then never issue.
+    """
     _check_frequency(payload.frequency)
     contact = (
         db.query(Contact)
@@ -289,6 +340,7 @@ def read_schedule(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """One schedule with its lines and its recent runs."""
     schedule = _get(db, current_user.tenant_id, schedule_id)
     return _detail(db, schedule, clock.today())
 
