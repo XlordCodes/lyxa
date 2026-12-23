@@ -14,7 +14,12 @@ before and would vanish from a schema-built list.
 
 import logging
 
-logging.disable(logging.WARNING)
+# CRITICAL, not WARNING: the generators' output is a list of routes, and an
+# error logged at import time - which is what the production CORS check does
+# when no origin is configured - was printed into the file. A timestamped log
+# line in a generated artifact makes it differ on every run, and the staleness
+# check then refuses every push for a file nobody edited.
+logging.disable(logging.CRITICAL)
 
 from app.main import app  # noqa: E402
 
