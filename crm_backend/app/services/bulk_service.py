@@ -257,6 +257,29 @@ class BulkService:
             logger.error(f"Failed to create bulk job: {e}")
             raise e
 
+    def discard_job(self, job_id: int) -> None:
+        """
+        Remove a job that never reached the queue.
+
+        The rows are written and committed before the publish, so a publish that
+        fails has to take them back: a job row with nothing to run it is a
+        campaign stuck at queued forever, and the allowance it reserved is spent
+        on messages that will never leave.
+        """
+        job = self.db.get(BulkJob, job_id)
+        if job is None:
+            return
+        rows = (
+            self.db.query(BulkMessage)
+            .filter(BulkMessage.job_id == job_id)
+            .count()
+        )
+        self.db.query(BulkMessage).filter(BulkMessage.job_id == job_id).delete()
+        self.db.delete(job)
+        self.db.commit()
+        if job.channel == "whatsapp" and rows:
+            send_quota.release(job.tenant_id, rows)
+
     def create_email_job(
         self,
         tenant_id: int,
