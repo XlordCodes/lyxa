@@ -169,10 +169,10 @@ def _validate(entity: str, values: Dict[str, str]) -> Optional[str]:
     if entity == "contacts":
         email = values.get("email")
         if email and not _EMAIL.match(email):
-            return f"'{email}' is not an email address"
+            return "That is not an email address"
         phone = values.get("phone")
         if phone and len(_digits(phone)) < 6:
-            return f"'{phone}' is not a phone number"
+            return "That is not a phone number"
         if not email and not phone:
             return "no email or phone, so there is no way to reach this person"
     if entity == "companies":
@@ -303,7 +303,7 @@ def review(
                 decisions.append({
                     "row": position + 1,
                     "action": "invalid",
-                    "reason": f"no customer in this workspace matches '{values.get('customer')}'",
+                    "reason": f"no customer in this business matches '{values.get('customer')}'",
                     "name": values.get("customer") or "",
                 })
                 continue
@@ -319,7 +319,7 @@ def review(
             decisions.append({
                 "row": position + 1,
                 "action": "duplicate",
-                "reason": "already in this workspace",
+                "reason": "already in this business",
                 "matched_id": matched,
                 "name": values.get("name") or "",
             })
@@ -329,7 +329,7 @@ def review(
             decisions.append({
                 "row": position + 1,
                 "action": "duplicate",
-                "reason": f"same person or firm as row {in_file} of this file",
+                "reason": f"same person or business as row {in_file} of this file",
                 "matched_row": in_file,
                 "name": values.get("name") or "",
             })

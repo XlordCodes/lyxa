@@ -4014,9 +4014,9 @@
     },
     {
       "file": "src/pages/Import.tsx",
-      "line": 166,
+      "line": 177,
       "tag": "select",
-      "label": "select at line 166",
+      "label": "select at line 177",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4025,9 +4025,9 @@
     },
     {
       "file": "src/pages/Import.tsx",
-      "line": 204,
+      "line": 215,
       "tag": "select",
-      "label": "select at line 204",
+      "label": "select at line 215",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4036,7 +4036,7 @@
     },
     {
       "file": "src/pages/Import.tsx",
-      "line": 226,
+      "line": 237,
       "tag": "Button",
       "label": "Preview",
       "handler": "inline",
@@ -4052,7 +4052,7 @@
     },
     {
       "file": "src/pages/Import.tsx",
-      "line": 229,
+      "line": 240,
       "tag": "Button",
       "label": "Import {…}",
       "handler": "inline",

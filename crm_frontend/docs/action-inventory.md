@@ -329,8 +329,8 @@ file could not follow.
 | src/pages/Finance.tsx | Cancel | closeSendDialog | — | local-ui |
 | src/pages/ForgotPassword.tsx | submit | submit | POST /v1/api/auth/password-reset/request | acts |
 | src/pages/ForgotPassword.tsx | Input at line 84 | inline | — | local-ui |
-| src/pages/Import.tsx | select at line 166 | inline | — | local-ui |
-| src/pages/Import.tsx | select at line 204 | inline | — | local-ui |
+| src/pages/Import.tsx | select at line 177 | inline | — | local-ui |
+| src/pages/Import.tsx | select at line 215 | inline | — | local-ui |
 | src/pages/Import.tsx | Preview | inline | POST /v1/api/imports/preview | acts |
 | src/pages/Import.tsx | Import {…} | inline | POST /v1/api/imports/commit | acts |
 | src/pages/InboxPage.tsx | button at line 367 | inline | — | local-ui |
