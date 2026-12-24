@@ -57,12 +57,26 @@ tree_dirty_files() {  # tree_dirty_files <repo> - the first few, for the verdict
 # markers. It costs the full gate, and it is the only way the verdict is about
 # the tree.
 #
-# Usage:  resume_plan <state-dir> <db-name>
+# The database is named for the sha; the state directory is named for the sha
+# and the chunk count. Asking the state directory alone left a door open: a run
+# killed at one chunk count left its markers in one directory and its rows in the
+# database, and an attempt at another chunk count looked in a different directory,
+# was told "fresh", and then found the database already there and reused it. That
+# is the same failure this function exists to prevent, reached through a different
+# door - the rows of an attempt that died, in a run that calls itself fresh.
+#
+# So the database counts as evidence too. If it is there, this is a restart,
+# whatever the markers say, because a database with this sha's name can only have
+# been created by an attempt at this sha.
+#
+# Usage:  resume_plan <state-dir> <db-name> [db-exists]
 # Prints: "fresh <db>" or "restart <db>"
 
-resume_plan() {  # resume_plan <state-dir> <db-name>
-  local state=$1 db=$2
+resume_plan() {  # resume_plan <state-dir> <db-name> [db-exists]
+  local state=$1 db=$2 exists=${3:-no}
   if [ -d "$state" ] && [ -n "$(ls -A "$state" 2>/dev/null)" ]; then
+    echo "restart $db"
+  elif [ "$exists" = yes ]; then
     echo "restart $db"
   else
     echo "fresh $db"
