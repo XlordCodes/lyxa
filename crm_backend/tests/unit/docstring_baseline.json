@@ -48,20 +48,6 @@
 "module": true,
 "functions": []
 },
-"app/api/pagination.py": {
-"module": false,
-"functions": [
-"set_total",
-"set_total_value"
-]
-},
-"app/api/payments.py": {
-"module": false,
-"functions": [
-"invoice_pay_link",
-"read_provider"
-]
-},
 "app/api/status.py": {
 "module": false,
 "functions": [
@@ -120,13 +106,6 @@
 "RequestContextMiddleware.dispatch"
 ]
 },
-"app/core/modules.py": {
-"module": false,
-"functions": [
-"is_known",
-"label"
-]
-},
 "app/database.py": {
 "module": true,
 "functions": []
@@ -161,36 +140,15 @@
 "module": true,
 "functions": []
 },
-"app/schemas/crm.py": {
-"module": false,
-"functions": [
-"ContactUpdate.validate_gstin_shape",
-"ContactUpdate.validate_gstin_state"
-]
-},
 "app/schemas/inventory.py": {
 "module": false,
 "functions": [
 "StockAdjustment.qty_cannot_be_zero"
 ]
 },
-"app/schemas/task.py": {
-"module": false,
-"functions": [
-"TaskCreate.title_is_not_blank",
-"TaskUpdate.title_is_not_blank"
-]
-},
 "app/seeds/seed_database.py": {
 "module": true,
 "functions": []
-},
-"app/services/ai_context.py": {
-"module": false,
-"functions": [
-"CarriedPeriod.label",
-"CarriedPeriod.pairs"
-]
 },
 "app/services/ai_tools.py": {
 "module": false,

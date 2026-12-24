@@ -49,6 +49,7 @@ class TaskCreate(BaseModel):
     @field_validator("title")
     @classmethod
     def title_is_not_blank(cls, value: str) -> str:
+        """A task with a blank title is refused, and a padded one is stored trimmed."""
         if not value.strip():
             raise ValueError("a task needs a title")
         return value.strip()
@@ -69,6 +70,7 @@ class TaskUpdate(BaseModel):
     @field_validator("title")
     @classmethod
     def title_is_not_blank(cls, value: Optional[str]) -> Optional[str]:
+        """The same rule for a change: absent is allowed, blank is not."""
         if value is not None and not value.strip():
             raise ValueError("a task needs a title")
         return value.strip() if value else value

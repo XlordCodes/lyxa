@@ -95,6 +95,7 @@ def read_provider(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """Which payment provider this workspace has connected, without its secrets."""
     return _out(_tenant(db, current_user.tenant_id))
 
 
@@ -254,6 +255,12 @@ def invoice_pay_link(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """
+    A payment link for one invoice.
+
+    A workspace with no provider connected gets a 409 that says to connect one,
+    rather than a link that would not take a payment.
+    """
     invoice = (
         db.query(Invoice)
         .filter(Invoice.id == invoice_id, Invoice.tenant_id == current_user.tenant_id)

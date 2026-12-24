@@ -81,10 +81,12 @@ CORE = ("contacts",)
 
 
 def is_known(name: str) -> bool:
+    """Whether this is a module name the product has."""
     return name in MODULES_BY_NAME
 
 
 def label(name: str) -> str:
+    """What a module is called on a screen, or the name itself when it is not one."""
     module = MODULES_BY_NAME.get(name)
     return module.label if module else name
 
