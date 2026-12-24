@@ -1,3 +1,11 @@
+"""
+The shapes a broadcast takes going in and coming out: the job, its rows, and the allowance left for it.
+
+A job comes in as a message and a list of recipients, and comes back as a status
+with counts, because a caller watching a broadcast of ten thousand messages needs
+the numbers rather than the rows.
+"""
+
 # app/schemas/bulk.py
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any

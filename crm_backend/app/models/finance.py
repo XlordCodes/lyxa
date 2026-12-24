@@ -1,3 +1,12 @@
+"""
+Money: invoices and the lines on them, payments against them, the history of each change, and the ledger.
+
+Nothing in this module computes a total. The service layer does that and writes
+the rows; these classes are the shape of what was written, plus the indexes that
+stop two rows from disagreeing: one invoice number per workspace and financial
+year, and one row per provider payment reference.
+"""
+
 from sqlalchemy import Boolean, BigInteger, Column, Date, Integer, JSON, String, Text, DateTime, ForeignKey, Enum, Numeric, Index, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship

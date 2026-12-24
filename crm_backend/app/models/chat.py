@@ -1,3 +1,11 @@
+"""
+The inbox tables: conversations, the messages in them, and the merge record that says two conversations were one customer.
+
+The merge record is the interesting one. When a workspace decides that two
+numbers are the same person, the older conversation's messages move, and this is
+where what happened is written down, so the move can be explained afterwards.
+"""
+
 # app/models/chat.py
 from sqlalchemy import Column, Index, Integer, String, Text, DateTime, JSON, ForeignKey, func
 from sqlalchemy import text as sql_text

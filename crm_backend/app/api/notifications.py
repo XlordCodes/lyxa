@@ -75,6 +75,7 @@ def mark_all_read(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_viewer()),
 ):
+    """Mark every unread notification of the caller's own read, and say how many there were."""
     marked = service.mark_all_read(
         db, tenant_id=current_user.tenant_id, user_id=current_user.id
     )

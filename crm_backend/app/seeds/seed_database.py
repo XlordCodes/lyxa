@@ -1,3 +1,11 @@
+"""
+A demo workspace for a fresh database: roles, users, customers, deals, conversations and a few invoices and payments.
+
+Nothing here runs at startup. It is a command somebody runs on purpose, against a
+database they are willing to fill, and it will not guess a password: every seeded
+account signs in with the one in SEED_ADMIN_PASSWORD.
+"""
+
 # seed_database.py
 import logging
 import os

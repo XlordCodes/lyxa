@@ -36,6 +36,7 @@ from app.tasks.email_tasks import send_email_task, process_bulk_email_job
 router = APIRouter()
 
 def get_service(db: Session = Depends(get_db)) -> BulkService:
+    """The bulk service, built on this request's session."""
     return BulkService(db)
 
 @router.get("/quota", response_model=SendAllowanceResponse)

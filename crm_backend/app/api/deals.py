@@ -36,6 +36,7 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 def get_service(db: Session = Depends(get_db)) -> DealService:
+    """The deal service, built on this request's session."""
     return DealService(db)
 
 @router.get("/", response_model=List[DealOut], status_code=status.HTTP_200_OK)

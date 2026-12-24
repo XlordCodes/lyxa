@@ -145,6 +145,7 @@ class SalesSummaryService:
         self.db = db
 
     def get_sales_summary(self, tenant_id: int):
+        """The whole sales dashboard for one workspace: revenue by month, this month against the same month last year, pipeline, top customers, receivables and quote conversion."""
         from datetime import datetime, timezone
 
         from sqlalchemy import func

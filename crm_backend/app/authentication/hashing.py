@@ -1,3 +1,11 @@
+"""
+Password hashing with bcrypt, and nothing else.
+
+Two functions and no policy: what makes a password acceptable is decided where a
+password is set, so this module cannot become a second opinion that disagrees
+with the first.
+"""
+
 # app/authentication/hashing.py
 import bcrypt
 

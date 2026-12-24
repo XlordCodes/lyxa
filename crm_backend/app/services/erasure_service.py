@@ -88,6 +88,7 @@ class ErasureResult:
     ai_calls: int = 0
 
     def as_dict(self) -> dict:
+        """The counts as a plain dict, for a response body or an audit row."""
         return asdict(self)
 
 

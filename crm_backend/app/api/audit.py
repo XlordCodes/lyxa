@@ -24,6 +24,7 @@ from app.schemas.audit import AuditLogOut, ActivityFeedOut
 router = APIRouter()
 
 def get_audit_service(db: Session = Depends(get_db)) -> AuditService:
+    """The audit service, built on this request's session."""
     return AuditService(db)
 
 @router.get("/logs", response_model=List[AuditLogOut])

@@ -33,6 +33,7 @@ class EmailPayload(BaseModel):
 router = APIRouter()
 
 def get_service(db: Session = Depends(get_db)) -> BulkService:
+    """The bulk service, built on this request's session: a queued email is a job like any other send."""
     return BulkService(db)
 
 @router.post("/send-email")

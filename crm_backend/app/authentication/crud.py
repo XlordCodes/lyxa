@@ -1,3 +1,12 @@
+"""
+User records: how an address is spelled, how a user is created, and how a new workspace is provisioned with its owner.
+
+The invite and registration paths live here rather than in the router because
+both write more than one row: an invite carries a role and a token, and
+registration creates the workspace, its roles and its owner together, so a
+failure part way through cannot leave a user who belongs to nothing.
+"""
+
 # app/authentication/crud.py
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
