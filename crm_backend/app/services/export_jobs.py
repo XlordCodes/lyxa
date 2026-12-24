@@ -55,12 +55,14 @@ FAILED_MESSAGE = (
 
 
 def exports_root() -> Path:
+    """The directory export files are written under, inside the file store's root."""
     root = file_store.storage_root() / "exports"
     root.mkdir(parents=True, exist_ok=True)
     return root
 
 
 def path_for(job: ExportJob) -> Optional[Path]:
+    """Where the job's file is, or None while it has not been written yet."""
     if not job.stored_name:
         return None
     return exports_root() / job.stored_name
@@ -249,6 +251,7 @@ def read(db: Session, tenant_id: int, job_id: int) -> Optional[ExportJob]:
 
 
 def is_expired(job: ExportJob, now: Optional[datetime] = None) -> bool:
+    """Whether the file has outlived its window. No expiry at all means it has not."""
     if job.expires_at is None:
         return False
     moment = now or datetime.now(timezone.utc)

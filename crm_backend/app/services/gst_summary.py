@@ -41,6 +41,7 @@ class RateRow:
 
     @property
     def tax(self) -> Decimal:
+        """The tax charged at this rate: the three components added together."""
         return self.cgst + self.sgst + self.igst
 
 
@@ -57,9 +58,11 @@ class Summary:
 
     @property
     def tax_total(self) -> Decimal:
+        """The tax on the whole period: the three components added together."""
         return self.cgst + self.sgst + self.igst
 
     def rows(self) -> List[RateRow]:
+        """The rate rows in ascending rate order, which is how the summary is read."""
         return [self.by_rate[rate] for rate in sorted(self.by_rate)]
 
 

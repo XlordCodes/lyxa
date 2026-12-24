@@ -114,6 +114,7 @@ class IngestKeyService:
         return row, secret, forward_address(secret)
 
     def list(self, tenant_id: int) -> List[IngestKey]:
+        """The workspace's keys, newest first. The secret is not on the row."""
         return (
             self.db.query(IngestKey)
             .filter(IngestKey.tenant_id == tenant_id)
@@ -132,6 +133,7 @@ class IngestKeyService:
         return row
 
     def revoke(self, tenant_id: int, key_id: int) -> IngestKey:
+        """Stop a key working. Revoking an already-revoked key keeps the first date."""
         row = self._get(tenant_id, key_id)
         if row.revoked_at is None:
             row.revoked_at = datetime.now(timezone.utc)
@@ -161,6 +163,7 @@ class IngestKeyService:
         return new_row, secret, forward_address(secret)
 
     def set_feed(self, tenant_id: int, key_id: int, feed_url: Optional[str]) -> IngestKey:
+        """Point the key at a calendar feed, or clear it by passing nothing."""
         row = self._get(tenant_id, key_id)
         if feed_url is not None:
             feed_url = feed_url.strip()
