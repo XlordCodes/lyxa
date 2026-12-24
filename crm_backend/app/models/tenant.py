@@ -8,7 +8,9 @@ Each registration provisions a new Tenant and binds the first user as admin.
 
 BYON (Bring Your Own Number): credential fields allow each tenant to supply
 their own Resend and WhatsApp Cloud API keys so all outbound traffic originates
-from that tenant's own registered phone number / sender domain.
+from that tenant's own registered phone number / sender domain, and their own
+payments provider keys (Razorpay) so money is taken in the workspace's account
+rather than the platform's.
 """
 
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, func, text

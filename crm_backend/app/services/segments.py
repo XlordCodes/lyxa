@@ -12,12 +12,12 @@ is one the product actually holds, and every rule is one a person can explain.
 A free-form query language would let a workspace build a segment nobody can
 audit, and the whole point of this screen is that a send can be explained.
 
-Two things are separate on purpose:
+Two answers are separate on purpose, and ``resolve`` returns both:
 
-- ``resolve`` answers "who matches", which is about the records.
-- ``eligible`` answers "who may be messaged", which is about consent. A campaign
-  never mixes the two: the screen shows both numbers, and the send uses the
-  second one.
+- ``matched`` is who the rules name, which is about the records.
+- ``eligible`` is who among them may be messaged, which is about consent. A
+  campaign never mixes the two: the screen shows both counts, and the send uses
+  the second one.
 
 Consent is not part of the vocabulary: it is the eligibility gate, the same one
 every outbound path asks (ConsentService), so a segment cannot be used to get
@@ -40,6 +40,12 @@ logger = logging.getLogger(__name__)
 
 #: The fields a rule may name, and what each one means. Kept here so the screen,
 #: the API and the resolver cannot disagree about the vocabulary.
+#:
+#: No field here is a boolean and no operator here is "is". Consent is the
+#: reason: "is this customer opted in" looks like a rule and is not one a segment
+#: may hold - eligibility is the gate in ConsentService, asked per contact and per
+#: channel. A field added to this list needs three things: an entry here, a clause
+#: in _rule_filter, and a wording in describe_definition.
 FIELDS: Dict[str, Dict[str, Any]] = {
     "name": {
         "label": "Name",
@@ -142,13 +148,6 @@ def validate_definition(definition: Any) -> Dict[str, Any]:
         value = rule.get("value")
         if op in ("is_empty", "exists"):
             value = None
-        elif spec["type"] == "boolean":
-            if isinstance(value, bool):
-                pass
-            elif str(value).lower() in ("true", "false"):
-                value = str(value).lower() == "true"
-            else:
-                raise SegmentError(f"Rule {index} needs true or false.")
         elif spec["type"] == "date":
             value = _date(value, name).date().isoformat()
         else:
@@ -178,25 +177,30 @@ def describe_definition(definition: Dict[str, Any]) -> str:
             parts.append(f"{label} is '{value}'")
         elif op in ("before", "after"):
             parts.append(f"{label} {op} {value}")
-        elif op == "is":
-            parts.append(f"{label} is {'yes' if value else 'no'}")
         else:  # pragma: no cover - validation makes this unreachable
             parts.append(f"{label} {op} {value}")
     return joiner.join(parts)
 
 
-def _rule_filter(db: Session, tenant_id: int, rule: Dict[str, Any]):
+def _rule_filter(rule: Dict[str, Any]):
     """
     One rule as a clause over Contact.
 
     'company' is not a column: it reads the contact's custom fields, which is
     where a company name typed on a contact lives. Every other field is a column
     of that name.
+
+    The clause carries no workspace: the query it is added to has already been
+    filtered to one, so scoping here as well would be a second spelling of the
+    same rule.
     """
     field_name, op, value = rule["field"], rule["op"], rule["value"]
 
     if field_name == "company":
-        column = Contact.custom_fields["company"].astext
+        # ->> and not -> : the column is JSON, so -> gives back JSON text with
+        # the quotes still on it, and "contains Acme" would be matching against
+        # '"Acme Textiles"'. ->> is the same extraction the search index uses.
+        column = Contact.custom_fields.op("->>")("company")
     else:
         column = getattr(Contact, field_name)
 
@@ -327,7 +331,7 @@ class SegmentService:
         # later disagree.
         clauses = []
         for rule in cleaned["rules"]:
-            clause = _rule_filter(self.db, tenant_id, rule)
+            clause = _rule_filter(rule)
             if clause is not None:
                 clauses.append(clause)
 
