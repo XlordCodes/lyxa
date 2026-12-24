@@ -1,3 +1,12 @@
+"""
+Logging: one JSON line per record, with the request and user ids already in it.
+
+The ids come from the request context rather than from each call site, so a line
+cannot be written without them by accident. Everything the caller passed through
+``extra=`` is carried through as well, because that is usually the whole reason
+the line was worth writing.
+"""
+
 # app/core/logging.py
 import logging
 import sys
@@ -20,6 +29,7 @@ class JsonFormatter(logging.Formatter):
     }
 
     def format(self, record):
+        """One record as a JSON object: the standard fields, the ids, any ``extra``, and the traceback if there is one."""
         log_record = {
             "time": self.formatTime(record, "%Y-%m-%dT%H:%M:%SZ"),
             "level": record.levelname,

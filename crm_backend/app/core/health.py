@@ -1,3 +1,12 @@
+"""
+What a deployment can ask about the running service.
+
+``/ops/health`` says the process is up, and is what a restart probe should use.
+``/ops/ready`` checks the database, and is the one that should take a pod out of
+rotation. ``/ops/limits`` exists because the public rate limiter fails open on
+purpose, and a limiter that fails open without saying so is a hole nobody sees.
+"""
+
 # app/core/health.py
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session

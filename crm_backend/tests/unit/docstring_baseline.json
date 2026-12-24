@@ -1,8 +1,4 @@
 {
-"app/api/__init__.py": {
-"module": true,
-"functions": []
-},
 "app/api/audit.py": {
 "module": false,
 "functions": [
@@ -14,10 +10,6 @@
 "functions": [
 "get_service"
 ]
-},
-"app/api/chat.py": {
-"module": true,
-"functions": []
 },
 "app/api/deals.py": {
 "module": false,
@@ -36,10 +28,6 @@
 "functions": [
 "mark_all_read"
 ]
-},
-"app/api/ops.py": {
-"module": true,
-"functions": []
 },
 "app/api/status.py": {
 "module": false,
@@ -65,54 +53,10 @@
 "module": true,
 "functions": []
 },
-"app/core/body_limit.py": {
-"module": false,
-"functions": [
-"limit_for"
-]
-},
-"app/core/cache.py": {
-"module": true,
-"functions": []
-},
-"app/core/celery_app.py": {
-"module": true,
-"functions": []
-},
-"app/core/config.py": {
-"module": true,
-"functions": []
-},
-"app/core/health.py": {
-"module": true,
-"functions": []
-},
-"app/core/logging.py": {
-"module": true,
-"functions": [
-"JsonFormatter.format"
-]
-},
-"app/core/middleware.py": {
-"module": true,
-"functions": [
-"RequestContextMiddleware.dispatch"
-]
-},
-"app/database.py": {
-"module": true,
-"functions": []
-},
 "app/integrations/razorpay_client.py": {
 "module": false,
 "functions": [
 "fetch_payment"
-]
-},
-"app/main.py": {
-"module": false,
-"functions": [
-"root"
 ]
 },
 "app/models/chat.py": {

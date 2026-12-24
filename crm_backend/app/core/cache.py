@@ -1,3 +1,17 @@
+"""
+The process's Redis client, and the cache and counter helpers built on it.
+
+Two clients, because the two callers cannot share one: the async client serves
+requests, the sync client serves Celery workers. Both take their connection
+settings from ``redis_kwargs``, so neither can end up talking to Redis with
+different credentials or without TLS.
+
+Everything here fails open. A cache that is down returns None and the caller
+carries on, because a cache outage must not become a service outage. Where
+"could not count" has to be visible it is counted and shown (``/ops/limits``),
+rather than logged here and forgotten.
+"""
+
 # app/core/cache.py
 import asyncio
 import gc

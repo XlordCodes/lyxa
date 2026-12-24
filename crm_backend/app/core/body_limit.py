@@ -56,6 +56,7 @@ class BodyTooLarge(Exception):
 
 
 def limit_for(path: str) -> int:
+    """The cap for a path: the webhook cap under a webhook prefix, the JSON cap otherwise."""
     for prefix, limit in ROUTE_LIMITS:
         if path.startswith(prefix):
             return limit
