@@ -180,15 +180,18 @@ class EventBus:
     # --- Lookups used by the worker task ---
 
     def build_event(self, name: str, payload: dict) -> Optional[BaseEvent]:
+        """The typed event for a name, or None when nothing registered that name."""
         event_type = self._event_types.get(name)
         if event_type is None:
             return None
         return event_type(**payload)
 
     def handlers_for(self, name: str) -> List[Callable[[BaseEvent], Awaitable[None]]]:
+        """The handlers subscribed to an event, as a copy so a caller cannot edit the list."""
         return list(self._subscribers.get(name, []))
 
     def registered_events(self) -> List[str]:
+        """Every event name with at least one subscriber, in order."""
         return sorted(self._subscribers)
 
 

@@ -120,14 +120,6 @@
 "module": true,
 "functions": []
 },
-"app/core/event_bus.py": {
-"module": false,
-"functions": [
-"EventBus.build_event",
-"EventBus.handlers_for",
-"EventBus.registered_events"
-]
-},
 "app/core/health.py": {
 "module": true,
 "functions": []
@@ -149,14 +141,6 @@
 "functions": [
 "is_known",
 "label"
-]
-},
-"app/core/rls.py": {
-"module": false,
-"functions": [
-"drop_statements",
-"policy_statements",
-"remove_tenant_rls"
 ]
 },
 "app/database.py": {
@@ -200,14 +184,6 @@
 "ContactUpdate.validate_gstin_state"
 ]
 },
-"app/schemas/finance.py": {
-"module": false,
-"functions": [
-"InvoiceCreate.uppercase_currency",
-"InvoiceResponse.amount_paid",
-"InvoiceResponse.balance"
-]
-},
 "app/schemas/inventory.py": {
 "module": false,
 "functions": [
@@ -225,27 +201,11 @@
 "module": true,
 "functions": []
 },
-"app/services/activity_service.py": {
-"module": false,
-"functions": [
-"ActivityService.for_contact",
-"ActivityService.for_lead",
-"ActivityService.search"
-]
-},
 "app/services/ai_context.py": {
 "module": false,
 "functions": [
 "CarriedPeriod.label",
 "CarriedPeriod.pairs"
-]
-},
-"app/services/ai_cost.py": {
-"module": false,
-"functions": [
-"budget_paise",
-"month_start",
-"spent_this_month"
 ]
 },
 "app/services/ai_tools.py": {

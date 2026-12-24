@@ -48,11 +48,13 @@ def usage_from(response) -> Tuple[int, int]:
 
 
 def month_start(now: Optional[datetime] = None) -> datetime:
+    """Midnight UTC on the first of the month the moment falls in."""
     now = now or datetime.now(timezone.utc)
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
 def spent_this_month(db: Session, tenant_id: int) -> int:
+    """What this workspace has spent on AI calls since the month began, in paise."""
     total = (
         db.query(func.coalesce(func.sum(AiCall.cost_paise), 0))
         .filter(AiCall.tenant_id == tenant_id, AiCall.created_at >= month_start())
@@ -62,6 +64,7 @@ def spent_this_month(db: Session, tenant_id: int) -> int:
 
 
 def budget_paise() -> int:
+    """The monthly ceiling in paise, read per call; 0 means no ceiling."""
     return int(settings.AI_MONTHLY_BUDGET_PAISE or 0)
 
 

@@ -80,6 +80,7 @@ class InvoiceCreate(BaseModel):
 
     @field_validator('currency')
     def uppercase_currency(cls, v):
+        """Store the code in ISO 4217 case, so "inr" and "INR" are one currency."""
         return v.upper() if v else v
     
     @field_validator('items')
@@ -211,6 +212,7 @@ class InvoiceResponse(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def amount_paid(self) -> Decimal:
+        """What has been paid against the invoice, summed from its payments."""
         total = Decimal("0")
         for payment in self.payments:
             total += Decimal(str(payment.amount))
@@ -219,6 +221,7 @@ class InvoiceResponse(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def balance(self) -> Decimal:
+        """What is still owed: the total minus what has been paid."""
         return Decimal(str(self.total_amount)) - self.amount_paid
 
 class InvoiceSummaryResponse(BaseModel):

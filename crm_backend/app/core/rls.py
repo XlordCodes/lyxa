@@ -88,6 +88,7 @@ def policy_predicate(column: str, nullable: bool = False) -> str:
 
 
 def policy_statements(table: str, column: str, nullable: bool = False) -> List[str]:
+    """The statements that turn row level security on for one table, with its policy."""
     predicate = policy_predicate(column, nullable=nullable)
     return [
         f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY",
@@ -102,6 +103,7 @@ def policy_statements(table: str, column: str, nullable: bool = False) -> List[s
 
 
 def drop_statements(table: str) -> List[str]:
+    """The statements that take row level security off a table again."""
     return [
         f"DROP POLICY IF EXISTS {POLICY_NAME} ON {table}",
         f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY",
@@ -121,6 +123,7 @@ def apply_tenant_rls(connection: Connection, metadata) -> Dict[str, int]:
 
 
 def remove_tenant_rls(connection: Connection, metadata) -> Dict[str, int]:
+    """Take tenant row level security off every tenant-scoped table. Answers one per table."""
     removed: Dict[str, int] = {}
     for table, _column in tenant_scoped_tables(metadata):
         for statement in drop_statements(table):
