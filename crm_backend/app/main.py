@@ -280,6 +280,7 @@ app.include_router(health_router)
 
 @app.get("/", tags=["Root"])
 def root():
+    """What lands when somebody opens the host itself: a status line and where the docs are."""
     return {
         "status": "AI-Native CRM Backend is running!",
         "docs": "/docs"

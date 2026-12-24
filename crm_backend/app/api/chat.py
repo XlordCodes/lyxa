@@ -1,3 +1,13 @@
+"""
+The inbox: the threads a workspace has, the messages in each, and the media in them.
+
+A thread is keyed by the customer's number and carries the contact that number
+belongs to when the workspace has one. Inbound media is downloaded by a worker
+rather than during the webhook, so the download route answers with what the store
+holds now, and the retry route queues another attempt instead of waiting for the
+provider inside the request.
+"""
+
 # --- app/api/chat.py ---
 import logging
 from datetime import datetime

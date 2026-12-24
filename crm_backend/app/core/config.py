@@ -1,3 +1,13 @@
+"""
+Every setting the backend reads from the environment, and the rules attached to some.
+
+One ``Settings`` class, validated by Pydantic when the process starts, so a
+missing or malformed variable stops the start rather than failing the first
+request that needed it. The helpers at the bottom read a setting with a rule
+attached (``is_production``); they live here because a rule spelled in two
+places is how the two places come to disagree.
+"""
+
 # app/core/config.py
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional

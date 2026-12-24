@@ -1,3 +1,13 @@
+"""
+The Celery app: the broker connection, the worker's limits, and the beat schedule.
+
+Almost everything configured here is a time limit, a retry policy or a schedule,
+and most of the retry policies are deliberately zero. A publish made from a
+request has to decide quickly that the broker is not there and fall back to
+delivering the event in process; a retry loop would hold the request while it
+found out, which is a request paying for an outage it could have worked around.
+"""
+
 # app/core/celery_app.py
 import os
 from celery import Celery

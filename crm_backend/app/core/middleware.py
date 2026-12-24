@@ -1,3 +1,13 @@
+"""
+The middleware that gives every request an identity before anything else runs.
+
+It mints the trace id, reads the caller and their workspace out of the bearer
+token, times the request, and returns the trace id in the response header so a
+person can quote it. The token is read here rather than in a dependency because
+the database session has to know the workspace before the first query runs,
+which is earlier than an endpoint's own auth dependency.
+"""
+
 # app/core/middleware.py
 import time
 import uuid
@@ -17,6 +27,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
     3. Logs request timing and status.
     """
     async def dispatch(self, request: Request, call_next):
+        """Set the request's ids, hand it on, and log how long it took and how it ended."""
         start_time = time.time()
         
         # 1. Generate & Set Trace ID

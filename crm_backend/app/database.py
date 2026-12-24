@@ -1,3 +1,13 @@
+"""
+The database: the engine, the session factories, and the workspace context each session carries.
+
+Two things are set on a request's session before it is handed out: the workspace
+the caller is acting for, which row-level security enforces on every statement,
+and a marker for the few lookups that have to run before a workspace is known.
+The identity session exists for exactly those paths: login and registration
+cannot be written under a workspace they have not found yet.
+"""
+
 # app/database.py
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
