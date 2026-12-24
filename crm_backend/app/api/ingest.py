@@ -116,6 +116,12 @@ def create_key(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin()),
 ):
+    """
+    Issue an ingest key, and answer with its secret once.
+
+    Only a hash is stored, so this response is the one place the secret is
+    readable: a workspace that loses it rotates the key instead.
+    """
     try:
         row, secret, address = IngestKeyService(db).create(
             tenant_id=current_user.tenant_id, user_id=current_user.id, label=payload.label
@@ -131,6 +137,7 @@ def list_keys(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin()),
 ):
+    """The workspace's ingest keys, without their secrets."""
     return [_out(row) for row in IngestKeyService(db).list(current_user.tenant_id)]
 
 
@@ -157,6 +164,7 @@ def rotate_key(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin()),
 ):
+    """Replace a key's secret, and answer with the new one once."""
     try:
         row, secret, address = IngestKeyService(db).rotate(
             current_user.tenant_id, key_id, user_id=current_user.id
@@ -174,6 +182,7 @@ def set_feed(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin()),
 ):
+    """Point a key at a calendar feed, or clear it. The URL is checked before it is stored."""
     try:
         row = IngestKeyService(db).set_feed(current_user.tenant_id, key_id, payload.feed_url)
     except IngestKeyNotFound as exc:

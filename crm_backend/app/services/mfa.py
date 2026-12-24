@@ -124,6 +124,7 @@ def code_at(secret: str, counter: int) -> str:
 
 
 def current_counter(moment: Optional[datetime] = None) -> int:
+    """The time step a code is checked against now: the clock divided by the period."""
     moment = moment or datetime.now(timezone.utc)
     return int(moment.timestamp()) // PERIOD
 
@@ -168,6 +169,7 @@ def store_secret(user, secret: str) -> None:
 
 
 def secret_for(user) -> Optional[str]:
+    """The user's TOTP secret in the clear, or None before they have set one up."""
     if not user.mfa_secret_encrypted:
         return None
     return decrypt_value(user.mfa_secret_encrypted)
@@ -236,6 +238,7 @@ def use_recovery_code(db: Session, user, code: str) -> bool:
 
 
 def unused_recovery_code_count(db: Session, user) -> int:
+    """How many recovery codes this user has left; used ones are kept as a record."""
     from app.models.mfa import MfaRecoveryCode
 
     return (
@@ -250,6 +253,7 @@ def unused_recovery_code_count(db: Session, user) -> int:
 
 
 def enabled(user) -> bool:
+    """Whether this user has finished setting MFA up, which takes both the date and the secret."""
     return bool(user.mfa_enabled_at and user.mfa_secret_encrypted)
 
 
