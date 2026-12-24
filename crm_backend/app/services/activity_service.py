@@ -227,6 +227,7 @@ class ActivityService:
     # --- read ------------------------------------------------------------
 
     def for_contact(self, tenant_id: int, contact_id: int, limit: int = 25) -> List[Activity]:
+        """This customer's activity, newest first, at most 25 rows."""
         return (
             self.db.query(Activity)
             .filter(Activity.tenant_id == tenant_id, Activity.contact_id == contact_id)
@@ -236,6 +237,7 @@ class ActivityService:
         )
 
     def for_lead(self, tenant_id: int, lead_id: int, limit: int = 25) -> List[Activity]:
+        """This lead's activity, newest first, at most 25 rows."""
         return (
             self.db.query(Activity)
             .filter(Activity.tenant_id == tenant_id, Activity.lead_id == lead_id)
@@ -251,6 +253,12 @@ class ActivityService:
         contact_id: Optional[int] = None,
         limit: int = 25,
     ) -> List[Activity]:
+        """
+        Activity whose body or subject contains the term.
+
+        An empty term answers nothing rather than everything: a search box that
+        was cleared should not turn into "show me the whole history".
+        """
         term = (query or "").strip()
         if not term:
             return []
