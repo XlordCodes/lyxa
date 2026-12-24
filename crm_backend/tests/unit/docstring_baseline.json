@@ -16,14 +16,6 @@
 "get_audit_service"
 ]
 },
-"app/api/automations.py": {
-"module": false,
-"functions": [
-"delete_automation",
-"list_automations",
-"update_automation"
-]
-},
 "app/api/bulk.py": {
 "module": false,
 "functions": [
@@ -68,14 +60,6 @@
 "functions": [
 "invoice_pay_link",
 "read_provider"
-]
-},
-"app/api/saved_replies.py": {
-"module": false,
-"functions": [
-"create_saved_reply",
-"delete_saved_reply",
-"update_saved_reply"
 ]
 },
 "app/api/status.py": {
@@ -314,27 +298,6 @@
 "module": false,
 "functions": [
 "is_enabled"
-]
-},
-"app/services/notifications.py": {
-"module": false,
-"functions": [
-"mark_all_read",
-"unread_count"
-]
-},
-"app/services/password_reset.py": {
-"module": false,
-"functions": [
-"is_expired",
-"ttl_minutes"
-]
-},
-"app/services/pay_link.py": {
-"module": false,
-"functions": [
-"amount_due",
-"paid_amount"
 ]
 },
 "app/services/personalisation.py": {

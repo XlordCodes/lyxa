@@ -111,10 +111,12 @@ def read_token(token: str) -> Tuple[int, int, int]:
 
 
 def paid_amount(invoice: Invoice) -> Decimal:
+    """What has been paid against the invoice, summed from its payments."""
     return sum((Decimal(str(payment.amount)) for payment in invoice.payments), start=Decimal("0"))
 
 
 def amount_due(invoice: Invoice) -> Decimal:
+    """What is still owed, never less than zero: an overpayment is not a credit here."""
     due = Decimal(str(invoice.total_amount)) - paid_amount(invoice)
     return due if due > 0 else Decimal("0")
 

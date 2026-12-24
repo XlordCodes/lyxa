@@ -49,6 +49,7 @@ BAD_TOKEN = "That link is no longer usable. Ask for a new one."
 
 
 def ttl_minutes() -> int:
+    """How long a reset link stays usable, read per call so a deployment can change it."""
     return int(settings.PASSWORD_RESET_TTL_MINUTES or 30)
 
 
@@ -108,6 +109,7 @@ def find(db: Session, token: str) -> Optional[PasswordReset]:
 
 
 def is_expired(row: PasswordReset, now: Optional[datetime] = None) -> bool:
+    """Whether the link has run out. A stored timestamp without a zone is read as UTC."""
     moment = now or datetime.now(timezone.utc)
     expires = row.expires_at
     if expires.tzinfo is None:  # a database that stored it without a zone
