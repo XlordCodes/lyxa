@@ -279,14 +279,6 @@
 "seconds_until_reset"
 ]
 },
-"app/services/export_jobs.py": {
-"module": false,
-"functions": [
-"exports_root",
-"is_expired",
-"path_for"
-]
-},
 "app/services/finance_service.py": {
 "module": false,
 "functions": [
@@ -298,14 +290,6 @@
 "functions": [
 "QueueRow.as_dict",
 "counts"
-]
-},
-"app/services/gst_summary.py": {
-"module": false,
-"functions": [
-"RateRow.tax",
-"Summary.rows",
-"Summary.tax_total"
 ]
 },
 "app/services/idempotency.py": {
@@ -330,14 +314,6 @@
 "module": false,
 "functions": [
 "label_for"
-]
-},
-"app/services/ingest_key_service.py": {
-"module": false,
-"functions": [
-"IngestKeyService.list",
-"IngestKeyService.revoke",
-"IngestKeyService.set_feed"
 ]
 },
 "app/services/inventory_service.py": {
