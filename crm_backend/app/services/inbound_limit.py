@@ -47,6 +47,7 @@ def hourly_quota() -> int:
 
 
 def window_key(tenant_id: int, sender: str, now: Optional[datetime] = None) -> str:
+    """The counter key for one hour: the workspace, the sender and the hour."""
     hour = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H")
     return f"{KEY_PREFIX}:{tenant_id}:{sender}:{hour}"
 

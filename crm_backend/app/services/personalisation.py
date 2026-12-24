@@ -83,6 +83,7 @@ class Rendered:
 
     @property
     def ok(self) -> bool:
+        """Whether every token found a value, so the message can be sent as rendered."""
         return self.missing is None
 
 

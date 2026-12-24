@@ -125,6 +125,7 @@ def sniff_media(content: bytes) -> Optional[str]:
 
 
 def label_for(kind: str) -> str:
+    """What a media kind is called on a screen, or "File" when it is not one we know."""
     return LABELS.get(kind, "File")
 
 
