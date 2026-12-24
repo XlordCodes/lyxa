@@ -138,6 +138,7 @@ def list_for(db: Session, *, tenant_id: int, user_id: int, limit: int = 20, befo
 
 
 def unread_count(db: Session, *, tenant_id: int, user_id: int) -> int:
+    """How many of this person's notifications are still unread."""
     return (
         db.query(Notification)
         .filter(
@@ -174,6 +175,7 @@ def mark_read(db: Session, *, tenant_id: int, user_id: int, notification_id: int
 
 
 def mark_all_read(db: Session, *, tenant_id: int, user_id: int) -> int:
+    """Mark this person's unread notifications read, and answer how many that was."""
     updated = (
         db.query(Notification)
         .filter(

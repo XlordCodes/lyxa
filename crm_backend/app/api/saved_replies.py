@@ -64,6 +64,7 @@ def create_saved_reply(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """Add a reply to the workspace's list, written by whoever added it."""
     reply = SavedReply(
         tenant_id=current_user.tenant_id,
         title=payload.title.strip(),
@@ -83,6 +84,7 @@ def update_saved_reply(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """Change the title and the body. Another workspace's id is answered as not found."""
     reply = (
         db.query(SavedReply)
         .filter(SavedReply.id == saved_reply_id, SavedReply.tenant_id == current_user.tenant_id)
@@ -104,6 +106,7 @@ def delete_saved_reply(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """Remove a reply from the list. Messages already sent from it are untouched."""
     reply = (
         db.query(SavedReply)
         .filter(SavedReply.id == saved_reply_id, SavedReply.tenant_id == current_user.tenant_id)

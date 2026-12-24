@@ -158,6 +158,7 @@ def list_automations(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_viewer()),
 ):
+    """Every rule in the workspace, by name."""
     return [_out(row) for row in AutomationService(db).list(current_user.tenant_id)]
 
 
@@ -192,6 +193,12 @@ def update_automation(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """
+    Change the fields that were sent, and re-check the rule as a whole.
+
+    Turning a rule on is this route with ``enabled`` set: a rule is created off,
+    so this is the moment somebody decides it should fire.
+    """
     try:
         row = AutomationService(db).update(
             current_user.tenant_id, automation_id, **payload.model_dump(exclude_unset=True)
@@ -209,6 +216,7 @@ def delete_automation(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """Delete the rule. Its run history goes with it."""
     try:
         AutomationService(db).delete(current_user.tenant_id, automation_id)
     except AutomationNotFound as exc:
