@@ -364,8 +364,6 @@ class AutomationService:
     @staticmethod
     def _contact_id(subject) -> Optional[int]:
         """The customer behind a lead or a deal, or None when it has none."""
-        if isinstance(subject, Lead):
-            return getattr(subject, "contact_id", None)
         return getattr(subject, "contact_id", None)
 
     # -- the run loop ------------------------------------------------------
