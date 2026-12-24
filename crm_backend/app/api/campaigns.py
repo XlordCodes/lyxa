@@ -176,6 +176,7 @@ def list_segments(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_viewer()),
 ):
+    """Every stored segment in the workspace, by name."""
     return [_segment_out(row) for row in SegmentService(db).list(current_user.tenant_id)]
 
 
@@ -200,6 +201,7 @@ def create_segment(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """Store a segment once its rules pass the vocabulary; a refusal carries its status."""
     try:
         row = SegmentService(db).create(
             current_user.tenant_id, payload.name, payload.definition, current_user.id
@@ -271,6 +273,7 @@ def list_campaigns(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_viewer()),
 ):
+    """The workspace's campaigns, newest first, a page at a time."""
     return CampaignService(db).list(current_user.tenant_id, skip=skip, limit=min(limit, 100))
 
 
@@ -367,6 +370,7 @@ def campaign_detail(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_viewer()),
 ):
+    """One campaign with its counts, its recent failures and a sample of what went out."""
     try:
         return CampaignService(db).detail(current_user.tenant_id, campaign_id)
     except CampaignNotFound as exc:

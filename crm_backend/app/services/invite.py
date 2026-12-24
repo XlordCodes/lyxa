@@ -28,10 +28,12 @@ logger = logging.getLogger(__name__)
 
 
 def ttl_hours() -> int:
+    """How long an invitation stays usable, read per call so a deployment can change it."""
     return int(settings.INVITE_TTL_HOURS or 168)
 
 
 def hash_token(token: str) -> str:
+    """What is stored for a token: the token itself never is."""
     return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
 
 
@@ -82,6 +84,7 @@ def find(db: Session, token: str) -> Optional[Invite]:
 
 
 def is_expired(row: Invite, now: Optional[datetime] = None) -> bool:
+    """Whether the invitation has run out. A stored naive timestamp is read as UTC."""
     moment = now or datetime.now(timezone.utc)
     expires = row.expires_at
     if expires.tzinfo is None:

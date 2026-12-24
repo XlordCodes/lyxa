@@ -30,15 +30,6 @@
 "get_service"
 ]
 },
-"app/api/campaigns.py": {
-"module": false,
-"functions": [
-"campaign_detail",
-"create_segment",
-"list_campaigns",
-"list_segments"
-]
-},
 "app/api/chat.py": {
 "module": true,
 "functions": []
@@ -356,14 +347,6 @@
 "InventoryService.list_products"
 ]
 },
-"app/services/invite.py": {
-"module": false,
-"functions": [
-"hash_token",
-"is_expired",
-"ttl_hours"
-]
-},
 "app/services/invoice_pdf.py": {
 "module": false,
 "functions": [
@@ -446,14 +429,6 @@
 "module": false,
 "functions": [
 "seconds_until_reset"
-]
-},
-"app/services/session_service.py": {
-"module": false,
-"functions": [
-"expires_at_for",
-"new_jti",
-"touch"
 ]
 },
 "app/tasks/export_tasks.py": {

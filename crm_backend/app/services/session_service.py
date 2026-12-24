@@ -25,6 +25,7 @@ TOUCH_INTERVAL = timedelta(minutes=1)
 
 
 def new_jti() -> str:
+    """A fresh session id: the value that goes in the token and names the row."""
     return uuid.uuid4().hex
 
 
@@ -75,6 +76,12 @@ def active(db: Session, jti: str) -> bool:
 
 
 def touch(db: Session, jti: str) -> None:
+    """
+    Record that this session was used, at most once per TOUCH_INTERVAL.
+
+    A revoked session and an unknown jti are both left alone: there is nothing to
+    keep alive, and a revoked row's last_seen_at must not keep moving.
+    """
     from app.models.session import UserSession
 
     now = datetime.now(timezone.utc)
@@ -144,6 +151,7 @@ def revoke_others(db: Session, *, tenant_id: int, user_id: int, keep_jti: Option
 
 
 def expires_at_for(minutes: int) -> datetime:
+    """The moment a session started now runs out, as an aware UTC datetime."""
     return datetime.now(timezone.utc) + timedelta(minutes=minutes)
 
 
