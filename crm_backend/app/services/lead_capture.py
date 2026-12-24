@@ -202,6 +202,7 @@ def form_for_token(db: Session, token: str) -> Optional[LeadCaptureForm]:
 
 
 def for_workspace(db: Session, tenant_id: int) -> Optional[LeadCaptureForm]:
+    """The workspace's capture form, or None when it has never made one."""
     return (
         db.query(LeadCaptureForm)
         .filter(LeadCaptureForm.tenant_id == tenant_id)
@@ -228,6 +229,7 @@ def ensure_form(db: Session, tenant_id: int, user_id: Optional[int], label: str 
 
 
 def set_enabled(db: Session, tenant_id: int, enabled: bool) -> LeadCaptureForm:
+    """Turn the form on or off, making it first if the workspace has none yet."""
     form = ensure_form(db, tenant_id, None)
     form.enabled = bool(enabled)
     db.commit()

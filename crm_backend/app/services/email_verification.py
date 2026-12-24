@@ -30,6 +30,7 @@ GRACE = timedelta(days=7)
 
 
 def mint(user) -> str:
+    """A signed verification token for this user's address."""
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user.email,
@@ -83,6 +84,7 @@ def verify(db: Session, token: str) -> Tuple[bool, str]:
 
 
 def mark_verified(db: Session, user) -> None:
+    """Record the address as verified, keeping the first time if it already was."""
     if user.email_verified_at is None:
         user.email_verified_at = datetime.now(timezone.utc)
         db.commit()

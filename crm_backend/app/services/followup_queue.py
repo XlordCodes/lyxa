@@ -66,6 +66,7 @@ class QueueRow:
     amount_due: Optional[Decimal] = None
 
     def as_dict(self) -> Dict:
+        """The row in the shape the queue screen draws."""
         return {
             "kind": self.kind,
             "conversation_id": self.conversation_id,
@@ -260,4 +261,5 @@ def build(
 
 
 def counts(lists: Dict[str, List[QueueRow]]) -> Dict[str, int]:
+    """How many rows are in each list, under the list's own name."""
     return {kind: len(rows) for kind, rows in lists.items()}
