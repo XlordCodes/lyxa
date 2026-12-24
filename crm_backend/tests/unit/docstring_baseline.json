@@ -55,15 +55,6 @@
 "get_service"
 ]
 },
-"app/api/ingest.py": {
-"module": false,
-"functions": [
-"create_key",
-"list_keys",
-"rotate_key",
-"set_feed"
-]
-},
 "app/api/notifications.py": {
 "module": false,
 "functions": [
@@ -200,15 +191,6 @@
 "app/models/finance.py": {
 "module": true,
 "functions": []
-},
-"app/models/tenant.py": {
-"module": false,
-"functions": [
-"Tenant.payments_key_secret",
-"Tenant.payments_webhook_secret",
-"Tenant.resend_api_key",
-"Tenant.wa_access_token"
-]
 },
 "app/reports/service_report.py": {
 "module": false,
@@ -407,15 +389,6 @@
 "functions": [
 "VolumeMediaStore.read",
 "VolumeMediaStore.root"
-]
-},
-"app/services/mfa.py": {
-"module": false,
-"functions": [
-"current_counter",
-"enabled",
-"secret_for",
-"unused_recovery_code_count"
 ]
 },
 "app/services/module_service.py": {

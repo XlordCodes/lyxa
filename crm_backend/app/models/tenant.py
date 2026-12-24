@@ -131,6 +131,7 @@ class Tenant(Base):
 
     @payments_key_secret.setter
     def payments_key_secret(self, value):
+        """Encrypt on the way in, so the column never holds the plain value."""
         self._payments_key_secret = encrypt_value(value)
 
     @property
@@ -140,6 +141,7 @@ class Tenant(Base):
 
     @payments_webhook_secret.setter
     def payments_webhook_secret(self, value):
+        """Encrypt on the way in, so the column never holds the plain value."""
         self._payments_webhook_secret = encrypt_value(value)
 
     # -------------------------------------------------------------------------
@@ -188,6 +190,7 @@ class Tenant(Base):
 
     @resend_api_key.setter
     def resend_api_key(self, value):
+        """Encrypt on the way in, so the column never holds the plain value."""
         self._resend_api_key = encrypt_value(value)
 
     @property
@@ -197,6 +200,7 @@ class Tenant(Base):
 
     @wa_access_token.setter
     def wa_access_token(self, value):
+        """Encrypt on the way in, so the column never holds the plain value."""
         self._wa_access_token = encrypt_value(value)
 
     # ORM back-reference populated by EmailTemplate.tenant relationship.
