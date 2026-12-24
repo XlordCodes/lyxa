@@ -166,53 +166,5 @@
 "functions": [
 "seconds_until_reset"
 ]
-},
-"app/services/finance_service.py": {
-"module": false,
-"functions": [
-"FinanceService.list_invoices"
-]
-},
-"app/services/idempotency.py": {
-"module": false,
-"functions": [
-"fingerprint"
-]
-},
-"app/services/import_service.py": {
-"module": false,
-"functions": [
-"summarise"
-]
-},
-"app/services/inbound_limit.py": {
-"module": false,
-"functions": [
-"window_key"
-]
-},
-"app/services/inbound_media.py": {
-"module": false,
-"functions": [
-"label_for"
-]
-},
-"app/services/local_embedding.py": {
-"module": false,
-"functions": [
-"embed_many"
-]
-},
-"app/services/module_service.py": {
-"module": false,
-"functions": [
-"is_enabled"
-]
-},
-"app/services/personalisation.py": {
-"module": false,
-"functions": [
-"Rendered.ok"
-]
 }
 }

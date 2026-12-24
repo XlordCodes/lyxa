@@ -51,6 +51,7 @@ def enabled_modules(db: Session, tenant_id: int) -> Set[str]:
 
 
 def is_enabled(db: Session, tenant_id: int, module: str) -> bool:
+    """Whether this workspace has the module on. An unknown name is answered as off."""
     if not is_known(module):
         # An unknown module cannot be switched on by a workspace, and a route
         # naming one is a bug: refuse rather than guess.

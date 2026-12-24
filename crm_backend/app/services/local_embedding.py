@@ -106,6 +106,7 @@ def embed(text: str) -> List[float]:
 
 
 def embed_many(texts: List[str]) -> List[List[float]]:
+    """One vector per text, in the order the texts were given."""
     return [embed(text) for text in texts]
 
 

@@ -347,6 +347,7 @@ def review(
 
 
 def summarise(decisions: List[Dict[str, Any]]) -> Dict[str, int]:
+    """How many rows the import would create, skip as duplicates, and refuse."""
     counts = {"create": 0, "duplicate": 0, "invalid": 0}
     for decision in decisions:
         counts[decision["action"]] += 1

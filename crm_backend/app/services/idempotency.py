@@ -36,6 +36,7 @@ class IdempotencyConflict(ValueError):
 
 
 def fingerprint(payload: Any) -> str:
+    """A stable hash of a request body, so the same request is recognised however it is spelled."""
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(canonical.encode()).hexdigest()
 

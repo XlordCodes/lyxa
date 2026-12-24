@@ -329,6 +329,7 @@ class FinanceService:
         return self._with_contact_names([invoice])[0]
 
     def list_invoices(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[Invoice]:
+        """A page of the workspace's invoices, with each customer's name filled in."""
         return self._with_contact_names(self.repo.list_invoices(tenant_id, skip, limit))
 
     def count_invoices(self, tenant_id: int) -> int:
