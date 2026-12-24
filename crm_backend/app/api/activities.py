@@ -79,6 +79,12 @@ def capture_activity(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """
+    Record one thing that happened: an email, a call, a note.
+
+    ``created`` in the answer says whether this was a new row or one the
+    workspace had already recorded, which is what makes a retried capture safe.
+    """
     service = ActivityService(db)
     try:
         row, created = service.capture(
@@ -115,6 +121,7 @@ def list_activities(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_viewer()),
 ):
+    """One customer's or one lead's activity. Neither named answers nothing."""
     service = ActivityService(db)
     tenant_id = _tenant(current_user)
     if contact_id:

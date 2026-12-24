@@ -3,13 +3,6 @@
 "module": true,
 "functions": []
 },
-"app/api/activities.py": {
-"module": false,
-"functions": [
-"capture_activity",
-"list_activities"
-]
-},
 "app/api/audit.py": {
 "module": false,
 "functions": [
@@ -220,36 +213,6 @@
 "module": false,
 "functions": [
 "Rendered.ok"
-]
-},
-"app/services/plans.py": {
-"module": false,
-"functions": [
-"catalogue"
-]
-},
-"app/services/public_rate_limit.py": {
-"module": false,
-"functions": [
-"window_key"
-]
-},
-"app/services/retrieval_service.py": {
-"module": false,
-"functions": [
-"RetrievalService.search"
-]
-},
-"app/services/send_throttle.py": {
-"module": false,
-"functions": [
-"seconds_until_reset"
-]
-},
-"app/tasks/export_tasks.py": {
-"module": false,
-"functions": [
-"build_export_job"
 ]
 }
 }

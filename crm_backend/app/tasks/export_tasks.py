@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 @celery_app.task(name="build_export_job", bind=True, max_retries=0)
 def build_export_job(self, job_id: int):
+    """The worker's entry point: write the job's file and record where it went."""
     from app.services import export_jobs
 
     export_jobs.run(job_id)

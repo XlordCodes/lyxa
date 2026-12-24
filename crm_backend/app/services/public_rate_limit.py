@@ -43,6 +43,7 @@ def hourly_limit() -> int:
 
 
 def window_key(scope: str, value: str, now: Optional[datetime] = None) -> str:
+    """The counter key for one hour: the scope, the value in lower case, and the hour."""
     hour = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H")
     return f"{KEY_PREFIX}:{scope}:{value.lower()}:{hour}"
 

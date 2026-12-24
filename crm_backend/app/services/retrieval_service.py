@@ -252,6 +252,13 @@ class RetrievalService:
         contact_id: Optional[int] = None,
         limit: int = MAX_ROWS,
     ) -> Retrieved:
+        """
+        The rows that match a search term, and how they were found.
+
+        An empty term answers nothing rather than everything, and the answer says
+        which mode it used - the workspace's embedding model or plain text - so a
+        screen can be honest about why a row came back.
+        """
         term = (query or "").strip()
         limit = max(1, min(limit, MAX_ROWS))
         if not term:
