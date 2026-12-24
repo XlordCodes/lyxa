@@ -75,6 +75,7 @@ def get(plan_id: Optional[str]) -> Plan:
 
 
 def catalogue() -> List[Plan]:
+    """Every plan, in the order they are shown and bought."""
     return [PLAN_CATALOGUE[plan_id] for plan_id in PLAN_ORDER]
 
 

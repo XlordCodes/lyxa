@@ -52,6 +52,7 @@ def window_key(tenant_id: int, to_number: str, now: Optional[datetime] = None) -
 
 
 def seconds_until_reset(now: Optional[datetime] = None) -> int:
+    """Seconds until the per-minute window opens again, plus a small margin."""
     current = now or datetime.now(timezone.utc)
     next_minute = (current + timedelta(minutes=1)).replace(second=0, microsecond=0)
     return int((next_minute - current).total_seconds()) + 5
