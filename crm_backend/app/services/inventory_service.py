@@ -167,6 +167,7 @@ class InventoryService:
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Unexpected system error")
 
     def get_product(self, tenant_id: int, product_id: int) -> Product:
+        """The product, or a 404. Another workspace's id answers the same way."""
         product = self.repo.get_product(tenant_id, product_id)
         if not product:
             raise HTTPException(
@@ -176,6 +177,7 @@ class InventoryService:
         return product
 
     def list_products(self, tenant_id: int, skip: int = 0, limit: int = 100) -> List[Product]:
+        """A page of the workspace's products, in the order the repository gives them."""
         return self.repo.list_products(tenant_id, skip, limit)
 
     def count_products(self, tenant_id: int) -> int:

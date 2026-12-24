@@ -54,6 +54,7 @@ class VolumeMediaStore:
 
     @property
     def root(self) -> Path:
+        """The directory media is written under, created if it is not there yet."""
         root = self._root or (Path(settings.FILE_STORAGE_DIR or "/tmp/lyxa-files") / SUBDIRECTORY)
         root.mkdir(parents=True, exist_ok=True)
         return root
@@ -116,6 +117,7 @@ class VolumeMediaStore:
         return key
 
     def read(self, key: str) -> bytes:
+        """The bytes for a key, or a MediaStoreError saying the file is not on the volume."""
         path = self._path_for(key)
         try:
             return path.read_bytes()

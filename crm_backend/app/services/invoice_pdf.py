@@ -120,6 +120,13 @@ def _escape(value: Optional[str]) -> str:
 
 
 def render_html(invoice: PdfInvoice) -> str:
+    """
+    The invoice as the HTML the PDF is printed from.
+
+    The tax columns follow the supply: CGST and SGST for a supply inside the
+    state, IGST for one across states, which is what the invoice's own
+    intra_state flag decides.
+    """
     tax_headers = (
         "<th class='right'>CGST</th><th class='right'>SGST</th>"
         if invoice.intra_state
@@ -222,6 +229,7 @@ def render_pdf(invoice: PdfInvoice) -> bytes:
 
 
 def place_of_supply_name(code: Optional[str]) -> str:
+    """The state's name for a GST state code, or the code itself when it is not one we know."""
     if not code:
         return ""
     return STATE_NAMES.get(code, code)

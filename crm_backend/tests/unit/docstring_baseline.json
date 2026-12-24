@@ -198,13 +198,6 @@
 "ToolResult.row_count"
 ]
 },
-"app/services/email_verification.py": {
-"module": false,
-"functions": [
-"mark_verified",
-"mint"
-]
-},
 "app/services/embedding_service.py": {
 "module": false,
 "functions": [
@@ -227,13 +220,6 @@
 "module": false,
 "functions": [
 "FinanceService.list_invoices"
-]
-},
-"app/services/followup_queue.py": {
-"module": false,
-"functions": [
-"QueueRow.as_dict",
-"counts"
 ]
 },
 "app/services/idempotency.py": {
@@ -260,38 +246,10 @@
 "label_for"
 ]
 },
-"app/services/inventory_service.py": {
-"module": false,
-"functions": [
-"InventoryService.get_product",
-"InventoryService.list_products"
-]
-},
-"app/services/invoice_pdf.py": {
-"module": false,
-"functions": [
-"place_of_supply_name",
-"render_html"
-]
-},
-"app/services/lead_capture.py": {
-"module": false,
-"functions": [
-"for_workspace",
-"set_enabled"
-]
-},
 "app/services/local_embedding.py": {
 "module": false,
 "functions": [
 "embed_many"
-]
-},
-"app/services/media_store.py": {
-"module": false,
-"functions": [
-"VolumeMediaStore.read",
-"VolumeMediaStore.root"
 ]
 },
 "app/services/module_service.py": {
