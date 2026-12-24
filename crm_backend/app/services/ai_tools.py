@@ -89,6 +89,7 @@ class ToolResult:
 
     @property
     def row_count(self) -> int:
+        """How many rows the panel will show."""
         return len(self.rows)
 
 

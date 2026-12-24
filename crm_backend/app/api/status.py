@@ -19,6 +19,7 @@ from app.models.auth import User
 router = APIRouter()
 
 def get_service(db: Session = Depends(get_db)) -> StatusService:
+    """The status service, built on this request's session."""
     return StatusService(db)
 
 @router.get("/summary")

@@ -50,6 +50,7 @@ def quota_key(tenant_id: int, now: Optional[datetime] = None) -> str:
 
 
 def seconds_until_reset(now: Optional[datetime] = None) -> int:
+    """How long until the hourly allowance starts again, plus a minute of slack so a skewed clock cannot reset it twice."""
     current = now or datetime.now(timezone.utc)
     next_hour = (current + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
     return int((next_hour - current).total_seconds()) + 60

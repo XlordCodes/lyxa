@@ -104,4 +104,5 @@ def create_order(
 
 
 def fetch_payment(*, key_id: str, key_secret: str, payment_id: str) -> dict:
+    """One payment as Razorpay has it, for confirming what a webhook claims about money."""
     return _request("GET", f"/payments/{payment_id}", key_id=key_id, key_secret=key_secret)

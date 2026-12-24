@@ -1,3 +1,12 @@
+"""
+Signing in, and the account routes that go with it: registration, invites, sessions and the profile.
+
+The sign-in path is the guarded part. It counts failures per account and per
+network address, asks for a second factor when the account has one, refuses an
+address that was never proved, and only then mints a token that names the session
+row it opened, so the session can be ended from the settings screen.
+"""
+
 from typing import Optional
 # app/authentication/router.py
 import time
@@ -681,6 +690,7 @@ def login_for_access_token(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(database.get_db)
 ):
+    """Check the password, then refuse, ask for a second factor, or return a token that names the session it opened."""
     # --- Rate Limiting ---
     #
     # Counted two ways: per account, and per network. The account counter alone

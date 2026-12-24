@@ -1,3 +1,11 @@
+"""
+The shapes the auth routes accept and return, and the validation that belongs with them.
+
+What a caller may set is decided here: an email has to parse as an address, a new
+account may not choose its own workspace or role, and a password is judged before
+it ever reaches the hashing function.
+"""
+
 # app/authentication/schemas.py
 from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator, computed_field
 from datetime import datetime

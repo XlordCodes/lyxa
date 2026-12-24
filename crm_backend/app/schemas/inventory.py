@@ -43,6 +43,7 @@ class StockAdjustment(BaseModel):
 
     @field_validator('qty')
     def qty_cannot_be_zero(cls, v):
+        """A zero adjustment is not an adjustment: it would write a transaction that changed no stock."""
         if v == 0:
             raise ValueError('Adjustment quantity cannot be zero')
         return v

@@ -61,6 +61,7 @@ def active_model() -> str:
 
 
 def dims_for(model: str) -> int:
+    """How wide a vector from this model is: the local model's own width, or the provider's."""
     return local_embedding.DIMS if model == local_embedding.MODEL_NAME else EMBEDDING_DIMENSIONS
 
 
