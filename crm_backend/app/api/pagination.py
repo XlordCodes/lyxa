@@ -16,7 +16,9 @@ TOTAL_HEADER = "X-Total-Count"
 TOTAL_VALUE_HEADER = "X-Total-Value-Cents"
 
 def set_total(response: Response, total: int) -> None:
+    """Put the count before the page on the response, so a client can say "26-50 of 143"."""
     response.headers[TOTAL_HEADER] = str(total)
 
 def set_total_value(response: Response, cents: int) -> None:
+    """The same header for money, in the minor unit the lists count in."""
     response.headers[TOTAL_VALUE_HEADER] = str(int(cents))

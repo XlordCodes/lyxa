@@ -143,12 +143,14 @@ class ContactUpdate(BaseModel):
     @field_validator('gstin')
     @classmethod
     def validate_gstin_shape(cls, v):
+        """The GSTIN's shape, checked by the one validator the invoice path uses too."""
         from app.services.gst import validate_gstin as _validate
 
         return _validate(v)
 
     @model_validator(mode="after")
     def validate_gstin_state(self):
+        """The GSTIN's prefix and the contact's state have to agree."""
         from app.services.gst import validate_gstin as _validate
 
         state = self.billing_state_code or self.shipping_state_code

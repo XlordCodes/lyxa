@@ -144,6 +144,7 @@ class CarriedPeriod:
     end: Optional[str]
 
     def label(self) -> str:
+        """The period in words, for a sentence about what was carried over."""
         if self.start and self.end:
             return f"{self.start} to {self.end}"
         if self.start:
@@ -151,6 +152,7 @@ class CarriedPeriod:
         return f"on or before {self.end}"
 
     def pairs(self) -> List[Tuple[str, str]]:
+        """The filters to apply, as (field, value) for the ones this period has."""
         out = []
         if self.start_field and self.start:
             out.append((self.start_field, self.start))
