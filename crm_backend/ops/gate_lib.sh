@@ -82,3 +82,83 @@ resume_plan() {  # resume_plan <state-dir> <db-name> [db-exists]
     echo "fresh $db"
   fi
 }
+
+# Should this gate database be swept away?
+#
+# A green run drops its own database and its state directory. A red run keeps
+# both on purpose, because somebody is about to look at why it failed. A killed
+# run keeps both because nothing got the chance to clean up - and unlike the red
+# one, nobody is coming back for it. Sixty-four of those had piled up by the time
+# anybody counted, each a full migrated schema with customer-shaped rows in it,
+# which is a retention question and not only housekeeping.
+#
+# So the rule: a gate database whose sha has no state directory is one nothing
+# will ever resume, and it can go. Four conditions keep that rule from eating
+# something a person still wants:
+#
+#   * the run holding the lock is never touched, whatever its state directory says;
+#   * a sha with any state directory at all is kept, because a run at any chunk
+#     count could still resume it - and a red run always leaves its directory, so
+#     "no directory" means "nobody wants this";
+#   * nothing younger than the floor is dropped, which covers a run that has
+#     created its database but not yet its state directory;
+#   * an age that cannot be established is kept, not guessed at.
+#
+# There are two ways a gate database ends up with nobody coming back for it, and
+# they carry different risk, so they get different floors.
+#
+# No state directory at all: no run can resume it and no run wrote a verdict
+# beside it. There is no ambiguity, so the floor is a day - long enough that a run
+# which created its database and has not yet written its state directory cannot be
+# caught in the gap.
+#
+# A state directory with no verdict marker: the run that left it was killed, most
+# likely. But a red run that was killed in the window between deciding it was red
+# and writing its marker looks exactly the same, and that database is the one case
+# where the sweep could destroy something a person meant to inspect. So this class
+# gets a week: if nobody came back to a failed run's database in seven days, nobody
+# was coming.
+#
+# Usage:  gate_database_decision <db-name> <current-sha> <db-age|unknown> \
+#            <state-dir-age|none> <verdict-marker|yes|no>
+# Prints: "drop" or "keep: <why>"
+
+gate_database_decision() {  # gate_database_decision <db> <current-sha> <db-age> <state-age> <marker>
+  local name=$1 current=$2 age=$3 state_age=$4 marker=$5 sha
+  local day=${GATE_ORPHAN_MIN_AGE_SECONDS:-86400}
+  local week=${GATE_ORPHAN_RED_STATE_MIN_AGE_SECONDS:-604800}
+  case "$name" in
+    crm_gate_*) ;;
+    *) echo "keep: not a gate database"; return ;;
+  esac
+  sha=${name#crm_gate_}
+  if [ "$sha" = "$current" ]; then
+    echo "keep: the run holding the lock"
+    return
+  fi
+  if [ "$state_age" = "none" ]; then
+    if ! [[ "$age" =~ ^[0-9]+$ ]]; then
+      echo "keep: age unknown"
+      return
+    fi
+    if [ "$age" -lt "$day" ]; then
+      echo "keep: younger than the ${day}s floor"
+      return
+    fi
+    echo "drop"
+    return
+  fi
+  if [ "$marker" = "yes" ]; then
+    echo "keep: a red run left its verdict here"
+    return
+  fi
+  if ! [[ "$state_age" =~ ^[0-9]+$ ]]; then
+    echo "keep: age unknown"
+    return
+  fi
+  if [ "$state_age" -lt "$week" ]; then
+    echo "keep: state directory younger than the ${week}s floor"
+    return
+  fi
+  echo "drop"
+}
