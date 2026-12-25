@@ -147,12 +147,21 @@ DB="crm_gate_${SHA}"
 # from that is how a resumed run reports a green about slices it did not re-run,
 # and how two tests failed on rows a previous attempt left behind. A resume is a
 # restart: drop the database, forget the markers, run every slice.
-read -r RESUME_KIND _ <<< "$(resume_plan "$STATE" "$DB")"
+# The database is the evidence that survives a different chunk count: the state
+# directory is named for the sha and the chunks, the database for the sha alone.
+db_present=no
+if psql_admin postgres -tAc "select 1 from pg_database where datname = '$DB'" | grep -q 1; then
+  db_present=yes
+fi
+read -r RESUME_KIND _ <<< "$(resume_plan "$STATE" "$DB" "$db_present")"
 if [ "$RESUME_KIND" = restart ]; then
   echo "resume is a restart: dropping $DB and the markers in $STATE, every slice runs again" >> "$LOG"
   psql_admin postgres -q -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >> "$LOG" 2>&1 \
     || env_broken "could not drop $DB to restart a resumed run"
-  rm -rf "$STATE"
+  # Every state directory for this sha goes with it. They name markers for a
+  # database that no longer exists, and a run at another chunk count reading them
+  # would call a restart a continuation - the same mistake, one layer out.
+  rm -rf "${GATE_STATE_DIR:-/tmp/gate-state}/$SHA-c"* "$STATE"
   mkdir -p "$STATE"
 fi
 if ! psql_admin postgres -tAc "select 1 from pg_database where datname = '$DB'" | grep -q 1; then
