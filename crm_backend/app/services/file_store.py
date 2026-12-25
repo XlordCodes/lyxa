@@ -38,7 +38,7 @@ from typing import Optional, Tuple
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import is_production, settings
 from app.models.stored_file import StoredFile
 
 logger = logging.getLogger(__name__)
@@ -227,6 +227,22 @@ def storage_problem() -> Optional[str]:
         )
 
     if settings.FILE_STORAGE_ALLOW_UNMOUNTED:
+        # The flag says the files here may be lost, which is a development
+        # machine's bargain and never a production one. A flag that softens a
+        # check in the place the check exists for is worse than no check: an
+        # environment carried across from a laptop to a deploy would pass, and
+        # the first restart would empty document storage. Refusing is better than
+        # ignoring it quietly, because a deployment that silently drops a setting
+        # somebody believed was on is the harder failure to find.
+        if is_production():
+            return (
+                "Refusing to start: FILE_STORAGE_ALLOW_UNMOUNTED is set on a production "
+                "deployment (ENVIRONMENT is production). That flag says the files in "
+                "FILE_STORAGE_DIR may be lost on restart, which is a local development "
+                "bargain: on a deployment it means every document goes while the rows that "
+                "point at them stay. Unset it, and point FILE_STORAGE_DIR at the mounted "
+                "volume the deployment keeps documents on."
+            )
         return None
 
     # The same escape hatch covers this, because it is the same statement: "the

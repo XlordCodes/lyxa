@@ -27,6 +27,7 @@ def looks_mounted(monkeypatch):
     monkeypatch.setattr(file_store.os.path, "ismount", lambda path: True)
     monkeypatch.setattr(file_store.os, "access", lambda path, mode: True)
     monkeypatch.setattr(settings, "FILE_STORAGE_ALLOW_UNMOUNTED", False)
+    monkeypatch.setattr(file_store, "is_production", lambda: False)
 
 
 def test_a_tmpfs_path_is_refused(monkeypatch, tmp_path, looks_mounted):
@@ -99,3 +100,31 @@ def test_a_mount_point_with_a_space_in_it_still_matches(tmp_path):
 
 def test_a_mount_table_that_cannot_be_read_is_no_evidence(tmp_path):
     assert file_store.filesystem_at(Path("/data/x"), str(tmp_path / "missing")) is None
+
+
+def test_the_disposable_storage_flag_is_refused_in_production(monkeypatch, tmp_path):
+    """
+    The flag may soften the check on a laptop and never on a deployment.
+
+    A setting carried across from a development machine to a deploy is the way
+    this goes wrong, and a flag that only warns would let it through silently -
+    so startup stops and says which flag and why.
+    """
+    monkeypatch.setattr(settings, "FILE_STORAGE_DIR", str(tmp_path / "files"))
+    monkeypatch.setattr(settings, "FILE_STORAGE_ALLOW_UNMOUNTED", True)
+    monkeypatch.setattr(file_store, "is_production", lambda: True)
+
+    problem = file_store.storage_problem()
+
+    assert problem is not None
+    assert "FILE_STORAGE_ALLOW_UNMOUNTED" in problem
+    assert "production" in problem
+    assert "Refusing to start" in problem
+
+
+def test_the_flag_still_softens_the_check_on_a_development_machine(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "FILE_STORAGE_DIR", str(tmp_path / "files"))
+    monkeypatch.setattr(settings, "FILE_STORAGE_ALLOW_UNMOUNTED", True)
+    monkeypatch.setattr(file_store, "is_production", lambda: False)
+
+    assert file_store.storage_problem() is None

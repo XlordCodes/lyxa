@@ -39,6 +39,8 @@ def test_the_default_path_is_the_one_that_bites(monkeypatch, tmp_path):
 def test_a_development_machine_may_opt_out(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "FILE_STORAGE_DIR", str(tmp_path / "files"))
     monkeypatch.setattr(settings, "FILE_STORAGE_ALLOW_UNMOUNTED", True)
+    # A development machine, which is the only place the flag is honoured.
+    monkeypatch.setattr(file_store, "is_production", lambda: False)
 
     assert file_store.storage_problem() is None
 
