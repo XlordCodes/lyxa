@@ -82,3 +82,53 @@ resume_plan() {  # resume_plan <state-dir> <db-name> [db-exists]
     echo "fresh $db"
   fi
 }
+
+# Should this gate database be swept away?
+#
+# A green run drops its own database and its state directory. A red run keeps
+# both on purpose, because somebody is about to look at why it failed. A killed
+# run keeps both because nothing got the chance to clean up - and unlike the red
+# one, nobody is coming back for it. Sixty-four of those had piled up by the time
+# anybody counted, each a full migrated schema with customer-shaped rows in it,
+# which is a retention question and not only housekeeping.
+#
+# So the rule: a gate database whose sha has no state directory is one nothing
+# will ever resume, and it can go. Four conditions keep that rule from eating
+# something a person still wants:
+#
+#   * the run holding the lock is never touched, whatever its state directory says;
+#   * a sha with any state directory at all is kept, because a run at any chunk
+#     count could still resume it - and a red run always leaves its directory, so
+#     "no directory" means "nobody wants this";
+#   * nothing younger than the floor is dropped, which covers a run that has
+#     created its database but not yet its state directory;
+#   * an age that cannot be established is kept, not guessed at.
+#
+# Usage:  gate_database_decision <db-name> <current-sha> <age-seconds|unknown> <state-root>
+# Prints: "drop" or "keep: <why>"
+
+gate_database_decision() {  # gate_database_decision <db> <current-sha> <age> <state-root>
+  local name=$1 current=$2 age=$3 root=$4 sha
+  case "$name" in
+    crm_gate_*) ;;
+    *) echo "keep: not a gate database"; return ;;
+  esac
+  sha=${name#crm_gate_}
+  if [ "$sha" = "$current" ]; then
+    echo "keep: the run holding the lock"
+    return
+  fi
+  if compgen -G "$root/$sha-c*" >/dev/null 2>&1; then
+    echo "keep: a state directory can still resume it"
+    return
+  fi
+  if ! [[ "$age" =~ ^[0-9]+$ ]]; then
+    echo "keep: age unknown"
+    return
+  fi
+  if [ "$age" -lt "${GATE_ORPHAN_MIN_AGE_SECONDS:-86400}" ]; then
+    echo "keep: younger than the ${GATE_ORPHAN_MIN_AGE_SECONDS:-86400}s floor"
+    return
+  fi
+  echo "drop"
+}

@@ -141,6 +141,18 @@ if ! redis_answers; then
   wait_for redis_answers || env_broken "Redis never answered on $REDIS_HOST:$REDIS_PORT after starting it (four rate-limit and idempotency tests fail without it, for reasons that are not the code)"
 fi
 
+# --- gate databases nothing can resume --------------------------------------
+# A green run drops its own database, a red run keeps its own on purpose, and a
+# killed run leaves its own forever: sixty-four had piled up before anybody
+# counted them, each a full migrated schema with customer-shaped rows in it. The
+# sweep takes only what the decision in ops/gate_lib.sh allows - no state
+# directory for that sha, older than the floor, and never the sha holding this
+# lock - and it prints the row counts it destroys, so a sweep is auditable
+# rather than a silent drop. A sweep that fails is not a gate failure: it is
+# housekeeping, and the verdict is about the tree.
+bash "$BACKEND/ops/sweep_gate_databases.sh" "$SHA" apply >> "$LOG" 2>&1 \
+  || echo "sweep: the sweep did not run (see the log); this is not a gate failure" >> "$LOG"
+
 # --- a database named for the tree under test -------------------------------
 DB="crm_gate_${SHA}"
 # A killed attempt leaves markers and a database with its rows in it. Continuing
