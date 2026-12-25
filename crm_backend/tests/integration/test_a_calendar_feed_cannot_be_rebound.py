@@ -1,21 +1,23 @@
-# tests/integration/test_a_calendar_feed_cannot_be_rebound.py
-"""
-The class this covers: **a check about the name, when the danger is the address.**
-
-A calendar feed is a URL somebody types into the product, and the worker fetches
-it. The guard reads the host, resolves it, and refuses anything that is not a
-public address. That guard is a statement about the name at the moment it was
-read. The connection that follows resolves the name again, and a host under an
-attacker's control can answer the first lookup with a public address and the
-second with an internal one - the whole of a DNS-rebinding attack. Every check
-about the name passes, and the request lands on 127.0.0.1 or on a database.
-
-So the guard is not the last word: the response's own socket is asked what it
-connected to, and the body is only read if that address is public. This file
-holds that to a resolver we control, which answers public on the first lookup
-and loopback on the second, against a real HTTP server on loopback. Nothing
-here needs the internet.
-"""
+# A calendar feed cannot be rebound
+#
+# The class this covers: **a check about the name, when the danger is the address.**
+#
+# A calendar feed is a URL somebody types into the product, and the worker fetches
+# it. Reading the host and resolving it refuses a name that lands on a private
+# address - but that is a statement about the name at the moment it was read. If
+# the URL is then handed to an HTTP client, the client resolves the name again, and
+# a host under an attacker's control can answer the first lookup with a public
+# address and the second with an internal one. Every check about the name passes
+# and the request lands on 127.0.0.1.
+#
+# So the fetch resolves once and connects to the address it checked. A second,
+# different answer cannot move the connection, because there is no second answer:
+# the name is not consulted again. These tests hold both halves - a private name is
+# refused before anything is connected, and a public name is fetched from the
+# address that was checked.
+#
+# Nothing here needs the internet: the resolver is ours and the server is on
+# loopback.
 
 import http.server
 import socket
@@ -66,96 +68,106 @@ def a_feed_on_loopback():
         thread.join(timeout=5)
 
 
-def _resolver(public="93.184.216.34", private="127.0.0.1"):
-    """
-    The rebinding host, as a resolver we control.
-
-    The guard's lookup is the one with no port (`getaddrinfo(host, None)`); the
-    HTTP client's lookup carries the port it is about to connect to. So the
-    guard is answered a public address and the client is answered loopback,
-    which is exactly what a host that changes its answer between the check and
-    the connection does.
-    """
-    calls = {"n": 0}
+def _resolver(address, calls=None):
+    """A resolver under our control, counting its lookups."""
 
     def resolve(host, port=None, *args, **kwargs):
-        calls["n"] += 1
-        address = public if port is None else private
+        if calls is not None:
+            calls.append(host)
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, port or 0))]
 
-    resolve.calls = calls
     return resolve
 
 
-def test_a_host_that_answers_public_then_private_is_refused(
+def test_a_name_that_resolves_to_a_private_address_never_connects(
     monkeypatch, a_feed_on_loopback
 ):
     """
-    The rebinding attack, run against this code.
+    A private answer is refused before a socket exists.
 
-    The first lookup - the guard's - answers a public address, so the URL is
-    allowed. The second - the HTTP client's - answers loopback, where a server is
-    listening. The connection is made, and then refused because the socket says
-    it is talking to 127.0.0.1, before the body is read.
+    This is the half the old design could not do: it made the connection and then
+    refused to read the answer. The server here counts reads, and the count is the
+    assertion - a request that never left is the only version of this that is not
+    an SSRF.
     """
     port, reads = a_feed_on_loopback
-    resolver = _resolver()
-    monkeypatch.setattr(activity_tasks.socket, "getaddrinfo", resolver)
+    monkeypatch.setattr(activity_tasks.socket, "getaddrinfo", _resolver("127.0.0.1"))
 
     with pytest.raises(FeedRefused) as refused:
         _fetch(f"http://feeds.example.test:{port}/calendar.ics")
 
-    assert "private address" in str(refused.value), str(refused.value)
-    assert resolver.calls["n"] >= 2, (
-        "the client did not resolve the name again, so this test never made the "
-        "second lookup the attack depends on"
-    )
-    # The request itself does reach the internal server - the connection is
-    # made before anything about it can be checked. What the check refuses
-    # is using the answer, which is the part that carries data out.
-    assert len(reads) <= 1, reads
+    assert "not a public address" in str(refused.value), str(refused.value)
+    assert reads == [], f"the request reached the internal server anyway: {reads}"
 
 
-def test_a_public_peer_is_read(monkeypatch, a_feed_on_loopback):
+def test_the_name_is_resolved_once_and_the_socket_goes_to_that_address(
+    monkeypatch, a_feed_on_loopback
+):
     """
-    The check refuses the wrong connection, not every connection.
+    A public name is fetched from the address that was checked, not resolved again.
 
-    The same loopback server, with the peer read as a public address, is fetched
-    and its calendar returned: a guard that refused everything would pass the
-    test above and be useless.
+    The second lookup is the whole of the attack, so the count is the assertion:
+    one lookup, and the connection asked for the address that lookup returned.
     """
     port, reads = a_feed_on_loopback
+    lookups = []
     monkeypatch.setattr(
-        activity_tasks, "_connected_address", lambda response: "93.184.216.34"
+        activity_tasks.socket, "getaddrinfo", _resolver("93.184.216.34", lookups)
     )
-    monkeypatch.setattr(activity_tasks.socket, "getaddrinfo", _resolver())
+    asked = []
 
-    body = _fetch(f"http://feeds.example.test:{port}/calendar.ics")
+    def connect(host, address, port_number, timeout, secure):
+        asked.append((host, address, port_number, secure))
+        # The test's own server stands in for the public address: the assertion is
+        # about which address was asked for, not about who answers. The socket is
+        # built directly because the resolver is patched, so create_connection
+        # would ask it again and go to the fake public address.
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(timeout)
+        sock.connect(("127.0.0.1", port))
+        return sock
+
+    body = _fetch(f"http://feeds.example.test:{port}/calendar.ics", connect=connect)
 
     assert "BEGIN:VCALENDAR" in body
     assert reads == ["/calendar.ics"]
+    assert lookups == ["feeds.example.test"], lookups
+    assert asked == [("feeds.example.test", "93.184.216.34", port, False)], asked
 
 
-def test_the_socket_is_readable_here(monkeypatch, a_feed_on_loopback):
+def test_a_redirect_is_not_followed(monkeypatch):
     """
-    The refusal above only works if the peer can be read off the response.
+    A 3xx is refused rather than followed.
 
-    `_connected_address` reaches into the HTTP client's socket, and on a client
-    version where that path changes it returns None - and a None peer is not a
-    refusal, so the guard quietly does nothing. This is the check that says the
-    read works in this environment, so the test above is proving a refusal rather
-    than passing because the body was never reached.
+    A redirect is how a public URL becomes an internal one after the check has
+    already passed, which is the same attack by a different route.
     """
-    port, _ = a_feed_on_loopback
-    import requests
+    monkeypatch.setattr(activity_tasks.socket, "getaddrinfo", _resolver("93.184.216.34"))
 
-    response = requests.get(
-        f"http://127.0.0.1:{port}/calendar.ics", stream=True, timeout=10
-    )
+    class Redirecting(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(302)
+            self.send_header("Location", "http://127.0.0.1:1/private")
+            self.end_headers()
+
+        def log_message(self, *args):  # noqa: D102
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redirecting)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
     try:
-        assert activity_tasks._connected_address(response) == "127.0.0.1", (
-            "the peer address cannot be read from this HTTP client, so the "
-            "private-address refusal is not happening"
-        )
+        def connect(host, address, port_number, timeout, secure):
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(timeout)
+            sock.connect(("127.0.0.1", server.server_address[1]))
+            return sock
+
+        with pytest.raises(FeedRefused) as refused:
+            _fetch("http://feeds.example.test/calendar.ics", connect=connect)
     finally:
-        response.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+    assert "answered 302" in str(refused.value), str(refused.value)
