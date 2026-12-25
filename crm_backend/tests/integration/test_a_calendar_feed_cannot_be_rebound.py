@@ -171,3 +171,116 @@ def test_a_redirect_is_not_followed(monkeypatch):
         thread.join(timeout=5)
 
     assert "answered 302" in str(refused.value), str(refused.value)
+
+
+def test_a_body_over_the_cap_is_refused_as_it_is_read(monkeypatch):
+    """
+    The cap is applied while reading, not after.
+
+    A feed is written by whoever controls the host, so "it is only a calendar" is
+    their claim, not a fact. Reading to the end and then measuring would let a
+    single feed fill the worker's memory before the length was ever looked at.
+    """
+    from app.tasks import activity_tasks as tasks
+
+    huge = b"x" * (tasks.MAX_FEED_BYTES + 10)
+
+    class Big(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(huge)))
+            self.end_headers()
+            self.wfile.write(huge)
+
+        def log_message(self, *args):  # noqa: D102
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Big)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        monkeypatch.setattr(
+            activity_tasks.socket, "getaddrinfo", _resolver("93.184.216.34")
+        )
+
+        def connect(host, address, port_number, timeout, secure):
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(timeout)
+            sock.connect(("127.0.0.1", server.server_address[1]))
+            return sock
+
+        with pytest.raises(FeedRefused) as refused:
+            _fetch("http://feeds.example.test/big.ics", connect=connect)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+    assert "too large" in str(refused.value), str(refused.value)
+
+
+def test_the_socket_is_closed_when_the_status_is_not_ok(monkeypatch):
+    """A refused status must not leave the connection open behind it."""
+    closed = []
+
+    class FakeSocket:
+        def __init__(self, reply):
+            self._reply = reply
+            self._sent = b""
+
+        def sendall(self, data):
+            self._sent += data
+
+        def makefile(self, *args, **kwargs):
+            import io
+
+            return io.BytesIO(self._reply)
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(
+        activity_tasks.socket, "getaddrinfo", _resolver("93.184.216.34")
+    )
+    reply = b"HTTP/1.1 500 Server Error\r\nContent-Length: 0\r\n\r\n"
+
+    def connect(host, address, port_number, timeout, secure):
+        return FakeSocket(reply)
+
+    with pytest.raises(FeedRefused) as refused:
+        _fetch("http://feeds.example.test/calendar.ics", connect=connect)
+
+    assert "answered 500" in str(refused.value), str(refused.value)
+    assert closed == [True], "the socket was left open"
+
+
+def test_an_https_url_asks_for_tls_against_the_hostname(monkeypatch):
+    """
+    The address is what is connected to; the name is what the certificate is checked
+    against. Pinning the address must not turn into skipping the certificate.
+    """
+    monkeypatch.setattr(
+        activity_tasks.socket, "getaddrinfo", _resolver("93.184.216.34")
+    )
+    asked = []
+
+    class FakeSocket:
+        def sendall(self, data):
+            pass
+
+        def makefile(self, *args, **kwargs):
+            import io
+
+            return io.BytesIO(b"HTTP/1.1 500 nope\r\nContent-Length: 0\r\n\r\n")
+
+        def close(self):
+            pass
+
+    def connect(host, address, port_number, timeout, secure):
+        asked.append((host, address, port_number, secure))
+        return FakeSocket()
+
+    with pytest.raises(FeedRefused):
+        _fetch("https://feeds.example.com/calendar.ics", connect=connect)
+
+    assert asked == [("feeds.example.com", "93.184.216.34", 443, True)], asked
