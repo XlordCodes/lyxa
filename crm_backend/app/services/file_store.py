@@ -147,6 +147,56 @@ def storage_root() -> Path:
     return root
 
 
+#: Filesystems that live in memory. A path on one of these is a mount, so the
+#: mount check below passes it, and everything written there is gone when the
+#: machine or the container restarts - the same loss as the container's own disk,
+#: one layer down and harder to see, because the path looks like a volume.
+VOLATILE_FILESYSTEMS = frozenset({"tmpfs", "ramfs", "devtmpfs"})
+
+#: Where the kernel lists what is mounted. Read directly rather than shelled out
+#: to, because this runs at startup in an image that may have no tools at all.
+MOUNTS_FILE = "/proc/mounts"
+
+
+def filesystem_at(path: Path, mounts: str = MOUNTS_FILE) -> Optional[str]:
+    """
+    The type of the filesystem ``path`` lives on, or None when it cannot be read.
+
+    The kernel resolves a path through the longest mount point that contains it,
+    so that is the one read here: with a volume at ``/data`` and a tmpfs at
+    ``/data/cache``, a file under ``/data/cache`` is on the tmpfs.
+
+    None means "cannot tell" - a kernel without /proc, or a file that will not
+    open - and the caller treats it as no evidence rather than as a pass. It
+    cannot see a filesystem mounted after startup, and it cannot tell a volume
+    that will still be there tomorrow from one that will not.
+    """
+    target = str(path.resolve())
+    best_type: Optional[str] = None
+    best_length = -1
+    try:
+        with open(mounts, "r", encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                fields = line.split()
+                if len(fields) < 3:
+                    continue
+                # The kernel escapes spaces and tabs in a mount point as \040 and
+                # \011; a path with a space in it would otherwise never match.
+                mount_point = (
+                    fields[1]
+                    .replace("\\040", " ")
+                    .replace("\\011", "\t")
+                    .replace("\\012", "\n")
+                )
+                if target == mount_point or target.startswith(mount_point.rstrip("/") + "/"):
+                    if len(mount_point) > best_length:
+                        best_length = len(mount_point)
+                        best_type = fields[2]
+    except OSError:
+        return None
+    return best_type
+
+
 def storage_problem() -> Optional[str]:
     """
     What is wrong with where documents are being written, or None when it is safe.
@@ -156,6 +206,16 @@ def storage_problem() -> Optional[str]:
     which throws the files away while the database rows that point at them stay.
     Nothing about that is visible from the app, so it has to be refused before it
     serves a single upload.
+
+    A path on an in-memory filesystem is the same failure wearing a volume's
+    clothes. It is a mount, so the mount check passes it, and a restart empties it
+    exactly as a deploy empties the image - so it is refused too, with the same
+    escape hatch: a development machine may say its storage is disposable.
+
+    What this cannot see: a bind mount of a directory on the same disk looks like
+    a volume and is not durable; a network volume that disappears after startup
+    passes here and fails later; and a kernel with no /proc leaves the filesystem
+    unknown, which is treated as no evidence rather than as a pass.
     """
     root = Path(settings.FILE_STORAGE_DIR or "/tmp/lyxa-files")
     try:
@@ -168,6 +228,20 @@ def storage_problem() -> Optional[str]:
 
     if settings.FILE_STORAGE_ALLOW_UNMOUNTED:
         return None
+
+    # The same escape hatch covers this, because it is the same statement: "the
+    # files here are meant to be disposable". A development machine with /tmp in
+    # memory should not have to set a second flag to say so twice.
+    filesystem = filesystem_at(root)
+    if filesystem in VOLATILE_FILESYSTEMS:
+        return (
+            f"Refusing to start: FILE_STORAGE_DIR is {str(root)!r}, which is a {filesystem} "
+            f"filesystem - a mount that lives in memory. Documents written there are lost on "
+            f"restart, while the rows that point at them stay in the database. Point "
+            f"FILE_STORAGE_DIR at the volume the deployment keeps documents on, or set "
+            f"FILE_STORAGE_ALLOW_UNMOUNTED=true on a development machine whose files are "
+            f"meant to be disposable."
+        )
 
     if not os.path.ismount(root):
         return (
