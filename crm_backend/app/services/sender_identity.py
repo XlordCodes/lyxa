@@ -53,6 +53,16 @@ class SenderIdentityNotConfigured(Exception):
     """The workspace cannot send until something about its identity is set."""
 
 
+#: A bare hostname and nothing else: dot-separated labels of letters, digits and
+#: hyphens, no leading or trailing hyphen in a label, no scheme, no port, no path,
+#: no trailing dot, no whitespace. Written as a pattern rather than by counting
+#: labels, because "https://send.example.com" has three labels and is not a
+#: hostname - it would have been pasted straight into a From address.
+_HOSTNAME = re.compile(
+    r"^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(?:\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))+$"
+)
+
+
 def platform_domain_problem(domain: Optional[str]) -> Optional[str]:
     """
     What is wrong with the platform's sending domain, or None when it is usable.
@@ -60,8 +70,26 @@ def platform_domain_problem(domain: Optional[str]) -> Optional[str]:
     Called at startup as well as from the resolver: a bare domain here would mean
     every workspace on the platform key sends from the apex, and the only place
     that is visible is the recipient's inbox.
+
+    The value is parsed, not counted. It has to be a hostname on its own - a
+    scheme, a port, a path or a trailing dot is refused - because whatever is here
+    ends up between the "@" and the end of a From address, and a value that merely
+    contains a domain would produce a header no mail server will parse.
     """
-    labels = [label for label in (domain or "").split(".") if label]
+    value = domain or ""
+    if value != value.strip() or any(character.isspace() for character in value):
+        return (
+            f"PLATFORM_SENDING_DOMAIN is {domain!r}, which has whitespace around or inside it. "
+            f"It must be a domain and nothing else, such as 'send.example.com'."
+        )
+    if not _HOSTNAME.match(value):
+        return (
+            f"PLATFORM_SENDING_DOMAIN is {domain!r}, which is not a bare hostname. It must be "
+            f"a domain and nothing else - no scheme, no port, no path, no trailing dot - such "
+            f"as 'send.example.com'. Anything else ends up inside the From address of every "
+            f"message sent on the platform key."
+        )
+    labels = value.split(".")
     if len(labels) < MIN_PLATFORM_DOMAIN_LABELS:
         return (
             f"PLATFORM_SENDING_DOMAIN is {domain!r}, which is not a subdomain. "
