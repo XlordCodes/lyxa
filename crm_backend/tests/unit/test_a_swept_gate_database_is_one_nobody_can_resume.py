@@ -23,13 +23,22 @@ GATE = BACKEND / "ops" / "gate.sh"
 SWEEP = BACKEND / "ops" / "sweep_gate_databases.sh"
 
 
-def _decision(db: str, current: str, age: str, state_root: Path, floor: int = 86400) -> str:
+def _decision(
+    db: str,
+    current: str,
+    age: str,
+    state_age: str = "none",
+    marker: str = "no",
+    floor: int = 86400,
+    week: int = 604800,
+) -> str:
     result = subprocess.run(
         [
             "bash",
             "-c",
             f'source "{LIB}"; GATE_ORPHAN_MIN_AGE_SECONDS={floor} '
-            f'gate_database_decision "{db}" "{current}" "{age}" "{state_root}"',
+            f"GATE_ORPHAN_RED_STATE_MIN_AGE_SECONDS={week} "
+            f'gate_database_decision "{db}" "{current}" "{age}" "{state_age}" "{marker}"',
         ],
         capture_output=True,
         text=True,
@@ -38,33 +47,51 @@ def _decision(db: str, current: str, age: str, state_root: Path, floor: int = 86
     return result.stdout.strip()
 
 
-def test_a_database_no_state_directory_claims_and_old_enough_is_dropped(tmp_path: Path):
-    assert _decision("crm_gate_abc1234", "fff9999", "90000", tmp_path) == "drop"
+def test_a_database_no_state_directory_claims_and_old_enough_is_dropped():
+    assert _decision("crm_gate_abc1234", "fff9999", "90000") == "drop"
 
 
-def test_the_run_holding_the_lock_is_never_touched(tmp_path: Path):
-    assert _decision("crm_gate_abc1234", "abc1234", "9000000", tmp_path).startswith("keep:")
+def test_the_run_holding_the_lock_is_never_touched():
+    assert _decision("crm_gate_abc1234", "abc1234", "9000000").startswith("keep:")
 
 
-def test_a_state_directory_at_any_chunk_count_still_claims_it(tmp_path: Path):
-    # The state directory is named for the sha and the chunks, so the claim is
-    # read as a pattern: a run at any chunk count could still resume this.
-    (tmp_path / "abc1234-c6").mkdir()
-    assert _decision("crm_gate_abc1234", "fff9999", "9000000", tmp_path).startswith("keep:")
-
-
-def test_nothing_younger_than_the_floor_is_dropped(tmp_path: Path):
+def test_nothing_younger_than_the_day_floor_is_dropped():
     # A run that has created its database but not yet its state directory is the
     # race this floor exists for.
-    assert _decision("crm_gate_abc1234", "fff9999", "60", tmp_path).startswith("keep:")
+    assert _decision("crm_gate_abc1234", "fff9999", "60").startswith("keep:")
 
 
-def test_an_age_nobody_can_establish_is_kept(tmp_path: Path):
-    assert _decision("crm_gate_abc1234", "fff9999", "unknown", tmp_path).startswith("keep:")
+def test_an_age_nobody_can_establish_is_kept():
+    assert _decision("crm_gate_abc1234", "fff9999", "unknown").startswith("keep:")
 
 
-def test_a_database_that_is_not_a_gate_database_is_kept(tmp_path: Path):
-    assert _decision("crm_phone_1218", "fff9999", "9000000", tmp_path).startswith("keep:")
+def test_a_database_that_is_not_a_gate_database_is_kept():
+    assert _decision("crm_phone_1218", "fff9999", "9000000").startswith("keep:")
+
+
+def test_a_fresh_state_directory_with_no_verdict_survives():
+    # The gap case: a red run killed between deciding it was red and writing its
+    # marker looks exactly like a killed run. Inside the week it must survive.
+    assert _decision("crm_gate_abc1234", "fff9999", "9000000", "3600", "no").startswith("keep:")
+
+
+def test_the_same_directory_past_the_week_is_collected():
+    # And the same shape, aged past the week, is exactly what the rule is for: if
+    # nobody came back to a failed run in seven days, nobody was coming.
+    assert _decision("crm_gate_abc1234", "fff9999", "9000000", "700000", "no") == "drop"
+
+
+def test_a_state_directory_with_a_verdict_is_kept_however_old():
+    # A red run keeps its database on purpose, because somebody reads it.
+    assert _decision("crm_gate_abc1234", "fff9999", "90000000", "90000000", "yes").startswith(
+        "keep:"
+    )
+
+
+def test_the_script_reads_the_state_directory_at_any_chunk_count():
+    script = SWEEP.read_text()
+    assert '"$STATE_ROOT/$sha-c"*' in script
+    assert '[ -f "$dir/red" ]' in script
 
 
 def test_a_red_run_keeps_its_state_directory_and_its_database():

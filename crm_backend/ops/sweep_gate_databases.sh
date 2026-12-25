@@ -49,7 +49,27 @@ while read -r name; do
   age=${age:-unknown}
   [ "$age" != "unknown" ] && age=$(( now - age ))
 
-  decision=$(gate_database_decision "$name" "$CURRENT_SHA" "$age" "$STATE_ROOT")
+  # Does a state directory claim it, and did a run leave a verdict there? The
+  # youngest directory speaks for the claim, and one verdict anywhere is enough:
+  # a red run's database is the one somebody meant to inspect.
+  sha=${name#crm_gate_}
+  state_age=none
+  marker=no
+  for dir in "$STATE_ROOT/$sha-c"*; do
+    [ -d "$dir" ] || continue
+    [ -f "$dir/red" ] && marker=yes
+    mtime=$(stat -c %Y "$dir" 2>/dev/null || true)
+    if [ -z "$mtime" ]; then
+      [ "$state_age" = "none" ] && state_age=unknown
+      continue
+    fi
+    candidate=$(( now - mtime ))
+    if [ "$state_age" = "none" ] || [ "$state_age" = "unknown" ] || [ "$candidate" -lt "$state_age" ]; then
+      state_age=$candidate
+    fi
+  done
+
+  decision=$(gate_database_decision "$name" "$CURRENT_SHA" "$age" "$state_age" "$marker")
   if [ "$decision" != "drop" ]; then
     echo "sweep: keeping $name (${decision#keep: })"
     kept=$((kept + 1))

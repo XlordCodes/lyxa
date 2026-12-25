@@ -401,6 +401,11 @@ if [ -z "$FAILED_IDS" ] && [ "$GREEN" -eq "$SLICES_ACTUAL" ]; then
 fi
 
 if [ -n "$FAILED_IDS" ]; then
+  # A red run keeps its database on purpose, because that is what somebody reads
+  # to find out why it failed. This marker is how the sweep tells that database
+  # apart from one a killed run left behind: both keep a state directory, and
+  # without a marker the two are the same thing on disk.
+  echo "red $(date -Iseconds)" > "$STATE/red"
   verdict "VERDICT DONE RED $SHA $FAILED_COUNT failed $PASSED_COUNT passed: $FAILED_IDS"
   exit 1
 fi

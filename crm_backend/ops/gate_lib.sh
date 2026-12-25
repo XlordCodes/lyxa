@@ -104,11 +104,29 @@ resume_plan() {  # resume_plan <state-dir> <db-name> [db-exists]
 #     created its database but not yet its state directory;
 #   * an age that cannot be established is kept, not guessed at.
 #
-# Usage:  gate_database_decision <db-name> <current-sha> <age-seconds|unknown> <state-root>
+# There are two ways a gate database ends up with nobody coming back for it, and
+# they carry different risk, so they get different floors.
+#
+# No state directory at all: no run can resume it and no run wrote a verdict
+# beside it. There is no ambiguity, so the floor is a day - long enough that a run
+# which created its database and has not yet written its state directory cannot be
+# caught in the gap.
+#
+# A state directory with no verdict marker: the run that left it was killed, most
+# likely. But a red run that was killed in the window between deciding it was red
+# and writing its marker looks exactly the same, and that database is the one case
+# where the sweep could destroy something a person meant to inspect. So this class
+# gets a week: if nobody came back to a failed run's database in seven days, nobody
+# was coming.
+#
+# Usage:  gate_database_decision <db-name> <current-sha> <db-age|unknown> \
+#            <state-dir-age|none> <verdict-marker|yes|no>
 # Prints: "drop" or "keep: <why>"
 
-gate_database_decision() {  # gate_database_decision <db> <current-sha> <age> <state-root>
-  local name=$1 current=$2 age=$3 root=$4 sha
+gate_database_decision() {  # gate_database_decision <db> <current-sha> <db-age> <state-age> <marker>
+  local name=$1 current=$2 age=$3 state_age=$4 marker=$5 sha
+  local day=${GATE_ORPHAN_MIN_AGE_SECONDS:-86400}
+  local week=${GATE_ORPHAN_RED_STATE_MIN_AGE_SECONDS:-604800}
   case "$name" in
     crm_gate_*) ;;
     *) echo "keep: not a gate database"; return ;;
@@ -118,16 +136,28 @@ gate_database_decision() {  # gate_database_decision <db> <current-sha> <age> <s
     echo "keep: the run holding the lock"
     return
   fi
-  if compgen -G "$root/$sha-c*" >/dev/null 2>&1; then
-    echo "keep: a state directory can still resume it"
+  if [ "$state_age" = "none" ]; then
+    if ! [[ "$age" =~ ^[0-9]+$ ]]; then
+      echo "keep: age unknown"
+      return
+    fi
+    if [ "$age" -lt "$day" ]; then
+      echo "keep: younger than the ${day}s floor"
+      return
+    fi
+    echo "drop"
     return
   fi
-  if ! [[ "$age" =~ ^[0-9]+$ ]]; then
+  if [ "$marker" = "yes" ]; then
+    echo "keep: a red run left its verdict here"
+    return
+  fi
+  if ! [[ "$state_age" =~ ^[0-9]+$ ]]; then
     echo "keep: age unknown"
     return
   fi
-  if [ "$age" -lt "${GATE_ORPHAN_MIN_AGE_SECONDS:-86400}" ]; then
-    echo "keep: younger than the ${GATE_ORPHAN_MIN_AGE_SECONDS:-86400}s floor"
+  if [ "$state_age" -lt "$week" ]; then
+    echo "keep: state directory younger than the ${week}s floor"
     return
   fi
   echo "drop"
