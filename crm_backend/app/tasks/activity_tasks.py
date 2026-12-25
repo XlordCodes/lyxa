@@ -16,21 +16,29 @@ configuration:
 - The host is resolved and refused if it lands on a loopback, private, link-local
   or otherwise non-public address, which is what stops the feed from being used
   to read the machine the worker runs on.
+- The connection is then made to the address that was checked, not to the name.
+  Handing the URL to an HTTP client would resolve it a second time, and a host
+  that answers the first lookup with a public address and the second with an
+  internal one is the whole of a DNS-rebinding attack: every check about the name
+  passes and the request lands on 127.0.0.1. Connecting to the checked address
+  means a second, different answer cannot move the connection, so the request is
+  refused before it is made rather than after.
 - A size cap and a timeout, so a slow or endless feed cannot hold the worker.
 
 A failure is recorded on the key and the poll moves on. One broken feed must not
 stop every other workspace's.
 """
 
+import http.client
 import ipaddress
 import logging
 from dataclasses import dataclass
 import socket
+import ssl
 from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import urlparse
 
-import requests
 from sqlalchemy.orm import Session
 
 from app.core.celery_app import celery_app
@@ -62,66 +70,104 @@ def _is_public(address: str) -> bool:
     )
 
 
-def _assert_public_url(url: str) -> str:
-    """Refuse anything that is not a public http(s) endpoint, and return the host."""
+def _public_address(host: str) -> str:
+    """
+    The address to connect to for this host, refusing the name if any answer is private.
+
+    Every answer is checked, not only the one that will be used: a host that
+    answers with both a public and a private address is a host trying to get one
+    of them used, and which one the resolver happens to list first is not a
+    decision worth leaving to chance.
+    """
+    try:
+        answers = socket.getaddrinfo(host, None)
+    except socket.gaierror as exc:
+        raise FeedRefused("That feed host does not resolve.") from exc
+    addresses = [info[4][0] for info in answers]
+    if not addresses:
+        raise FeedRefused("That feed host does not resolve.")
+    for address in addresses:
+        if not _is_public(address):
+            raise FeedRefused("That feed host is not a public address.")
+    return addresses[0]
+
+
+def _assert_public_url(url: str) -> tuple:
+    """
+    Refuse anything that is not a public http(s) endpoint, and say what to connect to.
+
+    Returns the host to speak for, the address to connect to, the port and whether
+    the connection carries TLS. The address is returned rather than looked up again
+    later, so the check and the connection cannot disagree about which machine this
+    is.
+    """
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
         raise FeedRefused("A feed URL must be http or https.")
     host = parsed.hostname
     if not host:
         raise FeedRefused("That feed URL has no host.")
-    try:
-        addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
-    except socket.gaierror as exc:
-        raise FeedRefused("That feed host does not resolve.") from exc
-    for address in addresses:
-        if not _is_public(address):
-            raise FeedRefused("That feed host is not a public address.")
-    return host
+    secure = parsed.scheme == "https"
+    port = parsed.port or (443 if secure else 80)
+    return host, _public_address(host), port, secure
 
 
-def _connected_address(response) -> Optional[str]:
+def _connect(host: str, address: str, port: int, timeout: float, secure: bool):
     """
-    The address this response's socket actually connected to, or None.
+    A socket to ``address``, carrying TLS for ``host`` when ``secure``.
 
-    Read from the socket rather than from the URL, because the two can disagree:
-    the guard above resolves the host once and the HTTP client resolves it again,
-    and a host that answers the first lookup with a public address and the second
-    with an internal one is the whole of a DNS-rebinding attack. Checking the
-    socket is the only check that is about the connection that was made.
+    The address and the name are separate arguments on purpose: the socket goes to
+    the address that was checked, and the certificate is still checked against the
+    name in the URL. A helper that took only the host would have to resolve it
+    again, which is the hole this exists to close.
     """
+    sock = socket.create_connection((address, port), timeout)
+    if not secure:
+        return sock
     try:
-        sock = response.raw._connection.sock
-        if sock is None:
-            sock = response.raw._fp.fp.raw._sock
-        return sock.getpeername()[0]
-    except Exception:  # noqa: BLE001 - no socket to read is not a refusal by itself
-        return None
+        return ssl.create_default_context().wrap_socket(sock, server_hostname=host)
+    except Exception:
+        sock.close()
+        raise
 
 
-def _fetch(url: str) -> str:
-    _assert_public_url(url)
-    # Streamed, so the body is not read until the socket has been checked. A
-    # rebinding host that got past the first lookup reaches an internal address,
-    # but nothing it sends back is read or kept.
-    response = requests.get(
-        url,
-        timeout=FEED_TIMEOUT_SECONDS,
-        allow_redirects=False,
-        headers={"Accept": "text/calendar"},
-        stream=True,
-    )
+def _fetch(url: str, connect=_connect) -> str:
+    """
+    The feed at this URL, or a refusal.
+
+    The request goes to the resolved address over a socket opened here, so the name
+    is never resolved twice and a rebinding host cannot move the connection after it
+    has been checked. Redirects are not followed: this reads the status and refuses
+    anything that is not 200, which a 3xx is.
+    """
+    host, address, port, secure = _assert_public_url(url)
+    parsed = urlparse(url)
+
+    # The socket goes to the address that was checked. There is no second lookup to
+    # disagree with it, which is why the old read-the-peer check is gone: it existed
+    # because the HTTP client resolved the name again, and with one resolution there
+    # is nothing left to compare.
+    sock = connect(host, address, port, FEED_TIMEOUT_SECONDS, secure)
     try:
-        peer = _connected_address(response)
-        if peer is not None and not _is_public(peer):
-            raise FeedRefused(
-                "That feed host answered from a private address, so the feed was not read."
-            )
-        if response.status_code != 200:
-            raise FeedRefused(f"The feed answered {response.status_code}.")
-        content = response.content or b""
+        path = parsed.path or "/"
+        if parsed.query:
+            path = f"{path}?{parsed.query}"
+        sock.sendall(
+            (
+                f"GET {path} HTTP/1.1\r\n"
+                f"Host: {host}\r\n"
+                "Accept: text/calendar\r\n"
+                "User-Agent: lyxa-calendar-feed\r\n"
+                "Connection: close\r\n\r\n"
+            ).encode("ascii", "replace")
+        )
+        response = http.client.HTTPResponse(sock)
+        response.begin()
+        if response.status != 200:
+            raise FeedRefused(f"The feed answered {response.status}.")
+        content = response.read(MAX_FEED_BYTES + 1)
     finally:
-        response.close()
+        sock.close()
     if len(content) > MAX_FEED_BYTES:
         raise FeedRefused("That feed is too large to ingest.")
     return content.decode("utf-8", "replace")
@@ -152,7 +198,9 @@ def poll_one(session: Session, key: IngestKey, fetch=_fetch) -> int:
     except (FeedRefused, ActivityError, ValueError) as exc:
         key.feed_last_error = str(exc)[:300]
         logger.warning("Calendar feed for key %s failed: %s", key.prefix, exc)
-    except requests.RequestException as exc:
+    except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
+        # A refused connection, a timeout or a reply that is not HTTP. Recorded on
+        # the key rather than raised, so one broken feed does not stop the poll.
         key.feed_last_error = f"The feed could not be reached ({type(exc).__name__})."[:300]
         logger.warning("Calendar feed for key %s could not be reached.", key.prefix)
     session.commit()
