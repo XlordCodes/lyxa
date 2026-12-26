@@ -26,6 +26,7 @@ from app.models.finance import Invoice
 from app.models.tenant import Tenant
 from app.services.email_service import Emailer
 from app.services.invoice_email import render_pdf, _document
+from app.core.money import money
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ def format_money(amount, currency: Optional[str]) -> str:
     shop owner notices immediately which one they are being shown. The currency
     comes from the invoice, which is the document the customer keeps.
     """
-    value = Decimal(str(amount or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    value = money(amount or 0)
     sign = "-" if value < 0 else ""
     whole, _, cents = f"{abs(value):.2f}".partition(".")
     code = (currency or "").upper()

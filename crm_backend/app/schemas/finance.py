@@ -12,6 +12,7 @@ from datetime import date
 from datetime import datetime
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator
+from app.core.money import sum_lines
 
 # --- SHARED BASES ---
 
@@ -90,10 +91,9 @@ class InvoiceCreate(BaseModel):
         Prevents negative invoices or zero-value invoices.
         Credit memos should use a separate endpoint.
         """
-        total = sum(
-            (Decimal(str(item.quantity)) * item.unit_price for item in v),
-            start=Decimal("0")
-        )
+        # The same sum the invoice will store, so the validator refuses exactly the
+        # invoices the issuer would refuse.
+        total = sum_lines(v)
         if total <= 0:
             raise ValueError(f'Invoice total must be positive. Calculated total: {total}')
         return v

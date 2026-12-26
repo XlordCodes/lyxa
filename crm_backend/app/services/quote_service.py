@@ -18,6 +18,8 @@ Three rules, each the answer to a way this goes wrong:
 import logging
 from datetime import date, datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
+
+from app.core.money import line_total, money
 from typing import Iterable, List, Optional
 
 from fastapi import HTTPException, status
@@ -47,9 +49,8 @@ def _label(quote) -> str:
     return quote.number or f"draft #{quote.id}"
 
 
-def _money(value: Decimal) -> Decimal:
-    """Paise, rounded the way the invoice issuer rounds."""
-    return Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+# Paise, rounded the way the invoice issuer rounds - the same function, imported
+# rather than repeated, so the two cannot drift apart. See app/core/money.py.
 
 
 def _status_phrase(status: str) -> str:
@@ -151,11 +152,11 @@ class QuoteService:
         for line in lines:
             quantity = Decimal(str(line.quantity))
             unit_price = Decimal(str(line.unit_price))
-            taxable = _money(quantity * unit_price)
+            taxable = money(quantity * unit_price)
             rate = int(line.tax_rate_bp or 0)
             # The same rounding the invoice issuer uses: one rounding per line,
             # on the taxable value, and the tax at the line's own rate.
-            line_tax = _money(taxable * Decimal(rate) / Decimal(10000))
+            line_tax = money(taxable * Decimal(rate) / Decimal(10000))
             subtotal += taxable
             tax_total += line_tax
             self.db.add(
@@ -172,9 +173,9 @@ class QuoteService:
                 )
             )
 
-        quote.subtotal = _money(subtotal)
-        quote.tax_total = _money(tax_total)
-        quote.total_amount = _money(subtotal + tax_total)
+        quote.subtotal = money(subtotal)
+        quote.tax_total = money(tax_total)
+        quote.total_amount = money(subtotal + tax_total)
 
     def _check_customer(self, tenant_id: int, payload) -> None:
         """A company or contact from another workspace is a 404, not a guess."""
