@@ -25,6 +25,7 @@ from app.repos.finance_repo import FinanceRepo
 from app.models.finance import Invoice
 from app.models.tenant import Tenant
 from app.services.audit_service import AuditService
+from app.core.money import sum_lines
 
 logger = logging.getLogger(__name__)
 
@@ -67,10 +68,10 @@ class FinanceService:
         # 1. Calculate Total Amount
         # We compute this on the backend to prevent frontend tampering
         # CRITICAL: Use Decimal("0") as start to prevent float arithmetic
-        total = sum(
-            (Decimal(str(item.quantity)) * item.unit_price for item in schema.items),
-            start=Decimal("0")
-        )
+        # The same rule the issuer applies, so the number on the draft is the
+        # number the issued invoice will carry. Adding unrounded line values
+        # disagreed by a paisa on a fractional quantity.
+        total = sum_lines(schema.items)
         
         # 1a. A contact that is not in this workspace is the caller's mistake,
         # and saying so is the honest answer. Left to the foreign key, it

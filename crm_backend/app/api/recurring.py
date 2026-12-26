@@ -38,6 +38,7 @@ from app.models.recurring import (
 )
 from app.services import recurring_invoices
 from app.services.audit_service import AuditService
+from app.core.money import sum_lines
 
 logger = logging.getLogger(__name__)
 
@@ -150,10 +151,10 @@ def _total(schedule: InvoiceSchedule) -> Decimal:
     it when the invoice is issued, so this total and the invoice's total are not
     the same figure for a taxed line.
     """
-    return sum(
-        (Decimal(str(item.quantity)) * Decimal(str(item.unit_price)) for item in schedule.items),
-        start=Decimal("0"),
-    )
+    # Rounded line by line, by the same function the invoice uses: a schedule that
+    # showed one total and issued an invoice with another was the drift this
+    # removes. See app/core/money.py.
+    return sum_lines(schedule.items)
 
 
 def _out(db: Session, schedule: InvoiceSchedule, today: date) -> ScheduleOut:

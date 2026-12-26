@@ -36,6 +36,8 @@ rounding on a ten-line invoice drifts from what the buyer computes.
 import logging
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
+
+from app.core.money import line_total, money
 from typing import Iterable, NamedTuple, Optional
 from zoneinfo import ZoneInfo
 
@@ -97,8 +99,9 @@ def place_of_supply(contact: Contact) -> Optional[str]:
     return contact.shipping_state_code or contact.billing_state_code
 
 
-def _money(value: Decimal) -> Decimal:
-    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+# The rounding rule lives in app/core/money.py: the draft, the quote, the recurring
+# schedule and the reminder email use the same function, and as four spellings they
+# did not agree.
 
 
 def _supplier(tenant: Tenant) -> None:
@@ -245,7 +248,7 @@ def _price(
     taxable_by_rate: dict[int, Decimal] = {}
     line_values: list[tuple[IssueLine, Decimal]] = []
     for line in prepared:
-        taxable = _money(Decimal(str(line.quantity)) * Decimal(str(line.unit_price)))
+        taxable = line_total(line.quantity, line.unit_price)
         line_values.append((line, taxable))
         taxable_by_rate[line.tax_rate_bp] = taxable_by_rate.get(
             line.tax_rate_bp, Decimal("0")
@@ -316,7 +319,7 @@ def _split(tax: Decimal, intra_state: bool) -> tuple[Decimal, Decimal, Decimal]:
     """The tax as (cgst, sgst, igst). The two halves add to the tax exactly."""
     if not intra_state:
         return Decimal("0.00"), Decimal("0.00"), tax
-    cgst = _money(tax / 2)
+    cgst = money(tax / 2)
     return cgst, tax - cgst, Decimal("0.00")
 
 
