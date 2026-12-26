@@ -11,7 +11,10 @@ nuisance, so each one is a test rather than a comment:
   used to send anything promotional;
 - a step goes out once, even if the sweep runs twice;
 - a due date that moves starts the cadence again;
-- the last step raises a task for a person, once.
+- the last step raises a task for a person, once;
+- a reminder is claimed before it is sent, so a run that dies mid-send cannot send
+  the same demand twice, and the reaper finishes that claim once it is old enough -
+  while leaving a claim that is still in flight alone.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -444,3 +447,171 @@ async def test_the_switch_is_recorded_and_the_preview_follows_it(
         .first()
     )
     assert row is not None, "turning reminders on left no audit entry"
+
+
+async def test_a_reminder_is_claimed_before_it_is_sent(db_session, make_workspace_user):
+    """
+    The row that stops a second copy going out has to exist before the first copy
+    leaves.
+
+    Written after the send, it only stopped a second attempt that lived long enough
+    to write its own row, and the attempt that died is the one that gets retried. A
+    customer reading the same overdue demand twice is worse than one who read it
+    once, because the second copy says the system does not know what it did.
+    """
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    invoice = _invoice(db_session, me, contact, due_days_ago=20)
+
+    seen = {}
+
+    def looks_first(db, tenant_id, item):
+        rows = (
+            db.query(InvoiceReminder)
+            .filter(
+                InvoiceReminder.invoice_id == invoice.id,
+                InvoiceReminder.step == item.step,
+            )
+            .all()
+        )
+        seen["statuses"] = [row.status for row in rows]
+
+    dunning.run(db_session, me.tenant_id, send=looks_first)
+
+    assert seen["statuses"] == ["claimed"], (
+        "at send time the step was not yet recorded as claimed, so a run that died "
+        f"here would send it again (rows at send time: {seen.get('statuses')})"
+    )
+
+
+async def test_a_run_that_dies_mid_send_does_not_send_twice_and_the_reaper_finishes_it(
+    db_session, make_workspace_user
+):
+    """
+    A claim with no send is a crash, not a decision. The sweep leaves it alone -
+    at most once - and the reaper finishes it after a window longer than any send.
+
+    Together those are the whole point of two states: a customer never gets the same
+    demand twice from one run, and a step that was interrupted is not skipped for
+    ever.
+    """
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    invoice = _invoice(db_session, me, contact, due_days_ago=20)
+
+    class Died(BaseException):
+        """What a killed worker looks like: not an exception the sweep handles."""
+
+    def dies(db, tenant_id, item):
+        raise Died("the worker was killed while sending")
+
+    with pytest.raises(Died):
+        dunning.run(db_session, me.tenant_id, send=dies)
+
+    claim = (
+        db_session.query(InvoiceReminder)
+        .filter(InvoiceReminder.invoice_id == invoice.id, InvoiceReminder.step == 3)
+        .one()
+    )
+    assert claim.status == "claimed" and claim.sent_at is None
+
+    # The next sweep must not send it again, however soon it runs.
+    calls, send = _sent()
+    outcomes = dunning.run(db_session, me.tenant_id, send=send)
+    assert calls == [], "the sweep sent a reminder whose send had already been started"
+    assert outcomes == []
+    db_session.refresh(claim)
+    assert claim.status == "claimed", "the sweep overwrote the claim instead of leaving it"
+
+    # Once it is old enough to be a dead run rather than a send in flight, the
+    # reaper sends it, once.
+    later = datetime.now(timezone.utc) + dunning.SEND_WINDOW + timedelta(minutes=1)
+    reaped = dunning.reap(db_session, me.tenant_id, now=later, send=send)
+    assert [call.step for call in calls] == [3]
+    assert [o.status for o in reaped] == ["sent"]
+    db_session.refresh(claim)
+    assert claim.status == "sent" and claim.sent_at is not None
+
+    # And a second reap does nothing: the row is not a claim any more.
+    again = dunning.reap(db_session, me.tenant_id, now=later, send=send)
+    assert again == []
+    assert len(calls) == 1, "the reaper sent the same reminder twice"
+
+
+async def test_the_reaper_leaves_a_claim_that_is_still_in_flight_alone(
+    db_session, make_workspace_user
+):
+    """
+    The other half, and the one that matters more: a claim made a moment ago is a
+    send happening right now. Reaping it would send a second copy of a demand that
+    is in flight, which is exactly the duplicate the claim exists to prevent.
+    """
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    invoice = _invoice(db_session, me, contact, due_days_ago=20)
+
+    class Died(BaseException):
+        pass
+
+    def dies(db, tenant_id, item):
+        raise Died("still sending")
+
+    with pytest.raises(Died):
+        dunning.run(db_session, me.tenant_id, send=dies)
+
+    calls, send = _sent()
+    # One minute later, well inside the window.
+    soon = datetime.now(timezone.utc) + timedelta(minutes=1)
+    reaped = dunning.reap(db_session, me.tenant_id, now=soon, send=send)
+
+    assert reaped == [], "the reaper touched a claim that was still in flight"
+    assert calls == [], "the reaper sent a second copy of a demand that was in flight"
+    claim = (
+        db_session.query(InvoiceReminder)
+        .filter(InvoiceReminder.invoice_id == invoice.id, InvoiceReminder.step == 3)
+        .one()
+    )
+    assert claim.status == "claimed"
+
+
+async def test_a_reaped_claim_on_a_paid_invoice_is_closed_rather_than_sent(
+    db_session, make_workspace_user
+):
+    """A claim is an intention. If the money arrived while the run was dead, the
+    intention is wrong and the record says so instead of the customer hearing about
+    an invoice they have already paid."""
+    me, _tenant = _workspace(db_session, make_workspace_user)
+    contact = _contact(db_session, me)
+    invoice = _invoice(db_session, me, contact, due_days_ago=20)
+
+    class Died(BaseException):
+        pass
+
+    def dies(db, tenant_id, item):
+        raise Died("killed")
+
+    with pytest.raises(Died):
+        dunning.run(db_session, me.tenant_id, send=dies)
+
+    db_session.add(
+        Payment(
+            tenant_id=me.tenant_id,
+            invoice_id=invoice.id,
+            amount=Decimal("1000.00"),
+            payment_date=datetime.now(timezone.utc),
+        )
+    )
+    db_session.commit()
+
+    calls, send = _sent()
+    later = datetime.now(timezone.utc) + dunning.SEND_WINDOW + timedelta(minutes=1)
+    reaped = dunning.reap(db_session, me.tenant_id, now=later, send=send)
+
+    assert calls == [], "a reminder went out for an invoice that was already paid"
+    assert [o.status for o in reaped] == ["skipped"]
+    claim = (
+        db_session.query(InvoiceReminder)
+        .filter(InvoiceReminder.invoice_id == invoice.id, InvoiceReminder.step == 3)
+        .one()
+    )
+    assert claim.status == "skipped" and "paid" in (claim.reason or "")

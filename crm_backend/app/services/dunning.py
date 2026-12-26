@@ -49,7 +49,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.crm import Contact
-from app.models.dunning import FAILED, SENT, SKIPPED, InvoiceReminder
+from app.models.dunning import CLAIMED, FAILED, SENT, SKIPPED, InvoiceReminder
 from app.core.invoice_status import OWED_STATUSES
 from app.models.finance import Invoice, Payment
 from app.models.task import Task
@@ -71,6 +71,15 @@ CADENCE = (-3, 1, 7, 14, 30)
 GRACE_DAYS = 7
 
 CHANNEL = "email"
+
+#: How long a claimed reminder may sit with nothing sent before the reaper treats it
+#: as a run that died. Long on purpose: an SMTP send is seconds, so fifteen minutes
+#: cannot race a send that is genuinely in flight, and the cost of being wrong in
+#: this direction is a reminder that goes out a quarter of an hour late.
+#:
+#: The alternative - no window at all - is a step that is skipped for ever, and the
+#: window is what lets the crash case be recovered instead of lived with.
+SEND_WINDOW = timedelta(minutes=15)
 
 
 @dataclass
@@ -266,6 +275,44 @@ def _task_for_last_step(
     return task
 
 
+def _claim(
+    db: Session,
+    invoice: Invoice,
+    step: int,
+    due_on: date,
+    to_email: str,
+    now: datetime,
+) -> Optional[InvoiceReminder]:
+    """
+    Take this step before sending it, and say so in the database.
+
+    The insert is the only thing standing between a customer and the same demand
+    twice, so it happens before the send and it is committed before the send. The
+    unique key on (invoice, step, due date) answers here; a second sweep, a beat
+    that fires twice, or a reaper and a sweep meeting on the same row all lose
+    here, with nothing sent.
+    """
+    row = InvoiceReminder(
+        tenant_id=invoice.tenant_id,
+        invoice_id=invoice.id,
+        contact_id=invoice.contact_id,
+        step=step,
+        due_on=due_on,
+        channel=CHANNEL,
+        status=CLAIMED,
+        to_email=to_email,
+        claimed_at=now,
+    )
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return None
+    db.refresh(row)
+    return row
+
+
 def _write(
     db: Session,
     tenant_id: int,
@@ -294,6 +341,7 @@ def _write(
         status=status,
         reason=reason,
         to_email=to_email,
+        sent_at=datetime.now(timezone.utc) if status == SENT else None,
     )
     db.add(row)
     try:
@@ -303,6 +351,131 @@ def _write(
         return None
     db.refresh(row)
     return row
+
+
+def reap(
+    db: Session,
+    tenant_id: int,
+    now: Optional[datetime] = None,
+    *,
+    send=None,
+    window: timedelta = SEND_WINDOW,
+) -> List[Outcome]:
+    """
+    Finish the reminders a run that died left claimed, once, and only the old ones.
+
+    A claim means a send was started. If it is still a claim ``window`` later, the
+    run that made it is gone - nothing else in this module holds a claim open for
+    longer than a send takes - so this sends it, once, and records it. That is the
+    way back from the crash: the alternative, a claim nobody touches, is a step
+    that is skipped for ever, and the customer never hears about the invoice.
+
+    What it will not do is the other half, which is the half that matters more: a
+    claim made a moment ago is left alone. Reaping it would send a second copy of a
+    demand that is in flight, which is exactly the duplicate this whole two-state
+    record exists to prevent. The window is the separation between the two, and it
+    is longer than any send.
+
+    An invoice that no longer needs chasing - paid, cancelled, stopped by hand -
+    closes the claim as skipped with the reason, because the reminder was owed when
+    it was claimed and is not owed now.
+    """
+    from app.services.invoice_reminder_email import send_reminder
+
+    now = now or datetime.now(timezone.utc)
+    sender = send or send_reminder
+    cutoff = now - window
+
+    stale = (
+        db.query(InvoiceReminder)
+        .filter(
+            InvoiceReminder.tenant_id == tenant_id,
+            InvoiceReminder.status == CLAIMED,
+            InvoiceReminder.claimed_at.isnot(None),
+            InvoiceReminder.claimed_at <= cutoff,
+        )
+        .order_by(InvoiceReminder.id)
+        .all()
+    )
+    outcomes: List[Outcome] = []
+    for row in stale:
+        invoice = db.get(Invoice, row.invoice_id)
+        contact = db.get(Contact, row.contact_id) if invoice is not None else None
+        outstanding = _outstanding(db, tenant_id, invoice) if invoice is not None else Decimal("0")
+
+        why_not = None
+        if invoice is None:
+            why_not = "The invoice is gone, so this reminder was not sent."
+        elif contact is None:
+            why_not = "The customer is gone, so this reminder was not sent."
+        elif (
+            invoice.status not in OWED_STATUSES
+            or invoice.cancelled_at is not None
+            or invoice.chase_stopped_at is not None
+        ):
+            why_not = "This invoice is no longer being chased, so the reminder was not sent."
+        elif outstanding <= 0:
+            why_not = "This invoice has been paid, so the reminder was not sent."
+
+        if why_not is not None:
+            row.status = SKIPPED
+            row.reason = why_not
+            db.commit()
+            logger.info(
+                "dunning claim reaped as skipped",
+                extra={
+                    "invoice_id": row.invoice_id,
+                    "step": row.step,
+                    "claimed_at": str(row.claimed_at),
+                    "window_minutes": int(window.total_seconds() // 60),
+                    "why": why_not,
+                },
+            )
+            outcomes.append(Outcome(row.invoice_id, row.step, SKIPPED, why_not))
+            continue
+
+        item = Planned(
+            invoice=invoice,
+            contact=contact,
+            step=row.step,
+            due_on=row.due_on,
+            to_email=(contact.email or "").strip(),
+            outstanding=outstanding,
+            days_from_due=(now.date() - row.due_on).days,
+        )
+        try:
+            sender(db, tenant_id, item)
+        except Exception as exc:  # noqa: BLE001 - recorded, not swallowed
+            row.status = FAILED
+            row.reason = str(exc)
+            db.commit()
+            logger.warning(
+                "reaped reminder failed to send",
+                extra={"invoice_id": row.invoice_id, "step": row.step, "error": str(exc)},
+            )
+            outcomes.append(Outcome(row.invoice_id, row.step, FAILED, str(exc)))
+            if row.step == LAST_STEP:
+                _task_for_last_step(db, tenant_id, invoice, contact, outstanding)
+            continue
+
+        claimed_at = row.claimed_at
+        row.status = SENT
+        row.sent_at = now
+        db.commit()
+        logger.info(
+            "dunning claim reaped and sent",
+            extra={
+                "invoice_id": row.invoice_id,
+                "step": row.step,
+                "claimed_at": str(claimed_at),
+                "window_minutes": int(window.total_seconds() // 60),
+            },
+        )
+        outcomes.append(Outcome(row.invoice_id, row.step, SENT))
+        if row.step == LAST_STEP:
+            _task_for_last_step(db, tenant_id, invoice, contact, outstanding)
+
+    return outcomes
 
 
 def run(
@@ -323,7 +496,10 @@ def run(
 
     now = now or datetime.now(timezone.utc)
     sender = send or send_reminder
-    outcomes: List[Outcome] = []
+
+    # A claim left behind by a run that died makes its step look taken, so nothing
+    # else would ever send it. Finish those first, and only the old ones.
+    outcomes: List[Outcome] = reap(db, tenant_id, now=now, send=sender)
 
     for item in plan(db, tenant_id, now):
         # Older steps on the same invoice are closed out rather than delivered
@@ -341,51 +517,39 @@ def run(
                 reason="The cadence had already moved past this step.",
             )
 
+        # Claimed before it is sent: the row that stops a second copy going out is
+        # written and committed first, so a run that dies between the two leaves a
+        # claim the reaper can find rather than a step nobody knows about.
+        row = _claim(db, item.invoice, item.step, item.due_on, item.to_email, now)
+        if row is None:
+            continue
+
         try:
             sender(db, tenant_id, item)
         except Exception as exc:  # noqa: BLE001 - recorded, not swallowed
             logger.warning(
                 "invoice reminder failed", extra={"invoice_id": item.invoice.id, "error": str(exc)}
             )
-            row = _write(
-                db,
-                tenant_id,
-                item.invoice,
-                item.step,
-                item.due_on,
-                FAILED,
-                reason=str(exc),
-                to_email=item.to_email,
-            )
-            if row is not None:
-                outcomes.append(Outcome(item.invoice.id, item.step, FAILED, str(exc)))
-                if item.step == LAST_STEP:
-                    # The email did not go, which is exactly when somebody has to
-                    # pick it up by hand.
-                    _task_for_last_step(
-                        db, tenant_id, item.invoice, item.contact, item.outstanding
-                    )
+            row.status = FAILED
+            row.reason = str(exc)
+            db.commit()
+            outcomes.append(Outcome(item.invoice.id, item.step, FAILED, str(exc)))
+            if item.step == LAST_STEP:
+                # The email did not go, which is exactly when somebody has to pick
+                # it up by hand.
+                _task_for_last_step(db, tenant_id, item.invoice, item.contact, item.outstanding)
             continue
 
-        row = _write(
-            db,
-            tenant_id,
-            item.invoice,
-            item.step,
-            item.due_on,
-            SENT,
-            to_email=item.to_email,
-        )
-        if row is not None:
-            outcomes.append(Outcome(item.invoice.id, item.step, SENT))
+        row.status = SENT
+        row.sent_at = now
+        db.commit()
+        outcomes.append(Outcome(item.invoice.id, item.step, SENT))
 
         # The cadence ends here, and it ends with somebody's name on it. The
         # unique row above is the guard: a retried sweep does not write it twice,
         # so it does not raise a second task either.
-        if row is not None and item.step == LAST_STEP:
-            _task_for_last_step(
-                db, tenant_id, item.invoice, item.contact, item.outstanding
-            )
+        if item.step == LAST_STEP:
+            _task_for_last_step(db, tenant_id, item.invoice, item.contact, item.outstanding)
 
     return outcomes
 

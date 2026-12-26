@@ -13,9 +13,16 @@ Two columns carry the rules rather than the code:
   due date it was computed from. Together they are unique, so a retried sweep or
   a beat that fires twice cannot send the same reminder twice, and an invoice
   whose due date moves starts a fresh cadence instead of continuing the old one.
-- ``status`` says what happened: sent, failed, or skipped with the reason. A
-  skipped row is not noise; it is how the screen answers "why did this customer
-  never get a reminder".
+- ``status`` says what happened: claimed, sent, failed, or skipped with the
+  reason. A skipped row is not noise; it is how the screen answers "why did this
+  customer never get a reminder".
+- ``claimed_at`` and ``sent_at`` are what make "written before the message leaves"
+  true rather than aspirational. A row that is still ``claimed`` with no
+  ``sent_at`` is a send that was interrupted: it is not retried by the sweep,
+  because a customer must not get the same demand twice, and it is retried once by
+  the reaper in ``app/services/dunning.py`` after a window longer than any send
+  takes. At most once, with a way back from the crash, instead of choosing which
+  failure to live with.
 """
 
 from sqlalchemy import (
@@ -34,11 +41,12 @@ from sqlalchemy.sql import func
 
 from app.database import Base
 
+CLAIMED = "claimed"
 SENT = "sent"
 FAILED = "failed"
 SKIPPED = "skipped"
 
-STATUSES = (SENT, FAILED, SKIPPED)
+STATUSES = (CLAIMED, SENT, FAILED, SKIPPED)
 
 
 class InvoiceReminder(Base):
@@ -62,11 +70,17 @@ class InvoiceReminder(Base):
     reason = Column(Text, nullable=True)
     to_email = Column(String(320), nullable=True)
 
+    #: When this row claimed the step, before anything left the building. A claim
+    #: is the only thing that stops a second copy going out, so it is written first.
+    claimed_at = Column(DateTime(timezone=True), nullable=True)
+    #: When the message actually left. Null on a claim, a failure, or a skip.
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (
         CheckConstraint(
-            f"status IN ('{SENT}', '{FAILED}', '{SKIPPED}')",
+            f"status IN ('{CLAIMED}', '{SENT}', '{FAILED}', '{SKIPPED}')",
             name="ck_invoice_reminders_status",
         ),
         UniqueConstraint(

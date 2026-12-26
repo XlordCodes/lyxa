@@ -1197,7 +1197,9 @@ CREATE TABLE public.invoice_reminders (
     reason text,
     to_email character varying(320),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ck_invoice_reminders_status CHECK (((status)::text = ANY ((ARRAY['sent'::character varying, 'failed'::character varying, 'skipped'::character varying])::text[])))
+    claimed_at timestamp with time zone,
+    sent_at timestamp with time zone,
+    CONSTRAINT ck_invoice_reminders_status CHECK (((status)::text = ANY ((ARRAY['claimed'::character varying, 'sent'::character varying, 'failed'::character varying, 'skipped'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY public.invoice_reminders FORCE ROW LEVEL SECURITY;
