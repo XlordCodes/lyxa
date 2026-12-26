@@ -4,7 +4,8 @@ Recurring invoices: a standing instruction, and being honest about its bad month
 
 The rules worth a test rather than a comment:
 
-- one invoice per date, ever, even when the sweep runs twice;
+- one invoice per date, ever, even when the sweep runs twice, and still when the
+  first sweep dies with the invoice written and the row it guards with unwritten;
 - a run issues through the issuer, so the serial, tax and ledger are the invoice
   path's own - compared against a hand-issued invoice for the same lines;
 - a refused run pauses the schedule and keeps the issuer's own sentence, and the
@@ -29,7 +30,7 @@ from app.models.crm import Contact
 from app.models.finance import Invoice
 from app.models.recurring import InvoiceSchedule, InvoiceScheduleRun
 from app.models.tenant import Tenant
-from app.services import recurring_invoices
+from app.services import invoice_issue, recurring_invoices
 
 pytestmark = pytest.mark.asyncio
 
@@ -518,3 +519,76 @@ async def test_a_retainer_is_due_on_the_workspace_date_not_the_utc_one(
         "a retainer that starts on the workspace's own date was not due on it"
     )
     assert real() <= workspace_day
+
+
+async def test_an_invoice_written_by_a_sweep_that_died_is_not_issued_twice(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session, monkeypatch
+):
+    """
+    The run row is the guard against a second invoice for one month, so it has to
+    be written with the invoice rather than after it.
+
+    Written after, a sweep that put the invoice in the books and then died left the
+    date unrecorded: the schedule still pointed at it, the next sweep found it due,
+    and the customer had two invoices for one month. That is the failure the module
+    docstring calls the one that costs a customer relationship, and "even when the
+    sweep runs twice" did not cover it because a sweep that runs twice cleanly is
+    the case where the row is always there.
+    """
+    _workspace(db_session, lambda **kw: test_user)
+    contact = _contact(db_session, test_user)
+    due = date.today() - timedelta(days=1)
+    await _schedule(client, auth_headers, contact.id, start_on=due)
+
+    real_issue = invoice_issue.issue
+
+    def dies_after_writing(db, *args, **kwargs):
+        real_issue(db, *args, **kwargs)
+        raise RuntimeError("the worker died with the invoice written")
+
+    monkeypatch.setattr(recurring_invoices.invoice_issue, "issue", dies_after_writing)
+    first = recurring_invoices.run(db_session, test_user.tenant_id)
+    assert [o.status for o in first] == ["failed"]
+    monkeypatch.setattr(recurring_invoices.invoice_issue, "issue", real_issue)
+
+    second = recurring_invoices.run(db_session, test_user.tenant_id)
+    assert [o.status for o in second] == ["issued"], "the date was not billed after the failure"
+
+    invoices = db_session.query(Invoice).filter(Invoice.tenant_id == test_user.tenant_id).all()
+    assert len(invoices) == 1, f"a customer was billed {len(invoices)} times for one month"
+
+
+async def test_the_date_is_claimed_before_the_invoice_is_written(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session, monkeypatch
+):
+    """
+    The guard can only stop a second invoice if it is asked before the invoice
+    exists.
+
+    Two sweeps can reach the same date at the same time - a retried beat, a deploy
+    running two workers. The one that loses has to lose while it has nothing to
+    lose, which means the unique key is hit first and the invoice is written second.
+    """
+    _workspace(db_session, lambda **kw: test_user)
+    contact = _contact(db_session, test_user)
+    due = date.today() - timedelta(days=1)
+    schedule = await _schedule(client, auth_headers, contact.id, start_on=due)
+
+    seen = {}
+    real_issue = invoice_issue.issue
+
+    def looks_first(db, *args, **kwargs):
+        seen["rows"] = (
+            db.query(InvoiceScheduleRun)
+            .filter(
+                InvoiceScheduleRun.schedule_id == schedule["id"],
+                InvoiceScheduleRun.run_on == due,
+            )
+            .count()
+        )
+        return real_issue(db, *args, **kwargs)
+
+    monkeypatch.setattr(recurring_invoices.invoice_issue, "issue", looks_first)
+    recurring_invoices.run(db_session, test_user.tenant_id)
+
+    assert seen.get("rows") == 1, "the invoice was written before the date was claimed"

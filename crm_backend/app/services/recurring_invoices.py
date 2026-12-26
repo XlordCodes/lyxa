@@ -6,7 +6,11 @@ What this owns, and the decision behind each one:
 
 - **One invoice per date, ever.** The run table's unique key on (schedule, date)
   is the guard, so a retried sweep is a no-op rather than a second invoice for the
-  same month. That is the failure that costs a customer relationship.
+  same month. That is the failure that costs a customer relationship, which is why
+  the guard is claimed *before* the invoice is written and committed with it: a
+  guard that is recorded after the invoice only stops a second attempt that
+  survives to write its own record, and the attempt that died is exactly the one
+  that will be retried.
 - **The issuer issues.** Every run calls ``invoice_issue.issue`` with the
   schedule's current lines, so the serial, the place of supply, the GST split and
   the ledger are the invoice path's own. A schedule cannot produce an invoice that
@@ -52,6 +56,11 @@ from app.services import invoice_issue
 from app.services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
+
+
+#: What a run row says while its attempt is still in flight. It is overwritten with
+#: the outcome before the commit, so nobody reads it except after a crash.
+STOPPED = "The sweep stopped before this date finished."
 
 
 @dataclass
@@ -146,6 +155,70 @@ def _record(
     return row
 
 
+def _reserve(
+    db: Session, schedule: InvoiceSchedule, run_on: date
+) -> Optional[InvoiceScheduleRun]:
+    """
+    Claim this date before writing anything else, and do not commit it.
+
+    The row goes in flushed but uncommitted, so the unique key answers now - before
+    an invoice exists - and the invoice, the row and the schedule's new date reach
+    the database in one commit. Two consequences, both the point:
+
+    - a second sweep racing on the same date blocks on the unique key and loses,
+      before it has written an invoice to lose with;
+    - a sweep that dies mid-way leaves nothing at all, so the next one issues the
+      date rather than finding a half-finished run it must guess about.
+
+    The placeholder status never escapes this transaction: it is overwritten with
+    the outcome before the commit. It says "failed" because the table's vocabulary
+    is issued/failed/skipped and a run that stops before it finishes did fail; the
+    sentence is what tells an operator it stopped rather than was refused.
+    """
+    schedule_id, tenant_id = schedule.id, schedule.tenant_id
+    row = InvoiceScheduleRun(
+        tenant_id=tenant_id,
+        schedule_id=schedule_id,
+        run_on=run_on,
+        status=FAILED,
+        detail=STOPPED,
+    )
+    db.add(row)
+    try:
+        db.flush()
+        return row
+    except IntegrityError:
+        db.rollback()
+
+    existing = (
+        db.query(InvoiceScheduleRun)
+        .filter(
+            InvoiceScheduleRun.schedule_id == schedule_id,
+            InvoiceScheduleRun.run_on == run_on,
+        )
+        .first()
+    )
+    if existing is None:
+        # The conflicting row is not there to read, which the unique key does not
+        # allow - unless the other transaction rolled back and took its row with
+        # it. Nothing was issued in this attempt; the next sweep asks again.
+        return None
+    if existing.status == ISSUED:
+        # This date has an invoice. That is the whole guard, and it answers here,
+        # before this attempt has written anything.
+        return None
+
+    # A date that was refused, or a run that stopped, has no invoice - which is
+    # why the docstring's promise is that resuming after the fix issues that month
+    # rather than skipping it. The row is the record of the attempt, not a
+    # reservation against ever trying again, so this attempt takes it over.
+    existing.status = FAILED
+    existing.invoice_id = None
+    existing.detail = STOPPED
+    db.flush()
+    return existing
+
+
 def _email_invoice(db: Session, schedule: InvoiceSchedule, invoice: Invoice) -> Optional[str]:
     """
     Email the invoice, and say what went wrong if it could not.
@@ -207,19 +280,37 @@ def run_schedule(
             schedule.id, run_on, SKIPPED, detail="Already recorded."
         )
 
+    # Claim the date before the invoice exists. See _reserve: the unique key is the
+    # only thing standing between a retried or a racing sweep and a second invoice
+    # for one month, and it can only stop the invoice if it is asked first.
+    run_row = _reserve(db, schedule, run_on)
+    if run_row is None:
+        return Outcome(schedule.id, run_on, SKIPPED, detail="Already recorded.")
+
+    due = None
+    if schedule.due_in_days:
+        due = datetime.combine(
+            run_on + timedelta(days=schedule.due_in_days), datetime.min.time()
+        ).replace(tzinfo=timezone.utc)
+
     try:
+        # commit=False: the invoice, this run's row and the schedule's new date are
+        # one commit. The issuer has to serialise the invoice before it is written
+        # - the serial is on it - so it commits for itself by default, and a caller
+        # that has a record to write alongside it is what this argument is for.
         invoice = invoice_issue.issue(
             db,
             schedule.tenant_id,
             schedule.contact_id,
             lines,
             actor_id=actor_id or schedule.created_by,
+            due_date=due,
+            commit=False,
         )
     except invoice_issue.IssueRefused as exc:
         detail = str(exc)
-        row = _record(db, schedule, run_on, FAILED, detail=detail)
-        if row is None:
-            return Outcome(schedule.id, run_on, SKIPPED, detail="Already recorded.")
+        run_row.status = FAILED
+        run_row.detail = detail
         schedule.last_error = detail
         schedule.status = PAUSED
         schedule.last_run_at = datetime.now(timezone.utc)
@@ -234,38 +325,18 @@ def run_schedule(
         db.commit()
         return Outcome(schedule.id, run_on, FAILED, detail=detail)
 
-    if schedule.due_in_days:
-        invoice.due_date = datetime.combine(
-            run_on + timedelta(days=schedule.due_in_days), datetime.min.time()
-        ).replace(tzinfo=timezone.utc)
-        db.commit()
+    # The invoice is written but not yet committed. Say so on the run row now, so
+    # that a commit happening inside the email send records the truth.
+    run_row.status = ISSUED
+    run_row.invoice_id = invoice.id
+    db.flush()
 
     email_error = None
     if schedule.send_email:
         email_error = _email_invoice(db, schedule, invoice)
+    run_row.detail = email_error
 
-    _record(
-        db,
-        schedule,
-        run_on,
-        ISSUED,
-        invoice_id=invoice.id,
-        detail=email_error,
-    )
-
-    # Every date this schedule moved past is written down as skipped, so a gap in
-    # the history explains itself instead of looking like missing data.
     next_run = advance(run_on, schedule.frequency, schedule.interval_count)
-    while next_run <= today:
-        _record(
-            db,
-            schedule,
-            next_run,
-            SKIPPED,
-            detail="The cadence had already moved past this date when the schedule ran.",
-        )
-        next_run = advance(next_run, schedule.frequency, schedule.interval_count)
-
     schedule.next_run_on = next_run
     schedule.last_run_at = datetime.now(timezone.utc)
     schedule.last_invoice_id = invoice.id
@@ -284,6 +355,29 @@ def run_schedule(
         tenant_id=schedule.tenant_id,
     )
     db.commit()
+
+    # Every date this schedule moved past is written down as skipped, so a gap in
+    # the history explains itself instead of looking like missing data. Written
+    # after the commit above on purpose: the invoice, its run row and the schedule's
+    # new date are the facts that must not disagree, and each of these rows commits
+    # on its own. A crash between them costs a line of history, not a customer.
+    while next_run <= today:
+        _record(
+            db,
+            schedule,
+            next_run,
+            SKIPPED,
+            detail="The cadence had already moved past this date when the schedule ran.",
+        )
+        next_run = advance(next_run, schedule.frequency, schedule.interval_count)
+
+    # The commit above moved the schedule one step on; the loop may have walked it
+    # several, and next_run_on has to say where it will really run next or the
+    # schedule comes due again on a date it already recorded.
+    if schedule.next_run_on != next_run:
+        schedule.next_run_on = next_run
+        db.commit()
+
     return Outcome(schedule.id, run_on, ISSUED, invoice_id=invoice.id, detail=email_error or "")
 
 
