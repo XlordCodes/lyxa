@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 211,
-    "literal": 46,
+    "calls": 213,
+    "literal": 48,
     "incomplete": 4,
     "non_literal": 35,
-    "with_body": 85
+    "with_body": 87
   },
   "calls": [
     {
@@ -792,7 +792,27 @@
     },
     {
       "file": "src/hooks/useCustomFields.ts",
-      "line": 76,
+      "line": 62,
+      "method": "PUT",
+      "path": "/custom-fields/values/contact/{recordId}",
+      "kind": "literal",
+      "keys": [
+        "values"
+      ]
+    },
+    {
+      "file": "src/hooks/useCustomFields.ts",
+      "line": 65,
+      "method": "PUT",
+      "path": "/custom-fields/values/company/{recordId}",
+      "kind": "literal",
+      "keys": [
+        "values"
+      ]
+    },
+    {
+      "file": "src/hooks/useCustomFields.ts",
+      "line": 79,
       "method": "DELETE",
       "path": "/custom-fields/{id}",
       "kind": "none",
