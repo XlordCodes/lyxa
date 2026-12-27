@@ -108,6 +108,10 @@ export function Sidebar({
                         <CopyCheck className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
                         <span>Duplicates</span>
                     </NavLink>
+                    <NavLink to="/mailboxes" className={({ isActive }) => navRowClass(isActive)}>
+                        <Inbox className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                        <span>Mailboxes</span>
+                    </NavLink>
                     {leadsModule ? (
                         <NavLink to="/leads" className={({ isActive }) => navRowClass(isActive)}>
                             <UserPlus className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />

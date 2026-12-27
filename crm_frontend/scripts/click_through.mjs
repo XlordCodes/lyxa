@@ -37,6 +37,9 @@ const SCREENS = [
   // The merge screen. Its marker is the word the page exists for: a page that
   // rendered the shell but not the duplicates list would pass on "contact".
   { path: '/duplicates', name: 'Duplicates', marker: /duplicate/i },
+  // The mailbox screen. Its marker is the word the page exists for, not a word
+  // the sidebar or the shell contains.
+  { path: '/mailboxes', name: 'Mailboxes', marker: /mailbox|mailboxes/i },
   { path: '/leads', name: 'Leads', marker: /lead/i },
   { path: '/companies', name: 'Companies', marker: /compan/i },
   { path: '/tasks', name: 'Tasks', marker: /task/i },

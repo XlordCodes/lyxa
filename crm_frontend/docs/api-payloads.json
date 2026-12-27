@@ -1,6 +1,6 @@
 {
   "summary": {
-    "calls": 204,
+    "calls": 208,
     "literal": 46,
     "incomplete": 4,
     "non_literal": 34,
@@ -1018,6 +1018,38 @@
       "line": 15,
       "method": "GET",
       "path": "/legal/documents",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useMailboxes.ts",
+      "line": 28,
+      "method": "GET",
+      "path": "/mailboxes",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useMailboxes.ts",
+      "line": 41,
+      "method": "POST",
+      "path": "/mailboxes/outlook/authorize",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useMailboxes.ts",
+      "line": 55,
+      "method": "POST",
+      "path": "/mailboxes/{id}/sync",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useMailboxes.ts",
+      "line": 69,
+      "method": "DELETE",
+      "path": "/mailboxes/{id}",
       "kind": "none",
       "keys": []
     },
