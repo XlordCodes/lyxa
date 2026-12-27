@@ -450,6 +450,14 @@ async def committing_client():
     Session = sessionmaker(bind=commit_engine, autoflush=False, autocommit=False)
     session = Session()
 
+    # The workspaces that exist before this test. Anything created above this id
+    # belongs to this test, and its rows have to be removed afterwards: this
+    # session commits for real, so the transaction the rest of the suite rolls back
+    # is not covering them. Left behind, they are the rows a later test in the same
+    # slice reads when it queries across tenants - which is how a test passes alone
+    # and fails in the gate.
+    high_water = _highest_workspace_id(session)
+
     def override_get_db():
         yield session
 
@@ -462,8 +470,57 @@ async def committing_client():
             yield ac, session
     finally:
         fastapi_app.dependency_overrides.clear()
+        _remove_what_this_test_committed(session, high_water)
         session.close()
         commit_engine.dispose()
+
+
+def _highest_workspace_id(session: Session) -> int:
+    """The last workspace that existed before a test, so cleanup can name its own."""
+    try:
+        return session.execute(text("SELECT coalesce(max(id), 0) FROM tenants")).scalar_one()
+    except Exception:  # noqa: BLE001 - a session that cannot answer means nothing to clean
+        return -1
+
+
+def _remove_what_this_test_committed(session: Session, high_water: int) -> None:
+    """
+    Delete the rows a committing test left behind, workspace by workspace.
+
+    Every table with a tenant_id gets its rows for the workspaces this test made,
+    deleted with foreign-key checks off so the order does not matter, and the
+    workspaces themselves go last. What it does not catch is a committing test that
+    writes into a workspace that already existed: that row is indistinguishable
+    from one an earlier test rolled back, so the test that reads across tenants has
+    to scope itself to what it made, and this is the half that keeps the common
+    case clean.
+    """
+    try:
+        session.rollback()
+        if high_water < 0:
+            return
+        tables = [
+            row[0]
+            for row in session.execute(
+                text(
+                    "SELECT table_name FROM information_schema.columns "
+                    "WHERE table_schema = 'public' AND column_name = 'tenant_id'"
+                )
+            )
+        ]
+        if not tables:
+            return
+        session.execute(text("SET session_replication_role = replica"))
+        for table in tables:
+            session.execute(
+                text(f'DELETE FROM "{table}" WHERE tenant_id > :high_water'),
+                {"high_water": high_water},
+            )
+        session.execute(text("DELETE FROM tenants WHERE id > :high_water"), {"high_water": high_water})
+        session.execute(text("SET session_replication_role = origin"))
+        session.commit()
+    except Exception:  # noqa: BLE001 - a cleanup that cannot run must not fail the test it follows
+        session.rollback()
 
 
 @pytest.fixture
@@ -866,6 +923,11 @@ async def app_role_client():
     owner_engine = create_engine(settings.DATABASE_URL, pool_size=2, max_overflow=0)
     owner_session = sessionmaker(bind=owner_engine, autoflush=False, autocommit=False)()
 
+    # This session commits for real, so what the test writes through it stays in
+    # the database after the rollback that covers everything else. See
+    # _remove_what_this_test_committed.
+    high_water = _highest_workspace_id(owner_session)
+
     def override_get_db():
         session = Session()
         try:
@@ -897,6 +959,7 @@ async def app_role_client():
             yield client, owner_session
     finally:
         fastapi_app.dependency_overrides.clear()
+        _remove_what_this_test_committed(owner_session, high_water)
         owner_session.close()
         owner_engine.dispose()
         engine.dispose()

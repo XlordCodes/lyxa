@@ -13,6 +13,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.orm import Session
 
+from app.models.auth import Role
 from app.models.invite import Invite
 
 pytestmark = pytest.mark.asyncio
@@ -34,10 +35,19 @@ def sent(monkeypatch):
 
 def _invite(db: Session, tenant_id: int, *, expires_in: int = 3600, used: bool = False) -> Invite:
     now = datetime.now(timezone.utc)
+    # This workspace's own role, looked up rather than assumed. role_id=1 used to
+    # work because an earlier test's workspace had left role 1 behind in the
+    # database - a dependency on another test's leftovers, which is exactly what
+    # the fixtures that commit now clean up.
+    first_role = (
+        db.query(Role.id).filter(Role.tenant_id == tenant_id).order_by(Role.id).first()
+    )
+    role_id = first_role[0] if first_role else None
+    assert role_id is not None, "this workspace has no roles, so an invite cannot name one"
     row = Invite(
         tenant_id=tenant_id,
         email=f"invitee_{uuid.uuid4().hex[:6]}@example.com",
-        role_id=1,
+        role_id=role_id,
         token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
         expires_at=now + timedelta(seconds=expires_in),
         used_at=now if used else None,
