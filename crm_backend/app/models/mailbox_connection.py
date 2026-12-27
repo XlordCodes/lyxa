@@ -59,6 +59,15 @@ class MailboxConnection(Base):
 
     last_synced_at = Column(DateTime(timezone=True), nullable=True)
 
+    # When the access token stops working. A read refreshes it first rather than
+    # waiting for the provider to say no.
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+
+    # The provider's own words the last time it refused. Set with status="error",
+    # so the screen can say why a mailbox stopped syncing instead of showing a
+    # connection that looks fine and is not.
+    last_error = Column(String(200), nullable=True)
+
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(

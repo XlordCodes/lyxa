@@ -196,6 +196,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/leads/bulk-import` | admin, member |
 | POST | `/v1/api/leads/{lead_id}/convert` | admin, member |
 | POST | `/v1/api/mailboxes` | admin |
+| POST | `/v1/api/mailboxes/{mailbox_id}/refresh` | admin |
+| POST | `/v1/api/mailboxes/{provider}/authorize` | admin |
+| POST | `/v1/api/mailboxes/{provider}/callback` | admin |
 | POST | `/v1/api/messages` | admin, member |
 | POST | `/v1/api/modules/profile` | admin |
 | POST | `/v1/api/notifications/read-all` | any authenticated role |

@@ -10,6 +10,30 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Microsoft Graph sign-in - branch `graph-sign-in`, in progress, NOT merged
+
+The provider sits behind an interface with two implementations: `GraphProvider`, which talks to Microsoft,
+and `FakeProvider`, which answers from a fixture. Everything worth testing is then testable, because only
+the HTTP request itself needs Microsoft: the state parameter, the code exchange, token storage and
+encryption, the refresh path including rotation, an expired token refreshed before a read, and a refusal
+landing on the connection as a state a screen can show. The state is a row in `mailbox_oauth_states`,
+stored as a hash, tied to its workspace, spent the first time it is presented, good for fifteen minutes.
+
+Three of five tests pass. The two refresh-path tests fail: the refresh route reports `status: error` where
+the connection should be `connected`, and the fake records no refresh call, which says the route found no
+refresh token on a row the test's own session sees populated. That is either a real bug in how the route
+loads the row or a fixture problem, and it is the first thing to settle before this branch goes near a
+gate. Do not merge it as it stands.
+
+Pre-launch prerequisite for Syed, at pre-launch and not before:
+1. Register an app in Entra (Microsoft Entra ID) and take its client id and client secret.
+2. Add the redirect URI the CRM will serve, and set `MS_GRAPH_CLIENT_ID`, `MS_GRAPH_CLIENT_SECRET` and
+   `MS_GRAPH_REDIRECT_URI` in the deployment.
+3. Decide whether to request publisher verification: unverified apps show a consent warning to the person
+   signing in, which is a support cost rather than a blocker.
+Gmail stays deferred: a restricted scope needs Google review plus a yearly accredited-lab assessment, and
+that is a decision about money, not about code.
+
 ## A mailbox can be connected - branch `a-mailbox-can-be-connected`
 
 Table stake 3 of 6, first slice: the connection itself, not the sync. A workspace records its own mail

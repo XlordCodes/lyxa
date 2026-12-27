@@ -14,7 +14,7 @@ sending keys are. Reading the list is any role's, because it says which mailbox
 the workspace already reads, not what is in it.
 """
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -25,6 +25,8 @@ from app.core.permissions import require_admin, require_viewer
 from app.database import get_db
 from app.models.auth import User
 from app.models.mailbox_connection import MailboxConnection
+from app.services import mailbox_connect
+from app.services.mailbox_provider import MailboxProvider, MailboxRefused, provider_for
 
 router = APIRouter()
 
@@ -44,6 +46,11 @@ class MailboxOut(BaseModel):
     scopes: Optional[str] = None
     status: str
     last_synced_at: Optional[datetime] = None
+    # When the access token stops working, and the provider's words the last time
+    # it refused. A screen shows a mailbox that stopped syncing; it never shows a
+    # token, and no field here can carry one.
+    expires_at: Optional[datetime] = None
+    last_error: Optional[str] = None
     created_at: Optional[datetime] = None
 
 
@@ -59,6 +66,44 @@ class MailboxDisconnected(BaseModel):
     """Typed rather than a bare dict, so a new column cannot leak by default."""
 
     status: str
+
+
+class AuthorizeOut(BaseModel):
+    """Where to send the person, and nothing else: the state is inside the URL."""
+
+    authorize_url: str
+
+
+class CallbackIn(BaseModel):
+    code: str = Field(..., min_length=1)
+    state: str = Field(..., min_length=1)
+
+
+def provider_registry() -> Dict[str, MailboxProvider]:
+    """
+    Every provider this build can connect, by name.
+
+    A dependency so a test can hand in the fake: the refresh route has to find the
+    provider from the mailbox's own row, not from the path, and it still has to be
+    the one the test replaced.
+    """
+    return {name: provider_for(name) for name in PROVIDERS if name == "outlook"}
+
+
+def get_provider(provider: str) -> MailboxProvider:
+    """
+    The provider named in the path.
+
+    A dependency rather than a call inside the handler, so a test can hand in the
+    fake and everything except the HTTP request itself is exercised.
+    """
+    try:
+        return provider_for(provider)
+    except KeyError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="That mail provider is not one this workspace can connect.",
+        )
 
 
 def _live(db: Session, tenant_id: int):
@@ -136,3 +181,76 @@ def disconnect_mailbox(
     db.add(mailbox)
     db.commit()
     return MailboxDisconnected(status="disconnected")
+
+
+@router.post("/{provider}/authorize", response_model=AuthorizeOut)
+def start_mailbox_sign_in(
+    provider: MailboxProvider = Depends(get_provider),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin()),
+):
+    """
+    Mint a one-use ticket and hand back where to send the person.
+
+    The ticket names this workspace and is spent the first time it comes back,
+    which is the whole security of the callback: it arrives with no session.
+    """
+    url = mailbox_connect.start(db, current_user.tenant_id, provider, current_user.id)
+    return AuthorizeOut(authorize_url=url)
+
+
+@router.post("/{provider}/callback", response_model=MailboxOut, status_code=status.HTTP_201_CREATED)
+def finish_mailbox_sign_in(
+    payload: CallbackIn,
+    provider: MailboxProvider = Depends(get_provider),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin()),
+):
+    """
+    Exchange the code and store the tokens, encrypted.
+
+    A ticket that is unknown, expired, another workspace's or already spent is one
+    answer: this sign-in cannot be completed. A provider that refuses is a 400
+    with its own words, not a 500.
+    """
+    try:
+        mailbox = mailbox_connect.finish(
+            db, current_user.tenant_id, provider, payload.state, payload.code, current_user.id
+        )
+    except mailbox_connect.StateRefused as refused:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(refused))
+    except MailboxRefused as refused:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(refused))
+    return mailbox
+
+
+@router.post("/{mailbox_id}/refresh", response_model=MailboxOut)
+def refresh_mailbox(
+    mailbox_id: int,
+    registry: Dict[str, MailboxProvider] = Depends(provider_registry),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin()),
+):
+    """
+    Get a new access token now, or record that the provider refused.
+
+    A refusal is not a 500 and not a silent nothing: the connection goes to error
+    with the provider's words, so the screen can say a mailbox needs signing in
+    again instead of showing one that looks connected and is not.
+    """
+    mailbox = _live(db, current_user.tenant_id).filter(MailboxConnection.id == mailbox_id).first()
+    if mailbox is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mailbox not found")
+
+    provider = registry.get(mailbox.provider)
+    if provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That mail provider is not one this workspace can connect.",
+        )
+    try:
+        mailbox_connect.access_token(db, mailbox, provider)
+    except MailboxRefused:
+        pass
+    db.refresh(mailbox)
+    return mailbox
