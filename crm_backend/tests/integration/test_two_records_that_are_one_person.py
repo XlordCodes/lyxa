@@ -1,0 +1,167 @@
+# tests/integration/test_two_records_that_are_one_person.py
+"""
+Two rows that are one customer, becoming one customer.
+
+The class: a record that stops being a record without the product noticing. The
+product already refused to create a duplicate it saw at the door; it had nothing to
+say about the ones already inside, and importing the same list twice is the
+ordinary way they get there.
+
+What has to be true afterwards: the pair is findable and says why, everything that
+pointed at the loser points at the winner, the loser is a pointer rather than a
+hole, and no list, count or segment still treats it as a live record.
+"""
+
+import uuid
+
+import pytest
+
+from app.models.company import Company
+from app.models.crm import Contact, Deal, Lead
+from app.models.finance import Invoice
+from app.models.task import Task
+from tests.stages import stage_id_for
+
+pytestmark = pytest.mark.asyncio
+
+
+def _contact(db, user, name, phone=None, email=None):
+    row = Contact(
+        tenant_id=user.tenant_id,
+        name=name,
+        phone=phone,
+        email=email,
+        owner_id=user.id,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+async def test_a_number_typed_two_ways_is_a_candidate_and_says_so(
+    client, headers_for, db_session, make_workspace_user
+):
+    me = make_workspace_user()
+    first = _contact(db_session, me, "Meera Textiles", phone="+919876543210")
+    second = _contact(db_session, me, "Meera Textiles (old)", phone="098765 43210")
+
+    res = await client.get("/v1/api/contacts/duplicates", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    pairs = res.json()
+    ids = {frozenset((pair["keep"]["id"], pair["other"]["id"])) for pair in pairs}
+    assert frozenset((first.id, second.id)) in ids, pairs
+    pair = next(p for p in pairs if {p["keep"]["id"], p["other"]["id"]} == {first.id, second.id})
+    assert any("phone" in reason for reason in pair["reasons"]), pair["reasons"]
+
+
+async def test_a_merge_moves_everything_that_pointed_at_the_loser(
+    client, headers_for, db_session, make_workspace_user
+):
+    """
+    The whole reason a merge exists: the history follows the person, not the row.
+
+    The loser has a lead, a deal, an invoice and a task. All four have to end up on
+    the winner, and the loser has to stop being a live record.
+    """
+    me = make_workspace_user()
+    winner = _contact(db_session, me, "Meera Textiles", phone="+919876543210")
+    loser = _contact(db_session, me, "Meera Textiles (old)", phone="098765 43210")
+
+    lead = Lead(tenant_id=me.tenant_id, name="Meera", phone="098765 43210", contact_id=loser.id)
+    db_session.add(lead)
+    db_session.commit()
+    db_session.refresh(lead)
+    db_session.add(
+        Deal(
+            tenant_id=me.tenant_id,
+            lead_id=lead.id,
+            value_cents=500000,
+            stage_id=stage_id_for(db_session, me.tenant_id, "new"),
+        )
+    )
+    db_session.add(
+        Invoice(
+            tenant_id=me.tenant_id,
+            contact_id=loser.id,
+            total_amount=1000,
+            currency="INR",
+            status="issued",
+        )
+    )
+    db_session.add(Task(tenant_id=me.tenant_id, contact_id=loser.id, title="Call back"))
+    db_session.commit()
+
+    res = await client.post(
+        "/v1/api/contacts/merge",
+        json={"keep_id": winner.id, "merge_id": loser.id},
+        headers=headers_for(me),
+    )
+    assert res.status_code == 200, res.text
+    moved = res.json()["moved"]
+    assert moved.get("leads", 0) >= 1, moved
+    assert moved.get("invoices", 0) >= 1, moved
+    assert moved.get("tasks", 0) >= 1, moved
+
+    db_session.expire_all()
+    assert db_session.query(Lead).filter(Lead.id == lead.id).one().contact_id == winner.id
+    assert db_session.query(Invoice).filter(Invoice.contact_id == winner.id).count() >= 1
+    assert db_session.query(Task).filter(Task.contact_id == winner.id).count() >= 1
+    loser_after = db_session.query(Contact).filter(Contact.id == loser.id).one()
+    assert loser_after.deleted_at is not None, "the loser stops being a live record"
+    assert loser_after.merged_into_id == winner.id, "and says what it became"
+
+
+async def test_a_merged_contact_is_not_in_the_list_or_the_count(
+    client, headers_for, db_session, make_workspace_user
+):
+    me = make_workspace_user()
+    winner = _contact(db_session, me, "Gopal Traders", phone="+919811111111")
+    loser = _contact(db_session, me, "Gopal Traders dup", phone="09811111111")
+
+    before = await client.get("/v1/api/contacts", headers=headers_for(me))
+    before_total = int(before.headers.get("x-total-count", "0"))
+
+    res = await client.post(
+        "/v1/api/contacts/merge",
+        json={"keep_id": winner.id, "merge_id": loser.id},
+        headers=headers_for(me),
+    )
+    assert res.status_code == 200, res.text
+
+    after = await client.get("/v1/api/contacts", headers=headers_for(me))
+    after_total = int(after.headers.get("x-total-count", "0"))
+    assert after_total == before_total - 1, (before_total, after_total)
+    names = [row["name"] for row in after.json()]
+    assert "Gopal Traders dup" not in names, names
+
+
+async def test_a_record_cannot_be_merged_into_itself(client, headers_for, db_session, make_workspace_user):
+    me = make_workspace_user()
+    row = _contact(db_session, me, "Solo", phone="+919822222222")
+    res = await client.post(
+        "/v1/api/contacts/merge",
+        json={"keep_id": row.id, "merge_id": row.id},
+        headers=headers_for(me),
+    )
+    assert res.status_code == 409, res.text
+
+
+async def test_another_workspaces_contact_reads_as_not_found(
+    client, headers_for, db_session, make_workspace_user
+):
+    """A stranger's id must not merge anything, and must not say whether it exists."""
+    me = make_workspace_user()
+    mine = _contact(db_session, me, "Mine", phone="+919833333333")
+
+    them = make_workspace_user(name="Them")
+    theirs = _contact(db_session, them, "Theirs", phone="+919844444444")
+
+    res = await client.post(
+        "/v1/api/contacts/merge",
+        json={"keep_id": mine.id, "merge_id": theirs.id},
+        headers=headers_for(me),
+    )
+    assert res.status_code == 404, res.text
+    db_session.expire_all()
+    assert db_session.query(Contact).filter(Contact.id == theirs.id).one().deleted_at is None

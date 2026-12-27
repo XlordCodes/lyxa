@@ -12,14 +12,17 @@ from typing import List, Literal, Optional
 import logging
 
 from fastapi import APIRouter, HTTPException, Depends, Query, Response, status, Header
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.core.cache import invalidate_cache
+from app.core.errors import Refusal
 from app.database import get_db
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer 
 from app.core.reauth import CONFIRM_HEADER, require_password
 from app.api.pagination import set_total
+from app.services import record_merge
 from app.services.contact_service import ContactService
 from app.schemas.crm import ContactCreate, ContactUpdate, ContactOut
 from app.models.crm import Contact
@@ -104,6 +107,65 @@ async def get_contacts(
         sort=sort,
         order=order,
     )
+
+@router.get("/contacts/duplicates")
+def list_duplicate_contacts(
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    Pairs of contacts in this workspace that may be the same person, and why.
+
+    A pair is on the list because the two records share a phone number, an email
+    address or a name. The reason travels with the pair: "these two look alike" is
+    not something a person can act on, and a list that does not say why is a list
+    somebody has to check by hand.
+    """
+    return record_merge.candidates(db, current_user.tenant_id, limit=limit)
+
+
+class MergeIn(BaseModel):
+    """Which record survives, and which is folded into it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    keep_id: int = Field(..., ge=1)
+    merge_id: int = Field(..., ge=1)
+
+
+@router.post("/contacts/merge")
+async def merge_two_contacts(
+    payload: MergeIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Fold one contact into another, moving everything that pointed at it.
+
+    The loser keeps its row and stops being a live record: the invoices, the
+    thread and the trail still name it, and a merge that removed the row would
+    make its own trail unreadable. The response says what moved, so a person can
+    see the merge did what it claimed.
+    """
+    try:
+        result = record_merge.merge(
+            db,
+            current_user.tenant_id,
+            winner_id=payload.keep_id,
+            loser_id=payload.merge_id,
+            actor_id=current_user.id,
+        )
+        db.commit()
+    except Refusal as refused:
+        db.rollback()
+        raise HTTPException(status_code=refused.status_code, detail=str(refused))
+    # The list is cached for a minute, and a merge changes it. Without this the
+    # screen keeps showing the record that was just folded away for a minute after
+    # somebody merged it, which reads as the merge not having happened.
+    await invalidate_cache(f"contacts:{current_user.tenant_id}:*")
+    return result
+
 
 @router.get("/contacts/{contact_id}", response_model=ContactOut)
 async def get_contact(

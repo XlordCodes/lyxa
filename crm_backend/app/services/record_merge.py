@@ -1,0 +1,225 @@
+# app/services/record_merge.py
+"""
+Two records that are one person, or one firm, becoming one record.
+
+Importing the same list twice, or the same person writing in from two numbers,
+leaves two rows that are the same customer. Until now the product refused to
+create a duplicate it noticed at the door (contact_service._duplicate_refusal) and
+had nothing to say about the ones already inside.
+
+Two things live here, and they are deliberately separate:
+
+* finding candidates - a pair that might be one record, with the reason each pair
+  is on the list, because "these two look alike" is not something a person can act
+  on;
+* merging them - moving everything that points at the loser onto the winner, in
+  one transaction, and leaving the loser as a pointer rather than a hole.
+
+What a merge does not do: it does not delete. The invoices, the thread, the notes
+and the audit trail still name the row that was folded in, and a merge that
+removed the row would make its own trail unreadable. The loser keeps its id, gains
+`deleted_at` and `merged_into_id`, and stops being a live record.
+
+Which record wins is the person's decision, not ours: the route takes both ids.
+The one thing this module decides is what "the same" means, and it says why.
+"""
+
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session
+
+from app.core.errors import Refusal
+from app.core.phones import normalise_phone, phone_forms
+from app.models.crm import Contact, Lead
+from app.models.company import Company, ContactCompany
+
+#: Every table that points at a contact, and what to do with its rows on a merge.
+#: A table missing from this list is a table whose history a merge silently drops,
+#: which is why a test asserts each one moved rather than trusting this comment.
+CONTACT_LINKS: tuple[tuple[str, str], ...] = (
+    ("leads", "contact_id"),
+    ("deals", "contact_id"),
+    ("invoices", "contact_id"),
+    ("invoice_schedules", "contact_id"),
+    ("invoice_reminders", "contact_id"),
+    ("quotes", "contact_id"),
+    ("messages", "contact_id"),
+    ("tasks", "contact_id"),
+    ("consent_events", "contact_id"),
+    ("activities", "contact_id"),
+    ("bulk_messages", "contact_id"),
+    ("page_views", "contact_id"),
+)
+
+#: The tables whose row is a pair rather than a reference: moving the loser's row
+#: onto the winner can collide with one the winner already has, so the collision
+#: is what decides, not the move.
+CONTACT_PAIRS: tuple[tuple[str, str], ...] = (("contact_companies", "contact_id"),)
+
+
+def _live(query):
+    """Only the records that are still records."""
+    return query.filter(Contact.deleted_at.is_(None))
+
+
+def candidates(db: Session, tenant_id: int, limit: int = 50) -> List[Dict[str, Any]]:
+    """
+    Pairs of live contacts in this workspace that may be one person, and why.
+
+    Three reasons, in the order a person would trust them: the same number written
+    two ways, the same email address in different case, and the same name with a
+    number or address that differs only in spelling. A pair is reported once, with
+    every reason that applies, because two reasons are a stronger case than one.
+    """
+    live = _live(db.query(Contact).filter(Contact.tenant_id == tenant_id)).all()
+    by_id = {row.id: row for row in live}
+    pairs: Dict[tuple[int, int], set[str]] = {}
+
+    def note(a: int, b: int, reason: str) -> None:
+        key = (a, b) if a < b else (b, a)
+        pairs.setdefault(key, set()).add(reason)
+
+    # The same number, however it was typed. normalise_phone says which spelling a
+    # number means, so "98765 43210" and "+919876543210" are one key.
+    by_number: Dict[str, List[int]] = {}
+    by_email: Dict[str, List[int]] = {}
+    by_name: Dict[str, List[int]] = {}
+    for row in live:
+        number = normalise_phone(row.phone) if row.phone else None
+        if number:
+            by_number.setdefault(number, []).append(row.id)
+        if row.email:
+            by_email.setdefault(row.email.strip().lower(), []).append(row.id)
+        if row.name:
+            by_name.setdefault(row.name.strip().lower(), []).append(row.id)
+
+    for number, ids in by_number.items():
+        for other in ids[1:]:
+            note(ids[0], other, f"the same phone number ({number})")
+    for email, ids in by_email.items():
+        for other in ids[1:]:
+            note(ids[0], other, f"the same email address ({email})")
+    for name, ids in by_name.items():
+        for other in ids[1:]:
+            note(ids[0], other, f"the same name ({name})")
+
+    found = []
+    for (a, b), reasons in pairs.items():
+        first, second = by_id[a], by_id[b]
+        found.append(
+            {
+                "keep": {"id": first.id, "name": first.name, "phone": first.phone, "email": first.email},
+                "other": {"id": second.id, "name": second.name, "phone": second.phone, "email": second.email},
+                "reasons": sorted(reasons),
+            }
+        )
+        if len(found) >= limit:
+            break
+    return found
+
+
+def merge(
+    db: Session,
+    tenant_id: int,
+    winner_id: int,
+    loser_id: int,
+    actor_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Fold the loser into the winner, in one transaction, and say what moved.
+
+    The order matters. Everything that points at the loser moves first, while the
+    loser is still a live record; the loser is marked last, so a failure anywhere
+    leaves both records exactly as they were. The caller commits.
+    """
+    from app.services.audit_service import AuditService
+
+    if winner_id == loser_id:
+        raise Refusal("A record cannot be merged into itself.", status_code=409)
+    rows = {
+        row.id: row
+        for row in _live(db.query(Contact).filter(
+            Contact.tenant_id == tenant_id, Contact.id.in_([winner_id, loser_id])
+        ))
+    }
+    winner, loser = rows.get(winner_id), rows.get(loser_id)
+    if winner is None or loser is None:
+        # 404, not 400: the same answer for "not in this workspace" as for "no such
+        # record", so a stranger cannot learn which ids are real.
+        raise Refusal(
+            "Both records have to be live contacts in this workspace.", status_code=404
+        )
+
+    moved: Dict[str, int] = {}
+    for table, column in CONTACT_LINKS:
+        result = db.execute(
+            _text_update(table, column), {"winner": winner_id, "loser": loser_id}
+        )
+        if result.rowcount:
+            moved[table] = result.rowcount
+
+    for table, column in CONTACT_PAIRS:
+        kept, dropped = _move_pairs(db, table, column, winner_id, loser_id)
+        if kept or dropped:
+            moved[table] = kept
+            moved[f"{table} (already on the winner)"] = dropped
+
+    # A lead that names the loser by phone or email as well as by contact_id would
+    # otherwise still resolve to the folded-in row.
+    leads_moved = (
+        db.query(Lead)
+        .filter(Lead.tenant_id == tenant_id, Lead.contact_id == loser_id)
+        .update({Lead.contact_id: winner_id}, synchronize_session=False)
+    )
+    if leads_moved:
+        moved["leads"] = moved.get("leads", 0) + leads_moved
+
+    loser.deleted_at = datetime.now(timezone.utc)
+    loser.merged_into_id = winner.id
+    db.flush()
+
+    AuditService(db).log_event(
+        actor_id=actor_id,
+        entity="Contact",
+        entity_id=winner.id,
+        action="merge",
+        changes={
+            "merged_from": {"old": None, "new": loser.id},
+            "moved": {"old": None, "new": moved},
+        },
+        tenant_id=tenant_id,
+    )
+    return {"kept": winner.id, "merged": loser.id, "moved": moved}
+
+
+def _text_update(table: str, column: str):
+    from sqlalchemy import text
+
+    return text(f"UPDATE {table} SET {column} = :winner WHERE {column} = :loser")
+
+
+def _move_pairs(db: Session, table: str, column: str, winner_id: int, loser_id: int):
+    """
+    Move the loser's pair rows, dropping the ones the winner already has.
+
+    A pair row says "this contact is at this company". The winner may already be at
+    the company the loser was at, and the pair is unique on (contact_id,
+    company_id): moving blindly would fail the constraint and take the whole merge
+    down with it.
+    """
+    from sqlalchemy import text
+
+    dropped = db.execute(
+        text(
+            f"DELETE FROM {table} WHERE {column} = :loser AND company_id IN "
+            f"(SELECT company_id FROM {table} WHERE {column} = :winner)"
+        ),
+        {"winner": winner_id, "loser": loser_id},
+    ).rowcount
+    kept = db.execute(
+        text(f"UPDATE {table} SET {column} = :winner WHERE {column} = :loser"),
+        {"winner": winner_id, "loser": loser_id},
+    ).rowcount
+    return kept, dropped

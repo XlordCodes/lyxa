@@ -49,6 +49,14 @@ class Company(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
+    #: When this record stopped being a live record, and the record it became.
+    #: The same pair contacts carry, for the same reason: a merge moves the
+    #: history and leaves a pointer, where a delete would take the history with it.
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+    merged_into_id = Column(
+        Integer, ForeignKey("companies.id", ondelete="SET NULL"), nullable=True
+    )
+
     __table_args__ = (
         # One record per domain per workspace: that is what stops a second
         # "Acme" appearing the moment somebody else types the same address.

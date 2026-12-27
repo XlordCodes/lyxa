@@ -98,7 +98,20 @@ class Contact(Base):
         self._national_id = encrypt_value(value)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    
+
+    #: When this record stopped being a live record. NULL means it is one. A merge
+    #: sets it rather than deleting the row: the history that moved to the
+    #: surviving record still points here in the trail, and a row that vanished
+    #: would make that trail unreadable.
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+
+    #: The record this one was folded into. A soft-deleted row with this set was a
+    #: duplicate somebody merged; without it, a record somebody removed. Two
+    #: different things, so two different states.
+    merged_into_id = Column(
+        Integer, ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True
+    )
+
     # A contact belongs to the business, not to the person who entered it: a
     # member leaving must not delete the customers they added. Null means
     # nobody has picked it up, which is a state the list already shows.

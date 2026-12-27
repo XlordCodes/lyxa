@@ -177,7 +177,9 @@ def build(
 
     contacts = {
         _phone_key(contact.phone): contact
-        for contact in db.query(Contact).filter(Contact.tenant_id == tenant_id).all()
+        for contact in db.query(Contact)
+        .filter(Contact.tenant_id == tenant_id, Contact.deleted_at.is_(None))
+        .all()
     }
 
     lists: Dict[str, List[QueueRow]] = {

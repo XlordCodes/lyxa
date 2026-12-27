@@ -143,7 +143,9 @@ class ContactService:
 
     async def count_contacts(self, tenant_id: int, q: Optional[str] = None) -> int:
         """Number of contacts in the workspace, for the list's total."""
-        query = self.db.query(func.count(Contact.id)).filter(Contact.tenant_id == tenant_id)
+        query = self.db.query(func.count(Contact.id)).filter(
+            Contact.tenant_id == tenant_id, Contact.deleted_at.is_(None)
+        )
         search = self._search_filter(q)
         if search is not None:
             query = query.filter(search)
@@ -191,7 +193,12 @@ class ContactService:
             return [ContactOut.model_validate(item) for item in cached_data]
 
         # 2. Query DB
-        contacts_query = self.db.query(Contact).filter(Contact.tenant_id == tenant_id)
+        # Live records only. A contact merged into another one is not a record a
+        # person can act on any more, and a list that still showed it would send
+        # somebody to the row the merge just folded away.
+        contacts_query = self.db.query(Contact).filter(
+            Contact.tenant_id == tenant_id, Contact.deleted_at.is_(None)
+        )
         search = self._search_filter(q)
         if search is not None:
             contacts_query = contacts_query.filter(search)
