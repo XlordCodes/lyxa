@@ -193,6 +193,9 @@ RESOURCE_FOR_PARAM = {
     # A signed-in device belonging to the other workspace's user: ending it from
     # here must read as not found, and must not end their session.
     "session_id": "session_id",
+    # A column on the other workspace's board. Renaming or removing it from here
+    # must read as not found: a board is one business's process.
+    "stage_id": "stage_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -211,6 +214,10 @@ BODY_FOR = {
     # of workspace A's and the only question left is tenancy.
     ("POST", "/v1/api/deals/{deal_id}/attachments"): {"file_id": "$stored_file_id"},
     ("POST", "/v1/api/deals/{deal_id}/reopen"): {},
+    # Renaming a column on another workspace's board: the body has to be a name,
+    # or the request model answers before the handler and the question "whose
+    # board is this" is never asked.
+    ("PATCH", "/v1/api/stages/{stage_id}"): {"name": "Sweep column"},
     # Closing names the outcome, which has a default of won, so the sweep's empty
     # body reaches the handler: the question is which workspace the deal belongs
     # to, not which way it ended.
@@ -672,6 +679,8 @@ def sweep(db_session, make_workspace_user, headers_for):
         "session_id": _sweep_session(db_session, a.tenant.id, a.user.id),
         "quote_id": _sweep_quote(db_session, a.tenant.id, a.user.id),
         "schedule_id": _sweep_schedule(db_session, a.tenant.id, contact.id, a.user.id),
+        # The last stage on A's board, so a removal from B has a real id to miss.
+        "stage_id": _sweep_stage(db_session, a.tenant.id),
     }
     return a, b
 
@@ -1050,3 +1059,11 @@ async def test_a_foreign_caller_cannot_change_the_other_workspace(client: AsyncC
             if before[table] != after[table]
         )
     )
+
+
+def _sweep_stage(db, tenant_id: int) -> int:
+    """The last column on this workspace's board, so a stranger has a real id."""
+    from app.services import deal_stages
+
+    rows = deal_stages.stages_for(db, tenant_id)
+    return rows[-1].id

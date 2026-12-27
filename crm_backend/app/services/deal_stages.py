@@ -165,7 +165,10 @@ def update_stage(db: Session, tenant_id: int, stage_id: int, **fields) -> DealSt
         .first()
     )
     if stage is None:
-        raise Refusal(f"No stage with id {stage_id} in this workspace.")
+        # 404, not 400: the stage is not in this workspace, which is the same
+        # answer as an id that never existed. A different code for a real id would
+        # tell a stranger which ids are real.
+        raise Refusal(f"No stage with id {stage_id} in this workspace.", status_code=404)
 
     name = fields.get("name")
     if name is not None:
@@ -210,7 +213,10 @@ def delete_stage(db: Session, tenant_id: int, stage_id: int) -> None:
         .first()
     )
     if stage is None:
-        raise Refusal(f"No stage with id {stage_id} in this workspace.")
+        # 404, not 400: the stage is not in this workspace, which is the same
+        # answer as an id that never existed. A different code for a real id would
+        # tell a stranger which ids are real.
+        raise Refusal(f"No stage with id {stage_id} in this workspace.", status_code=404)
     holding = (
         db.query(Deal).filter(Deal.tenant_id == tenant_id, Deal.stage_id == stage.id).count()
     )

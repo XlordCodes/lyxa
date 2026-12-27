@@ -23,6 +23,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
 | DELETE | `/v1/api/saved-views/{view_id}` | admin, member |
 | DELETE | `/v1/api/segments/{segment_id}` | admin, member |
+| DELETE | `/v1/api/stages/{stage_id}` | admin |
 | GET | `/v1/api/activities` | any authenticated role |
 | GET | `/v1/api/analytics/avg-response` | any authenticated role |
 | GET | `/v1/api/analytics/dashboard/kpis` | any authenticated role |
@@ -106,6 +107,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/saved-views/fields` | any authenticated role |
 | GET | `/v1/api/segments` | any authenticated role |
 | GET | `/v1/api/segments/fields` | any authenticated role |
+| GET | `/v1/api/stages` | any authenticated role |
 | GET | `/v1/api/status/message/{msg_id}` | any authenticated role |
 | GET | `/v1/api/status/summary` | any authenticated role |
 | GET | `/v1/api/tasks` | any authenticated role |
@@ -126,6 +128,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PATCH | `/v1/api/quotes/{quote_id}/status` | admin, member |
 | PATCH | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
 | PATCH | `/v1/api/saved-views/{view_id}` | admin, member |
+| PATCH | `/v1/api/stages/{stage_id}` | admin |
 | PATCH | `/v1/api/tasks/{task_id}` | admin, member |
 | PATCH | `/v1/api/tenants/{tenant_id}` | admin |
 | PATCH | `/v1/api/tenants/{tenant_id}/credentials` | admin |
@@ -200,6 +203,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/saved-views` | admin, member |
 | POST | `/v1/api/segments` | admin, member |
 | POST | `/v1/api/segments/preview` | admin, member |
+| POST | `/v1/api/stages` | admin |
 | POST | `/v1/api/tasks` | admin, member |
 | POST | `/v1/api/tasks/{task_id}/cancel` | admin, member |
 | POST | `/v1/api/tasks/{task_id}/complete` | admin, member |
