@@ -1260,7 +1260,8 @@ CREATE TABLE public.invoice_items (
     cgst_amount numeric(12,2),
     sgst_amount numeric(12,2),
     igst_amount numeric(12,2),
-    tenant_id integer NOT NULL
+    tenant_id integer NOT NULL,
+    price_book_item_id integer
 );
 
 ALTER TABLE ONLY public.invoice_items FORCE ROW LEVEL SECURITY;
@@ -5395,6 +5396,13 @@ ALTER TABLE ONLY public.deals
 
 ALTER TABLE ONLY public.deals
     ADD CONSTRAINT fk_deals_stage_id FOREIGN KEY (stage_id) REFERENCES public.deal_stages(id) ON DELETE RESTRICT;
+
+--
+-- Name: invoice_items fk_invoice_items_price_book_item; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.invoice_items
+    ADD CONSTRAINT fk_invoice_items_price_book_item FOREIGN KEY (price_book_item_id) REFERENCES public.price_book_items(id) ON DELETE SET NULL;
 
 --
 -- Name: invoices fk_invoices_document_file_id; Type: FK CONSTRAINT; Schema: public; Owner: -

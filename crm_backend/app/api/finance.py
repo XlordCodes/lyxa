@@ -47,7 +47,7 @@ from app.schemas.finance import (
     invoice_view,
 )
 from app.api.pagination import set_total
-from app.services import file_store
+from app.services import file_store, price_book
 from app.services.email_service import EmailSuppressed
 from app.services.channel_credentials import CredentialsNotConfigured, whatsapp_credentials
 from app.services.finance_service import FinanceService
@@ -96,6 +96,22 @@ def create_invoice(
         # report as ours.
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
+def _checked_lines(lines):
+    """
+    A line carries its own HSN code and unit, or names a book item that has them.
+
+    Checked here rather than in the schema because the rule needs both fields at
+    once: either is fine alone only when the other comes from the book.
+    """
+    for line in lines:
+        if line.price_book_item_id is None and (not line.hsn_sac or not line.unit):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="A line needs an HSN code and a unit, or a price book item that has them.",
+            )
+    return lines
+
+
 @router.post("/invoices/issue", response_model=InvoiceResponse, status_code=status.HTTP_201_CREATED)
 def issue_invoice(
     payload: InvoiceIssueIn,
@@ -120,11 +136,12 @@ def issue_invoice(
                     description=line.description,
                     quantity=line.quantity,
                     unit_price=line.unit_price,
-                    hsn_sac=line.hsn_sac,
-                    unit=line.unit,
+                    hsn_sac=line.hsn_sac or "",
+                    unit=line.unit or "",
                     tax_rate_bp=line.tax_rate_bp,
+                    price_book_item_id=line.price_book_item_id,
                 )
-                for line in payload.items
+                for line in _checked_lines(payload.items)
             ],
             actor_id=current_user.id,
             due_date=payload.due_date,
@@ -133,6 +150,14 @@ def issue_invoice(
     except invoice_issue.IssueRefused as exc:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except price_book.PriceRefused as refused:
+        # The same fact and the same status as a quote that disagrees with the
+        # book: the caller fixes the number, not the document.
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(refused))
+    except LookupError as missing:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(missing))
 
     # The answer is built before anything is committed, so a value the response
     # model refuses cannot leave an issued invoice behind: no row, no serial.

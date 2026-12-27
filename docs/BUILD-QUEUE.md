@@ -10,6 +10,30 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Invoices read the book - branch `invoices-read-the-book`
+
+Table stake 5, part two. The finding: a quote line could be priced from the workspace's price book, and an
+invoice line could not - so the same service was priced from the book on the offer and typed by hand on the
+document that asks for money. An invoice line that names a book item now takes the book's price, tax rate,
+unit and HSN code, and `invoice_items.price_book_item_id` records which item priced it (SET NULL, so a
+removed item leaves the line reading as what it was priced at).
+
+Two things were worth getting right rather than convenient:
+- **One resolver, two documents.** `price_book.resolve` returns the book's values for a line and refuses a
+  line that disagrees; the quote mutates its line in place from it and the invoice rebuilds its named tuple
+  from it. The refusal text and the status are the same on both: a price disagreement is 422 whichever
+  document it appears on, while the invoice issuer's own refusals stay 400. The status belongs with the
+  fact, not with which route noticed it.
+- **A line needs its code and unit from somewhere.** `hsn_sac` and `unit` became optional on the request
+  model, because the book carries them; a line with neither a book item nor its own code is refused with a
+  sentence saying so. Making them optional without that check would have let an invoice issue without the
+  details Rule 46 requires.
+
+Three new tests, one proved red first (the invoice ignoring the book), plus the six from the previous slice
+still passing. Migration `0092` verified up, down and up on a scratch database.
+
+Still to come in this stake: the screen for the book. Then attachments on contacts and companies.
+
 ## The price book - branch `the-price-book`
 
 Table stake 5 of 6, first slice. The finding: a quote line's price was a number somebody typed, with

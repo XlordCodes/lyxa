@@ -182,7 +182,13 @@ class InvoiceItem(Base):
     cgst_amount = Column(Numeric(12, 2), nullable=True)
     sgst_amount = Column(Numeric(12, 2), nullable=True)
     igst_amount = Column(Numeric(12, 2), nullable=True)
-    
+
+    #: The book item this line was priced from, when it names one. SET NULL, so a
+    #: removed item leaves the line reading as what it was priced at.
+    price_book_item_id = Column(
+        Integer, ForeignKey("price_book_items.id", ondelete="SET NULL"), nullable=True
+    )
+
     invoice = relationship("Invoice", back_populates="items")
 
 class Payment(Base):

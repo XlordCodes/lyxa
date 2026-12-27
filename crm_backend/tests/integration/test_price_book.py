@@ -224,3 +224,112 @@ async def test_one_code_per_item(
         headers=headers,
     )
     assert again.status_code == 409, again.text
+
+
+async def _issuable_workspace(db_session: Session, tenant_id: int) -> None:
+    """A workspace that can issue: its own tax identity, rupees, and a home state."""
+    from app.models.tenant import Tenant
+
+    tenant = db_session.get(Tenant, tenant_id)
+    tenant.legal_name = tenant.legal_name or "Quoting Trading"
+    tenant.gstin = "33AABCN1234M1Z5"
+    tenant.state_code = "33"
+    tenant.address_line1 = "12 Mount Road"
+    tenant.currency = "INR"
+    db_session.commit()
+
+
+async def test_an_invoice_line_takes_its_price_and_code_from_the_book(
+    client: AsyncClient, headers_for, make_workspace_user, test_workspace, db_session: Session
+):
+    """The document that asks for money reads the same book the offer did."""
+    tenant, _roles = test_workspace
+    member = make_workspace_user(role=ROLE_MEMBER, tenant_id=tenant.id, name="Member")
+    headers = headers_for(member)
+    await _issuable_workspace(db_session, tenant.id)
+    item = await _item(client, headers)
+    contact = _contact(db_session, tenant.id, member.id)
+
+    issued = await client.post(
+        "/v1/api/finance/invoices/issue",
+        json={
+            "contact_id": contact.id,
+            "items": [
+                {
+                    "description": "Offset printing",
+                    "quantity": "10",
+                    "unit_price": "12.50",
+                    "tax_rate_bp": 0,
+                    "price_book_item_id": item["id"],
+                }
+            ],
+        },
+        headers=headers,
+    )
+    assert issued.status_code == 201, issued.text
+    detail = await client.get(f"/v1/api/finance/invoices/{issued.json()['id']}", headers=headers)
+    line = detail.json()["items"][0]
+    # The book supplied the code, the unit and the rate the payload left out.
+    assert line["hsn_sac"] == "4911"
+    assert line["unit"] == "SHT"
+    assert line["tax_rate_bp"] == 1200
+
+
+async def test_an_invoice_line_that_disagrees_with_the_book_is_refused(
+    client: AsyncClient, headers_for, make_workspace_user, test_workspace, db_session: Session
+):
+    tenant, _roles = test_workspace
+    member = make_workspace_user(role=ROLE_MEMBER, tenant_id=tenant.id, name="Member")
+    headers = headers_for(member)
+    await _issuable_workspace(db_session, tenant.id)
+    item = await _item(client, headers)
+    contact = _contact(db_session, tenant.id, member.id)
+
+    refused = await client.post(
+        "/v1/api/finance/invoices/issue",
+        json={
+            "contact_id": contact.id,
+            "items": [
+                {
+                    "description": "Offset printing",
+                    "quantity": "10",
+                    "unit_price": "9.00",
+                    "tax_rate_bp": 0,
+                    "price_book_item_id": item["id"],
+                }
+            ],
+        },
+        headers=headers,
+    )
+    assert refused.status_code == 422, refused.text
+    detail = str(refused.json()["detail"])
+    assert "12.50" in detail and "9.00" in detail
+
+
+async def test_a_line_with_no_code_and_no_book_item_is_refused(
+    client: AsyncClient, headers_for, make_workspace_user, test_workspace, db_session: Session
+):
+    """Either the line carries its code and unit, or it names an item that does."""
+    tenant, _roles = test_workspace
+    member = make_workspace_user(role=ROLE_MEMBER, tenant_id=tenant.id, name="Member")
+    headers = headers_for(member)
+    await _issuable_workspace(db_session, tenant.id)
+    contact = _contact(db_session, tenant.id, member.id)
+
+    refused = await client.post(
+        "/v1/api/finance/invoices/issue",
+        json={
+            "contact_id": contact.id,
+            "items": [
+                {
+                    "description": "Offset printing",
+                    "quantity": "10",
+                    "unit_price": "12.50",
+                    "tax_rate_bp": 0,
+                }
+            ],
+        },
+        headers=headers,
+    )
+    assert refused.status_code == 422, refused.text
+    assert "HSN" in str(refused.json()["detail"])
