@@ -174,7 +174,7 @@ def reopen_deal(
     """
     try:
         deal = service.reopen(
-            current_user.tenant_id, deal_id, actor_id=current_user.id, stage=payload.stage
+            current_user.tenant_id, deal_id, actor_id=current_user.id, stage_id=payload.stage_id
         )
     except Refusal as refused:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(refused))
