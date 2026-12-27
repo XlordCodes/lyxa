@@ -196,6 +196,9 @@ RESOURCE_FOR_PARAM = {
     # A column on the other workspace's board. Renaming or removing it from here
     # must read as not found: a board is one business's process.
     "stage_id": "stage_id",
+    # The other workspace's connected mailbox: a disconnect from here must read
+    # as not found, and must not stop them reading their own mail.
+    "mailbox_id": "mailbox_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -222,6 +225,14 @@ BODY_FOR = {
     # body reaches the handler: the question is which workspace the deal belongs
     # to, not which way it ended.
     ("POST", "/v1/api/deals/{deal_id}/close"): {},
+    # Connecting names a provider, an address and a token. Without a body the
+    # request model answers 422 and the question "whose workspace is this" is
+    # never asked; the token is a throwaway, not a real one.
+    ("POST", "/v1/api/mailboxes"): {
+        "provider": "gmail",
+        "address": "sweep@example.com",
+        "access_token": "sweep-token",
+    },
     # Reassigning names the customer to move the invoice to. The sweep points it
     # at a contact in the other workspace, which is the question worth asking.
     ("PATCH", "/v1/api/finance/invoices/{invoice_id}/customer"): {"contact_id": 0},
@@ -681,8 +692,27 @@ def sweep(db_session, make_workspace_user, headers_for):
         "schedule_id": _sweep_schedule(db_session, a.tenant.id, contact.id, a.user.id),
         # The last stage on A's board, so a removal from B has a real id to miss.
         "stage_id": _sweep_stage(db_session, a.tenant.id),
+        "mailbox_id": _sweep_mailbox(db_session, a.tenant.id, a.user.id),
     }
     return a, b
+
+
+def _sweep_mailbox(db, tenant_id: int, user_id: int) -> int:
+    """One connected mailbox in workspace A, so a disconnect from B must not find it."""
+    from app.models.mailbox_connection import MailboxConnection
+
+    row = MailboxConnection(
+        tenant_id=tenant_id,
+        provider="gmail",
+        address="sweep-owner@example.com",
+        status="connected",
+        created_by=user_id,
+    )
+    row.access_token = "sweep-token"
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _sweep_automation(db, tenant_id: int, user_id: int) -> int:

@@ -17,6 +17,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/finance/payments-provider` | admin, member |
 | DELETE | `/v1/api/finance/recurring-invoices/{schedule_id}` | admin, member |
 | DELETE | `/v1/api/ingest-keys/{key_id}` | admin |
+| DELETE | `/v1/api/mailboxes/{mailbox_id}` | admin |
 | DELETE | `/v1/api/messages/{message_id}` | admin, member |
 | DELETE | `/v1/api/privacy/customers/{contact_id}` | admin |
 | DELETE | `/v1/api/quotes/{quote_id}` | admin, member |
@@ -97,6 +98,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/leads/{lead_id}` | any authenticated role |
 | GET | `/v1/api/leads/{lead_id}/timeline` | any authenticated role |
 | GET | `/v1/api/legal/acceptances` | any authenticated role |
+| GET | `/v1/api/mailboxes` | any authenticated role |
 | GET | `/v1/api/messages` | any authenticated role |
 | GET | `/v1/api/messages/{message_id}` | any authenticated role |
 | GET | `/v1/api/modules` | any authenticated role |
@@ -193,6 +195,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/leads/bulk-delete` | admin, member |
 | POST | `/v1/api/leads/bulk-import` | admin, member |
 | POST | `/v1/api/leads/{lead_id}/convert` | admin, member |
+| POST | `/v1/api/mailboxes` | admin |
 | POST | `/v1/api/messages` | admin, member |
 | POST | `/v1/api/modules/profile` | admin |
 | POST | `/v1/api/notifications/read-all` | any authenticated role |

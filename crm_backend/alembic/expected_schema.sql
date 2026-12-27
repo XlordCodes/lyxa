@@ -1654,6 +1654,46 @@ CREATE SEQUENCE public.legal_acceptances_id_seq
 ALTER SEQUENCE public.legal_acceptances_id_seq OWNED BY public.legal_acceptances.id;
 
 --
+-- Name: mailbox_connections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mailbox_connections (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    provider character varying(20) NOT NULL,
+    address character varying(320) NOT NULL,
+    access_token_enc text NOT NULL,
+    refresh_token_enc text,
+    scopes character varying(500),
+    status character varying(20) DEFAULT 'connected'::character varying NOT NULL,
+    last_synced_at timestamp with time zone,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.mailbox_connections FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: mailbox_connections_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mailbox_connections_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: mailbox_connections_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.mailbox_connections_id_seq OWNED BY public.mailbox_connections.id;
+
+--
 -- Name: message_media; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2855,6 +2895,12 @@ ALTER TABLE ONLY public.ledger_entries ALTER COLUMN id SET DEFAULT nextval('publ
 ALTER TABLE ONLY public.legal_acceptances ALTER COLUMN id SET DEFAULT nextval('public.legal_acceptances_id_seq'::regclass);
 
 --
+-- Name: mailbox_connections id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mailbox_connections ALTER COLUMN id SET DEFAULT nextval('public.mailbox_connections_id_seq'::regclass);
+
+--
 -- Name: message_media id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3289,6 +3335,13 @@ ALTER TABLE ONLY public.ledger_entries
 
 ALTER TABLE ONLY public.legal_acceptances
     ADD CONSTRAINT legal_acceptances_pkey PRIMARY KEY (id);
+
+--
+-- Name: mailbox_connections mailbox_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mailbox_connections
+    ADD CONSTRAINT mailbox_connections_pkey PRIMARY KEY (id);
 
 --
 -- Name: message_media message_media_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4456,6 +4509,18 @@ CREATE INDEX ix_ledger_tenant_account_created ON public.ledger_entries USING btr
 CREATE INDEX ix_legal_acceptances_user ON public.legal_acceptances USING btree (tenant_id, user_id, accepted_at DESC);
 
 --
+-- Name: ix_mailbox_connections_tenant_deleted; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_mailbox_connections_tenant_deleted ON public.mailbox_connections USING btree (tenant_id, deleted_at);
+
+--
+-- Name: ix_mailbox_connections_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_mailbox_connections_tenant_id ON public.mailbox_connections USING btree (tenant_id);
+
+--
 -- Name: ix_message_media_message_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5292,6 +5357,20 @@ ALTER TABLE ONLY public.legal_acceptances
     ADD CONSTRAINT legal_acceptances_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
+-- Name: mailbox_connections mailbox_connections_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mailbox_connections
+    ADD CONSTRAINT mailbox_connections_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: mailbox_connections mailbox_connections_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mailbox_connections
+    ADD CONSTRAINT mailbox_connections_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+--
 -- Name: message_media message_media_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5744,6 +5823,12 @@ ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.legal_acceptances ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: mailbox_connections; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.mailbox_connections ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: message_media; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6096,6 +6181,12 @@ CREATE POLICY tenant_isolation ON public.ledger_entries USING (((NULLIF(current_
 --
 
 CREATE POLICY tenant_isolation ON public.legal_acceptances USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: mailbox_connections tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.mailbox_connections USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: message_media tenant_isolation; Type: POLICY; Schema: public; Owner: -
