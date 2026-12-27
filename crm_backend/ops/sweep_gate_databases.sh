@@ -32,7 +32,7 @@ psql_admin() { psql "postgresql://$PGUSER@/$1?host=$PGHOST&port=$PGPORT" "${@:2}
 # answer that question (pg_stat_file is superuser-only) gets no sweep at all:
 # an age nobody can establish is not an age, and guessing is how a sweep takes
 # something a person still wanted.
-names=$(psql_admin postgres -tAc "select datname from pg_database where datname like 'crm_gate_%' order by datname") || {
+names=$(psql_admin postgres -tAc "select datname from pg_database where datname like 'crm_gate_%' or datname ~ '_r[0-9]+_[0-9]+$' order by datname") || {
   echo "sweep: cannot list the gate databases, so nothing was dropped"
   exit 0
 }
@@ -44,10 +44,18 @@ kept=0
 rows_gone=0
 while read -r name; do
   [ -z "$name" ] && continue
-  age=$(psql_admin postgres -tAc \
-    "select extract(epoch from (pg_stat_file('base/'||oid||'/PG_VERSION')).modification)::bigint from pg_database where datname = '$name'" 2>/dev/null) || age=""
-  age=${age:-unknown}
-  [ "$age" != "unknown" ] && age=$(( now - age ))
+  if [[ "$name" =~ _r[0-9]+_([0-9]+)$ ]]; then
+    # A test database names its own birth: `<base>_r<pid>_<unix-ts>`. No cluster
+    # question, and no guessing - a name without a timestamp falls through to the
+    # unreadable-age path below, which keeps it.
+    age=$(( now - ${BASH_REMATCH[1]} ))
+    [ "$age" -lt 0 ] && age=unknown
+  else
+    age=$(psql_admin postgres -tAc \
+      "select extract(epoch from (pg_stat_file('base/'||oid||'/PG_VERSION')).modification)::bigint from pg_database where datname = '$name'" 2>/dev/null) || age=""
+    age=${age:-unknown}
+    [ "$age" != "unknown" ] && age=$(( now - age ))
+  fi
 
   # Does a state directory claim it, and did a run leave a verdict there? The
   # youngest directory speaks for the claim, and one verdict anywhere is enough:

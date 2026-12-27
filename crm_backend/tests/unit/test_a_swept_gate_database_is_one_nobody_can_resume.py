@@ -121,3 +121,33 @@ def test_the_sweep_reports_the_rows_it_destroys():
     assert "n_live_tup" in script
     assert "rows" in script
     assert "dry-run" in script and "apply" in script
+
+
+# --- the databases the suite provisions, one per pytest process ---------------
+#
+# Same artifact, same rule: a full migrated schema nobody will resume. They are
+# created once per pytest process rather than once per sha, so the pile grows
+# faster than the gate's own, and the age is in the name rather than in the
+# cluster - `<base>_r<pid>_<unix-ts>`.
+
+
+def test_a_test_database_older_than_the_floor_is_swept():
+    """Two days old, no state directory: nothing is going to resume it."""
+    assert _decision("crm_phone_1218_r1022_1700000000", "abc1234", "172800") == "drop"
+
+
+def test_a_test_database_younger_than_the_floor_is_kept():
+    """A run in progress has a recent timestamp in its name, and that is the only
+    thing standing between the sweep and somebody's live test run."""
+    assert "younger" in _decision("crm_phone_1218_r1022_1700000000", "abc1234", "600")
+
+
+def test_a_test_database_with_an_unreadable_age_is_kept():
+    """No timestamp parsed means no age, and an age nobody can establish is not an
+    age: guessing is how a sweep takes something a person still wanted."""
+    assert "age unknown" in _decision("crm_phone_1218_r1022_1700000000", "abc1234", "unknown")
+
+
+def test_a_database_that_is_neither_is_never_touched():
+    assert "not a gate database" in _decision("crm_phone_1218", "abc1234", "999999")
+    assert "not a gate database" in _decision("postgres", "abc1234", "999999")

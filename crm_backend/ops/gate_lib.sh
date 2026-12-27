@@ -129,6 +129,13 @@ gate_database_decision() {  # gate_database_decision <db> <current-sha> <db-age>
   local week=${GATE_ORPHAN_RED_STATE_MIN_AGE_SECONDS:-604800}
   case "$name" in
     crm_gate_*) ;;
+    # A database the test suite provisions for one pytest process
+    # (`<base>_r<pid>_<unix-ts>`). It is the same kind of artifact as a gate
+    # database - a full migrated schema nobody will resume - and it is created once
+    # per pytest process rather than once per sha, so the pile grows faster. The
+    # rule is the same one: no state directory, so the only question is age, and the
+    # age comes from the timestamp in its own name.
+    *_r[0-9]*_[0-9]*) ;;
     *) echo "keep: not a gate database"; return ;;
   esac
   sha=${name#crm_gate_}
