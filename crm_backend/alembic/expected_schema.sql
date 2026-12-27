@@ -765,6 +765,44 @@ CREATE SEQUENCE public.conversations_id_seq
 ALTER SEQUENCE public.conversations_id_seq OWNED BY public.conversations.id;
 
 --
+-- Name: custom_field_definitions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.custom_field_definitions (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    entity character varying(16) NOT NULL,
+    key character varying(64) NOT NULL,
+    label character varying(120) NOT NULL,
+    field_type character varying(16) NOT NULL,
+    options jsonb,
+    required boolean DEFAULT false NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.custom_field_definitions FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: custom_field_definitions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.custom_field_definitions_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: custom_field_definitions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.custom_field_definitions_id_seq OWNED BY public.custom_field_definitions.id;
+
+--
 -- Name: deal_attachments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2794,6 +2832,12 @@ ALTER TABLE ONLY public.conversation_merges ALTER COLUMN id SET DEFAULT nextval(
 ALTER TABLE ONLY public.conversations ALTER COLUMN id SET DEFAULT nextval('public.conversations_id_seq'::regclass);
 
 --
+-- Name: custom_field_definitions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.custom_field_definitions ALTER COLUMN id SET DEFAULT nextval('public.custom_field_definitions_id_seq'::regclass);
+
+--
 -- Name: deal_attachments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3210,6 +3254,13 @@ ALTER TABLE ONLY public.conversation_merges
 
 ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
+
+--
+-- Name: custom_field_definitions custom_field_definitions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.custom_field_definitions
+    ADD CONSTRAINT custom_field_definitions_pkey PRIMARY KEY (id);
 
 --
 -- Name: deal_attachments deal_attachments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4169,6 +4220,18 @@ CREATE INDEX ix_conversations_customer_number ON public.conversations USING btre
 CREATE INDEX ix_conversations_tenant_id ON public.conversations USING btree (tenant_id);
 
 --
+-- Name: ix_custom_field_definitions_tenant_entity; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_custom_field_definitions_tenant_entity ON public.custom_field_definitions USING btree (tenant_id, entity);
+
+--
+-- Name: ix_custom_field_definitions_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_custom_field_definitions_tenant_id ON public.custom_field_definitions USING btree (tenant_id);
+
+--
 -- Name: ix_deal_attachments_tenant; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4955,6 +5018,12 @@ CREATE INDEX ix_workspace_modules_tenant_id ON public.workspace_modules USING bt
 CREATE UNIQUE INDEX uq_companies_tenant_domain ON public.companies USING btree (tenant_id, domain) WHERE (domain IS NOT NULL);
 
 --
+-- Name: uq_custom_field_definitions_tenant_entity_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_custom_field_definitions_tenant_entity_key ON public.custom_field_definitions USING btree (tenant_id, entity, key) WHERE (deleted_at IS NULL);
+
+--
 -- Name: uq_deals_converted_lead; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5137,6 +5206,13 @@ ALTER TABLE ONLY public.contacts
 
 ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_assigned_user_id_fkey FOREIGN KEY (assigned_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: custom_field_definitions custom_field_definitions_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.custom_field_definitions
+    ADD CONSTRAINT custom_field_definitions_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 --
 -- Name: deal_attachments deal_attachments_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -5761,6 +5837,12 @@ ALTER TABLE public.conversation_merges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: custom_field_definitions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.custom_field_definitions ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: deal_attachments; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6125,6 +6207,12 @@ CREATE POLICY tenant_isolation ON public.conversation_merges USING (((NULLIF(cur
 --
 
 CREATE POLICY tenant_isolation ON public.conversations USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: custom_field_definitions tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.custom_field_definitions USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: deal_attachments tenant_isolation; Type: POLICY; Schema: public; Owner: -

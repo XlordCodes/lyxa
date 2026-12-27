@@ -10,6 +10,30 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Custom fields - branch `custom-fields`, first slice
+
+Table stake 4 of 6, part one: the definitions. Contacts and companies already carry a `custom_fields`
+JSON column, and that is where values stay - it is what the lists, the exports and the segment builder
+already read. What was missing was the other half: which keys exist, what each one holds, and what a
+valid value looks like. Without it a key is a guess and a value is a string of unknown shape, and two
+spellings of one field become two fields.
+
+A definition names a record type, a key (lower-case identifier, unique per record type among the live
+definitions), a label, a type from a closed list - text, number, date, boolean, select - and for a select
+its choices. `PUT /v1/api/custom-fields/values/{entity}/{id}` checks a payload against those definitions
+and merges into the record's own column: every value is checked before any is stored, so a payload with one
+bad field stores nothing, and a refusal names the field and the reason rather than saying "invalid value".
+A partial update merges rather than replaces, because a form showing three fields must not delete the
+fourth. Deleting a definition soft-deletes it and leaves the values on the records that carry them.
+
+Nine tests, two proved red first: removing the type check lets a number field hold text and a select take a
+value outside its choices, and replacing instead of merging drops the field the update did not mention. The
+tenant sweep needed a definition fixture and a body for the values route, and it caught a real thing: an
+unknown record type answered 422 where a missing record answered 404, which tells a stranger which ids are
+real. Both answer 404 now, with the same words.
+
+Still to come in this stake: the frontend - the field editor, and the values on a contact's page.
+
 ## The mailbox screen - branch `the-mailbox-screen`
 
 The last person-facing piece of table stake 3: `/mailboxes` lists the workspace's connected mailboxes, says

@@ -210,6 +210,13 @@ RESOURCE_FOR_PARAM = {
     # A provider is a word from a closed list, not a row: it names the same
     # provider in every workspace, so there is nothing of anybody's to leak.
     "provider": "provider_name",
+    # A field definition in the other workspace: deleting it from here must read
+    # as not found, and must not remove a field their forms show.
+    "definition_id": "custom_field_id",
+    # A record type is a word from a closed list, not a row; the record id beside
+    # it is the other workspace's contact, which must read as not found.
+    "entity": "entity_name",
+    "record_id": "contact_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -242,6 +249,9 @@ BODY_FOR = {
     # A callback names a code and a state. Both are throwaways: the point is
     # whose ticket it is, and a ticket from nowhere is refused the same way.
     ("POST", "/v1/api/mailboxes/{provider}/callback"): {"code": "sweep", "state": "sweep-state"},
+    # Setting custom values names the fields to set. An empty map reaches the
+    # handler, where the question is whose record this is.
+    ("PUT", "/v1/api/custom-fields/values/{entity}/{record_id}"): {"values": {}},
     ("POST", "/v1/api/mailboxes"): {
         "provider": "gmail",
         "address": "sweep@example.com",
@@ -708,8 +718,27 @@ def sweep(db_session, make_workspace_user, headers_for):
         "stage_id": _sweep_stage(db_session, a.tenant.id),
         "mailbox_id": _sweep_mailbox(db_session, a.tenant.id, a.user.id),
         "provider_name": "outlook",
+        "custom_field_id": _sweep_custom_field(db_session, a.tenant.id),
+        "entity_name": "contact",
     }
     return a, b
+
+
+def _sweep_custom_field(db, tenant_id: int) -> int:
+    """One field definition in workspace A, so a delete from B must not find it."""
+    from app.models.custom_field import CustomFieldDefinition
+
+    row = CustomFieldDefinition(
+        tenant_id=tenant_id,
+        entity="contact",
+        key="sweep_field",
+        label="Sweep field",
+        field_type="text",
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _sweep_mailbox(db, tenant_id: int, user_id: int) -> int:
