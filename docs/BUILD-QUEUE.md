@@ -10,6 +10,23 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Mail on the contact timeline - branch `mail-on-the-timeline`
+
+Table stake 3, part three: the sync. A connected mailbox is read and each message becomes an activity -
+channel "email", the provider's conversation id as the thread key, the provider's message id under this
+mailbox as the external id, which is what makes a second sync a no-op rather than a duplicate. A message
+whose sender matches a contact by address lands on that contact, case-insensitively; one that matches
+nobody is kept with no contact on it, because losing a customer's mail because the address was typed
+differently is worse than an activity somebody can attach later.
+
+No new table: `activities` already carries channel, direction, occurred_at, subject, body, participants,
+thread key, external id and contact, and a timeline is one list of what happened with a customer whatever
+carried it. A second table would have been the same rows under another name.
+
+A mailbox whose grant is gone answers 409 and puts the reason on the connection, so the screen can say a
+mailbox needs signing in rather than showing one that looks connected. Four tests, two of them proved red
+first: removing the dedupe duplicates on the second sync, and removing the contact match loses the link.
+
 ## Microsoft Graph sign-in - MERGED as `812c97d`
 
 Table stake 3, part two. The provider sits behind an interface with two implementations: `GraphProvider`,
