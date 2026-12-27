@@ -175,6 +175,9 @@ class Contact(Base):
             postgresql_using="gin",
             postgresql_ops={"(custom_fields->>'company')": "gin_trgm_ops"},
         ),
+        # Every list asks for the live records in a workspace, so the pair it
+        # filters on is the pair that is indexed.
+        Index("ix_contacts_tenant_deleted", "tenant_id", "deleted_at"),
     )
 
 

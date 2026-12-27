@@ -43,7 +43,11 @@ export function useMergeRecords(kind: 'contacts' | 'companies') {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ keepId, mergeId }: { keepId: number; mergeId: number }) => {
-            const response = await api.post(`/${kind}/merge`, {
+            // Two literal paths rather than one built from `kind`: the payload
+            // check reads this file against the API's routes, and a template string
+            // is a route it cannot resolve - it said so, and it was right to.
+            const path = kind === 'contacts' ? '/contacts/merge' : '/companies/merge';
+            const response = await api.post(path, {
                 keep_id: keepId,
                 merge_id: mergeId,
             });

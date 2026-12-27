@@ -58,6 +58,7 @@ class Company(Base):
     )
 
     __table_args__ = (
+        Index("ix_companies_tenant_deleted", "tenant_id", "deleted_at"),
         # One record per domain per workspace: that is what stops a second
         # "Acme" appearing the moment somebody else types the same address.
         Index(

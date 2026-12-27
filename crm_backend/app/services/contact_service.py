@@ -238,7 +238,10 @@ class ContactService:
         ).first()
         
         if not contact:
-            raise Refusal("Contact not found")
+            # 404, not 400: a contact in another workspace and a contact that does
+            # not exist are the same answer, so a stranger cannot learn which ids
+            # are real by the status code.
+            raise Refusal("Contact not found", status_code=404)
             
         return contact
 

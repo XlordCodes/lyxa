@@ -53,8 +53,10 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/chat/media/{media_id}` | any authenticated role |
 | GET | `/v1/api/chat/media/{media_id}/state` | any authenticated role |
 | GET | `/v1/api/companies` | any authenticated role |
+| GET | `/v1/api/companies/duplicates` | any authenticated role |
 | GET | `/v1/api/companies/{company_id}` | any authenticated role |
 | GET | `/v1/api/contacts` | any authenticated role |
+| GET | `/v1/api/contacts/duplicates` | any authenticated role |
 | GET | `/v1/api/contacts/export` | admin, member |
 | GET | `/v1/api/contacts/{contact_id}` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/companies` | any authenticated role |
@@ -155,8 +157,10 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/capture/form/rotate` | admin, member |
 | POST | `/v1/api/chat/media/{media_id}/retry` | admin, member |
 | POST | `/v1/api/companies` | admin, member |
+| POST | `/v1/api/companies/merge` | admin, member |
 | POST | `/v1/api/companies/{company_id}/contacts` | admin, member |
 | POST | `/v1/api/contacts` | admin, member |
+| POST | `/v1/api/contacts/merge` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |
 | POST | `/v1/api/deals/` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/attachments` | admin, member |

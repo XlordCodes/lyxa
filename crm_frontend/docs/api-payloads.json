@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 205,
-    "literal": 47,
+    "calls": 204,
+    "literal": 46,
     "incomplete": 4,
     "non_literal": 34,
-    "with_body": 85
+    "with_body": 84
   },
   "calls": [
     {
@@ -857,17 +857,6 @@
       "path": "/companies/duplicates",
       "kind": "none",
       "keys": []
-    },
-    {
-      "file": "src/hooks/useDuplicates.ts",
-      "line": 46,
-      "method": "POST",
-      "path": "/{kind}/merge",
-      "kind": "literal",
-      "keys": [
-        "keep_id",
-        "merge_id"
-      ]
     },
     {
       "file": "src/hooks/useFollowupQueue.ts",
