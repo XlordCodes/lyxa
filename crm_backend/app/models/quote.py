@@ -115,6 +115,11 @@ class QuoteItem(Base):
     unit = Column(String(16), nullable=True)
     tax_rate_bp = Column(Integer, nullable=False, server_default=text("0"))
     taxable_value = Column(Numeric(12, 2), nullable=True)
+    #: The book item this line was priced from, when it names one. SET NULL, so a
+    #: removed item leaves the line with the price it was written at.
+    price_book_item_id = Column(
+        Integer, ForeignKey("price_book_items.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class QuoteCounter(Base):

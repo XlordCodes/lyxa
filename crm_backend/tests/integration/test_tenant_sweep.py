@@ -216,6 +216,9 @@ RESOURCE_FOR_PARAM = {
     # The contact on the values route is the other workspace's contact, which must
     # read as not found.
     "record_id": "contact_id",
+    # A price book item in the other workspace: changing or removing it from here
+    # must read as not found, and must not change what they charge.
+    "item_id": "price_book_item_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -252,6 +255,11 @@ BODY_FOR = {
     # handler, where the question is whose record this is.
     ("PUT", "/v1/api/custom-fields/values/contact/{record_id}"): {"values": {}},
     ("PUT", "/v1/api/custom-fields/values/company/{record_id}"): {"values": {}},
+    # Changing a price names the whole item, because the route replaces it.
+    ("PATCH", "/v1/api/price-book/{item_id}"): {
+        "name": "Sweep item",
+        "unit_price": "1.00",
+    },
     ("POST", "/v1/api/mailboxes"): {
         "provider": "gmail",
         "address": "sweep@example.com",
@@ -719,8 +727,26 @@ def sweep(db_session, make_workspace_user, headers_for):
         "mailbox_id": _sweep_mailbox(db_session, a.tenant.id, a.user.id),
         "provider_name": "outlook",
         "custom_field_id": _sweep_custom_field(db_session, a.tenant.id),
+        "price_book_item_id": _sweep_price_book_item(db_session, a.tenant.id),
     }
     return a, b
+
+
+def _sweep_price_book_item(db, tenant_id: int) -> int:
+    """One priced item in workspace A, so a change from B must not find it."""
+    from app.models.price_book import PriceBookItem
+
+    row = PriceBookItem(
+        tenant_id=tenant_id,
+        name="Sweep item",
+        sku="SWEEP-1",
+        unit_price="5.00",
+        tax_rate_bp=0,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _sweep_custom_field(db, tenant_id: int) -> int:

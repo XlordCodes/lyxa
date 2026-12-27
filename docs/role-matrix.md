@@ -20,6 +20,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/ingest-keys/{key_id}` | admin |
 | DELETE | `/v1/api/mailboxes/{mailbox_id}` | admin |
 | DELETE | `/v1/api/messages/{message_id}` | admin, member |
+| DELETE | `/v1/api/price-book/{item_id}` | admin, member |
 | DELETE | `/v1/api/privacy/customers/{contact_id}` | admin |
 | DELETE | `/v1/api/quotes/{quote_id}` | admin, member |
 | DELETE | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
@@ -105,6 +106,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/messages/{message_id}` | any authenticated role |
 | GET | `/v1/api/modules` | any authenticated role |
 | GET | `/v1/api/notifications` | any authenticated role |
+| GET | `/v1/api/price-book` | any authenticated role |
 | GET | `/v1/api/quotes` | any authenticated role |
 | GET | `/v1/api/quotes/{quote_id}` | any authenticated role |
 | GET | `/v1/api/roles/` | admin |
@@ -131,6 +133,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PATCH | `/v1/api/leads/bulk-update` | admin, member |
 | PATCH | `/v1/api/leads/{lead_id}` | admin, member |
 | PATCH | `/v1/api/modules/{module}` | admin |
+| PATCH | `/v1/api/price-book/{item_id}` | admin, member |
 | PATCH | `/v1/api/quotes/{quote_id}/status` | admin, member |
 | PATCH | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
 | PATCH | `/v1/api/saved-views/{view_id}` | admin, member |
@@ -207,6 +210,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/modules/profile` | admin |
 | POST | `/v1/api/notifications/read-all` | any authenticated role |
 | POST | `/v1/api/notifications/{notification_id}/read` | any authenticated role |
+| POST | `/v1/api/price-book` | admin, member |
 | POST | `/v1/api/quotes` | admin, member |
 | POST | `/v1/api/quotes/{quote_id}/contact` | admin, member |
 | POST | `/v1/api/quotes/{quote_id}/convert` | admin, member |
