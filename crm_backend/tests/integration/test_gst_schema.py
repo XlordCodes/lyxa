@@ -85,16 +85,13 @@ async def test_the_same_number_in_another_year_or_workspace_is_a_different_seria
 
     # Read them back rather than trusting the inserts: three documents, one number,
     # and the pair that tells them apart is (workspace, year) - not the number.
-    # Scoped to the two workspaces this test made: the suite runs its slices in
-    # parallel against one database, and another test's invoice with the same
-    # number is not this test's business - reading every row with that number made
-    # this pass alone and fail in the gate.
+    # Deliberately unscoped: this is the standing proof that the database holds
+    # nothing another test committed. It passed alone and failed in the gate when a
+    # committing test's rows were left behind; if it fails again, the isolation is
+    # not working and that is the finding, not something to scope around.
     rows = (
         db_session.query(Invoice.tenant_id, Invoice.financial_year)
-        .filter(
-            Invoice.invoice_number == "INV/2026-27/0001",
-            Invoice.tenant_id.in_([me.tenant_id, other.tenant_id]),
-        )
+        .filter(Invoice.invoice_number == "INV/2026-27/0001")
         .all()
     )
     assert len(rows) == 3, (
