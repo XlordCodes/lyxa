@@ -1008,7 +1008,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 242,
+      "line": 246,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -1021,7 +1021,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 251,
+      "line": 255,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
@@ -1040,7 +1040,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 420,
+      "line": 424,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -1053,7 +1053,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 429,
+      "line": 433,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
@@ -2951,6 +2951,82 @@
       "verdict": "local-ui",
       "reason": "changes only what is on the screen",
       "calls": []
+    },
+    {
+      "file": "src/pages/CustomFields.tsx",
+      "line": 91,
+      "tag": "button",
+      "label": "{…} s",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/CustomFields.tsx",
+      "line": 111,
+      "tag": "Input",
+      "label": "Input at line 111",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/CustomFields.tsx",
+      "line": 123,
+      "tag": "Input",
+      "label": "Input at line 123",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/CustomFields.tsx",
+      "line": 151,
+      "tag": "Button",
+      "label": "Add field",
+      "handler": "onAdd",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/custom-fields",
+          "route": "/v1/api/custom-fields"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/CustomFields.tsx",
+      "line": 164,
+      "tag": "Input",
+      "label": "Input at line 164",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/CustomFields.tsx",
+      "line": 204,
+      "tag": "Button",
+      "label": "Remove",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/custom-fields/{param}",
+          "route": "/v1/api/custom-fields/{definition_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
     },
     {
       "file": "src/pages/Deals.tsx",

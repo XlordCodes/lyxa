@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 208,
+    "calls": 211,
     "literal": 46,
     "incomplete": 4,
-    "non_literal": 34,
-    "with_body": 84
+    "non_literal": 35,
+    "with_body": 85
   },
   "calls": [
     {
@@ -772,6 +772,30 @@
       "method": "POST",
       "path": "/inventory/products",
       "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCustomFields.ts",
+      "line": 30,
+      "method": "GET",
+      "path": "/custom-fields",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCustomFields.ts",
+      "line": 39,
+      "method": "POST",
+      "path": "/custom-fields",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCustomFields.ts",
+      "line": 53,
+      "method": "DELETE",
+      "path": "/custom-fields/{id}",
+      "kind": "none",
       "keys": []
     },
     {
