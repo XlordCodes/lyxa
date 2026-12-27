@@ -247,6 +247,14 @@ if [ -f "$FRONTEND/scripts/action-inventory.mjs" ]; then
       verdict "VERDICT DONE RED $SHA 0 failed 0 passed: a control reaches no endpoint, or one it reaches is not served (node scripts/action-inventory.mjs --check, see $LOG)"
       exit 1
     fi
+    # The payload artifact is generated from the same source and committed. A
+    # stale one means the bodies the frontend sends have moved and the schema
+    # check is reading an old picture of them - a green about a tree that is not
+    # this one, which is the failure the whole gate exists to stop.
+    if ! ( cd "$FRONTEND" && node scripts/api-payloads.mjs --check ) >> "$LOG" 2>&1; then
+      verdict "VERDICT DONE RED $SHA 0 failed 0 passed: the payload artifact is stale (cd crm_frontend && node scripts/api-payloads.mjs, see $LOG)"
+      exit 1
+    fi
     touch "$marker"
   fi
 fi
