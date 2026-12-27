@@ -10,6 +10,54 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The capability pass, 27 Dec (a reading of main at `c13a3c6`, not a count of the old checklist)
+
+The old checklist File returns SOURCE_NOT_AVAILABLE, so this was rebuilt from the product: 231 routes in
+`crm_backend/ops/all_routes.txt`, the models in `crm_backend/app/models`, and the screens in
+`crm_frontend/src/pages`. The 20 Dec numbers (102 checks, 44 built / 20 partly / 38 missing, table stakes
+38 of 83) are a frame, not a truth: a lot of what was "missing" then has since been built - quotes to
+invoice, dunning, pay links, recurring invoices, saved views, lead capture, automations.
+
+What is missing or half-built, by area. **TS** = table stakes, a business refuses to buy without it.
+PB = partly built, the storage or the route exists and the use of it does not.
+
+| Item | State | One line |
+| --- | --- | --- |
+| Configurable pipeline stages | **TS**, missing | `Deal.stage` is a fixed string set; a business whose process is not ours cannot model it |
+| Duplicate detection and merge for contacts and companies | **TS**, missing | importing the same list twice makes two of everyone, and the list stops being trustworthy |
+| Custom field definitions and the screen to manage them | **TS**, PB | `custom_fields` JSON exists on the contact; nothing lets a workspace define a field |
+| Mailbox connect (Gmail/Outlook) and threads on the contact timeline | **TS**, missing | email today is outbound plus an inbound webhook; the customer's replies are not in the product |
+| Price book on quote and invoice lines | **TS**, PB | inventory products exist, but lines carry free text - no `product_id`, so picking a product cannot fill a price |
+| Attachments on contacts and companies | **TS**, missing | deals have them; the contract that belongs to the account has nowhere to go |
+| Bulk actions on contacts | PB | leads have bulk assign/update/delete; contacts have export and single delete |
+| Tags or labels on contacts and deals | missing | the cheapest way to group a list without building segments |
+| Calendar connect and meeting booking | missing | `ingest/calendar` takes events; there is no way to connect a calendar or offer a booking link |
+| E-invoice (IRN) for Indian GST | missing | above the turnover threshold this becomes a legal requirement; below it, it is not |
+| Customer portal for invoices and payments | missing | a pay link exists; history and documents for the customer do not |
+| Multi-currency on quotes and deals | PB | invoices carry a currency; quotes and deals do not |
+| Credit notes | missing | void exists, which is not the same document for a GST filer |
+| Public REST API and customer API keys | missing | `ingest-keys` is inbound only; nothing lets a customer's other systems read or write |
+| Teams, territories, round-robin assignment | missing | one owner per record, no team object |
+| Field-level permissions | missing | role-level only |
+| Custom report builder | missing | the KPI and sales-summary routes are fixed reports |
+| Sales targets against actuals | missing | the weighted forecast exists; a target to compare it to does not |
+| Email sequences | PB | automations can send; there is no drip with stops and exits |
+| Mobile app or offline | missing | the layout adapts; nothing installs |
+
+Twenty items, six of them table stakes. The rest of the old thirty-eight is accounted for by what has been
+built since, which is why the old number should not be quoted as current.
+
+**The three to build first, in order:**
+1. **Configurable pipeline stages.** Every demo starts on the board. A business whose stages are not ours
+   cannot use the product at all, and it is a settings screen plus a stage table - the smallest change that
+   makes the deals module usable by somebody else's process.
+2. **Duplicate detection and merge.** Importing a list is the first thing a new workspace does, and
+   duplicates make the contact list untrustworthy on day one. It unblocks the import path being safe to
+   recommend.
+3. **Mailbox connect, read-only first.** The biggest "is this a real CRM" question, and the read-only half
+   reuses the thread and consent plumbing that is already there. Sending from the workspace's own mailbox is
+   already built; reading the replies is what is missing.
+
 ## Open
 
 | Item | State | Why, or what is next |
