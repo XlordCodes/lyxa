@@ -53,6 +53,7 @@ from app.models.message_media import MessageMedia
 from app.models.tenant import Tenant
 from app.models.whatsapp_template import WhatsAppTemplate
 from app.services.media_store import media_store
+from tests.stages import stage_id_for
 from tests.conftest import confirmed
 
 pytestmark = pytest.mark.asyncio
@@ -516,7 +517,11 @@ def sweep(db_session, make_workspace_user, headers_for):
     # caller from workspace B rather than 404-ing on a row that never existed.
     # Built after the lead is flushed: a deal's lead_id is NOT NULL.
     deal = Deal(
-        tenant_id=a.tenant.id, lead_id=lead.id, value_cents=1000, seller_id=a.user.id
+        tenant_id=a.tenant.id,
+        lead_id=lead.id,
+        value_cents=1000,
+        stage_id=stage_id_for(db_session, a.tenant.id, "new"),
+        seller_id=a.user.id,
     )
     db_session.add(deal)
     db_session.commit()

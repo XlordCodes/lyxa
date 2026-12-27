@@ -15,6 +15,7 @@ from httpx import AsyncClient
 
 from app.models.bulk import BulkJob
 from app.models.crm import Contact, Deal, Lead
+from tests.stages import stage_id_for
 from app.models.finance import Invoice
 from app.models.inventory import Product
 
@@ -159,8 +160,10 @@ async def test_lead_and_deal_search(
     db_session.add_all([maya, gopal])
     db_session.commit()
     db_session.add_all([
-        Deal(tenant_id=me.tenant_id, lead_id=maya.id, value_cents=5000, seller_id=me.id),
-        Deal(tenant_id=me.tenant_id, lead_id=gopal.id, value_cents=7000, seller_id=me.id),
+        Deal(tenant_id=me.tenant_id, lead_id=maya.id, value_cents=5000,
+             stage_id=stage_id_for(db_session, me.tenant_id, "new"), seller_id=me.id),
+        Deal(tenant_id=me.tenant_id, lead_id=gopal.id, value_cents=7000,
+             stage_id=stage_id_for(db_session, me.tenant_id, "new"), seller_id=me.id),
     ])
     db_session.commit()
 

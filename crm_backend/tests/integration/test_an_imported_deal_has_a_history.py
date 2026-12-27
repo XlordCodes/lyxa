@@ -95,5 +95,8 @@ async def test_an_imported_deal_that_is_already_won_says_it_closed(
     actions = [row["action"] for row in rows]
     assert "close" in actions, f"a deal imported as won never closed: {actions}"
     close = next(row for row in rows if row["action"] == "close")
-    assert close["changes"]["stage"] == {"old": "new", "new": "won"}, close["changes"]
+    # The row arrived already won: it was never in "new", so the close row says it
+    # closed out of the stage it was created in. The old value used to be the word
+    # "new" whatever the file said, which described a journey the deal never made.
+    assert close["changes"]["stage"] == {"old": "won", "new": "won"}, close["changes"]
     assert close["changes"]["value_cents"]["new"] == 90000, close["changes"]

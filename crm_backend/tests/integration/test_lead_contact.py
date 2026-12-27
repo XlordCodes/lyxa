@@ -23,6 +23,7 @@ from datetime import timedelta
 
 import pytest
 from tests.conftest import confirmed
+from tests.stages import stage_id_for
 from httpx import AsyncClient
 from sqlalchemy import text
 
@@ -364,7 +365,13 @@ async def test_deals_narrowed_by_another_workspaces_id_return_nothing(
     db_session.refresh(foreign_lead)
 
     db_session.add(
-        Deal(tenant_id=other.tenant_id, lead_id=foreign_lead.id, value_cents=123456, seller_id=other.id)
+        Deal(
+            tenant_id=other.tenant_id,
+            lead_id=foreign_lead.id,
+            value_cents=123456,
+            stage_id=stage_id_for(db_session, other.tenant_id, "new"),
+            seller_id=other.id,
+        )
     )
     db_session.commit()
 

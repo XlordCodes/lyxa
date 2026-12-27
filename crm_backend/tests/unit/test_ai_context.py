@@ -287,9 +287,17 @@ def test_a_period_that_is_not_a_date_carries_nothing():
     assert carried.period.start is None
 
 
-def test_a_stage_that_is_not_one_of_the_workspace_stages_is_ignored():
+def test_a_stage_a_tool_call_named_is_carried_as_it_was_written():
+    """
+    What a tool call asked for is carried, not filtered against a fixed list.
+
+    The stages are rows in the workspace now, so "is this a stage" is a question
+    only the database can answer: `resolve` drops the ones this workspace does not
+    have, and says so. This function used to drop them against a tuple in the
+    schema, which is the spelling the rows replaced.
+    """
     turns = [_turn("deals", "list_deals", {"stage": ["won", "invented"]})]
-    assert carried_from_turns(turns).stages == ("won",)
+    assert carried_from_turns(turns).stages == ("won", "invented")
 
 
 # --- the page the question came from ---------------------------------------

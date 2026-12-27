@@ -21,6 +21,7 @@ from app.models.chat import ChatMessage, Conversation, Message
 from app.models.crm import Contact, Deal, Lead
 from app.models.finance import Invoice, Payment
 from app.models.ai_call import AiCall
+from tests.stages import stage_id_for
 from app.services.ai_tools import (
     MAX_ROWS,
     TOOLS,
@@ -59,7 +60,7 @@ def _workspace(db, make_workspace_user, label: str):
         tenant_id=user.tenant_id,
         lead_id=lead.id,
         value_cents=250000,
-        stage="qualified",
+        stage_id=stage_id_for(db, user.tenant_id, "qualified"),
         seller_id=user.id,
         created_at=now,
     )
@@ -250,7 +251,7 @@ def test_list_deals_filters_by_stage_and_owner(db_session, two_workspaces):
 def test_pipeline_value_leaves_out_won_and_lost(db_session, two_workspaces):
     a, _b = two_workspaces
     db_session.add(
-        Deal(tenant_id=a["tenant_id"], lead_id=a["lead"].id, value_cents=999900, stage="won", seller_id=a["user"].id)
+        Deal(tenant_id=a["tenant_id"], lead_id=a["lead"].id, value_cents=999900, stage_id=stage_id_for(db_session, a["tenant_id"], "won"), seller_id=a["user"].id)
     )
     db_session.commit()
 
@@ -445,7 +446,7 @@ def test_the_row_cap_caps(db_session, two_workspaces):
                 tenant_id=a["tenant_id"],
                 lead_id=a["lead"].id,
                 value_cents=1000 * index,
-                stage="proposal",
+                stage_id=stage_id_for(db_session, a["tenant_id"], "proposal"),
                 seller_id=a["user"].id,
             )
         )

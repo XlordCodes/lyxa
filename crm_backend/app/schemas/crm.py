@@ -360,6 +360,14 @@ class DealCreate(BaseModel):
     #: Which of this workspace's stages the deal starts in. Omitted means the first
     #: stage on its board, which is what "new" used to mean for everybody.
     stage_id: Optional[int] = Field(default=None)
+    #: The same stage, named instead of numbered, for a caller that does not hold
+    #: ids: an import file, a script, a client written before the board existed.
+    #: Both the id and the name is an error rather than a guess at which one wins.
+    stage: Optional[str] = Field(
+        default=None,
+        max_length=60,
+        description="The stage by name, when you do not have its id. Not both.",
+    )
     seller_id: Optional[int] = Field(default=None, description="Defaults to you")
     expected_close_date: Optional[date] = Field(
         default=None, description="When it is expected to close, if anyone knows"
@@ -388,6 +396,8 @@ class DealUpdate(BaseModel):
 
     value_cents: Optional[int] = Field(default=None, ge=0)
     stage_id: Optional[int] = None
+    #: The stage by name, for a caller without ids. Not both; see DealCreate.
+    stage: Optional[str] = Field(default=None, max_length=60)
     seller_id: Optional[int] = None
     expected_close_date: Optional[date] = None
     #: Set by hand when a rep knows better than the stage. The stored number is
@@ -440,6 +450,8 @@ class DealReopen(BaseModel):
     #: here is open is a question about the workspace's own rows, so the service
     #: answers it rather than a validator that cannot see them.
     stage_id: Optional[int] = None
+    #: The stage by name, for a caller without ids. Not both; see DealCreate.
+    stage: Optional[str] = Field(default=None, max_length=60)
 
 
 class DealOut(BaseModel):

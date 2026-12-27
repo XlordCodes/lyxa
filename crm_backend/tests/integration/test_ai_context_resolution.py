@@ -52,3 +52,35 @@ def test_another_workspace_contact_with_the_same_name_is_not_found(db_session, p
 
     found = contacts_named(db_session, me.tenant_id, "and Priya Sharma?")
     assert len(found) == 1, f"Tenant scoping leaked another workspace's contact: {found}"
+
+
+def test_a_stage_this_workspace_does_not_have_is_dropped_and_named(db_session, make_workspace_user):
+    """
+    A stage a tool call named has to be one this workspace has, and the answer says
+    which one it left out.
+
+    The stages are rows now, so the check is a lookup against the workspace rather
+    than a tuple in the schema - which is why it moved from the pure parse step to
+    the step that can see the database. "invented" is not on any board.
+    """
+    from app.services.ai_context import Carried, resolve
+
+    me = make_workspace_user()
+    kept = resolve(db_session, me.tenant_id, Carried(stages=("won", "invented")))
+    assert kept.stages == ("won",), kept.stages
+    assert any("stage" in reason for reason in kept.dropped), kept.dropped
+
+
+def test_a_stage_this_workspace_renamed_is_still_recognised(db_session, make_workspace_user):
+    """A workspace that calls "proposal" something else keeps the stage it renamed."""
+    from app.services import deal_stages
+    from app.services.ai_context import Carried, resolve
+
+    me = make_workspace_user()
+    row = deal_stages.stage_named(db_session, me.tenant_id, "proposal")
+    row.name = "Site visit"
+    db_session.commit()
+
+    kept = resolve(db_session, me.tenant_id, Carried(stages=("Site visit",)))
+    assert kept.stages == ("Site visit",), kept.stages
+    assert not kept.dropped, kept.dropped

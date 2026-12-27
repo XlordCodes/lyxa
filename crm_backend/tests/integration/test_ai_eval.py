@@ -27,6 +27,7 @@ from httpx import AsyncClient
 from app.core.config import settings
 from app.models.crm import Contact, Deal, Lead
 from app.models.finance import Invoice
+from tests.stages import stage_id_for
 
 pytestmark = pytest.mark.asyncio
 
@@ -121,7 +122,7 @@ def workspace(db_session, make_workspace_user):
         tenant_id=user.tenant_id,
         lead_id=lead.id,
         value_cents=250000,
-        stage="qualified",
+        stage_id=stage_id_for(db_session, user.tenant_id, "qualified"),
         seller_id=user.id,
         created_at=datetime.now(timezone.utc),
     )

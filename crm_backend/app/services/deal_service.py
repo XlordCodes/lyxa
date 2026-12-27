@@ -43,14 +43,28 @@ class DealService:
             .first()
         )
 
-    def _stage_for_write(self, tenant_id: int, stage_id: Optional[int]) -> DealStage:
+    def _stage_for_write(
+        self, tenant_id: int, stage_id: Optional[int], name: Optional[str] = None
+    ) -> DealStage:
         """
         The stage a write is asking for, or the one a new deal starts in.
 
         A stage from another workspace is refused rather than written: the id comes
         from the client, and a board that accepted a stranger's stage would show a
-        column its owner cannot see.
+        column its owner cannot see. A caller that has no id can name the stage
+        instead; both at once is an error, because there is no honest way to pick.
         """
+        if stage_id is not None and name:
+            raise Refusal(
+                "Give the stage by id or by name, not both. One of them has to be "
+                "the answer."
+            )
+        if name:
+            named = deal_stages.stage_named(self.db, tenant_id, name)
+            if named is None:
+                known = ", ".join(stage.name for stage in deal_stages.stages_for(self.db, tenant_id))
+                raise Refusal(f"This workspace has no stage called '{name}'. It has: {known}.")
+            return named
         if stage_id is not None:
             stage = (
                 self.db.query(DealStage)
@@ -140,7 +154,9 @@ class DealService:
             if not contact:
                 raise Refusal(f"No customer with id {schema.contact_id} in this workspace.")
 
-        stage = self._stage_for_write(tenant_id, getattr(schema, "stage_id", None))
+        stage = self._stage_for_write(
+            tenant_id, getattr(schema, "stage_id", None), getattr(schema, "stage", None)
+        )
         probability = schema.probability
         if probability is None:
             probability = stage.probability if stage.probability is not None else 0
@@ -207,8 +223,10 @@ class DealService:
         # stage would end the deal without saying so - the trail would show a field
         # that moved, and nobody could tell a close from a tidy-up.
         new_stage = None
-        if getattr(schema, "stage_id", None) is not None:
-            new_stage = self._stage_for_write(tenant_id, schema.stage_id)
+        if getattr(schema, "stage_id", None) is not None or getattr(schema, "stage", None):
+            new_stage = self._stage_for_write(
+                tenant_id, schema.stage_id, getattr(schema, "stage", None)
+            )
             if new_stage.is_closed:
                 raise Refusal(
                     f"Closing a deal is its own action: POST /v1/api/deals/{deal_id}/close. "
@@ -239,7 +257,9 @@ class DealService:
         self.db.commit()
         return self._with_lead_names([updated])[0]
 
-    def reopen(self, tenant_id: int, deal_id: int, actor_id=None, stage_id: int = None):
+    def reopen(
+        self, tenant_id: int, deal_id: int, actor_id=None, stage_id: int = None, stage_name: str = None
+    ):
         """
         Put a closed deal back in the pipeline, on purpose.
 
@@ -263,8 +283,8 @@ class DealService:
                 "so it is already open. Edit it, or move it to a stage on the board."
             )
         target = (
-            self._stage_for_write(tenant_id, stage_id)
-            if stage_id is not None
+            self._stage_for_write(tenant_id, stage_id, stage_name)
+            if (stage_id is not None or stage_name)
             else self._stage_before_close(tenant_id, deal.id)
         )
         if target is None or target.is_closed:

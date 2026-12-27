@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.models.ai_call import AiCall
 from app.models.chat import ChatMessage, Conversation
 from app.models.crm import Contact, Deal, Lead
+from tests.stages import stage_id_for
 from app.services.ai_query_service import (
     CANNOT_ANSWER,
     MAX_ANSWER_TOKENS,
@@ -134,7 +135,7 @@ def _workspace_with_a_deal(db, make_workspace_user, label="Alpha"):
             tenant_id=user.tenant_id,
             lead_id=lead.id,
             value_cents=250000,
-            stage="qualified",
+            stage_id=stage_id_for(db, user.tenant_id, "qualified"),
             seller_id=user.id,
             created_at=datetime.now(timezone.utc),
         )

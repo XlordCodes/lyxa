@@ -20,6 +20,7 @@ the transaction cannot tell a committed delete from a flushed one.
 
 import pytest
 import pytest_asyncio
+from tests.stages import stage_id_for
 
 pytestmark = pytest.mark.asyncio
 
@@ -147,7 +148,10 @@ async def test_the_policy_hides_another_workspaces_deleted_deal(committing_clien
     owner_session.commit()
     owner_session.refresh(their_lead)
     their_deal = Deal(
-        tenant_id=other.tenant_id, lead_id=their_lead.id, value_cents=500, stage="new"
+        tenant_id=other.tenant_id,
+        lead_id=their_lead.id,
+        value_cents=500,
+        stage_id=stage_id_for(owner_session, other.tenant_id, "new"),
     )
     owner_session.add(their_deal)
     owner_session.commit()

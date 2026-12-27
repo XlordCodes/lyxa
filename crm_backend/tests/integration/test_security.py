@@ -21,6 +21,7 @@ from tests.conftest import confirmed
 from app.authentication.hashing import hash_password
 from app.authentication.router import create_access_token
 from datetime import timedelta
+from tests.stages import stage_id_for
 
 # Mark all tests in this module as asyncio
 pytestmark = pytest.mark.asyncio
@@ -447,6 +448,7 @@ async def test_deal_list_tenant_isolation(client: AsyncClient, auth_headers, tes
         tenant_id=other_tenant_id,
         lead_id=lead_b.id,
         value_cents=30000,
+        stage_id=stage_id_for(db_session, other_tenant_id, "new"),
         seller_id=user_b.id
     )
     db_session.add(deal_b)

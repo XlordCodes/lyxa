@@ -17,6 +17,7 @@ from app.models.crm import Contact, Deal, Lead
 from app.models.finance import Invoice, Payment
 from app.models.quote import Quote
 from app.services.module_service import set_module
+from tests.stages import stage_id_for
 
 pytestmark = pytest.mark.asyncio
 
@@ -230,12 +231,12 @@ async def test_the_pipeline_is_weighted_by_the_stored_probability(
     db_session.refresh(lead)
     db_session.add_all([
         # 70 is what the product stores for negotiation when nobody says otherwise.
-        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=100000, stage="negotiation", probability=70),
-        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=200000, stage="won", probability=100),
-        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=400000, stage="lost", probability=0),
+        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=100000, stage_id=stage_id_for(db_session, me.tenant_id, "negotiation"), probability=70),
+        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=200000, stage_id=stage_id_for(db_session, me.tenant_id, "won"), probability=100),
+        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=400000, stage_id=stage_id_for(db_session, me.tenant_id, "lost"), probability=0),
         # Nothing stored: it contributes nothing rather than being guessed into
         # the forecast.
-        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=500000, stage="qualified", probability=None),
+        Deal(tenant_id=me.tenant_id, lead_id=lead.id, value_cents=500000, stage_id=stage_id_for(db_session, me.tenant_id, "qualified"), probability=None),
     ])
     db_session.commit()
 

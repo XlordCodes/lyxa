@@ -29,6 +29,7 @@ from httpx import AsyncClient
 from tests.conftest import confirmed
 
 from app.models.crm import Contact, Deal, Lead
+from tests.stages import stage_id_for
 
 pytestmark = pytest.mark.asyncio
 
@@ -179,7 +180,7 @@ async def test_a_lost_deal_has_to_say_why(
     """
     user = make_workspace_user()
     lead = _lead(db_session, user)
-    deal = Deal(tenant_id=user.tenant_id, lead_id=lead.id, value_cents=5000, stage="new")
+    deal = Deal(tenant_id=user.tenant_id, lead_id=lead.id, value_cents=5000, stage_id=stage_id_for(db_session, user.tenant_id, "new"))
     db_session.add(deal)
     db_session.commit()
     deal_id = deal.id
@@ -214,7 +215,7 @@ async def test_deleting_a_lead_hands_its_deals_to_its_customer(
     contact = _contact(db_session, user)
     lead = _lead(db_session, user, contact_id=contact.id)
     lead_id, contact_id = lead.id, contact.id
-    deal = Deal(tenant_id=user.tenant_id, lead_id=lead_id, value_cents=9000, stage="new")
+    deal = Deal(tenant_id=user.tenant_id, lead_id=lead_id, value_cents=9000, stage_id=stage_id_for(db_session, user.tenant_id, "new"))
     db_session.add(deal)
     db_session.commit()
     deal_id = deal.id
@@ -243,7 +244,7 @@ async def test_a_lead_with_deals_and_no_customer_cannot_be_deleted(
     user = make_workspace_user()
     lead = _lead(db_session, user, name="No Customer Lead")
     lead_id = lead.id
-    db_session.add(Deal(tenant_id=user.tenant_id, lead_id=lead_id, value_cents=100, stage="new"))
+    db_session.add(Deal(tenant_id=user.tenant_id, lead_id=lead_id, value_cents=100, stage_id=stage_id_for(db_session, user.tenant_id, "new")))
     db_session.commit()
 
     res = await client.post(
@@ -271,7 +272,7 @@ async def test_a_customer_with_deals_cannot_be_deleted_quietly(
     contact = _contact(db_session, user, name="Duplicate Asha")
     contact_id = contact.id
     db_session.add(
-        Deal(tenant_id=user.tenant_id, contact_id=contact_id, value_cents=7000, stage="new")
+        Deal(tenant_id=user.tenant_id, contact_id=contact_id, value_cents=7000, stage_id=stage_id_for(db_session, user.tenant_id, "new"))
     )
     db_session.commit()
 

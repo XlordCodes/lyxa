@@ -473,7 +473,7 @@ def apply(
                     entity_id=deal.id,
                     action="close",
                     changes={
-                        "stage": {"old": None, "new": stage_row.name},
+                        "stage": {"old": stage_row.name, "new": stage_row.name},
                         "value_cents": {"old": deal.value_cents, "new": deal.value_cents},
                     },
                     meta={"lead_id": deal.lead_id},

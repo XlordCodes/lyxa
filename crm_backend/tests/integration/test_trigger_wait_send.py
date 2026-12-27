@@ -19,6 +19,7 @@ from httpx import AsyncClient
 from app.models.automation import Automation, AutomationRun
 from app.models.crm import Contact
 from app.services.automations import AutomationError, AutomationService, clean_rule
+from tests.stages import stage_id_for
 
 pytestmark = pytest.mark.asyncio
 
@@ -289,7 +290,7 @@ async def test_a_dry_run_says_why_when_the_record_is_the_wrong_kind(
     lead = Lead(tenant_id=user.tenant_id, name="Meera", status="new")
     db_session.add(lead)
     db_session.commit()
-    deal = Deal(tenant_id=user.tenant_id, value_cents=100000, stage="new", lead_id=lead.id)
+    deal = Deal(tenant_id=user.tenant_id, value_cents=100000, stage_id=stage_id_for(db_session, user.tenant_id, "new"), lead_id=lead.id)
     db_session.add(deal)
     db_session.commit()
     db_session.refresh(deal)

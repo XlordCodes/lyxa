@@ -33,6 +33,8 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy import event
+from sqlalchemy import select as _select
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from typing import Optional
@@ -356,3 +358,45 @@ class DealStage(Base):
         CheckConstraint("NOT is_won OR is_closed", name="ck_deal_stages_won_is_closed"),
         Index("ix_deal_stages_tenant_position", "tenant_id", "position"),
     )
+
+
+@event.listens_for(Deal, "before_insert")
+def _a_deal_is_always_in_a_stage(mapper, connection, target) -> None:
+    """
+    A deal inserted with no stage lands in the first column of its workspace's board.
+
+    The column is NOT NULL because a deal in no column is a deal nobody can see.
+    The service always names a stage; this is the net under the paths that build a
+    Deal directly - a script, a data fix, a test - so that invariant holds instead
+    of a constraint error. It reads and writes on the connection the insert is
+    already using, never the session, because the session is mid-flush here.
+    """
+    if target.stage_id is not None:
+        return
+    from app.services import deal_stages
+
+    first = connection.execute(
+        _select(DealStage.id)
+        .where(DealStage.tenant_id == target.tenant_id)
+        .order_by(DealStage.position, DealStage.id)
+        .limit(1)
+    ).scalar()
+    if first is None:
+        for position, (name, probability, is_won, is_closed) in enumerate(deal_stages.DEFAULT_STAGES):
+            connection.execute(
+                DealStage.__table__.insert().values(
+                    tenant_id=target.tenant_id,
+                    name=name,
+                    position=position,
+                    probability=probability,
+                    is_won=is_won,
+                    is_closed=is_closed,
+                )
+            )
+        first = connection.execute(
+            _select(DealStage.id)
+            .where(DealStage.tenant_id == target.tenant_id)
+            .order_by(DealStage.position, DealStage.id)
+            .limit(1)
+        ).scalar()
+    target.stage_id = first
