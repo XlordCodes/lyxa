@@ -16,6 +16,36 @@ Table stake 1 of 6. The six stages were spelled four times and fixed by a CHECK 
 rows now (`deal_stages`), seeded with the six for every workspace, with `is_won`/`is_closed` carrying
 what the tuples spelled. One resolver, `app/services/deal_stages.py`.
 
+Landed on the branch: the table and migration with RLS, backfill by name, a downgrade that maps a
+custom name back to won/lost/new (and says so - a documented one-way door, agreed with Syed); the
+service, repo, API, reports, importer, assistant tools and assistant context reading rows; signup
+seeding; the board's own CRUD at `/v1/api/stages` (list for anyone, add/rename/reorder/remove for an
+admin, a removal refused with the deal count while deals stand in it).
+
+`6169b6e` moved every fixture that named a stage by its old string to `tests/stages.py:stage_id_for`.
+Deals/stage/pipeline slice: 132 passed, 0 failed.
+
+Six new tests in `test_a_workspace_names_its_stages.py`, proved red on the code before them (all six
+404 without the routes) and green with it: the board is the workspace's own six; a rename keeps its
+deals and every read follows; a deal moves into a stage the workspace invented; a stage holding deals
+cannot be removed and the refusal names the count; an empty stage can; a viewer cannot rename.
+
+Three behaviours changed deliberately, each with the reason at the test that asserts it: an unknown
+stage name on a PATCH answers 409 listing the board's stages instead of a 422 from a fixed enum; a
+reopen whose trail names a stage the workspace no longer has falls back to the first open column
+instead of the hardcoded word "negotiation"; an imported deal that arrives already won records its
+close out of the stage it was created in rather than claiming it passed through "new".
+
+Still to do before a PR: the frontend board rendering the workspace's own stages (Pipeline, Deals,
+Reports, Import, ContactDrawer, types, useSalesSummary); regenerate `api-payloads.json`,
+`ops/all_routes.txt` and `expected_schema.sql`; then gate, harness, merge_check.
+
+## Configurable pipeline stages, 27 Dec - earlier note
+
+Table stake 1 of 6. The six stages were spelled four times and fixed by a CHECK constraint; they are
+rows now (`deal_stages`), seeded with the six for every workspace, with `is_won`/`is_closed` carrying
+what the tuples spelled. One resolver, `app/services/deal_stages.py`.
+
 Landed on the branch (`2720ba7`): the table and migration with RLS, backfill by name, downgrade that
 maps a custom name back to won/lost/new; the service, repo, API, reports, importer, assistant tools and
 assistant context reading rows; signup seeding; `stages_for` seeding a workspace that has none.

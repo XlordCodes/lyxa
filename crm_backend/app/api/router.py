@@ -34,6 +34,7 @@ from app.api.sessions import router as sessions_router
 from app.api.billing import router as billing_router
 from app.api.messages import router as messages_router
 from app.api.deals import router as deals_router
+from app.api.deal_stages import router as deal_stages_router
 
 # 4. Finance (Pod B)
 from app.api.finance import router as finance_router
@@ -120,6 +121,12 @@ api_router.include_router(
 api_router.include_router(legal_router, prefix="/legal", tags=["Legal"])
 api_router.include_router(
     deals_router, prefix="/deals", tags=["Deals"], dependencies=[Depends(require_module("deals"))]
+)
+api_router.include_router(
+    deal_stages_router,
+    prefix="/stages",
+    tags=["Deal stages"],
+    dependencies=[Depends(require_module("deals"))],
 )
 
 # Finance
