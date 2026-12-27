@@ -969,6 +969,76 @@ async def test_foreign_workspace_gets_404(client: AsyncClient, sweep, method, pa
     )
 
 
+#: An id nobody has. Large enough that no fixture and no sequence in these tests
+#: reaches it, so "this does not exist" is a fact rather than a hope.
+NEVER_AN_ID = 2_000_000_000
+
+#: The params whose value is a word rather than an id. A made-up word would be a
+#: different question ("this module does not exist"), so the probe keeps the real
+#: value and only invents ids.
+WORD_PARAMS = {"module"}
+
+
+@pytest.mark.parametrize("method,path,params,body_fields", ROUTES_WITH_PARAMS, ids=PARAM_ROUTE_IDS)
+async def test_a_foreign_id_and_a_made_up_id_answer_the_same(
+    client: AsyncClient, sweep, method, path, params, body_fields
+):
+    """
+    A stranger's real id and an id that never existed must be indistinguishable.
+
+    The sweep above asserts that a foreign id is refused with 404. This asserts the
+    stronger thing: that the refusal for a real id from another workspace is the
+    *same answer* as the refusal for an id nobody has - same status, same body
+    shape, same error code. A difference tells a stranger which ids are real, and
+    the difference does not have to be deliberate to be exploitable: twice in one
+    day a route answered 400 for a real id and 404 for a made-up one, because the
+    status came from whichever branch answered first.
+
+    Write verbs are included, and so are the routes that answer 204 with no body,
+    where the status is the only signal there is.
+    """
+    a, b = sweep
+    if (method, path) in NOT_WORKSPACE_SCOPED:
+        pytest.skip("the route acts on the caller's own workspace")
+
+    foreign = await client.request(
+        method,
+        _url(path, {name: a.value_for(name, method, path) for name in params}, QUERY_FOR.get((method, path))),
+        headers=b.headers,
+        json=a.body_for(method, path),
+    )
+    made_up = await client.request(
+        method,
+        _url(
+            path,
+            {name: (a.value_for(name, method, path) if name in WORD_PARAMS else NEVER_AN_ID) for name in params},
+            QUERY_FOR.get((method, path)),
+        ),
+        headers=b.headers,
+        json=a.body_for(method, path),
+    )
+
+    assert foreign.status_code == made_up.status_code, (
+        f"{method} {path} answers {foreign.status_code} for a real id from another "
+        f"workspace and {made_up.status_code} for an id that never existed; the "
+        "difference tells a stranger which ids are real"
+    )
+
+    def shape(response) -> tuple:
+        try:
+            body = response.json()
+        except ValueError:
+            return ("no body",)
+        if isinstance(body, dict):
+            return tuple(sorted(body.keys())), (body.get("error") or {}).get("code")
+        return (type(body).__name__,)
+
+    assert shape(foreign) == shape(made_up), (
+        f"{method} {path} answers a different shape for a real id than for an id "
+        f"that never existed: {shape(foreign)} against {shape(made_up)}"
+    )
+
+
 @pytest.mark.parametrize("method,path,params,body_fields", READ_ROUTES_WITH_PARAMS, ids=READ_ROUTE_IDS)
 async def test_the_owner_can_resolve_the_resource_the_sweep_uses(
     client: AsyncClient, sweep, method, path, params, body_fields
