@@ -26,9 +26,14 @@ merge had to land the exact tree both gates certified, so a doc edit inside the 
 made the certified tree a tree that never ran.
 
 Next, in this order:
-1. `test_two_campaigns_cannot_spend_the_same_allowance` failed once inside the gate and passes alone: the
-   gate's chunks share one redis, so a campaign-allowance test can see another chunk's spend. A quota
-   test that depends on nobody else spending will keep flickering.
+1. `test_two_campaigns_cannot_spend_the_same_allowance` failed once inside the gate (`599 == 600`) and
+   passes alone. The fixture is right - it uses a fresh workspace and clears its own counter before and
+   after - so the collision is across chunks, not across tests: the quota key is namespaced by tenant id
+   only, tenant ids are per-database sequences, and the gate's chunks each get a database while sharing
+   one redis. Two chunks can therefore hold the same tenant id and the same counter. Either the chunks
+   take a redis database index each, or the counter is namespaced by more than the tenant. Not fixed
+   here because it touches the gate script and needs a gate run to prove, and a green gate is worth more
+   than a guess.
 2. The deals board at 640: looked at 1440, not yet at 640.
 3. Table stake 2 of 6: duplicate detection and merge for contacts and companies.
 
