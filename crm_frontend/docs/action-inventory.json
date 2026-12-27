@@ -260,12 +260,12 @@
         {
           "verb": "PUT",
           "path": "/custom-fields/values/contact/{param}",
-          "route": "/v1/api/custom-fields/values/{entity}/{record_id}"
+          "route": "/v1/api/custom-fields/values/contact/{record_id}"
         },
         {
           "verb": "PUT",
           "path": "/custom-fields/values/company/{param}",
-          "route": "/v1/api/custom-fields/values/{entity}/{record_id}"
+          "route": "/v1/api/custom-fields/values/company/{record_id}"
         }
       ],
       "verdict": "acts",

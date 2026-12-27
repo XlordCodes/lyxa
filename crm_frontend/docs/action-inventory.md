@@ -31,7 +31,7 @@ file could not follow.
 | src/components/contacts/ConsentPanel.tsx | They said stop | revoke | POST /v1/api/contacts/{contact_id}/consent | acts |
 | src/components/contacts/ContactCompanies.tsx | Try again | inline | GET /v1/api/contacts/{contact_id}/companies | acts |
 | src/components/contacts/ContactCustomFields.tsx | Input at line 96 | inline | — | local-ui |
-| src/components/contacts/ContactCustomFields.tsx | Save fields | onSave | PUT /v1/api/custom-fields/values/{entity}/{record_id}<br>PUT /v1/api/custom-fields/values/{entity}/{record_id} | acts |
+| src/components/contacts/ContactCustomFields.tsx | Save fields | onSave | PUT /v1/api/custom-fields/values/contact/{record_id}<br>PUT /v1/api/custom-fields/values/company/{record_id} | acts |
 | src/components/contacts/ContactDrawer.tsx | Ask about this contact | inline | — | local |
 | src/components/contacts/ContactDrawer.tsx | Close | onClose | — | local-ui |
 | src/components/contacts/ContactDrawer.tsx | Erase messages | inline | — | local-ui |
