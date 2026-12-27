@@ -118,6 +118,7 @@ class GraphProvider:
         self.timeout = timeout
 
     def authorize_url(self, state: str) -> str:
+        """The Microsoft sign-in page, carrying the state that ties the callback here."""
         query = urlencode(
             {
                 "client_id": self.client_id,
@@ -164,14 +165,17 @@ class GraphProvider:
         return payload.get("mail") or payload.get("userPrincipalName")
 
     def exchange_code(self, code: str) -> TokenSet:
+        """Trade the callback's code for tokens, or raise MailboxRefused with Microsoft's words."""
         return self._token({"grant_type": "authorization_code", "code": code})
 
     def refresh(self, refresh_token: str) -> TokenSet:
+        """Get a new access token; a revoked grant raises MailboxRefused rather than returning one."""
         if not refresh_token:
             raise MailboxRefused("There is no refresh token to use.")
         return self._token({"grant_type": "refresh_token", "refresh_token": refresh_token})
 
     def fetch_messages(self, access_token: str, since: Optional[datetime]) -> List[InboundMessage]:
+        """The inbox, newest first, as provider messages: ours to map, not to interpret here."""
         params = {"$top": "50", "$select": "id,conversationId,subject,from,toRecipients,receivedDateTime,bodyPreview"}
         if since is not None:
             params["$filter"] = f"receivedDateTime ge {since.astimezone(timezone.utc).isoformat()}"
@@ -245,6 +249,7 @@ class FakeProvider:
         self.refreshes: List[str] = []
 
     def authorize_url(self, state: str) -> str:
+        """A URL that carries the state, so a test can read it back like a browser would."""
         return f"https://fake.example/authorize?state={state}"
 
     def _tokens(self, refresh_token: Optional[str]) -> TokenSet:
@@ -257,12 +262,14 @@ class FakeProvider:
         )
 
     def exchange_code(self, code: str) -> TokenSet:
+        """Tokens from the fixture, and the code is recorded so a test can count exchanges."""
         if self.refuse:
             raise MailboxRefused("The code was already used.")
         self.codes.append(code)
         return self._tokens(self.refresh_token)
 
     def refresh(self, refresh_token: str) -> TokenSet:
+        """A rotated token from the fixture, or a refusal when the test has set one."""
         if self.refuse or not refresh_token:
             raise MailboxRefused("The grant was revoked.")
         self.refreshes.append(refresh_token)
@@ -270,6 +277,7 @@ class FakeProvider:
         return self._tokens(f"{refresh_token}+1")
 
     def fetch_messages(self, access_token: str, since: Optional[datetime]) -> List[InboundMessage]:
+        """The fixture's messages, or a refusal when the test has set one."""
         if self.refuse:
             raise MailboxRefused("The access token is no longer good.")
         return list(self.messages)

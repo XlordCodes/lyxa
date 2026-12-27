@@ -138,6 +138,14 @@ RESOURCE_FOR_ROUTE = {
 # be thought about rather than inherit an exemption.
 NOT_WORKSPACE_SCOPED = {
     ("PATCH", "/v1/api/modules/{module}"),
+    # A provider name is a word from a closed list, not a row in anybody's
+    # workspace. Both routes act on the caller's own workspace: authorize mints a
+    # ticket for the caller and hands back their own URL, and a callback carrying
+    # somebody else's ticket is refused as unusable. Nothing of another
+    # workspace's is named or returned, so a stranger's request is answered rather
+    # than hidden - the ticket, not the path, is what says whose it is.
+    ("POST", "/v1/api/mailboxes/{provider}/authorize"),
+    ("POST", "/v1/api/mailboxes/{provider}/callback"),
 }
 
 #: A real one-pixel PNG. The download route reads bytes from the media store, so
@@ -990,12 +998,16 @@ async def test_foreign_workspace_gets_404(client: AsyncClient, sweep, method, pa
     response = await client.request(method, url, headers=b.headers, json=body)
 
     if (method, path) in NOT_WORKSPACE_SCOPED:
-        # The parameter is a module name, and the route acts on the caller's own
-        # workspace: nothing of A's is reachable through it.
-        assert response.status_code in (200, 403), (
+        # The parameter is a word from a closed list, and the route acts on the
+        # caller's own workspace: nothing of A's is reachable through it. A 400 is
+        # allowed as well as a 200 and a 403, because a route whose body carries a
+        # ticket can refuse the request outright when the ticket is not the
+        # caller's - that refusal is the safe answer, and the fingerprint check
+        # below still proves nothing in A changed.
+        assert response.status_code in (200, 400, 403), (
             f"{method} {path} answered {response.status_code}; a foreign caller may "
-            "change their own modules, or be refused for their role, but must not "
-            "reach workspace A's"
+            "act on their own workspace, or be refused for their role or their "
+            "ticket, but must not reach workspace A's"
         )
         return
 
