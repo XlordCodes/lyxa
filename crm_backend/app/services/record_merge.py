@@ -354,3 +354,64 @@ def _text(statement: str):
     from sqlalchemy import text
 
     return text(statement)
+
+
+#: How far a merge chain is followed before we call it broken. A chain is one hop
+#: per merge, so anything past this is a loop somebody wrote by hand, and answering
+#: a request with a 500 because of it is worse than saying so.
+MAX_MERGE_HOPS = 16
+
+
+def resolve_live(db: Session, tenant_id: int, contact_id: int):
+    """
+    The live contact this id means, following the merges.
+
+    A link somebody saved months ago names a row that may since have been folded
+    into another one. It should land on the person who exists, not on a tombstone,
+    and following the chain rather than one hop matters because the survivor of one
+    merge can be the loser of a later one.
+
+    Returns ``(row, asked_id, was_merged)``, or ``(None, asked_id, False)`` when
+    there is no such contact in this workspace. A cycle - which should never exist -
+    stops the walk and answers with the last row it reached rather than looping.
+    """
+    asked = contact_id
+    seen: set[int] = set()
+    merged = False
+    while True:
+        row = (
+            db.query(Contact)
+            .filter(Contact.id == contact_id, Contact.tenant_id == tenant_id)
+            .first()
+        )
+        if row is None:
+            return None, asked, merged
+        if row.merged_into_id is None or row.merged_into_id in seen or len(seen) >= MAX_MERGE_HOPS:
+            return row, asked, merged
+        seen.add(row.id)
+        contact_id = row.merged_into_id
+        merged = True
+
+
+def refuse_write_to_merged(db: Session, tenant_id: int, contact_id: int) -> None:
+    """
+    A write to a merged id is refused, naming the record that exists.
+
+    A GET following a merge is helpful; a PUT landing on a record the client did
+    not name is a surprise that changes somebody else's data. The message carries
+    the survivor's id so the client can retry deliberately.
+    """
+    row = (
+        db.query(Contact)
+        .filter(Contact.id == contact_id, Contact.tenant_id == tenant_id)
+        .first()
+    )
+    if row is None or row.merged_into_id is None:
+        return
+    survivor, _asked, _merged = resolve_live(db, tenant_id, contact_id)
+    target = survivor.id if survivor is not None else row.merged_into_id
+    raise Refusal(
+        f"Contact {contact_id} was merged into contact {target}, so it does not take "
+        f"changes. Change contact {target} instead.",
+        status_code=409,
+    )

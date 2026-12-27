@@ -228,3 +228,102 @@ async def test_merging_two_companies_moves_their_people_once(
     gone_after = db_session.query(Company).filter(Company.id == gone.id).one()
     assert gone_after.merged_into_id == keep.id
     assert gone_after.deleted_at is not None
+
+
+# --- an old link to a merged record ------------------------------------------
+
+
+async def test_a_link_to_a_merged_contact_lands_on_the_survivor(
+    client, headers_for, db_session, make_workspace_user
+):
+    """
+    Somebody saved a link months ago. It should open the person who exists.
+
+    The response carries the id that was asked for, so the screen can say "merged
+    into this record" rather than quietly showing a different person.
+    """
+    me = make_workspace_user()
+    winner = _contact(db_session, me, "Meera", phone="+919877777777")
+    loser = _contact(db_session, me, "Meera (old)", phone="09877777777")
+
+    merged = await client.post(
+        "/v1/api/contacts/merge",
+        json={"keep_id": winner.id, "merge_id": loser.id},
+        headers=headers_for(me),
+    )
+    assert merged.status_code == 200, merged.text
+
+    res = await client.get(f"/v1/api/contacts/{loser.id}", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["id"] == winner.id, "the link opens the person who exists"
+    assert body["merged_from_id"] == loser.id, "and says which id was asked for"
+
+
+async def test_a_chain_of_merges_is_followed_to_the_end(
+    client, headers_for, db_session, make_workspace_user
+):
+    """The survivor of one merge can be the loser of a later one."""
+    me = make_workspace_user()
+    first = _contact(db_session, me, "A", phone="+919811112222")
+    second = _contact(db_session, me, "B", phone="09811112222")
+    third = _contact(db_session, me, "C", phone="+919833334444")
+
+    for keep, gone in ((second.id, first.id), (third.id, second.id)):
+        res = await client.post(
+            "/v1/api/contacts/merge",
+            json={"keep_id": keep, "merge_id": gone},
+            headers=headers_for(me),
+        )
+        assert res.status_code == 200, res.text
+
+    res = await client.get(f"/v1/api/contacts/{first.id}", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    assert res.json()["id"] == third.id, "two hops, to the record that exists"
+    assert res.json()["merged_from_id"] == first.id
+
+
+async def test_a_write_to_a_merged_contact_is_refused_naming_the_survivor(
+    client, headers_for, db_session, make_workspace_user
+):
+    """
+    A GET follows a merge. A write does not: landing on a record the client did not
+    name is a surprise that changes somebody else's data.
+    """
+    me = make_workspace_user()
+    winner = _contact(db_session, me, "Meera", phone="+919855556666")
+    loser = _contact(db_session, me, "Meera (old)", phone="09855556666")
+    merged = await client.post(
+        "/v1/api/contacts/merge",
+        json={"keep_id": winner.id, "merge_id": loser.id},
+        headers=headers_for(me),
+    )
+    assert merged.status_code == 200, merged.text
+
+    res = await client.put(
+        f"/v1/api/contacts/{loser.id}",
+        json={"name": "Somebody else"},
+        headers=headers_for(me),
+    )
+    assert res.status_code == 409, res.text
+    assert str(winner.id) in res.json()["error"]["message"], res.text
+
+
+def test_a_merge_loop_stops_instead_of_spinning(db_session, make_workspace_user):
+    """
+    A cycle should never exist. If one does, a request path must answer rather than
+    loop - a wrong answer beats a hung request.
+    """
+    from app.services import record_merge
+
+    me = make_workspace_user()
+    first = _contact(db_session, me, "Loop A", phone="+919800001111")
+    second = _contact(db_session, me, "Loop B", phone="+919800002222")
+    first.merged_into_id = second.id
+    second.merged_into_id = first.id
+    db_session.commit()
+
+    row, asked, was_merged = record_merge.resolve_live(db_session, me.tenant_id, first.id)
+    assert row is not None, "it answers instead of spinning"
+    assert asked == first.id
+    assert was_merged is True
