@@ -87,6 +87,10 @@ def test_a_dispatch_that_fails_is_counted_and_the_job_stops_saying_queued(monkey
     job = _Job(41)
     session = _Session([job])
     monkeypatch.setattr(scheduler, "worker_session", lambda: session)
+    # The reaper has its own file; here the question is what the dispatch does.
+    monkeypatch.setattr(
+        scheduler.bulk_service, "reap_stuck_campaigns", lambda db, now=None: []
+    )
 
     def boom(*args, **kwargs):
         raise RuntimeError("the broker is down")
@@ -105,12 +109,15 @@ def test_a_dispatch_that_works_is_counted(monkeypatch):
     session = _Session([job])
     monkeypatch.setattr(scheduler, "worker_session", lambda: session)
     monkeypatch.setattr(
+        scheduler.bulk_service, "reap_stuck_campaigns", lambda db, now=None: []
+    )
+    monkeypatch.setattr(
         scheduler.process_bulk_whatsapp_job, "delay", lambda job_id: None, raising=False
     )
 
     result = scheduler.check_scheduled_jobs()
 
-    assert result == {"dispatched": 1, "failed": 0, "crashed": False}
+    assert result == {"dispatched": 1, "failed": 0, "crashed": False, "reaped": 0}
     assert job.status == "queued"
 
 

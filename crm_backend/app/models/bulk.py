@@ -41,6 +41,16 @@ class BulkJob(Base):
     status = Column(String, default="queued", index=True)
     
     scheduled_at = Column(DateTime(timezone=True), nullable=True)
+
+    #: When this campaign entered the queue - handed to the broker, and not yet
+    #: started by a worker. Written with the status change, in the same commit, so
+    #: "queued" always says since when. The reaper in bulk_service.py reads it to
+    #: tell a campaign waiting its turn from one nothing is ever going to start.
+    queued_at = Column(DateTime(timezone=True), nullable=True)
+
+    #: Why a campaign stopped, in words somebody can read on the campaign screen.
+    #: Set when a run fails and when the reaper stops one that never started.
+    last_error = Column(Text, nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     completed_at = Column(DateTime(timezone=True), nullable=True)
