@@ -20,8 +20,23 @@ response model in the file has a field for a token, and a test proves the plaint
 and that the stored column is the Fernet token, not the secret. A second connection to the same address
 is refused 409, because one mailbox connected twice would sync twice.
 
-Not in this slice, and deliberately: the OAuth dance (it needs provider credentials this box does not
-have), the sync worker, and threads on the contact timeline. The row is what those three will hang off.
+Not in this slice, and deliberately: provider sign-in, the sync worker, and threads on the contact
+timeline. The row is what those three will hang off.
+
+Merged as `82997ea` (gate 2429 passed, harness green, merge_check OK, all on tree `a4b71bf4`).
+
+Provider order, decided from research rather than preference:
+1. Microsoft Graph connect and read is what ships next. Mail.Read delegated needs no assessment and no
+   fee; a work tenant may need one admin-consent click, a personal Outlook account needs nothing.
+2. Gmail's OAuth dance is deferred, not refused. Reading a Gmail inbox needs a restricted scope, which
+   means Google's review plus an annual accredited-lab assessment - hundreds to thousands of dollars a
+   year, paid to the lab, not to Google - and the under-100-user exemption is worded for people you know
+   personally, so it cannot serve paying customers. The yearly fee is Syed's decision, and the verified
+   domain, homepage and privacy policy are its prerequisites.
+3. Gmail coverage without the fee comes from two things that need no provider approval: forwarding into
+   an inbound address we own, and Reply-To on CRM-sent mail so replies come back to us. Both after Graph.
+4. No IMAP. Outlook has killed basic auth, and the Gmail app-password route would mean holding a
+   customer's password.
 
 ## Duplicate detection and merge - MERGED as `69307c8`
 
