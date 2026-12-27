@@ -411,7 +411,9 @@ CREATE TABLE public.bulk_jobs (
     name character varying(160),
     segment_id integer,
     personalisation json,
-    created_by integer
+    created_by integer,
+    queued_at timestamp with time zone,
+    last_error text
 );
 
 ALTER TABLE ONLY public.bulk_jobs FORCE ROW LEVEL SECURITY;

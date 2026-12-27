@@ -11,7 +11,7 @@ detailed audit logs of delivery status.
 import time
 import logging
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -223,7 +223,10 @@ class BulkService:
                 email_subject=email_subject,
                 email_body=email_body,
                 status=status,              
-                scheduled_at=scheduled_at   
+                scheduled_at=scheduled_at,
+                # The status and the time it was set, in one row and one commit:
+                # "queued" is only meaningful with a since.
+                queued_at=datetime.now(timezone.utc) if status == "queued" else None,
             )
             self.db.add(job)
             self.db.flush() # Flush to generate the job.id required for child messages
@@ -637,3 +640,80 @@ def _describe_sent(template_name: str, components) -> str:
     if isinstance(components, list) and all(isinstance(c, str) for c in components):
         return f"{template_name}: " + ", ".join(components)
     return template_name
+
+
+#: How long a campaign may sit in the queue before it is treated as one nothing is
+#: going to start. A campaign send is minutes; six hours is far past any backlog this
+#: product's broker could hold, and the cost of being wrong in this direction is a
+#: campaign that is stopped and can be launched again, not a campaign that goes out
+#: twice. Too short a floor is the expensive mistake: it would stop a send that is
+#: merely waiting its turn, and a stopped campaign is a person having to notice.
+STUCK_AFTER = timedelta(hours=6)
+
+
+def reap_stuck_campaigns(
+    db: Session, now: Optional[datetime] = None, stuck_after: timedelta = STUCK_AFTER
+) -> List[int]:
+    """
+    Stop the campaigns that were queued and that nothing ever picked up.
+
+    The exception path is already handled: a publish that fails takes its rows back
+    and returns the allowance. This is the other half - a process that died between
+    the commit and the publish, which has no exception to catch. Nothing in the
+    codebase moves a row out of "queued" except a worker starting it, so without
+    this the campaign looks like it is about to send for ever.
+
+    Two things it will not do. It will not touch a campaign queued a moment ago,
+    which is a send waiting its turn and exactly what the queue is for. And it will
+    not touch anything that has started: "running" means a worker has it, and a
+    reaper that guesses about a live send turns one stuck row into a partial send.
+
+    What never left is given back to the day's allowance, the same way a campaign
+    that failed on its own does, so a workspace does not lose part of its day to a
+    campaign that never happened.
+    """
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - stuck_after
+    stuck = (
+        db.query(BulkJob)
+        .filter(
+            BulkJob.status == "queued",
+            BulkJob.queued_at.isnot(None),
+            BulkJob.queued_at <= cutoff,
+        )
+        .all()
+    )
+    if not stuck:
+        return []
+
+    stopped: List[int] = []
+    for job in stuck:
+        never_left = (
+            db.query(BulkMessage)
+            .filter(BulkMessage.job_id == job.id, BulkMessage.status == "pending")
+            .count()
+        )
+        job.status = "failed"
+        job.completed_at = now
+        job.last_error = (
+            "This campaign was handed to the queue and nothing ever started it, so it "
+            "was stopped rather than left looking like it was about to send."
+        )
+        db.commit()
+        if job.channel == "whatsapp" and never_left:
+            send_quota.release(job.tenant_id, never_left)
+        stopped.append(job.id)
+        logger.warning(
+            "stopped a campaign nothing started",
+            extra={
+                "job_id": job.id,
+                "tenant_id": job.tenant_id,
+                "channel": job.channel,
+                "queued_at": str(job.queued_at),
+                "waited_hours": round((now - job.queued_at).total_seconds() / 3600, 1),
+                "floor_hours": stuck_after.total_seconds() / 3600,
+                "messages_never_sent": never_left,
+                "allowance_returned": never_left if job.channel == "whatsapp" else 0,
+            },
+        )
+    return stopped
