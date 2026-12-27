@@ -11,7 +11,7 @@ where it is, and reconnecting the same address starts a new connection rather
 than resurrecting the old row's secrets.
 """
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import relationship
 
 from app.core.security import decrypt_value, encrypt_value
@@ -23,7 +23,13 @@ class MailboxConnection(Base):
 
     __tablename__ = "mailbox_connections"
 
-    id = Column(Integer, primary_key=True, index=True)
+    # The list asks "the live mailboxes in this workspace" on every page, so the
+    # pair it filters on is the pair that is indexed.
+    __table_args__ = (
+        Index("ix_mailbox_connections_tenant_deleted", "tenant_id", "deleted_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
 
     # Security boundary: a mailbox belongs to one workspace and is read nowhere else.
     tenant_id = Column(
@@ -69,12 +75,15 @@ class MailboxConnection(Base):
 
     @access_token.setter
     def access_token(self, value: str) -> None:
+        """Store the token encrypted. There is no setter that writes it in the clear."""
         self.access_token_enc = encrypt_value(value)
 
     @property
     def refresh_token(self) -> str:
+        """The refresh token in the clear, for the sync worker only."""
         return decrypt_value(self.refresh_token_enc)
 
     @refresh_token.setter
     def refresh_token(self, value: str) -> None:
+        """Store the refresh token encrypted; a provider that grants none stores nothing."""
         self.refresh_token_enc = encrypt_value(value) if value else None
