@@ -8,20 +8,19 @@ Wraps the DealRepo to provide a proper service layer for the API router.
 """
 
 from app.core.errors import Refusal
-from app.schemas.crm import STAGE_PROBABILITY
+
 from app.services import deal_identity
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from app.models.crm import Contact, Lead
+from app.models.crm import Contact, DealStage, Lead
+from app.services import deal_stages
 from app.repos.deal_repo import DealRepo
 
 
 #: A deal in one of these is finished. Editing it is reopening it.
-CLOSED_STAGES = ("won", "lost")
-#: The stages a deal can be moved back into. A trail can name a stage this
-#: product no longer has - a rename, a legacy row - and handing that to the
-#: UPDATE is a 500 on the check constraint rather than a reopen.
-OPEN_STAGES = ("new", "qualified", "proposal", "negotiation")
+#: The stages are rows now (app/services/deal_stages.py). "Closed" and "open" are
+#: flags on those rows rather than tuples here, because a workspace names its own
+#: stages and a tuple in this module could only ever be right for one of them.
 
 
 def _label(deal) -> str:
@@ -33,6 +32,55 @@ class DealService:
     def __init__(self, db: Session):
         self.db = db
         self.repo = DealRepo(db)
+
+    def _stage_of(self, tenant_id: int, deal) -> Optional[DealStage]:
+        """The stage row this deal is in, read within its own workspace."""
+        if getattr(deal, "stage_id", None) is None:
+            return None
+        return (
+            self.db.query(DealStage)
+            .filter(DealStage.id == deal.stage_id, DealStage.tenant_id == tenant_id)
+            .first()
+        )
+
+    def _stage_for_write(
+        self, tenant_id: int, stage_id: Optional[int], name: Optional[str] = None
+    ) -> DealStage:
+        """
+        The stage a write is asking for, or the one a new deal starts in.
+
+        A stage from another workspace is refused rather than written: the id comes
+        from the client, and a board that accepted a stranger's stage would show a
+        column its owner cannot see. A caller that has no id can name the stage
+        instead; both at once is an error, because there is no honest way to pick.
+        """
+        if stage_id is not None and name:
+            raise Refusal(
+                "Give the stage by id or by name, not both. One of them has to be "
+                "the answer."
+            )
+        if name:
+            named = deal_stages.stage_named(self.db, tenant_id, name)
+            if named is None:
+                known = ", ".join(stage.name for stage in deal_stages.stages_for(self.db, tenant_id))
+                raise Refusal(f"This workspace has no stage called '{name}'. It has: {known}.")
+            return named
+        if stage_id is not None:
+            stage = (
+                self.db.query(DealStage)
+                .filter(DealStage.id == stage_id, DealStage.tenant_id == tenant_id)
+                .first()
+            )
+            if stage is None:
+                raise Refusal(f"No stage with id {stage_id} in this workspace.")
+            return stage
+        stage = deal_stages.default_stage(self.db, tenant_id)
+        if stage is None:
+            raise Refusal(
+                "This workspace has no stages yet, so a deal has nowhere to go. "
+                "Add one on the board first."
+            )
+        return stage
 
     def _with_lead_names(self, deals: List) -> List:
         """
@@ -106,9 +154,12 @@ class DealService:
             if not contact:
                 raise Refusal(f"No customer with id {schema.contact_id} in this workspace.")
 
+        stage = self._stage_for_write(
+            tenant_id, getattr(schema, "stage_id", None), getattr(schema, "stage", None)
+        )
         probability = schema.probability
         if probability is None:
-            probability = STAGE_PROBABILITY.get(schema.stage, 0)
+            probability = stage.probability if stage.probability is not None else 0
 
         deal = self.repo.create(
             tenant_id=tenant_id,
@@ -116,7 +167,7 @@ class DealService:
             contact_id=schema.contact_id,
             value_cents=schema.value_cents,
             seller_id=schema.seller_id or seller_id,
-            stage=schema.stage,
+            stage_id=stage.id,
             expected_close_date=schema.expected_close_date,
             probability=probability,
         )
@@ -132,7 +183,7 @@ class DealService:
             {},
             {
                 "value_cents": deal.value_cents,
-                "stage": deal.stage,
+                "stage": stage.name,
                 "seller_id": deal.seller_id,
                 "lead_id": deal.lead_id,
                 "contact_id": deal.contact_id,
@@ -161,37 +212,54 @@ class DealService:
         if not deal:
             return None
 
-        if deal.stage in CLOSED_STAGES:
+        current = self._stage_of(tenant_id, deal)
+        if current is not None and current.is_closed:
             raise Refusal(
-                f"Deal {_label(deal)} is {deal.stage}, so it no longer changes. "
+                f"Deal {_label(deal)} is {current.name}, so it no longer changes. "
                 "Reopen it first if the terms have to change."
             )
 
-        # Closing is its own action (close_deal). A stage edit that lands on won
-        # or lost would end the deal without saying so - the trail would show a
-        # field that moved, and nobody could tell a close from a tidy-up.
-        if getattr(schema, "stage", None) in CLOSED_STAGES:
-            raise Refusal(
-                f"Closing a deal is its own action: POST /v1/api/deals/{deal_id}/close. "
-                "A stage move is not a close."
+        # Closing is its own action (close_deal). A stage edit that lands on a closed
+        # stage would end the deal without saying so - the trail would show a field
+        # that moved, and nobody could tell a close from a tidy-up.
+        new_stage = None
+        if getattr(schema, "stage_id", None) is not None or getattr(schema, "stage", None):
+            new_stage = self._stage_for_write(
+                tenant_id, schema.stage_id, getattr(schema, "stage", None)
             )
+            if new_stage.is_closed:
+                raise Refusal(
+                    f"Closing a deal is its own action: POST /v1/api/deals/{deal_id}/close. "
+                    "A stage move is not a close."
+                )
 
-        before = {"value_cents": deal.value_cents, "stage": deal.stage, "seller_id": deal.seller_id}
+        before = {
+            "value_cents": deal.value_cents,
+            "stage": current.name if current else None,
+            "seller_id": deal.seller_id,
+        }
         updated = self.repo.update(
             deal,
             value_cents=schema.value_cents,
-            stage=schema.stage,
+            stage_id=new_stage.id if new_stage is not None else None,
             seller_id=schema.seller_id,
             expected_close_date=schema.expected_close_date,
             probability=schema.probability,
             lost_reason=schema.lost_reason,
         )
-        after = {"value_cents": updated.value_cents, "stage": updated.stage, "seller_id": updated.seller_id}
+        after_stage = self._stage_of(tenant_id, updated)
+        after = {
+            "value_cents": updated.value_cents,
+            "stage": after_stage.name if after_stage else None,
+            "seller_id": updated.seller_id,
+        }
         self._audit(tenant_id, updated, actor_id, "update", before, after)
         self.db.commit()
         return self._with_lead_names([updated])[0]
 
-    def reopen(self, tenant_id: int, deal_id: int, actor_id=None, stage: str = None):
+    def reopen(
+        self, tenant_id: int, deal_id: int, actor_id=None, stage_id: int = None, stage_name: str = None
+    ):
         """
         Put a closed deal back in the pipeline, on purpose.
 
@@ -208,23 +276,30 @@ class DealService:
         deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
         if not deal:
             return None
-        if deal.stage not in CLOSED_STAGES:
+        current = self._stage_of(tenant_id, deal)
+        if current is None or not current.is_closed:
             raise Refusal(
-                f"Deal {_label(deal)} is {deal.stage}, so it is already open. "
-                "Edit it, or move it to a stage on the board."
+                f"Deal {_label(deal)} is {current.name if current else 'in no stage'}, "
+                "so it is already open. Edit it, or move it to a stage on the board."
             )
-        if stage is None:
-            stage = self._stage_before_close(tenant_id, deal.id)
-        if stage in CLOSED_STAGES:
-            raise Refusal(f"{stage} is a closed stage. Reopening means leaving one.")
+        target = (
+            self._stage_for_write(tenant_id, stage_id, stage_name)
+            if (stage_id is not None or stage_name)
+            else self._stage_before_close(tenant_id, deal.id)
+        )
+        if target is None or target.is_closed:
+            raise Refusal(
+                f"{target.name if target else 'That stage'} is a closed stage. "
+                "Reopening means leaving one."
+            )
 
-        before = {"stage": deal.stage}
-        updated = self.repo.update(deal, stage=stage)
-        self._audit(tenant_id, updated, actor_id, "reopen", before, {"stage": updated.stage})
+        before = {"stage": current.name}
+        updated = self.repo.update(deal, stage_id=target.id)
+        self._audit(tenant_id, updated, actor_id, "reopen", before, {"stage": target.name})
         self.db.commit()
         return self._with_lead_names([updated])[0]
 
-    def _stage_before_close(self, tenant_id: int, deal_id: int) -> str:
+    def _stage_before_close(self, tenant_id: int, deal_id: int):
         """
         Where this deal was before it closed, from its own close row.
 
@@ -247,13 +322,20 @@ class DealService:
         )
         if row and isinstance(row.changes, dict):
             previous = (row.changes.get("stage") or {}).get("old")
-            # Only a stage this product can still hold. A trail naming
-            # "contacted" - a stage from before a rename - used to reach the
-            # UPDATE and 500 on the check constraint; the reopen now falls back
-            # rather than failing on a word.
-            if previous in OPEN_STAGES:
-                return previous
-        return "negotiation"
+            # Only a stage this workspace still has, and only an open one. A trail
+            # naming "contacted" - a stage from before a rename, or one the
+            # workspace has since deleted - cannot be reopened into, so the fallback
+            # below answers instead of the reopen failing on a word.
+            if previous:
+                found = deal_stages.stage_named(self.db, tenant_id, previous)
+                if found is not None and not found.is_closed:
+                    return found
+        # The first open stage on the board: where a new deal starts, which is the
+        # only honest place to put one back when the trail cannot say where it was.
+        for candidate in deal_stages.stages_for(self.db, tenant_id):
+            if not candidate.is_closed:
+                return candidate
+        return None
 
     def close_deal(
         self, tenant_id: int, deal_id: int, actor_id=None, outcome: str = "won", lost_reason=None
@@ -270,15 +352,32 @@ class DealService:
         deal = self.repo.get(deal_id=deal_id, tenant_id=tenant_id)
         if not deal:
             return None
-        if deal.stage in CLOSED_STAGES:
+        current = self._stage_of(tenant_id, deal)
+        if current is not None and current.is_closed:
             raise Refusal(
-                f"Deal {_label(deal)} is already {deal.stage}. Reopening it is its "
+                f"Deal {_label(deal)} is already {current.name}. Reopening it is its "
                 "own action, and so is closing it."
             )
-        if outcome not in CLOSED_STAGES:
+        if outcome not in ("won", "lost"):
             raise Refusal(f"{outcome} is not a closing outcome. Closing means won or lost.")
+        # The workspace's own stage for that outcome: the one it marked won, or the
+        # first closed one it has. A workspace that renamed "won" to "Paid" closes
+        # into Paid, because that is what its board says.
+        target = None
+        for candidate in deal_stages.stages_for(self.db, tenant_id):
+            if outcome == "won" and candidate.is_won:
+                target = candidate
+                break
+            if outcome == "lost" and candidate.is_closed and not candidate.is_won:
+                target = candidate
+                break
+        if target is None:
+            raise Refusal(
+                f"This workspace has no {outcome} stage. Add one on the board first, "
+                "so a closed deal has somewhere to sit."
+            )
 
-        before = {"stage": deal.stage, "value_cents": deal.value_cents}
+        before = {"stage": current.name if current else None, "value_cents": deal.value_cents}
         changes_extra = {}
         if outcome == "lost":
             # The schema refuses a lost close with no reason, so this is always
@@ -287,20 +386,20 @@ class DealService:
             reason = (lost_reason or "").strip()
             if not reason:
                 raise Refusal("Say why the deal was lost - one line is enough.")
-            updated = self.repo.update(deal, stage=outcome, lost_reason=reason)
+            updated = self.repo.update(deal, stage_id=target.id, lost_reason=reason)
             changes_extra["lost_reason"] = {"old": None, "new": reason}
         else:
-            updated = self.repo.update(deal, stage=outcome)
+            updated = self.repo.update(deal, stage_id=target.id)
         self._audit(
             tenant_id,
             updated,
             actor_id,
             "close",
             before,
-            {"stage": updated.stage, "value_cents": updated.value_cents},
+            {"stage": target.name, "value_cents": updated.value_cents},
             changes={
                 **changes_extra,
-                "stage": {"old": before["stage"], "new": updated.stage},
+                "stage": {"old": before["stage"], "new": target.name},
                 # The amount the deal closed at, on the row, so the trail answers
                 # "what did we win" without joining another table.
                 "value_cents": {"old": before["value_cents"], "new": updated.value_cents},
@@ -358,7 +457,7 @@ class DealService:
         was = {
             "lead_id": deal.lead_id,
             "value_cents": deal.value_cents,
-            "stage": deal.stage,
+            "stage": (self._stage_of(tenant_id, deal).name if self._stage_of(tenant_id, deal) else None),
             "converted_from_lead": deal.converted_from_lead,
         }
         # The row is written before the delete, in the same transaction: the

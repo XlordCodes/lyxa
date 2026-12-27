@@ -57,7 +57,7 @@ from sqlalchemy.orm import Session
 
 from app.models.ai_call import AiCall
 from app.models.crm import Contact, Deal, Lead
-from app.schemas.crm import DEAL_STAGES
+from app.services import deal_stages
 
 # How much of the conversation is in play. Four turns is enough for "and last
 # month?" after "and the one before that?", and small enough that the block
@@ -203,10 +203,16 @@ def _period_from(function_name: Optional[str], arguments: Dict[str, Any]) -> Opt
 
 
 def _stages_from(arguments: Dict[str, Any]) -> Tuple[str, ...]:
+    """
+    The stage names a tool call asked for, as they were written.
+
+    Not filtered against a fixed list: the stages are rows, and a workspace may
+    call one anything. ``resolve`` drops the ones this workspace does not have.
+    """
     raw = arguments.get("stage")
     if not isinstance(raw, list):
         return ()
-    return tuple(value for value in raw if value in DEAL_STAGES)
+    return tuple(value for value in raw if isinstance(value, str) and value.strip())
 
 
 def carried_from_turns(turns: Sequence[Turn]) -> Carried:
@@ -257,7 +263,8 @@ def resolve(db: Session, tenant_id: int, carried: Carried) -> Carried:
         else:
             contact = CarriedContact(id=row.id, name=row.name or f"contact {row.id}")
 
-    stages = tuple(stage for stage in carried.stages if stage in DEAL_STAGES)
+    known = {stage.name.strip().lower() for stage in deal_stages.stages_for(db, tenant_id)}
+    stages = tuple(stage for stage in carried.stages if stage.strip().lower() in known)
     if carried.stages and len(stages) != len(carried.stages):
         dropped.append("a deal stage that is not one of the workspace's stages")
 
@@ -343,10 +350,23 @@ def mentions_period(question: str) -> bool:
     return bool(_ISO.search(text) or _YEAR.search(text) or _PERIOD_WORD.search(text))
 
 
-def mentions_stages(question: str) -> Tuple[str, ...]:
-    """The deal stages the question names, in the order they are listed."""
+def mentions_stages(question: str, stage_names: Sequence[str] = ()) -> Tuple[str, ...]:
+    """
+    The deal stages the question names, in the order they are listed.
+
+    ``stage_names`` is the workspace's own list. Without it this falls back to the
+    names every workspace starts with, which is all a caller with no database can
+    know - a business that renamed "proposal" to "Quote" gets its stage recognised
+    wherever the caller has the rows to pass.
+    """
+    names = tuple(stage_names) or tuple(name for name, *_rest in deal_stages.DEFAULT_STAGES)
     text = f" {re.sub(r'[^a-z]+', ' ', (question or '').lower())} "
-    return tuple(stage for stage in DEAL_STAGES if f" {stage} " in text)
+    found = []
+    for stage in names:
+        needle = f" {re.sub(r'[^a-z]+', ' ', stage.lower()).strip()} "
+        if needle.strip() and needle in text:
+            found.append(stage)
+    return tuple(found)
 
 
 # ---------------------------------------------------------------------------
@@ -420,6 +440,7 @@ def decide(
     named_contacts: Sequence[Tuple[int, str]],
     page_contact: Optional[CarriedContact] = None,
     page_label: Optional[str] = None,
+    stage_names: Sequence[str] = (),
 ) -> ContextView:
     """
     Work out what the new question leaves standing.
@@ -470,7 +491,7 @@ def decide(
 
     kept_stages = carried.stages
     forbidden_stages: Tuple[str, ...] = ()
-    named_stages = mentions_stages(question)
+    named_stages = mentions_stages(question, stage_names)
     if kept_stages and named_stages and set(named_stages) != set(kept_stages):
         forbidden_stages = kept_stages
         dropped.append(f"the earlier stage ({', '.join(kept_stages)}), because this question names a stage")
@@ -753,6 +774,7 @@ def build(
         named_contacts=named,
         page_contact=page,
         page_label=page_label,
+        stage_names=[stage.name for stage in deal_stages.stages_for(db, tenant_id)],
     )
 
 

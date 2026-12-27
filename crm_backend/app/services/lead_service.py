@@ -607,10 +607,17 @@ class LeadService:
 
             # 3. Create Deal (Write 1)
             # Note: Repo methods use 'flush' so we stay in the same transaction
+            # The first stage on this workspace's board: converting a lead is a
+            # deal arriving, and where it arrives is the board's first column, not
+            # a word this service picked.
+            from app.services import deal_stages
+
+            first_stage = deal_stages.default_stage(self.db, tenant_id)
             deal = self.deal_repo.create(
                 tenant_id=tenant_id,
                 lead_id=lead.id,
                 value_cents=value_cents,
+                stage_id=first_stage.id if first_stage is not None else None,
                 seller_id=seller_id,
                 converted_from_lead=True,
             )

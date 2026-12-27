@@ -500,7 +500,18 @@ async def test_moving_a_deal_to_another_stage_is_stored(client: AsyncClient, aut
     assert db_session.query(Deal).filter(Deal.id == deal_id).one().stage == "won"
 
 
-async def test_a_stage_outside_the_set_is_refused_with_the_list(client: AsyncClient, auth_headers):
+async def test_a_stage_the_workspace_does_not_have_is_refused_with_the_list(
+    client: AsyncClient, auth_headers
+):
+    """
+    A stage name nobody has is refused, and the refusal lists what this workspace
+    does have.
+
+    It used to be a 422 from a fixed enum in the schema. The stages are rows now,
+    so the answer depends on the workspace and the service gives it: 409, with the
+    board's own words. The list is the point - a person who typed "banana" needs
+    to see "qualified" to fix it.
+    """
     lead_id = await _make_lead(client, auth_headers)
     created = await client.post(
         "/v1/api/deals/", json={"lead_id": lead_id}, headers=auth_headers
@@ -510,9 +521,10 @@ async def test_a_stage_outside_the_set_is_refused_with_the_list(client: AsyncCli
     res = await client.patch(
         f"/v1/api/deals/{deal_id}", json={"stage": "banana"}, headers=auth_headers
     )
-    assert res.status_code == 422
-    message = res.json()["error"]["fields"][0]["message"]
-    assert "negotiation" in message, "the refusal names what is allowed"
+    assert res.status_code == 409, res.text
+    message = res.json()["error"]["message"]
+    assert "banana" in message, "the refusal says what was wrong"
+    assert "qualified" in message, "the refusal names what is allowed"
 
 
 async def test_a_value_that_is_not_a_number_is_refused(client: AsyncClient, auth_headers):

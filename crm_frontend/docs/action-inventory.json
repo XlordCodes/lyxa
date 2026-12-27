@@ -2954,7 +2954,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 261,
+      "line": 283,
       "tag": "Button",
       "label": "New deal",
       "handler": "inline",
@@ -2965,9 +2965,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 265,
+      "line": 287,
       "tag": "button",
-      "label": "Lost →",
+      "label": "button at line 287",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2976,7 +2976,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 278,
+      "line": 300,
       "tag": "button",
       "label": "Board",
       "handler": "inline",
@@ -2987,7 +2987,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 287,
+      "line": 309,
       "tag": "button",
       "label": "List",
       "handler": "inline",
@@ -2998,7 +2998,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 416,
+      "line": 439,
       "tag": "button",
       "label": "Reopen",
       "handler": "inline",
@@ -3014,9 +3014,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 426,
+      "line": 449,
       "tag": "StageSelect",
-      "label": "StageSelect at line 426",
+      "label": "StageSelect at line 449",
       "handler": "inline",
       "endpoints": [
         {
@@ -3030,9 +3030,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 453,
+      "line": 480,
       "tag": "button",
-      "label": "button at line 453",
+      "label": "button at line 480",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3041,9 +3041,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 461,
+      "line": 488,
       "tag": "button",
-      "label": "button at line 461",
+      "label": "button at line 488",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3052,9 +3052,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 469,
+      "line": 496,
       "tag": "button",
-      "label": "button at line 469",
+      "label": "button at line 496",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3063,7 +3063,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 498,
+      "line": 525,
       "tag": "Button",
       "label": "Close",
       "handler": "inline",
@@ -3074,7 +3074,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 515,
+      "line": 542,
       "tag": "Button",
       "label": "Close",
       "handler": "inline",
@@ -3085,9 +3085,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 522,
+      "line": 549,
       "tag": "NewDealDialog",
-      "label": "NewDealDialog at line 522",
+      "label": "NewDealDialog at line 549",
       "handler": "inline",
       "endpoints": [
         {
@@ -3101,7 +3101,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 544,
+      "line": 572,
       "tag": "Input",
       "label": "Why was it lost?",
       "handler": "inline",
@@ -3112,7 +3112,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 560,
+      "line": 588,
       "tag": "Button",
       "label": "Keep it open",
       "handler": "inline",
@@ -3123,9 +3123,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 563,
+      "line": 591,
       "tag": "Button",
-      "label": "Button at line 563",
+      "label": "Button at line 591",
       "handler": "inline",
       "endpoints": [
         {
@@ -3139,7 +3139,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 597,
+      "line": 625,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -3150,9 +3150,9 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 600,
+      "line": 628,
       "tag": "Button",
-      "label": "Button at line 600",
+      "label": "Button at line 628",
       "handler": "inline",
       "endpoints": [
         {
@@ -3166,7 +3166,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 655,
+      "line": 685,
       "tag": "button",
       "label": "Reopen",
       "handler": "onReopen",
@@ -3177,7 +3177,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 742,
+      "line": 791,
       "tag": "Button",
       "label": "Customer",
       "handler": "inline",
@@ -3188,7 +3188,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 751,
+      "line": 800,
       "tag": "Button",
       "label": "Lead",
       "handler": "inline",
@@ -3199,7 +3199,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 798,
+      "line": 847,
       "tag": "Input",
       "label": "Value",
       "handler": "inline",
@@ -3210,7 +3210,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 826,
+      "line": 881,
       "tag": "Input",
       "label": "Expected close",
       "handler": "inline",
@@ -3221,7 +3221,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 838,
+      "line": 893,
       "tag": "Input",
       "label": "Chance of winning",
       "handler": "inline",
@@ -3232,7 +3232,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 853,
+      "line": 908,
       "tag": "Button",
       "label": "Cancel",
       "handler": "onClose",
@@ -3243,7 +3243,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 856,
+      "line": 911,
       "tag": "Button",
       "label": "Open the deal",
       "handler": "inline",

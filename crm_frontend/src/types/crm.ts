@@ -40,7 +40,23 @@ export interface ContactOut {
     created_at: string;
 }
 
-export type DealStage = "new" | "qualified" | "proposal" | "negotiation" | "won" | "lost";
+/**
+ * What this workspace calls a stage.
+ *
+ * It was six fixed words. The stages are rows the business names and orders, so
+ * this is a string and the board reads the rows: `DealStageRow` below.
+ */
+export type DealStage = string;
+
+/** One column on this workspace's board, as the API returns it. */
+export interface DealStageRow {
+    id: number;
+    name: string;
+    position: number;
+    probability: number | null;
+    is_won: boolean;
+    is_closed: boolean;
+}
 
 export interface DealOut {
     id: number;
@@ -50,6 +66,9 @@ export interface DealOut {
     seller_id: number | null;
     tenant_id: number;
     created_at: string;
+    /** The row the deal stands in. Every write names this, never the word. */
+    stage_id?: number | null;
+    /** What the workspace calls that stage, read back for display. */
     stage?: DealStage;
     lead_name?: string | null;
     /** Whichever way it is attached: resolved on the server by deal_identity. */

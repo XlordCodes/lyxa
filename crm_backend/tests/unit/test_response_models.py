@@ -28,6 +28,7 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("GET", "/v1/api/files/{file_id}"): "file download",
     ("GET", "/v1/api/deals/{deal_id}/attachments/{file_id}"): "file download",
     ("DELETE", "/v1/api/deals/{deal_id}/attachments/{file_id}"): "204, no body; the file stays in the store, only the link goes",
+    ("DELETE", "/v1/api/stages/{stage_id}"): "204, no body; removing a column says nothing about what is left",
     ("GET", "/v1/api/chat/media/{media_id}"): "the file a customer sent: image, voice note or download",
     ("GET", "/v1/api/leads/export"): "file download",
     ("GET", "/v1/api/deals/export"): "file download",

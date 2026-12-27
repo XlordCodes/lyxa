@@ -26,6 +26,7 @@ from httpx import AsyncClient
 from sqlalchemy.orm import Session
 
 from app.models.audit import AuditLog
+from tests.stages import stage_id_for
 from app.models.crm import Lead
 
 pytestmark = pytest.mark.asyncio
@@ -289,7 +290,10 @@ async def test_the_policy_hides_another_workspaces_closed_deal_and_its_trail(
     from app.models.crm import Deal
 
     their_deal = Deal(
-        tenant_id=other_tenant.id, lead_id=their_lead.id, value_cents=777, stage="won"
+        tenant_id=other_tenant.id,
+        lead_id=their_lead.id,
+        value_cents=777,
+        stage_id=stage_id_for(owner_session, other_tenant.id, "won"),
     )
     owner_session.add(their_deal)
     owner_session.commit()
@@ -385,9 +389,12 @@ async def test_reopening_a_deal_whose_trail_names_a_stage_we_no_longer_have(
     A stage from before a rename must not become a 500.
 
     The trail is a record of what happened, and what happened can name a stage
-    this product no longer has. Handing that word to the UPDATE fails on the
-    check constraint, so the reopen falls back to negotiation instead - the deal
-    is open again, which is what the person asked for.
+    this workspace no longer has. Handing that word to the UPDATE fails on the
+    foreign key, so the reopen falls back to the first open column on this
+    workspace's board - "new", the stage a new deal starts in. It used to fall
+    back to the word "negotiation", which was the product's own vocabulary
+    pretending to be the business's; a workspace that renamed every stage would
+    have been sent to a column it does not have.
     """
     from app.models.audit import AuditLog
     from datetime import datetime, timezone
@@ -427,4 +434,4 @@ async def test_reopening_a_deal_whose_trail_names_a_stage_we_no_longer_have(
 
     reopened = await client.post(f"/v1/api/deals/{deal_id}/reopen", json={}, headers=auth_headers)
     assert reopened.status_code == 200, reopened.text
-    assert reopened.json()["stage"] == "negotiation", reopened.text
+    assert reopened.json()["stage"] == "new", reopened.text

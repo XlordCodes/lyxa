@@ -10,6 +10,82 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Configurable pipeline stages, 27 Dec - on branch `stages-are-rows`, not merged
+
+Table stake 1 of 6. The six stages were spelled four times and fixed by a CHECK constraint; they are
+rows now (`deal_stages`), seeded with the six for every workspace, with `is_won`/`is_closed` carrying
+what the tuples spelled. One resolver, `app/services/deal_stages.py`.
+
+Landed on the branch: the table and migration with RLS, backfill by name, a downgrade that maps a
+custom name back to won/lost/new (and says so - a documented one-way door, agreed with Syed); the
+service, repo, API, reports, importer, assistant tools and assistant context reading rows; signup
+seeding; the board's own CRUD at `/v1/api/stages` (list for anyone, add/rename/reorder/remove for an
+admin, a removal refused with the deal count while deals stand in it).
+
+`6169b6e` moved every fixture that named a stage by its old string to `tests/stages.py:stage_id_for`.
+Deals/stage/pipeline slice: 132 passed, 0 failed.
+
+Six new tests in `test_a_workspace_names_its_stages.py`, proved red on the code before them (all six
+404 without the routes) and green with it: the board is the workspace's own six; a rename keeps its
+deals and every read follows; a deal moves into a stage the workspace invented; a stage holding deals
+cannot be removed and the refusal names the count; an empty stage can; a viewer cannot rename.
+
+Three behaviours changed deliberately, each with the reason at the test that asserts it: an unknown
+stage name on a PATCH answers 409 listing the board's stages instead of a 422 from a fixed enum; a
+reopen whose trail names a stage the workspace no longer has falls back to the first open column
+instead of the hardcoded word "negotiation"; an imported deal that arrives already won records its
+close out of the stage it was created in rather than claiming it passed through "new".
+
+The board draws the workspace's stages now: `useDealStages` fetches them, the columns are the rows the
+workspace has (colours follow position, not a word), a card groups by `stage_id`, a drag PATCHes
+`stage_id`, and a column the workspace marked closed asks the close question instead of moving the
+card. The New deal dialog offers only open stages. Two frontend tests, proved red by stashing the page,
+the hook and the types: the board names a renamed and an invented stage, and does not draw the six
+words the product used to hardcode. Frontend suite 163 passed, `tsc -b` and `eslint --max-warnings 0`
+clean.
+
+`176877b`: the tenant sweep grew a stage_id resource and a body for the rename route, and found a real
+leak - a stranger's delete of a real stage id answered 400 while an id that never existed answered
+404, which tells a stranger which ids are real. Both answer 404 now. Sweep 350 passed.
+`docs/role-matrix.md` regenerated; push.sh could not do it because it runs the matrix test and that
+test was failing on the same missing fixture.
+
+`7e63b68`, from the gate's first run: `stages_for` seeded a workspace with no stages, so a read could
+write, and under row level security a session reading another workspace's board was refused mid-read.
+Seeding moved to where a workspace is created - signup, the migration, and the test factory - and the
+board's fixtures seed a board. Also: a tool call naming a stage the workspace does not have raises
+ToolError with the names it does have, rather than answering "no deals".
+
+The gate's second run found the rest of the class: twenty test files build a Tenant by hand, so those
+workspaces had no board at all. The invariant is about workspaces, not about the paths somebody
+updated, so it moved to the database: an `AFTER INSERT ON tenants` trigger seeds the six rows
+(SECURITY DEFINER, `ON CONFLICT DO NOTHING`), and the application-code seeding came out. Verified on a
+scratch database: insert a tenant, six rows appear; `downgrade -1` drops the trigger; `upgrade head`
+puts it back.
+
+Still to do before a PR: gate (clean), harness, merge_check.
+
+## Configurable pipeline stages, 27 Dec - earlier note
+
+Table stake 1 of 6. The six stages were spelled four times and fixed by a CHECK constraint; they are
+rows now (`deal_stages`), seeded with the six for every workspace, with `is_won`/`is_closed` carrying
+what the tuples spelled. One resolver, `app/services/deal_stages.py`.
+
+Landed on the branch (`2720ba7`): the table and migration with RLS, backfill by name, downgrade that
+maps a custom name back to won/lost/new; the service, repo, API, reports, importer, assistant tools and
+assistant context reading rows; signup seeding; `stages_for` seeding a workspace that has none.
+
+**Not green, so not merged.** 54 failed / 21 errors on `pytest -k "deal or stage or pipeline"`:
+16 fail because a fixture constructs `Deal(stage="new")` and `Deal.stage` is now a read-only property
+over the row; 18 on `stage_id` NOT NULL for the same reason. Those fixtures move to `stage_id` next.
+Two product bugs found by that run and fixed in it: the import audit wrote a name variable that no
+longer existed (`NameError`), and `deal_stages` had no RLS policy - a new tenant table with isolation
+off, which the RLS sweep caught.
+
+Still to do before a PR: fixtures to `stage_id`, stage CRUD routes (refuse a delete naming the deal
+count), the frontend board rendering the workspace's own stages, `api-payloads.json` and
+`expected_schema.sql` regenerated, then gate and harness.
+
 ## The capability pass, 27 Dec (a reading of main at `c13a3c6`, not a count of the old checklist)
 
 The old checklist File returns SOURCE_NOT_AVAILABLE, so this was rebuilt from the product: 231 routes in

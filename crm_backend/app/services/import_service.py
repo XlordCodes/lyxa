@@ -19,6 +19,7 @@ import re
 from typing import Any, Dict, Iterable, List, Optional
 
 from app.core.phones import normalise_phone, phone_forms
+from app.services import deal_stages
 from app.services.audit_service import AuditService
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -133,7 +134,7 @@ def _company_key(values: Dict[str, str]) -> List[str]:
 def _existing_index(db: Session, tenant_id: int, entity: str) -> Dict[str, int]:
     """Every key the workspace already holds, mapped to the row that holds it."""
     from app.models.company import Company
-    from app.models.crm import Contact, Deal
+    from app.models.crm import Contact, Deal, DealStage
 
     index: Dict[str, int] = {}
     if entity == "contacts":
@@ -147,9 +148,9 @@ def _existing_index(db: Session, tenant_id: int, entity: str) -> Dict[str, int]:
                     index.setdefault(f"phone:{spelling}", contact_id)
     elif entity == "deals":
         for deal_id, lead_id, value_cents, stage in db.query(
-            Deal.id, Deal.lead_id, Deal.value_cents, Deal.stage
-        ).filter(Deal.tenant_id == tenant_id):
-            index.setdefault(f"deal:{lead_id}:{int(value_cents)}:{(stage or 'new').lower()}", deal_id)
+            Deal.id, Deal.lead_id, Deal.value_cents, DealStage.name
+        ).outerjoin(DealStage, DealStage.id == Deal.stage_id).filter(Deal.tenant_id == tenant_id):
+            index.setdefault(f"deal:{lead_id}:{int(value_cents)}:{(stage or '').lower()}", deal_id)
     else:
         for company_id, name, domain in db.query(Company.id, Company.name, Company.domain).filter(
             Company.tenant_id == tenant_id
@@ -161,8 +162,18 @@ def _existing_index(db: Session, tenant_id: int, entity: str) -> Dict[str, int]:
     return index
 
 
-def _validate(entity: str, values: Dict[str, str]) -> Optional[str]:
-    """Why this row cannot be imported, or None when it can."""
+def _validate(
+    entity: str, values: Dict[str, str], stages: Optional[List[str]] = None
+) -> Optional[str]:
+    """
+    Why this row cannot be imported, or None when it can.
+
+    ``stages`` is the workspace's own stage names. A file that says "site visit"
+    imports when the business has a stage by that name, which is the point of the
+    stages being rows now.
+    """
+    if stages is None:
+        stages = [name for name, *_rest in deal_stages.DEFAULT_STAGES]
     for field in REQUIRED[entity]:
         if not values.get(field):
             return f"no {field}"
@@ -185,13 +196,16 @@ def _validate(entity: str, values: Dict[str, str]) -> Optional[str]:
             return f"'{values.get('value')}' is not an amount"
         if cents <= 0:
             return "a deal needs a value above zero"
-        stage = (values.get("stage") or "new").strip().lower()
-        if stage not in DEAL_STAGES:
-            return f"'{values.get('stage')}' is not a stage. Use one of: {', '.join(DEAL_STAGES)}"
+        wanted = (values.get("stage") or "").strip()
+        if wanted and wanted.lower() not in [name.lower() for name in stages]:
+            return (
+                f"'{wanted}' is not a stage in this workspace. "
+                f"Use one of: {', '.join(stages)}"
+            )
     return None
 
 
-DEAL_STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")
+# The stages are rows now; see app/services/deal_stages.py.
 
 _MONEY = re.compile(r"-?\d+(?:\.\d+)?")
 
@@ -282,12 +296,17 @@ def review(
         raise UnknownEntity(entity)
 
     existing = _existing_index(db, tenant_id, entity)
+    stage_names = (
+        [stage.name for stage in deal_stages.stages_for(db, tenant_id)]
+        if entity == "deals"
+        else None
+    )
     seen: Dict[str, int] = {}
     decisions: List[Dict[str, Any]] = []
 
     for position, row in enumerate(rows):
         values = map_row(entity, row, mapping)
-        problem = _validate(entity, values)
+        problem = _validate(entity, values, stage_names)
         if problem:
             decisions.append({
                 "row": position + 1,
@@ -384,7 +403,7 @@ def apply(
     already in the workspace.
     """
     from app.models.company import Company, ContactCompany
-    from app.models.crm import Contact, Deal
+    from app.models.crm import Contact, Deal, DealStage
 
     created = linked = 0
     for decision in decisions:
@@ -415,12 +434,14 @@ def apply(
                 )
                 linked += 1
         elif entity == "deals":
-            stage = (values.get("stage") or "new").strip().lower()
+            stage_row = deal_stages.stage_named(db, tenant_id, values.get("stage") or "")
+            if stage_row is None:
+                stage_row = deal_stages.default_stage(db, tenant_id)
             deal = Deal(
                 tenant_id=tenant_id,
                 lead_id=int(values["lead_id"]),
                 value_cents=parse_money_cents(values["value"]) or 0,
-                stage=stage,
+                stage_id=stage_row.id if stage_row is not None else None,
                 seller_id=owner_id,
             )
             db.add(deal)
@@ -439,20 +460,20 @@ def apply(
                 changes={
                     "lead_id": {"old": None, "new": deal.lead_id},
                     "value_cents": {"old": None, "new": deal.value_cents},
-                    "stage": {"old": None, "new": stage},
+                    "stage": {"old": None, "new": stage_row.name if stage_row else None},
                     "source": {"old": None, "new": "import"},
                 },
                 meta={"lead_id": deal.lead_id},
                 tenant_id=tenant_id,
             )
-            if stage in ("won", "lost"):
+            if stage_row is not None and stage_row.is_closed:
                 audit.log_event(
                     actor_id=owner_id,
                     entity="Deal",
                     entity_id=deal.id,
                     action="close",
                     changes={
-                        "stage": {"old": "new", "new": stage},
+                        "stage": {"old": stage_row.name, "new": stage_row.name},
                         "value_cents": {"old": deal.value_cents, "new": deal.value_cents},
                     },
                     meta={"lead_id": deal.lead_id},

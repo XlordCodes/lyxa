@@ -44,7 +44,8 @@ from app.core.roles import ROLE_VIEWER
 from app.models.activity import Activity
 from app.models.auth import User
 from app.models.chat import ChatMessage, Conversation, Message
-from app.models.crm import Contact, Deal, Lead
+from app.services import deal_stages
+from app.models.crm import Contact, Deal, DealStage, Lead
 from app.models.finance import Invoice, Payment
 from app.models.tenant import Tenant
 
@@ -52,8 +53,8 @@ from app.models.tenant import Tenant
 # spreadsheet, and the panel would show a number nobody can check.
 MAX_ROWS = 25
 
-DEAL_STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")
-OPEN_STAGES = ("new", "qualified", "proposal", "negotiation")
+# The stages are rows in the workspace now; app/services/deal_stages.py is the
+# only thing that answers "which stages does this workspace have".
 #: "issued" is what an invoice Lyxa itself issued carries. Leaving it out
 #: here meant the assistant could not name the status, filter on it, or count
 #: one as outstanding - so a workspace that issues its own invoices was told it
@@ -317,14 +318,26 @@ def _contact_ids_with_deals(db: Session, tenant_id: int) -> List[int]:
 # ---------------------------------------------------------------------------
 
 def _list_deals(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResult:
-    stages = args.get("stage") or []
+    stages = [value for value in (args.get("stage") or []) if isinstance(value, str) and value.strip()]
+    stage_rows = deal_stages.stages_for(db, tenant_id)
+    stage_names = {row.id: row.name for row in stage_rows}
     query = (
         db.query(Deal, Lead)
         .join(Lead, Deal.lead_id == Lead.id)
         .filter(Deal.tenant_id == tenant_id, Lead.tenant_id == tenant_id)
     )
     if stages:
-        query = query.filter(Deal.stage.in_(stages))
+        wanted = [row.id for row in stage_rows if row.name.strip().lower() in {s.strip().lower() for s in stages}]
+        if not wanted:
+            # A stage name this workspace does not have is a refusal, not an empty
+            # answer: "no deals" reads as a fact about the pipeline when the truth
+            # is that the question used a word this business does not use.
+            known = ", ".join(row.name for row in stage_rows)
+            raise ToolError(
+                f"This workspace has no stage called {', '.join(stages)}. "
+                f"Its stages are: {known}."
+            )
+        query = query.filter(Deal.stage_id.in_(wanted))
     if args.get("owner_id"):
         query = query.filter(Deal.seller_id == args["owner_id"])
     if args.get("contact_id"):
@@ -343,7 +356,7 @@ def _list_deals(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResult
         [
             str(deal.id),
             lead.name,
-            deal.stage,
+            stage_names.get(deal.stage_id, "—"),
             _money(deal.value_cents or 0),
             owners.get(deal.seller_id, "Unassigned"),
             _stamp(deal.created_at),
@@ -372,14 +385,18 @@ def _list_deals(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResult
 def _summary_rows(db: Session, tenant_id: int, group_by: str, only_open: bool):
     """Count and value of deals, grouped by stage or by owner."""
     if group_by == "stage":
-        query = db.query(
-            Deal.stage.label("bucket"),
-            func.count(Deal.id),
-            func.coalesce(func.sum(Deal.value_cents), 0),
-        ).filter(Deal.tenant_id == tenant_id)
+        query = (
+            db.query(
+                DealStage.name.label("bucket"),
+                func.count(Deal.id),
+                func.coalesce(func.sum(Deal.value_cents), 0),
+            )
+            .join(DealStage, DealStage.id == Deal.stage_id)
+            .filter(Deal.tenant_id == tenant_id, DealStage.tenant_id == tenant_id)
+        )
         if only_open:
-            query = query.filter(Deal.stage.in_(OPEN_STAGES))
-        return query.group_by(Deal.stage).order_by(func.count(Deal.id).desc()).all()
+            query = query.filter(DealStage.is_closed.is_(False))
+        return query.group_by(DealStage.name).order_by(func.count(Deal.id).desc()).all()
 
     query = (
         db.query(
@@ -391,7 +408,9 @@ def _summary_rows(db: Session, tenant_id: int, group_by: str, only_open: bool):
         .filter(Deal.tenant_id == tenant_id)
     )
     if only_open:
-        query = query.filter(Deal.stage.in_(OPEN_STAGES))
+        query = query.filter(
+            ~Deal.stage_id.in_(deal_stages.closed_stage_ids(db, tenant_id))
+        )
     return query.group_by("bucket").order_by(func.count(Deal.id).desc()).all()
 
 
@@ -465,7 +484,7 @@ def _revenue_for_period(db: Session, tenant_id: int, args: Dict[str, Any]) -> To
             db.query(func.count(Deal.id), func.coalesce(func.sum(Deal.value_cents), 0))
             .filter(
                 Deal.tenant_id == tenant_id,
-                Deal.stage == "won",
+                Deal.stage_id.in_(deal_stages.won_stage_ids(db, tenant_id)),
                 Deal.created_at >= start,
                 Deal.created_at < end,
             )
@@ -765,11 +784,16 @@ def _contact_timeline(db: Session, tenant_id: int, args: Dict[str, Any]) -> Tool
         .all()
     )
     owners = _owner_names(db, tenant_id, [deal.seller_id for deal, _lead in deals if deal.seller_id])
+    stage_names = {row.id: row.name for row in deal_stages.stages_for(db, tenant_id)}
     for deal, _lead in deals:
         entries.append(
             (
                 deal.created_at,
-                ["Deal", f"{deal.stage} · {_money(deal.value_cents or 0)}", owners.get(deal.seller_id, "—")],
+                [
+                    "Deal",
+                    f"{stage_names.get(deal.stage_id, '—')} · {_money(deal.value_cents or 0)}",
+                    owners.get(deal.seller_id, "—"),
+                ],
             )
         )
 
@@ -869,8 +893,11 @@ TOOL_LIST: List[Tool] = [
             "properties": {
                 "stage": {
                     "type": "array",
-                    "description": "Only deals in these stages. Omit for every stage.",
-                    "items": {"type": "string", "enum": list(DEAL_STAGES)},
+                    "description": (
+                        "Only deals in these stages, by the names this workspace uses. "
+                        "Omit for every stage."
+                    ),
+                    "items": {"type": "string"},
                 },
                 "owner_id": {"type": "integer", "description": "Only deals owned by this user id.", "minimum": 1},
                 "contact_id": {"type": "integer", "description": "Only deals for this customer.", "minimum": 1},

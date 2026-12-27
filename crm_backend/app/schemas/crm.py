@@ -338,25 +338,10 @@ class PromoteRequest(BaseModel):
     value_cents: int = Field(..., gt=0, description="Deal value in cents")
     seller_id: Optional[int] = Field(None, description="ID of the user assigned to this deal")
 
-# The stages a deal can be in. The database enforces the same set with a CHECK
-# constraint, so this list and that constraint have to change together.
-DEAL_STAGES = ("new", "qualified", "proposal", "negotiation", "won", "lost")
-
-DealStage = Literal["new", "qualified", "proposal", "negotiation", "won", "lost"]
-
-
-#: What each stage suggests when a deal is created, as a percentage.
-#: A suggestion only: the number is stored on the row and every screen and the
-#: forecast read that number, never this table. A deal whose stage moved does
-#: not silently re-weight the forecast behind the rep's back.
-STAGE_PROBABILITY = {
-    "new": 10,
-    "qualified": 30,
-    "proposal": 50,
-    "negotiation": 70,
-    "won": 100,
-    "lost": 0,
-}
+# The stages are rows now, one set per workspace (app/models/crm.py DealStage, and
+# app/services/deal_stages.py to read them). There is deliberately no tuple here: a
+# list in the schema was one of four spellings of the same fact, and the fourth was
+# a CHECK constraint in the database that no workspace could change.
 
 
 class DealCreate(BaseModel):
@@ -372,7 +357,17 @@ class DealCreate(BaseModel):
         default=None, description="The customer, when there is no lead behind the deal"
     )
     value_cents: int = Field(default=0, ge=0, description="Deal value in cents")
-    stage: DealStage = Field(default="new")
+    #: Which of this workspace's stages the deal starts in. Omitted means the first
+    #: stage on its board, which is what "new" used to mean for everybody.
+    stage_id: Optional[int] = Field(default=None)
+    #: The same stage, named instead of numbered, for a caller that does not hold
+    #: ids: an import file, a script, a client written before the board existed.
+    #: Both the id and the name is an error rather than a guess at which one wins.
+    stage: Optional[str] = Field(
+        default=None,
+        max_length=60,
+        description="The stage by name, when you do not have its id. Not both.",
+    )
     seller_id: Optional[int] = Field(default=None, description="Defaults to you")
     expected_close_date: Optional[date] = Field(
         default=None, description="When it is expected to close, if anyone knows"
@@ -400,7 +395,9 @@ class DealUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     value_cents: Optional[int] = Field(default=None, ge=0)
-    stage: Optional[DealStage] = None
+    stage_id: Optional[int] = None
+    #: The stage by name, for a caller without ids. Not both; see DealCreate.
+    stage: Optional[str] = Field(default=None, max_length=60)
     seller_id: Optional[int] = None
     expected_close_date: Optional[date] = None
     #: Set by hand when a rep knows better than the stage. The stored number is
@@ -417,7 +414,9 @@ class DealClose(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    outcome: DealStage = "won"
+    #: How it ended. Not a stage: a workspace names its own stages, but a deal that
+    #: ended ended, and the service moves it to that workspace's won or lost stage.
+    outcome: Literal["won", "lost"] = "won"
     #: Why it was lost. Required when the outcome is lost, refused as empty
     #: rather than defaulted to a blank: a lost deal with no reason teaches
     #: nobody anything, and the prompt is the only moment the rep knows it.
@@ -446,14 +445,13 @@ class DealReopen(BaseModel):
     deal was in before it closed, which the close wrote down in the trail.
     """
 
-    stage: Optional[DealStage] = None
-
-    @field_validator("stage")
-    @classmethod
-    def _not_closed(cls, value: str) -> str:
-        if value in ("won", "lost"):
-            raise ValueError("Reopening means leaving a closed stage.")
-        return value
+    #: Which open stage to put it back in. Omitted means the stage it was in before
+    #: it closed, which the close wrote down in the trail. Whether the stage named
+    #: here is open is a question about the workspace's own rows, so the service
+    #: answers it rather than a validator that cannot see them.
+    stage_id: Optional[int] = None
+    #: The stage by name, for a caller without ids. Not both; see DealCreate.
+    stage: Optional[str] = Field(default=None, max_length=60)
 
 
 class DealOut(BaseModel):
@@ -463,7 +461,10 @@ class DealOut(BaseModel):
     #: no lead behind it. A row always has one of the two; see deal_identity.
     lead_id: Optional[int] = None
     value_cents: int
-    stage: str = "new"
+    stage_id: Optional[int] = None
+    #: What this workspace calls that stage. The name is what a screen shows and what
+    #: an export column holds; the id is what everything joins on.
+    stage: Optional[str] = None
     seller_id: Optional[int] = None
     created_at: datetime
     tenant_id: int

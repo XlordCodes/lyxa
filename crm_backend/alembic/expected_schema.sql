@@ -144,6 +144,27 @@ CREATE FUNCTION public.legal_acceptances_is_append_only() RETURNS trigger
         END;
         $$;
 
+--
+-- Name: seed_deal_stages(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.seed_deal_stages() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    AS $$
+        BEGIN
+            INSERT INTO deal_stages (tenant_id, name, position, probability, is_won, is_closed)
+            VALUES
+                (NEW.id, 'new', 0, 10, false, false),
+                (NEW.id, 'qualified', 1, 30, false, false),
+                (NEW.id, 'proposal', 2, 50, false, false),
+                (NEW.id, 'negotiation', 3, 70, false, false),
+                (NEW.id, 'won', 4, 100, true, true),
+                (NEW.id, 'lost', 5, 0, false, true)
+            ON CONFLICT (tenant_id, name) DO NOTHING;
+            RETURN NEW;
+        END;
+        $$;
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -773,6 +794,44 @@ CREATE SEQUENCE public.deal_attachments_id_seq
 ALTER SEQUENCE public.deal_attachments_id_seq OWNED BY public.deal_attachments.id;
 
 --
+-- Name: deal_stages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.deal_stages (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(60) NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    probability smallint,
+    is_won boolean DEFAULT false NOT NULL,
+    is_closed boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT ck_deal_stages_position CHECK (("position" >= 0)),
+    CONSTRAINT ck_deal_stages_probability_is_a_percentage CHECK (((probability IS NULL) OR ((probability >= 0) AND (probability <= 100)))),
+    CONSTRAINT ck_deal_stages_won_is_closed CHECK (((NOT is_won) OR is_closed))
+);
+
+ALTER TABLE ONLY public.deal_stages FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: deal_stages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.deal_stages_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: deal_stages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.deal_stages_id_seq OWNED BY public.deal_stages.id;
+
+--
 -- Name: deals; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -783,15 +842,14 @@ CREATE TABLE public.deals (
     value_cents bigint NOT NULL,
     seller_id integer,
     created_at timestamp with time zone DEFAULT now(),
-    stage character varying(20) DEFAULT 'new'::character varying NOT NULL,
     converted_from_lead boolean DEFAULT false NOT NULL,
     contact_id integer,
     expected_close_date date,
     probability smallint,
     lost_reason character varying(200),
+    stage_id integer NOT NULL,
     CONSTRAINT ck_deals_has_an_owner CHECK (((lead_id IS NOT NULL) OR (contact_id IS NOT NULL))),
-    CONSTRAINT ck_deals_probability_is_a_percentage CHECK (((probability IS NULL) OR ((probability >= 0) AND (probability <= 100)))),
-    CONSTRAINT ck_deals_stage CHECK (((stage)::text = ANY ((ARRAY['new'::character varying, 'qualified'::character varying, 'proposal'::character varying, 'negotiation'::character varying, 'won'::character varying, 'lost'::character varying])::text[])))
+    CONSTRAINT ck_deals_probability_is_a_percentage CHECK (((probability IS NULL) OR ((probability >= 0) AND (probability <= 100))))
 );
 
 ALTER TABLE ONLY public.deals FORCE ROW LEVEL SECURITY;
@@ -2661,6 +2719,12 @@ ALTER TABLE ONLY public.conversations ALTER COLUMN id SET DEFAULT nextval('publi
 ALTER TABLE ONLY public.deal_attachments ALTER COLUMN id SET DEFAULT nextval('public.deal_attachments_id_seq'::regclass);
 
 --
+-- Name: deal_stages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_stages ALTER COLUMN id SET DEFAULT nextval('public.deal_stages_id_seq'::regclass);
+
+--
 -- Name: deals id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3062,6 +3126,13 @@ ALTER TABLE ONLY public.deal_attachments
     ADD CONSTRAINT deal_attachments_pkey PRIMARY KEY (id);
 
 --
+-- Name: deal_stages deal_stages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_stages
+    ADD CONSTRAINT deal_stages_pkey PRIMARY KEY (id);
+
+--
 -- Name: deals deals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3445,6 +3516,13 @@ ALTER TABLE ONLY public.contacts
 
 ALTER TABLE ONLY public.deal_attachments
     ADD CONSTRAINT uq_deal_attachments_tenant_deal_file UNIQUE (tenant_id, deal_id, file_id);
+
+--
+-- Name: deal_stages uq_deal_stages_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deal_stages
+    ADD CONSTRAINT uq_deal_stages_tenant_name UNIQUE (tenant_id, name);
 
 --
 -- Name: embeddings uq_embeddings_source; Type: CONSTRAINT; Schema: public; Owner: -
@@ -3984,6 +4062,18 @@ CREATE INDEX ix_deal_attachments_tenant ON public.deal_attachments USING btree (
 CREATE INDEX ix_deal_attachments_tenant_deal ON public.deal_attachments USING btree (tenant_id, deal_id);
 
 --
+-- Name: ix_deal_stages_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deal_stages_tenant_id ON public.deal_stages USING btree (tenant_id);
+
+--
+-- Name: ix_deal_stages_tenant_position; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deal_stages_tenant_position ON public.deal_stages USING btree (tenant_id, "position");
+
+--
 -- Name: ix_deals_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4002,6 +4092,12 @@ CREATE INDEX ix_deals_lead_id ON public.deals USING btree (lead_id);
 CREATE INDEX ix_deals_seller_id ON public.deals USING btree (seller_id);
 
 --
+-- Name: ix_deals_stage_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deals_stage_id ON public.deals USING btree (stage_id);
+
+--
 -- Name: ix_deals_tenant_contact; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4017,7 +4113,7 @@ CREATE INDEX ix_deals_tenant_id ON public.deals USING btree (tenant_id);
 -- Name: ix_deals_tenant_stage; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX ix_deals_tenant_stage ON public.deals USING btree (tenant_id, stage);
+CREATE INDEX ix_deals_tenant_stage ON public.deals USING btree (tenant_id, stage_id);
 
 --
 -- Name: ix_email_queue_id; Type: INDEX; Schema: public; Owner: -
@@ -4782,6 +4878,12 @@ CREATE TRIGGER trg_lead_provenance_append_only BEFORE DELETE OR UPDATE ON public
 CREATE TRIGGER trg_legal_acceptances_append_only BEFORE DELETE OR UPDATE ON public.legal_acceptances FOR EACH ROW EXECUTE FUNCTION public.legal_acceptances_is_append_only();
 
 --
+-- Name: tenants trg_seed_deal_stages; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_seed_deal_stages AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION public.seed_deal_stages();
+
+--
 -- Name: activities activities_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4983,6 +5085,13 @@ ALTER TABLE ONLY public.bulk_messages
 
 ALTER TABLE ONLY public.deals
     ADD CONSTRAINT fk_deals_contact_id_contacts FOREIGN KEY (contact_id) REFERENCES public.contacts(id);
+
+--
+-- Name: deals fk_deals_stage_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deals
+    ADD CONSTRAINT fk_deals_stage_id FOREIGN KEY (stage_id) REFERENCES public.deal_stages(id) ON DELETE RESTRICT;
 
 --
 -- Name: invoices fk_invoices_document_file_id; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -5473,6 +5582,12 @@ ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.deal_attachments ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: deal_stages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.deal_stages ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: deals; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5819,6 +5934,12 @@ CREATE POLICY tenant_isolation ON public.conversations USING (((NULLIF(current_s
 --
 
 CREATE POLICY tenant_isolation ON public.deal_attachments USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: deal_stages tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.deal_stages USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: deals tenant_isolation; Type: POLICY; Schema: public; Owner: -

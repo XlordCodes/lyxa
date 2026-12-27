@@ -19,6 +19,7 @@ from httpx import AsyncClient
 from app.core.modules import MODULE_NAMES
 from app.models.crm import Deal, Lead
 from app.models.tenant import Tenant
+from tests.stages import stage_id_for
 from app.services.ai_tools import run_tool, tool_specs, tools_for
 from app.services.module_service import (
     UnknownModule,
@@ -250,7 +251,15 @@ async def test_the_dashboard_still_counts_deals_when_the_module_is_on(
     db_session.add(lead)
     db_session.commit()
     db_session.refresh(lead)
-    db_session.add(Deal(tenant_id=owner.tenant_id, lead_id=lead.id, value_cents=1000, seller_id=owner.id))
+    db_session.add(
+        Deal(
+            tenant_id=owner.tenant_id,
+            lead_id=lead.id,
+            value_cents=1000,
+            stage_id=stage_id_for(db_session, owner.tenant_id, "new"),
+            seller_id=owner.id,
+        )
+    )
     db_session.commit()
 
     body = (

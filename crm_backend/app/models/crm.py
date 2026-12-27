@@ -33,8 +33,11 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy import event
+from sqlalchemy import select as _select
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
+from typing import Optional
 from app.database import Base
 from app.core.security import encrypt_value, decrypt_value
 
@@ -241,9 +244,26 @@ class Deal(Base):
     #: with a partial unique index on this flag rather than on lead_id.
     converted_from_lead = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
-    # Where the deal is in the pipeline. The migration adds a CHECK constraint
-    # with the same set, so a stage the board cannot show cannot be stored.
-    stage = Column(String(20), nullable=False, default="new", server_default="new")
+    # Which column of the workspace's own board this deal is in. The stages are
+    # rows (DealStage) rather than a fixed set, because every business names its
+    # process differently and a product that only speaks its own words cannot be
+    # used by a business whose process is not ours.
+    #: Not null, and the migration says so too: a deal in no column is a deal
+    #: nobody can see, so the column refuses the state rather than the board
+    #: having to render it.
+    stage_id = Column(
+        Integer, ForeignKey("deal_stages.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+
+    #: The stage row itself, always loaded with the deal. A board that had to
+    #: fetch the names separately would be one query per column, and a screen that
+    #: had the id but not the name would print a number at a person.
+    stage_row = relationship("DealStage", lazy="joined")
+
+    @property
+    def stage(self) -> Optional[str]:
+        """What this workspace calls the deal's stage. The name, never the id."""
+        return self.stage_row.name if self.stage_row is not None else None
     
     # Sales attribution
     seller_id = Column(
@@ -271,7 +291,7 @@ class Deal(Base):
 
     __table_args__ = (
         # The board groups by stage within one workspace.
-        Index("ix_deals_tenant_stage", "tenant_id", "stage"),
+        Index("ix_deals_tenant_stage", "tenant_id", "stage_id"),
         # A deal always has an owner, and never two.
         CheckConstraint(
             "lead_id IS NOT NULL OR contact_id IS NOT NULL", name="ck_deals_has_an_owner"
@@ -295,3 +315,91 @@ class Deal(Base):
     # Relationships
     lead = relationship("Lead", back_populates="deals")
     seller = relationship("app.models.auth.User", foreign_keys=[seller_id])
+
+
+class DealStage(Base):
+    """
+    One column on one workspace's board.
+
+    The stage list is a row rather than a fixed set in code for the reason the
+    product exists: a business's process is its own. Six are seeded for every
+    workspace so nothing changes for anyone on day one, and after that the
+    workspace renames, reorders, adds and removes them.
+
+    Two flags carry the meaning the code used to spell as tuples: is_won is the
+    stage that counts as revenue, and is_closed is any stage a deal stops changing
+    in. They live on the row so "closed" is one fact with one home, not a tuple in
+    the service that has to agree with a tuple in the schema.
+    """
+
+    __tablename__ = "deal_stages"
+
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, index=True, nullable=False)
+
+    #: What the workspace calls it: "Qualified", "Proposal sent", "Awaiting PO".
+    name = Column(String(60), nullable=False)
+    #: Left to right on the board. Ties are broken by id, so the order is stable.
+    position = Column(Integer, nullable=False, server_default=text("0"))
+    #: The suggestion when a deal enters this stage. A suggestion only: the number
+    #: is copied onto the deal, and every screen reads the deal's number.
+    probability = Column(SmallInteger, nullable=True)
+
+    is_won = Column(Boolean, nullable=False, server_default=text("false"))
+    is_closed = Column(Boolean, nullable=False, server_default=text("false"))
+
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_deal_stages_tenant_name"),
+        CheckConstraint("position >= 0", name="ck_deal_stages_position"),
+        CheckConstraint(
+            "probability IS NULL OR (probability >= 0 AND probability <= 100)",
+            name="ck_deal_stages_probability_is_a_percentage",
+        ),
+        # A won stage is a closed one: revenue is not a stage a deal leaves.
+        CheckConstraint("NOT is_won OR is_closed", name="ck_deal_stages_won_is_closed"),
+        Index("ix_deal_stages_tenant_position", "tenant_id", "position"),
+    )
+
+
+@event.listens_for(Deal, "before_insert")
+def _a_deal_is_always_in_a_stage(mapper, connection, target) -> None:
+    """
+    A deal inserted with no stage lands in the first column of its workspace's board.
+
+    The column is NOT NULL because a deal in no column is a deal nobody can see.
+    The service always names a stage; this is the net under the paths that build a
+    Deal directly - a script, a data fix, a test - so that invariant holds instead
+    of a constraint error. It reads and writes on the connection the insert is
+    already using, never the session, because the session is mid-flush here.
+    """
+    if target.stage_id is not None:
+        return
+    from app.services import deal_stages
+
+    first = connection.execute(
+        _select(DealStage.id)
+        .where(DealStage.tenant_id == target.tenant_id)
+        .order_by(DealStage.position, DealStage.id)
+        .limit(1)
+    ).scalar()
+    if first is None:
+        for position, (name, probability, is_won, is_closed) in enumerate(deal_stages.DEFAULT_STAGES):
+            connection.execute(
+                DealStage.__table__.insert().values(
+                    tenant_id=target.tenant_id,
+                    name=name,
+                    position=position,
+                    probability=probability,
+                    is_won=is_won,
+                    is_closed=is_closed,
+                )
+            )
+        first = connection.execute(
+            _select(DealStage.id)
+            .where(DealStage.tenant_id == target.tenant_id)
+            .order_by(DealStage.position, DealStage.id)
+            .limit(1)
+        ).scalar()
+    target.stage_id = first

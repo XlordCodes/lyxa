@@ -242,22 +242,22 @@ file could not follow.
 | src/pages/Contacts.tsx | Back to first page | inline | — | local-ui |
 | src/pages/Contacts.tsx | Add your first contact | inline | — | local-ui |
 | src/pages/Deals.tsx | New deal | inline | — | local-ui |
-| src/pages/Deals.tsx | Lost → | inline | — | local-ui |
+| src/pages/Deals.tsx | button at line 287 | inline | — | local-ui |
 | src/pages/Deals.tsx | Board | inline | — | local-ui |
 | src/pages/Deals.tsx | List | inline | — | local-ui |
 | src/pages/Deals.tsx | Reopen | inline | POST /v1/api/deals/{deal_id}/reopen | acts |
-| src/pages/Deals.tsx | StageSelect at line 426 | inline | PATCH /v1/api/deals/{deal_id} | acts |
-| src/pages/Deals.tsx | button at line 453 | inline | — | local-ui |
-| src/pages/Deals.tsx | button at line 461 | inline | — | local-ui |
-| src/pages/Deals.tsx | button at line 469 | inline | — | local-ui |
+| src/pages/Deals.tsx | StageSelect at line 449 | inline | PATCH /v1/api/deals/{deal_id} | acts |
+| src/pages/Deals.tsx | button at line 480 | inline | — | local-ui |
+| src/pages/Deals.tsx | button at line 488 | inline | — | local-ui |
+| src/pages/Deals.tsx | button at line 496 | inline | — | local-ui |
 | src/pages/Deals.tsx | Close | inline | — | local-ui |
 | src/pages/Deals.tsx | Close | inline | — | local-ui |
-| src/pages/Deals.tsx | NewDealDialog at line 522 | inline | POST /v1/api/deals/ | acts |
+| src/pages/Deals.tsx | NewDealDialog at line 549 | inline | POST /v1/api/deals/ | acts |
 | src/pages/Deals.tsx | Why was it lost? | inline | — | local-ui |
 | src/pages/Deals.tsx | Keep it open | inline | — | local-ui |
-| src/pages/Deals.tsx | Button at line 563 | inline | POST /v1/api/deals/{deal_id}/close | acts |
+| src/pages/Deals.tsx | Button at line 591 | inline | POST /v1/api/deals/{deal_id}/close | acts |
 | src/pages/Deals.tsx | Cancel | inline | — | local-ui |
-| src/pages/Deals.tsx | Button at line 600 | inline | DELETE /v1/api/deals/{deal_id} | acts |
+| src/pages/Deals.tsx | Button at line 628 | inline | DELETE /v1/api/deals/{deal_id} | acts |
 | src/pages/Deals.tsx | Reopen | onReopen | — | local-ui |
 | src/pages/Deals.tsx | Customer | inline | — | local-ui |
 | src/pages/Deals.tsx | Lead | inline | — | local-ui |

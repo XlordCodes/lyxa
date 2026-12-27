@@ -194,6 +194,24 @@ const pageToken = await page.evaluate(() => {
   const entry = Object.entries(localStorage).find(([key]) => /token/i.test(key));
   return entry ? String(entry[1]).replace(/^"|"$/g, '') : '';
 });
+// The board's columns are this workspace's stages, and a droppable is addressed
+// by the stage's id - a rename must not move a deal. So the harness asks the API
+// which column is called "won" instead of assuming the column is named that.
+const columnFor = async (stageName) =>
+  page.evaluate(async ({ name, bearer, api }) => {
+    const response = await fetch(`${api}/v1/api/stages`, {
+      headers: { Authorization: `Bearer ${bearer}` },
+    });
+    if (!response.ok) return '';
+    const rows = await response.json();
+    const row = rows.find((stage) => stage.name.trim().toLowerCase() === name);
+    return row ? String(row.id) : '';
+  }, { name: stageName, bearer: pageToken, api: API });
+
+const wonColumn = await columnFor('won');
+const lostColumn = await columnFor('lost');
+if (!wonColumn) problems.push('this workspace has no stage called "won" to drag a deal into');
+
 if (!dealId) problems.push('no deal card to drag');
 else {
   const moved = await page.evaluate(async ({ id, bearer, api }) => {
@@ -252,14 +270,17 @@ const dragTo = async (from, to) => {
   console.log(`drag ${JSON.stringify(from)} -> ${JSON.stringify(to)}`);
 };
 
-let layout = await measure(NAME, 'won');
+let layout = await measure(NAME, wonColumn);
 if (layout && !layout.inView) {
-  await page.evaluate(() => {
-    const column = document.querySelector('[data-rfd-droppable-id="won"]');
+  // The id is passed in: this runs in the page, where a Node variable is not in
+  // scope. The first version of this line threw ReferenceError and took the whole
+  // leads phase down, which is the harness telling on itself.
+  await page.evaluate((id) => {
+    const column = document.querySelector(`[data-rfd-droppable-id="${id}"]`);
     if (column) column.scrollIntoView({ block: 'nearest', inline: 'center' });
-  });
+  }, wonColumn);
   await sleep(500);
-  layout = await measure(NAME, 'won');
+  layout = await measure(NAME, wonColumn);
 }
 console.log(`layout: ${JSON.stringify(layout)}`);
 
@@ -319,7 +340,7 @@ if (!layout) {
     // same gesture out of Won and into Lost is refused before the server is
     // asked, because a dialog that opens on an action the API will reject is
     // the board lying about what it can do.
-    const afterClose = await measure(NAME, 'lost');
+    const afterClose = await measure(NAME, lostColumn);
     if (afterClose && afterClose.inView) {
       await dragTo(afterClose.card, afterClose.column);
       await shot(page, '12-closed-deal-refused');

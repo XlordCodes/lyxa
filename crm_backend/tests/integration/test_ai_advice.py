@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.models.ai_call import AiCall
 from app.models.crm import Contact, Deal, Lead
 from app.services.ai_query_service import MAX_TOOL_CALLS, UNVERIFIED
+from tests.stages import stage_id_for
 
 pytestmark = pytest.mark.asyncio
 
@@ -107,7 +108,7 @@ def _workspace(db, make_workspace_user, deal_value_cents=250000):
     db.add(lead)
     db.commit()
     db.refresh(lead)
-    db.add(Deal(tenant_id=user.tenant_id, lead_id=lead.id, value_cents=deal_value_cents, stage="qualified", seller_id=user.id))
+    db.add(Deal(tenant_id=user.tenant_id, lead_id=lead.id, value_cents=deal_value_cents, stage_id=stage_id_for(db, user.tenant_id, "qualified"), seller_id=user.id))
     db.commit()
     return user, contact
 

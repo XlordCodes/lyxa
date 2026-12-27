@@ -53,6 +53,7 @@ from app.models.message_media import MessageMedia
 from app.models.tenant import Tenant
 from app.models.whatsapp_template import WhatsAppTemplate
 from app.services.media_store import media_store
+from tests.stages import stage_id_for
 from tests.conftest import confirmed
 
 pytestmark = pytest.mark.asyncio
@@ -192,6 +193,9 @@ RESOURCE_FOR_PARAM = {
     # A signed-in device belonging to the other workspace's user: ending it from
     # here must read as not found, and must not end their session.
     "session_id": "session_id",
+    # A column on the other workspace's board. Renaming or removing it from here
+    # must read as not found: a board is one business's process.
+    "stage_id": "stage_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -210,6 +214,10 @@ BODY_FOR = {
     # of workspace A's and the only question left is tenancy.
     ("POST", "/v1/api/deals/{deal_id}/attachments"): {"file_id": "$stored_file_id"},
     ("POST", "/v1/api/deals/{deal_id}/reopen"): {},
+    # Renaming a column on another workspace's board: the body has to be a name,
+    # or the request model answers before the handler and the question "whose
+    # board is this" is never asked.
+    ("PATCH", "/v1/api/stages/{stage_id}"): {"name": "Sweep column"},
     # Closing names the outcome, which has a default of won, so the sweep's empty
     # body reaches the handler: the question is which workspace the deal belongs
     # to, not which way it ended.
@@ -516,7 +524,11 @@ def sweep(db_session, make_workspace_user, headers_for):
     # caller from workspace B rather than 404-ing on a row that never existed.
     # Built after the lead is flushed: a deal's lead_id is NOT NULL.
     deal = Deal(
-        tenant_id=a.tenant.id, lead_id=lead.id, value_cents=1000, seller_id=a.user.id
+        tenant_id=a.tenant.id,
+        lead_id=lead.id,
+        value_cents=1000,
+        stage_id=stage_id_for(db_session, a.tenant.id, "new"),
+        seller_id=a.user.id,
     )
     db_session.add(deal)
     db_session.commit()
@@ -667,6 +679,8 @@ def sweep(db_session, make_workspace_user, headers_for):
         "session_id": _sweep_session(db_session, a.tenant.id, a.user.id),
         "quote_id": _sweep_quote(db_session, a.tenant.id, a.user.id),
         "schedule_id": _sweep_schedule(db_session, a.tenant.id, contact.id, a.user.id),
+        # The last stage on A's board, so a removal from B has a real id to miss.
+        "stage_id": _sweep_stage(db_session, a.tenant.id),
     }
     return a, b
 
@@ -1045,3 +1059,11 @@ async def test_a_foreign_caller_cannot_change_the_other_workspace(client: AsyncC
             if before[table] != after[table]
         )
     )
+
+
+def _sweep_stage(db, tenant_id: int) -> int:
+    """The last column on this workspace's board, so a stranger has a real id."""
+    from app.services import deal_stages
+
+    rows = deal_stages.stages_for(db, tenant_id)
+    return rows[-1].id

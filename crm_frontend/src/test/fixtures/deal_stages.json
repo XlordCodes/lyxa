@@ -1,0 +1,50 @@
+[
+  {
+    "id": 1,
+    "name": "New",
+    "position": 0,
+    "probability": 10,
+    "is_won": false,
+    "is_closed": false
+  },
+  {
+    "id": 2,
+    "name": "Qualified",
+    "position": 1,
+    "probability": 30,
+    "is_won": false,
+    "is_closed": false
+  },
+  {
+    "id": 3,
+    "name": "Proposal",
+    "position": 2,
+    "probability": 50,
+    "is_won": false,
+    "is_closed": false
+  },
+  {
+    "id": 4,
+    "name": "Negotiation",
+    "position": 3,
+    "probability": 70,
+    "is_won": false,
+    "is_closed": false
+  },
+  {
+    "id": 5,
+    "name": "Won",
+    "position": 4,
+    "probability": 100,
+    "is_won": true,
+    "is_closed": true
+  },
+  {
+    "id": 6,
+    "name": "Lost",
+    "position": 5,
+    "probability": 0,
+    "is_won": false,
+    "is_closed": true
+  }
+]

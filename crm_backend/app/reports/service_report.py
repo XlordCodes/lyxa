@@ -13,7 +13,9 @@ a caller cannot accidentally read platform-wide numbers.
 import logging
 from typing import Dict, List, Any
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import func, text
+
+from app.services import deal_stages
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +118,7 @@ class ReportService:
 # so the report weighted a deal differently from the screen that created it. A
 # second spelling of the same rule is the bug it was meant to prevent.
 
-DEAL_STAGE_ORDER = ("new", "qualified", "proposal", "negotiation", "won", "lost")
+# The stage order is the workspace's own now, read from its stage rows.
 
 # A quote that was sent to somebody and has since been decided one way or the
 # other. A draft was never in front of a customer, so it is not a lost sale.
@@ -150,7 +152,7 @@ class SalesSummaryService:
 
         from sqlalchemy import func
 
-        from app.models.crm import Contact, Deal
+        from app.models.crm import Contact, Deal, DealStage
         from app.models.finance import Invoice, Payment
         from app.models.quote import Quote
         from app.models.tenant import Tenant
@@ -366,21 +368,22 @@ class SalesSummaryService:
             # deals-board defect, in the report this time.
             stage_rows = (
                 self.db.query(
-                    Deal.stage,
+                    DealStage.name,
                     func.count(Deal.id),
                     func.coalesce(func.sum(Deal.value_cents), 0),
                     func.coalesce(
                         func.sum(Deal.value_cents * func.coalesce(Deal.probability, 0)), 0
                     ),
                 )
-                .filter(Deal.tenant_id == tenant_id)
-                .group_by(Deal.stage)
+                .join(DealStage, DealStage.id == Deal.stage_id)
+                .filter(Deal.tenant_id == tenant_id, DealStage.tenant_id == tenant_id)
+                .group_by(DealStage.name)
                 .all()
             )
             by_stage = {stage: (count, value, weighted) for stage, count, value, weighted in stage_rows}
             pipeline = []
             pipeline_weighted = 0
-            for stage in DEAL_STAGE_ORDER:
+            for stage in [row.name for row in deal_stages.stages_for(self.db, tenant_id)]:
                 count, value, weighted_parts = by_stage.get(stage, (0, 0, 0))
                 weighted = int(weighted_parts) // 100
                 pipeline.append(

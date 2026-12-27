@@ -19,6 +19,7 @@ import pytest
 from app.models.crm import Deal, Lead
 from app.repos.deal_repo import DealRepo
 from app.repos.lead_repo import LeadRepo
+from tests.stages import stage_id_for
 
 pytestmark = pytest.mark.asyncio
 
@@ -56,14 +57,16 @@ def _deals(db, tenant_id, lead_id, count):
                 tenant_id=tenant_id,
                 lead_id=lead_id,
                 value_cents=1000 + index,
-                stage="new",
+                stage_id=stage_id_for(db, tenant_id, "new"),
                 created_at=moment,
             )
             for index in range(count)
         ]
     )
     db.commit()
-    db.execute(Deal.__table__.update().values(stage="new"))
+    db.execute(
+        Deal.__table__.update().values(stage_id=stage_id_for(db, tenant_id, "new"))
+    )
     db.commit()
 
 
