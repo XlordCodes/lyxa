@@ -81,6 +81,7 @@ def stages_for(db: Session, tenant_id: int) -> List[DealStage]:
 
 
 def stages_by_id(db: Session, tenant_id: int) -> Dict[int, DealStage]:
+    """This workspace's stages, keyed by id, for a caller holding deal rows."""
     return {stage.id: stage for stage in stages_for(db, tenant_id)}
 
 
@@ -102,14 +103,17 @@ def default_stage(db: Session, tenant_id: int) -> Optional[DealStage]:
 
 
 def closed_stage_ids(db: Session, tenant_id: int) -> set:
+    """The ids of the stages a deal stops changing in, won and lost included."""
     return {stage.id for stage in stages_for(db, tenant_id) if stage.is_closed}
 
 
 def won_stage_ids(db: Session, tenant_id: int) -> set:
+    """The ids of the stages this workspace counts as revenue."""
     return {stage.id for stage in stages_for(db, tenant_id) if stage.is_won}
 
 
 def is_closed(db: Session, tenant_id: int, stage_id: Optional[int]) -> bool:
+    """Whether this workspace's stage ends a deal. False for an id it does not have."""
     if stage_id is None:
         return False
     return stage_id in closed_stage_ids(db, tenant_id)

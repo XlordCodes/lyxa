@@ -9,7 +9,7 @@ admin's decision, because a rename changes what every report says.
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -105,12 +105,16 @@ def update_stage(
     return stage
 
 
-@router.delete("/{stage_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{stage_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+)
 def delete_stage(
     stage_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin()),
-):
+) -> Response:
     """Take a column off the board. Refused, naming the count, while deals are in it."""
     try:
         deal_stages.delete_stage(db, current_user.tenant_id, stage_id)
@@ -118,3 +122,4 @@ def delete_stage(
     except Refusal as refused:
         db.rollback()
         raise HTTPException(status_code=refused.status_code, detail=str(refused))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
