@@ -10,7 +10,34 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
-## Duplicate detection and merge, 27 Dec - branch `merge-the-duplicates`, not merged
+## Duplicate detection and merge - MERGED as `69307c8`
+
+Table stake 2 of 6 is on main. Contacts and companies: candidates with the reason each pair is on the
+list, a merge that moves every referencing row before it marks the loser and leaves the loser as a
+pointer rather than a hole, the lists and counts and segments leaving a merged record out, a link to a
+merged record opening the survivor (chain followed, cycle stopped, writes refused 409 naming the
+survivor), the id-parity sweep across every by-id route, and `pages/Duplicates.tsx` for the screen.
+
+Gate 2417 passed, harness green, merge_check OK, all on tree `308f0294`; the merge commit's tree was
+re-verified as identical. This entry is a follow-up commit rather than part of the merge, for the same
+reason as last time: the merge had to land the exact tree both gates certified.
+
+Cost, honestly: five gate runs and three harness runs on this branch, and every single finding was
+mine, not the product's - a 400-vs-404 that leaked nothing but broke a security test, two missing model
+indexes, a stale role matrix, a payload check that could not resolve a URL built from a variable, an
+audit row whose commit was in the caller, bare-dict responses, f-string SQL, and a screen with no check
+in the harness. The gate is worth its fourteen minutes; the lesson is to run it earlier in a branch
+rather than after the screen.
+
+Next:
+1. The duplicates page was looked at at 1440 in its empty state only. A pair rendered with its reason
+   has two frontend tests and no eyes. Seed a duplicate in a harness workspace and look.
+2. The deals board at 640 - still not looked at.
+3. `test_two_campaigns_cannot_spend_the_same_allowance` still flickers across gate chunks (quota counter
+   keyed by tenant id, chunks share one redis across databases).
+4. Table stake 3 of 6: mailbox connect and threads on the contact timeline.
+
+## Duplicate detection and merge, 27 Dec - branch history (kept for the record)
 
 Table stake 2 of 6. The product refused a duplicate it saw at the door and had nothing to say about
 the ones already inside, which is how importing the same list twice leaves two of everyone.
