@@ -18,7 +18,8 @@ revoked stays in the list with the provider's words on it, because a mailbox tha
 the failure the screen exists for - the same shape as a setting that fails silently.
 
 Two frontend tests, one for the reason a broken connection shows and one for the read-it-again button, and
-a check in the harness's click-through so the screen is looked at rather than merely routed. The connect
+a check in the harness's click-through, which proves the route renders the page's own words - it is not a
+person looking at the page. The pixels of this screen and of the duplicates pair are both still owed. The connect
 button starts the provider sign-in and leaves the browser for it; the callback lands on the API, not here.
 
 ## Mail on the contact timeline - branch `mail-on-the-timeline`
