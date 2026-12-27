@@ -10,7 +10,29 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
-## Configurable pipeline stages, 27 Dec - on branch `stages-are-rows`, not merged
+## Configurable pipeline stages - MERGED as `c26314d`
+
+Table stake 1 of 6 is on main. The six stages are rows (`deal_stages`), seeded by an `AFTER INSERT ON
+tenants` trigger so a workspace cannot exist without a board, with `is_won`/`is_closed` on the row. Every
+reader and writer moved in the same change: board queries, the service, reports, the importer, the
+assistant's tools and context, exports. `/v1/api/stages` lets an admin add, rename, reorder, mark won or
+closed, and remove a column, refused while deals stand in it and naming the count. The board draws the
+workspace's own columns; a card groups by `stage_id`; a drag PATCHes `stage_id`.
+
+Gate: 2304 passed, tree `7a8d0270`. Harness: green on the same tree. merge_check: OK.
+
+This entry is a follow-up commit rather than part of the merge, and the reason is the gate itself: the
+merge had to land the exact tree both gates certified, so a doc edit inside the merge commit would have
+made the certified tree a tree that never ran.
+
+Next, in this order:
+1. `test_two_campaigns_cannot_spend_the_same_allowance` failed once inside the gate and passes alone: the
+   gate's chunks share one redis, so a campaign-allowance test can see another chunk's spend. A quota
+   test that depends on nobody else spending will keep flickering.
+2. The deals board at 640: looked at 1440, not yet at 640.
+3. Table stake 2 of 6: duplicate detection and merge for contacts and companies.
+
+## Configurable pipeline stages, 27 Dec - branch history (kept for the record)
 
 Table stake 1 of 6. The six stages were spelled four times and fixed by a CHECK constraint; they are
 rows now (`deal_stages`), seeded with the six for every workspace, with `is_won`/`is_closed` carrying
