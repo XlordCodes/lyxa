@@ -21,11 +21,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.authentication.deps import get_current_user
-from app.core.permissions import require_admin, require_viewer
+from app.core.permissions import require_admin, require_member, require_viewer
 from app.database import get_db
 from app.models.auth import User
 from app.models.mailbox_connection import MailboxConnection
-from app.services import mailbox_connect
+from app.services import mailbox_connect, mailbox_sync
 from app.services.mailbox_provider import MailboxProvider, MailboxRefused, provider_for
 
 router = APIRouter()
@@ -60,6 +60,14 @@ class MailboxIn(BaseModel):
     access_token: str = Field(..., min_length=1)
     refresh_token: Optional[str] = None
     scopes: Optional[str] = Field(None, max_length=500)
+
+
+class SyncOut(BaseModel):
+    """What one sync did, in counts: nothing here is a message body."""
+
+    created: int
+    skipped: int
+    unmatched: int
 
 
 class MailboxDisconnected(BaseModel):
@@ -254,3 +262,38 @@ def refresh_mailbox(
         pass
     db.refresh(mailbox)
     return mailbox
+
+
+@router.post("/{mailbox_id}/sync", response_model=SyncOut)
+def sync_mailbox(
+    mailbox_id: int,
+    registry: Dict[str, MailboxProvider] = Depends(provider_registry),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Read the mailbox and put what is new on the timeline.
+
+    A provider that refuses is not a 500: the connection is marked as needing a
+    sign-in, and the caller is told so with the counts it managed.
+    """
+    mailbox = _live(db, current_user.tenant_id).filter(MailboxConnection.id == mailbox_id).first()
+    if mailbox is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mailbox not found")
+
+    provider = registry.get(mailbox.provider)
+    if provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That mail provider is not one this workspace can connect.",
+        )
+
+    try:
+        counts = mailbox_sync.sync(db, mailbox, provider)
+    except MailboxRefused:
+        # access_token has already put the reason on the connection.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This mailbox needs signing in again.",
+        )
+    return SyncOut(**counts)
