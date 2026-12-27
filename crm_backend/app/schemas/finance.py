@@ -325,13 +325,23 @@ class IssueLineIn(BaseModel):
     description: str = Field(..., min_length=3, max_length=200)
     quantity: Decimal = Field(..., gt=0)
     unit_price: Decimal = Field(..., ge=0)
-    hsn_sac: str = Field(..., min_length=4, max_length=8, description="HSN for goods, SAC for services")
-    unit: str = Field(..., min_length=1, max_length=16)
+    #: Optional when the line names a price book item: the book carries the code
+    #: and the unit, and typing them again is how the two disagree. The route
+    #: refuses a line that has neither.
+    hsn_sac: Optional[str] = Field(
+        None, min_length=4, max_length=8, description="HSN for goods, SAC for services"
+    )
+    unit: Optional[str] = Field(None, min_length=1, max_length=16)
     tax_rate_bp: int = Field(..., ge=0, le=2800, description="Rate in basis points: 18% is 1800")
+    #: When the line names something in the price book, the book's price is the
+    #: price. A line that disagrees is refused rather than quietly re-priced.
+    price_book_item_id: Optional[int] = None
 
     @field_validator("hsn_sac")
     @classmethod
-    def _digits(cls, value: str) -> str:
+    def _digits(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
         digits = value.strip()
         if not digits.isdigit():
             raise ValueError("HSN and SAC codes are digits.")

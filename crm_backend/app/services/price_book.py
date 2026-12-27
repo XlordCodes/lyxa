@@ -45,16 +45,17 @@ def item_for(db: Session, tenant_id: int, item_id: int) -> Optional[PriceBookIte
     return live(db, tenant_id).filter(PriceBookItem.id == item_id).first()
 
 
-def price_line(db: Session, tenant_id: int, line) -> None:
+def resolve(db: Session, tenant_id: int, line) -> Optional[dict]:
     """
-    Fill a quote line from the book, or refuse it.
+    The book's values for a line that names an item, or None when it names none.
 
-    Mutates the line in place so the caller keeps one way of writing a line: the
-    book's values when there is an item, the payload's when there is not.
+    One resolver, used by quotes and by invoices: a line priced from the book is
+    priced the same way whichever document it is on, and the refusal reads the
+    same in both places.
     """
     item_id = getattr(line, "price_book_item_id", None)
     if not item_id:
-        return
+        return None
 
     item = item_for(db, tenant_id, item_id)
     if item is None:
@@ -66,9 +67,27 @@ def price_line(db: Session, tenant_id: int, line) -> None:
     if sent != Decimal(item.unit_price):
         raise PriceRefused(item.name, sent, Decimal(item.unit_price))
 
-    line.unit_price = Decimal(item.unit_price)
-    line.tax_rate_bp = int(item.tax_rate_bp or 0)
-    if item.unit:
-        line.unit = item.unit
-    if item.hsn_sac:
-        line.hsn_sac = item.hsn_sac
+    return {
+        "unit_price": Decimal(item.unit_price),
+        "tax_rate_bp": int(item.tax_rate_bp or 0),
+        "unit": item.unit or getattr(line, "unit", None),
+        "hsn_sac": item.hsn_sac or getattr(line, "hsn_sac", None),
+    }
+
+
+def price_line(db: Session, tenant_id: int, line) -> None:
+    """
+    Fill a line in place from the book, or refuse it.
+
+    For the callers whose line is a mutable object; the invoice's line is a named
+    tuple and rebuilds itself from the same `resolve`.
+    """
+    values = resolve(db, tenant_id, line)
+    if values is None:
+        return
+    line.unit_price = values["unit_price"]
+    line.tax_rate_bp = values["tax_rate_bp"]
+    if values["unit"]:
+        line.unit = values["unit"]
+    if values["hsn_sac"]:
+        line.hsn_sac = values["hsn_sac"]

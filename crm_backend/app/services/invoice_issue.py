@@ -37,6 +37,7 @@ import logging
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
+from app.services import price_book
 from app.core.money import line_total, money
 from typing import Iterable, NamedTuple, Optional
 from zoneinfo import ZoneInfo
@@ -63,6 +64,9 @@ class IssueLine(NamedTuple):
     hsn_sac: str
     unit: str
     tax_rate_bp: int
+    #: The book item this line was priced from, when it names one. Resolved before
+    #: the arithmetic, so the invoice is priced from the book and not from the form.
+    price_book_item_id: Optional[int] = None
 
 
 class LineGst(NamedTuple):
@@ -223,6 +227,34 @@ def _context(
             "is unknown. Add a billing or delivery state to the contact first."
         )
     return tenant, contact, state
+
+
+def _from_the_book(db: Session, tenant_id: int, lines: Iterable[IssueLine]) -> list:
+    """
+    Price every line that names a book item before the arithmetic runs.
+
+    An invoice line is a named tuple, so the book's values come back as a new
+    line rather than being written into this one: the same resolver the quote
+    uses, and the same refusals.
+    """
+    resolved = []
+    for line in lines:
+        # The book's own refusals travel as themselves rather than being wrapped:
+        # a price disagreement is the same fact on a quote and on an invoice, and
+        # it answers with the same status on both.
+        values = price_book.resolve(db, tenant_id, line)
+        if values is None:
+            resolved.append(line)
+            continue
+        resolved.append(
+            line._replace(
+                unit_price=values["unit_price"],
+                tax_rate_bp=values["tax_rate_bp"],
+                unit=values["unit"] or line.unit,
+                hsn_sac=values["hsn_sac"] or line.hsn_sac,
+            )
+        )
+    return resolved
 
 
 def _price(
@@ -466,7 +498,7 @@ def issue(
     """
     moment = now or datetime.now(timezone.utc)
     tenant, contact, state = _context(db, tenant_id, contact_id)
-    priced = _price(db, tenant, contact, state, lines, moment)
+    priced = _price(db, tenant, contact, state, _from_the_book(db, tenant_id, lines), moment)
 
     invoice = Invoice(
         tenant_id=tenant_id,
@@ -494,6 +526,7 @@ def issue(
                 cgst_amount=cgst if priced.intra_state else None,
                 sgst_amount=sgst if priced.intra_state else None,
                 igst_amount=igst if not priced.intra_state else None,
+                price_book_item_id=line.price_book_item_id,
             )
         )
 
