@@ -67,12 +67,29 @@ async def test_redis_down_allows_rather_than_refusing(monkeypatch):
     the log line is the alarm.
     """
 
+    asked: list[str] = []
+
     async def _nothing(key: str, expire_seconds: int):
+        asked.append(key)
         return None
 
     monkeypatch.setattr(public_rate_limit, "increment_counter", _nothing)
-    await public_rate_limit.check("ip", "203.0.113.7", limit=1)
-    await public_rate_limit.check("ip", "203.0.113.7", limit=1)
+    before = public_rate_limit.unavailable_report()["events"]
+
+    # Under the ceiling and well past it: with nothing able to count, every one of
+    # them is allowed. Asserting "nothing raised" would also pass if the limiter
+    # were still counting and simply had room, or if the patch missed its target
+    # and the real cache answered, so the count and the outcome are the assertion.
+    for _ in range(4):
+        await public_rate_limit.check("ip", "203.0.113.7", limit=1)
+
+    assert len(asked) == 4, (
+        "the replaced counter was never called, so this proves nothing about a "
+        f"cache that is down (calls: {len(asked)})"
+    )
+    report = public_rate_limit.unavailable_report()
+    assert report["events"] == before + 4, "the limiter allowed requests it could not count in silence"
+    assert report["last"] is not None
 
 
 @pytest.mark.asyncio

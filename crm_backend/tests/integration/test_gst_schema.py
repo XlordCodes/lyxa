@@ -83,6 +83,35 @@ async def test_the_same_number_in_another_year_or_workspace_is_a_different_seria
         db_session, other, other_contact, invoice_number="INV/2026-27/0001", financial_year="2026-27"
     )
 
+    # Read them back rather than trusting the inserts: three documents, one number,
+    # and the pair that tells them apart is (workspace, year) - not the number.
+    # Scoped to the two workspaces this test made: the suite runs its slices in
+    # parallel against one database, and another test's invoice with the same
+    # number is not this test's business - reading every row with that number made
+    # this pass alone and fail in the gate.
+    rows = (
+        db_session.query(Invoice.tenant_id, Invoice.financial_year)
+        .filter(
+            Invoice.invoice_number == "INV/2026-27/0001",
+            Invoice.tenant_id.in_([me.tenant_id, other.tenant_id]),
+        )
+        .all()
+    )
+    assert len(rows) == 3, (
+        "the same number did not survive in another financial year and another "
+        f"workspace, so it is not scoped to either (rows: {rows})"
+    )
+    assert len(set(rows)) == 3, f"two of the three documents share a workspace and year: {rows}"
+    assert {row.tenant_id for row in rows} == {me.tenant_id, other.tenant_id}
+
+    # And the other side of the same index: the same year in the same workspace is
+    # the one pair that may not repeat.
+    with pytest.raises(IntegrityError):
+        _invoice(
+            db_session, me, contact, invoice_number="INV/2026-27/0001", financial_year="2026-27"
+        )
+    db_session.rollback()
+
 
 async def test_two_imported_invoices_do_not_collide_on_a_missing_serial(
     db_session, make_workspace_user
