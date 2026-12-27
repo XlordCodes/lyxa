@@ -248,8 +248,11 @@ class Deal(Base):
     # rows (DealStage) rather than a fixed set, because every business names its
     # process differently and a product that only speaks its own words cannot be
     # used by a business whose process is not ours.
+    #: Not null, and the migration says so too: a deal in no column is a deal
+    #: nobody can see, so the column refuses the state rather than the board
+    #: having to render it.
     stage_id = Column(
-        Integer, ForeignKey("deal_stages.id", ondelete="RESTRICT"), nullable=True, index=True
+        Integer, ForeignKey("deal_stages.id", ondelete="RESTRICT"), nullable=False, index=True
     )
 
     #: The stage row itself, always loaded with the deal. A board that had to
