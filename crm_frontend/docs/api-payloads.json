@@ -1,0 +1,1750 @@
+{
+  "summary": {
+    "calls": 201,
+    "literal": 46,
+    "incomplete": 4,
+    "non_literal": 34,
+    "with_body": 84
+  },
+  "calls": [
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 55,
+      "method": "GET",
+      "path": "/contacts/{contactId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 216,
+      "method": "DELETE",
+      "path": "/privacy/customers/{contactid}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/contacts/ContactDrawer.tsx",
+      "line": 331,
+      "method": "DELETE",
+      "path": "/contacts/{contactid}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/dashboard/CommandChat.tsx",
+      "line": 236,
+      "method": "POST",
+      "path": "/ai/ask",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/components/deals/DealNotesAndFiles.tsx",
+      "line": 57,
+      "method": "GET",
+      "path": "/deals/{dealId}/notes",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/deals/DealNotesAndFiles.tsx",
+      "line": 65,
+      "method": "GET",
+      "path": "/deals/{dealId}/attachments",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/deals/DealNotesAndFiles.tsx",
+      "line": 75,
+      "method": "POST",
+      "path": "/deals/{dealId}/notes",
+      "kind": "literal",
+      "keys": [
+        "body"
+      ]
+    },
+    {
+      "file": "src/components/deals/DealNotesAndFiles.tsx",
+      "line": 94,
+      "method": "POST",
+      "path": "/files",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/components/deals/DealNotesAndFiles.tsx",
+      "line": 97,
+      "method": "POST",
+      "path": "/deals/{dealId}/attachments",
+      "kind": "literal",
+      "keys": [
+        "file_id"
+      ]
+    },
+    {
+      "file": "src/components/deals/DealNotesAndFiles.tsx",
+      "line": 111,
+      "method": "DELETE",
+      "path": "/deals/{dealId}/attachments/{fileId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/deals/DealNotesAndFiles.tsx",
+      "line": 123,
+      "method": "GET",
+      "path": "/deals/{dealId}/attachments/{filefile_id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/export/ExportButton.tsx",
+      "line": 56,
+      "method": "GET",
+      "path": "/exports/jobs/{jobid}/download",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/export/ExportButton.tsx",
+      "line": 87,
+      "method": "POST",
+      "path": "/exports/jobs",
+      "kind": "literal",
+      "keys": [
+        "kind",
+        "filters"
+      ]
+    },
+    {
+      "file": "src/components/export/ExportButton.tsx",
+      "line": 102,
+      "method": "GET",
+      "path": "/exports/jobs/{jobid}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/inbox/MessageMedia.tsx",
+      "line": 70,
+      "method": "GET",
+      "path": "/chat/media/{mediaid}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/inbox/MessageMedia.tsx",
+      "line": 90,
+      "method": "GET",
+      "path": "/chat/media/{mediaid}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/inbox/MessageMedia.tsx",
+      "line": 166,
+      "method": "GET",
+      "path": "/chat/media/{mediaid}/state",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/inbox/MessageMedia.tsx",
+      "line": 191,
+      "method": "POST",
+      "path": "/chat/media/{mediaid}/retry",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/inbox/SendTemplateDialog.tsx",
+      "line": 56,
+      "method": "GET",
+      "path": "/whatsapp/templates",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/inbox/SendTemplateDialog.tsx",
+      "line": 64,
+      "method": "POST",
+      "path": "/whatsapp/send-template",
+      "kind": "literal",
+      "keys": [
+        "to",
+        "template_name",
+        "language_code",
+        "purpose"
+      ]
+    },
+    {
+      "file": "src/components/layout/VerifyEmailBanner.tsx",
+      "line": 31,
+      "method": "POST",
+      "path": "/auth/email/resend",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/pipeline/ConvertLeadDialog.tsx",
+      "line": 43,
+      "method": "POST",
+      "path": "/leads/{id}/convert?value_cents={valueCents}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/pipeline/KanbanView.tsx",
+      "line": 101,
+      "method": "PATCH",
+      "path": "/leads/{id}",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 82,
+      "method": "PATCH",
+      "path": "/leads/{leadid}",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 101,
+      "method": "PATCH",
+      "path": "/leads/{leadid}",
+      "kind": "literal",
+      "keys": [
+        "contact_id"
+      ]
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 121,
+      "method": "POST",
+      "path": "/leads/{leadid}/convert?value_cents={valueCents}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/pipeline/LeadDrawer.tsx",
+      "line": 420,
+      "method": "GET",
+      "path": "/evidence/leads/{leadId}/pages",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/pipeline/ListView.tsx",
+      "line": 60,
+      "method": "PATCH",
+      "path": "/leads/{id}",
+      "kind": "literal",
+      "keys": [
+        "status"
+      ]
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 79,
+      "method": "GET",
+      "path": "/automations/fields",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 84,
+      "method": "GET",
+      "path": "/automations",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 96,
+      "method": "POST",
+      "path": "/automations",
+      "kind": "literal",
+      "keys": [
+        "name",
+        "trigger",
+        "action",
+        "wait_minutes",
+        "channel",
+        "template_id",
+        "task_title"
+      ]
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 118,
+      "method": "PATCH",
+      "path": "/automations/{ruleid}",
+      "kind": "literal",
+      "keys": [
+        "enabled"
+      ]
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 127,
+      "method": "DELETE",
+      "path": "/automations/{ruleid}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/AutomationsCard.tsx",
+      "line": 138,
+      "method": "POST",
+      "path": "/automations/{ruleid}/dry-run",
+      "kind": "literal",
+      "keys": [
+        "subject_type",
+        "subject_id"
+      ]
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 59,
+      "method": "GET",
+      "path": "/ingest-keys",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 78,
+      "method": "POST",
+      "path": "/ingest-keys",
+      "kind": "literal",
+      "keys": [
+        "label"
+      ]
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 87,
+      "method": "POST",
+      "path": "/ingest-keys/{id}/rotate",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 98,
+      "method": "DELETE",
+      "path": "/ingest-keys/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/IngestKeys.tsx",
+      "line": 108,
+      "method": "PUT",
+      "path": "/ingest-keys/{id}/feed",
+      "kind": "literal",
+      "keys": [
+        "feed_url"
+      ]
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 44,
+      "method": "GET",
+      "path": "/capture/form",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 53,
+      "method": "GET",
+      "path": "/tenants/{usertenant_id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 66,
+      "method": "PATCH",
+      "path": "/tenants/{usertenant_id}",
+      "kind": "literal",
+      "keys": [
+        "page_revisit_alerts"
+      ]
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 92,
+      "method": "POST",
+      "path": "/capture/form/rotate",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/PendingInvites.tsx",
+      "line": 31,
+      "method": "GET",
+      "path": "/auth/users/invites",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/PendingInvites.tsx",
+      "line": 38,
+      "method": "POST",
+      "path": "/auth/users/invite/{inviteid}/resend",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/contexts/AuthContext.tsx",
+      "line": 43,
+      "method": "GET",
+      "path": "/auth/users/me",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/contexts/AuthContext.tsx",
+      "line": 70,
+      "method": "GET",
+      "path": "/auth/users/me",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/contexts/AuthContext.tsx",
+      "line": 83,
+      "method": "GET",
+      "path": "/auth/users/me",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/contexts/AuthContext.tsx",
+      "line": 96,
+      "method": "POST",
+      "path": "/auth/register",
+      "kind": "literal",
+      "keys": [
+        "name",
+        "email",
+        "password",
+        "accepted_terms_version",
+        "accepted_privacy_version"
+      ]
+    },
+    {
+      "file": "src/contexts/AuthContext.tsx",
+      "line": 108,
+      "method": "GET",
+      "path": "/auth/users/me",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/contexts/AuthContext.tsx",
+      "line": 128,
+      "method": "POST",
+      "path": "/auth/logout",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/contexts/AuthContext.tsx",
+      "line": 147,
+      "method": "GET",
+      "path": "/auth/users/me",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useAISuggestions.ts",
+      "line": 10,
+      "method": "POST",
+      "path": "/ai/replies/{conversationId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useAdjustStock.ts",
+      "line": 23,
+      "method": "POST",
+      "path": "/inventory/products/{product_id}/adjust",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useAiSummary.ts",
+      "line": 12,
+      "method": "GET",
+      "path": "/vector/summarize/{convoId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useAssignment.ts",
+      "line": 34,
+      "method": "GET",
+      "path": "/inbox/conversations{query}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useAssignment.ts",
+      "line": 46,
+      "method": "GET",
+      "path": "/inbox/assignees",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useAssignment.ts",
+      "line": 58,
+      "method": "POST",
+      "path": "/inbox/conversations/{conversationId}/assign",
+      "kind": "literal",
+      "keys": [
+        "user_id"
+      ]
+    },
+    {
+      "file": "src/hooks/useAuditFeed.ts",
+      "line": 9,
+      "method": "GET",
+      "path": "/audit/activity",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useAuditLogs.ts",
+      "line": 16,
+      "method": "GET",
+      "path": "/audit/logs",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useBilling.ts",
+      "line": 30,
+      "method": "GET",
+      "path": "/billing",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useBilling.ts",
+      "line": 41,
+      "method": "POST",
+      "path": "/billing/plan",
+      "kind": "literal",
+      "keys": [
+        "plan"
+      ]
+    },
+    {
+      "file": "src/hooks/useBulkImportLeads.ts",
+      "line": 16,
+      "method": "POST",
+      "path": "/leads/bulk-import",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useBulkJobs.ts",
+      "line": 16,
+      "method": "GET",
+      "path": "/bulk/jobs?skip={skip}&limit={pageSize}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCampaigns.ts",
+      "line": 98,
+      "method": "GET",
+      "path": "/segments/fields",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCampaigns.ts",
+      "line": 111,
+      "method": "GET",
+      "path": "/segments",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCampaigns.ts",
+      "line": 121,
+      "method": "POST",
+      "path": "/segments",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCampaigns.ts",
+      "line": 144,
+      "method": "POST",
+      "path": "/segments/preview",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCampaigns.ts",
+      "line": 167,
+      "method": "POST",
+      "path": "/campaigns",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCampaigns.ts",
+      "line": 184,
+      "method": "GET",
+      "path": "/campaigns",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCampaigns.ts",
+      "line": 196,
+      "method": "GET",
+      "path": "/campaigns/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCommunications.ts",
+      "line": 10,
+      "method": "GET",
+      "path": "/messages?from_number={encodeURIComponentphoneNumber}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCommunications.ts",
+      "line": 30,
+      "method": "POST",
+      "path": "/whatsapp/send-text",
+      "kind": "literal",
+      "keys": [
+        "to_number",
+        "message"
+      ]
+    },
+    {
+      "file": "src/hooks/useCommunications.ts",
+      "line": 61,
+      "method": "POST",
+      "path": "/email/send-email",
+      "kind": "literal",
+      "keys": [
+        "to_email",
+        "subject",
+        "template_name",
+        "context"
+      ]
+    },
+    {
+      "file": "src/hooks/useCompanies.ts",
+      "line": 28,
+      "method": "GET",
+      "path": "/companies",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCompanies.ts",
+      "line": 40,
+      "method": "GET",
+      "path": "/contacts/{contactId}/companies",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCompanies.ts",
+      "line": 52,
+      "method": "GET",
+      "path": "/companies/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCompanies.ts",
+      "line": 64,
+      "method": "POST",
+      "path": "/companies",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCompanies.ts",
+      "line": 75,
+      "method": "POST",
+      "path": "/companies/{companyId}/contacts",
+      "kind": "literal",
+      "keys": [
+        "contact_id"
+      ]
+    },
+    {
+      "file": "src/hooks/useCompanies.ts",
+      "line": 86,
+      "method": "DELETE",
+      "path": "/companies/{companyId}/contacts/{contactId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useConsent.ts",
+      "line": 21,
+      "method": "GET",
+      "path": "/contacts/{contactId}/consent",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useConsent.ts",
+      "line": 41,
+      "method": "POST",
+      "path": "/contacts/{contactId}/consent",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useContacts.ts",
+      "line": 34,
+      "method": "GET",
+      "path": "/contacts?skip={skip}&limit={pageSize}{query}{order}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useConversations.ts",
+      "line": 9,
+      "method": "GET",
+      "path": "/chat/conversations?skip={skip}&limit={limit}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCreateBulkJob.ts",
+      "line": 18,
+      "method": "POST",
+      "path": "/bulk/jobs",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCreateContact.ts",
+      "line": 26,
+      "method": "POST",
+      "path": "/contacts",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCreateInvoice.ts",
+      "line": 25,
+      "method": "POST",
+      "path": "/finance/invoices",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCreateLead.ts",
+      "line": 26,
+      "method": "POST",
+      "path": "/leads/",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCreateProduct.ts",
+      "line": 25,
+      "method": "POST",
+      "path": "/inventory/products",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDashboardKPIs.ts",
+      "line": 29,
+      "method": "GET",
+      "path": "/analytics/dashboard/kpis",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDeals.ts",
+      "line": 41,
+      "method": "GET",
+      "path": "/deals/?{paramstoString}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDeleteUser.ts",
+      "line": 17,
+      "method": "DELETE",
+      "path": "/auth/users/{userId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDiscardDraftInvoice.ts",
+      "line": 23,
+      "method": "DELETE",
+      "path": "/finance/invoices/{datainvoice_id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDunning.ts",
+      "line": 27,
+      "method": "GET",
+      "path": "/finance/dunning",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDunning.ts",
+      "line": 38,
+      "method": "PATCH",
+      "path": "/finance/dunning",
+      "kind": "literal",
+      "keys": [
+        "enabled"
+      ]
+    },
+    {
+      "file": "src/hooks/useDunning.ts",
+      "line": 49,
+      "method": "POST",
+      "path": "/finance/invoices/{invoiceId}/chase",
+      "kind": "literal",
+      "keys": [
+        "stopped"
+      ]
+    },
+    {
+      "file": "src/hooks/useFollowupQueue.ts",
+      "line": 41,
+      "method": "GET",
+      "path": "/inbox/followups",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useFollowupQueue.ts",
+      "line": 54,
+      "method": "POST",
+      "path": "/inbox/followups/dismiss",
+      "kind": "literal",
+      "keys": [
+        "kind",
+        "conversation_id",
+        "days"
+      ]
+    },
+    {
+      "file": "src/hooks/useGstSupplier.ts",
+      "line": 19,
+      "method": "GET",
+      "path": "/finance/gst/supplier",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useInviteUser.ts",
+      "line": 29,
+      "method": "POST",
+      "path": "/auth/users/invite",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useInvoice.ts",
+      "line": 10,
+      "method": "GET",
+      "path": "/finance/invoices/{invoiceId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useInvoiceDocument.ts",
+      "line": 42,
+      "method": "POST",
+      "path": "/files",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useInvoiceDocument.ts",
+      "line": 45,
+      "method": "PUT",
+      "path": "/finance/invoices/{inputinvoiceId}/document",
+      "kind": "literal",
+      "keys": [
+        "file_id",
+        "issuer",
+        "number",
+        "document_date"
+      ]
+    },
+    {
+      "file": "src/hooks/useInvoiceDocument.ts",
+      "line": 92,
+      "method": "POST",
+      "path": "/finance/invoices/{inputinvoiceId}/send-document",
+      "kind": "literal",
+      "keys": [
+        "to_number",
+        "caption"
+      ]
+    },
+    {
+      "file": "src/hooks/useInvoiceHistory.ts",
+      "line": 34,
+      "method": "GET",
+      "path": "/finance/invoices/{invoiceId}/history",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useInvoices.ts",
+      "line": 16,
+      "method": "GET",
+      "path": "/finance/invoices?skip={skip}&limit={pageSize}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useIssueDraftInvoice.ts",
+      "line": 30,
+      "method": "POST",
+      "path": "/finance/invoices/{datainvoice_id}/issue",
+      "kind": "incomplete",
+      "keys": [
+        "items"
+      ]
+    },
+    {
+      "file": "src/hooks/useLeadTimeline.ts",
+      "line": 16,
+      "method": "GET",
+      "path": "/leads/{leadId}/timeline",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useLeads.ts",
+      "line": 40,
+      "method": "GET",
+      "path": "/leads/?{paramstoString}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useLeads.ts",
+      "line": 54,
+      "method": "POST",
+      "path": "/leads/bulk-delete",
+      "kind": "literal",
+      "keys": [
+        "lead_ids"
+      ]
+    },
+    {
+      "file": "src/hooks/useLeads.ts",
+      "line": 75,
+      "method": "PATCH",
+      "path": "/leads/bulk-update",
+      "kind": "literal",
+      "keys": [
+        "lead_ids",
+        "updates"
+      ]
+    },
+    {
+      "file": "src/hooks/useLeads.ts",
+      "line": 99,
+      "method": "POST",
+      "path": "/leads/{leadId}/convert",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useLeads.ts",
+      "line": 133,
+      "method": "GET",
+      "path": "/leads/{leadId}/timeline",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useLegalDocuments.ts",
+      "line": 15,
+      "method": "GET",
+      "path": "/legal/documents",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useMessages.ts",
+      "line": 28,
+      "method": "GET",
+      "path": "/chat/conversations/{conversationId}?{paramstoString}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useMfa.ts",
+      "line": 21,
+      "method": "GET",
+      "path": "/auth/mfa/status",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useMfa.ts",
+      "line": 31,
+      "method": "POST",
+      "path": "/auth/mfa/enrol",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useMfa.ts",
+      "line": 41,
+      "method": "POST",
+      "path": "/auth/mfa/confirm",
+      "kind": "literal",
+      "keys": [
+        "code"
+      ]
+    },
+    {
+      "file": "src/hooks/useMfa.ts",
+      "line": 52,
+      "method": "POST",
+      "path": "/auth/mfa/disable",
+      "kind": "literal",
+      "keys": [
+        "password"
+      ]
+    },
+    {
+      "file": "src/hooks/useModules.ts",
+      "line": 45,
+      "method": "GET",
+      "path": "/modules",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useModules.ts",
+      "line": 70,
+      "method": "PATCH",
+      "path": "/modules/{module}",
+      "kind": "literal",
+      "keys": [
+        "enabled"
+      ]
+    },
+    {
+      "file": "src/hooks/useModules.ts",
+      "line": 91,
+      "method": "POST",
+      "path": "/modules/profile",
+      "kind": "literal",
+      "keys": [
+        "profile"
+      ]
+    },
+    {
+      "file": "src/hooks/useNotifications.ts",
+      "line": 18,
+      "method": "GET",
+      "path": "/notifications",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useNotifications.ts",
+      "line": 30,
+      "method": "POST",
+      "path": "/notifications/{id}/read",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useNotifications.ts",
+      "line": 40,
+      "method": "POST",
+      "path": "/notifications/read-all",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useOpenInvites.ts",
+      "line": 27,
+      "method": "GET",
+      "path": "/auth/users/invites",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useOpenInvites.ts",
+      "line": 38,
+      "method": "DELETE",
+      "path": "/auth/users/invites/{inviteId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/usePaymentsProvider.ts",
+      "line": 30,
+      "method": "GET",
+      "path": "/finance/payments-provider",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/usePaymentsProvider.ts",
+      "line": 41,
+      "method": "PUT",
+      "path": "/finance/payments-provider",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/usePaymentsProvider.ts",
+      "line": 54,
+      "method": "DELETE",
+      "path": "/finance/payments-provider",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/usePaymentsProvider.ts",
+      "line": 67,
+      "method": "GET",
+      "path": "/finance/invoices/{invoiceId}/pay-link",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/usePaymentsProvider.ts",
+      "line": 85,
+      "method": "POST",
+      "path": "/finance/invoices/{invoiceId}/pay-link/revoke",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useProducts.ts",
+      "line": 16,
+      "method": "GET",
+      "path": "/inventory/products?skip={skip}&limit={pageSize}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useQuotes.ts",
+      "line": 64,
+      "method": "GET",
+      "path": "/quotes",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useQuotes.ts",
+      "line": 75,
+      "method": "GET",
+      "path": "/quotes/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useQuotes.ts",
+      "line": 87,
+      "method": "POST",
+      "path": "/quotes",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useQuotes.ts",
+      "line": 103,
+      "method": "PUT",
+      "path": "/quotes/{id}",
+      "kind": "incomplete",
+      "keys": [
+        "revision"
+      ]
+    },
+    {
+      "file": "src/hooks/useQuotes.ts",
+      "line": 116,
+      "method": "PATCH",
+      "path": "/quotes/{id}/status",
+      "kind": "literal",
+      "keys": [
+        "status"
+      ]
+    },
+    {
+      "file": "src/hooks/useQuotes.ts",
+      "line": 137,
+      "method": "POST",
+      "path": "/quotes/{id}/convert",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useQuotes.ts",
+      "line": 158,
+      "method": "POST",
+      "path": "/quotes/{id}/revise",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useQuotes.ts",
+      "line": 178,
+      "method": "POST",
+      "path": "/quotes/{id}/contact",
+      "kind": "literal",
+      "keys": [
+        "contact_id"
+      ]
+    },
+    {
+      "file": "src/hooks/useQuotes.ts",
+      "line": 196,
+      "method": "DELETE",
+      "path": "/quotes/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useReassignInvoice.ts",
+      "line": 24,
+      "method": "PATCH",
+      "path": "/finance/invoices/{datainvoice_id}/customer",
+      "kind": "literal",
+      "keys": [
+        "contact_id"
+      ]
+    },
+    {
+      "file": "src/hooks/useReceivables.ts",
+      "line": 32,
+      "method": "GET",
+      "path": "/finance/receivables",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useRecordPayment.ts",
+      "line": 14,
+      "method": "POST",
+      "path": "/finance/payments",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useRecurringInvoices.ts",
+      "line": 57,
+      "method": "GET",
+      "path": "/finance/recurring-invoices",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useRecurringInvoices.ts",
+      "line": 68,
+      "method": "GET",
+      "path": "/finance/recurring-invoices/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useRecurringInvoices.ts",
+      "line": 85,
+      "method": "POST",
+      "path": "/finance/recurring-invoices",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useRecurringInvoices.ts",
+      "line": 102,
+      "method": "PATCH",
+      "path": "/finance/recurring-invoices/{id}",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useRecurringInvoices.ts",
+      "line": 113,
+      "method": "DELETE",
+      "path": "/finance/recurring-invoices/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useRecurringInvoices.ts",
+      "line": 125,
+      "method": "POST",
+      "path": "/finance/recurring-invoices/{id}/run-now",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useRoles.ts",
+      "line": 14,
+      "method": "GET",
+      "path": "/auth/roles",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSalesSummary.ts",
+      "line": 62,
+      "method": "GET",
+      "path": "/analytics/sales-summary",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSavedReplies.ts",
+      "line": 15,
+      "method": "GET",
+      "path": "/saved-replies",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSavedReplies.ts",
+      "line": 26,
+      "method": "POST",
+      "path": "/saved-replies",
+      "kind": "literal",
+      "keys": [
+        "title",
+        "body"
+      ]
+    },
+    {
+      "file": "src/hooks/useSavedViews.ts",
+      "line": 33,
+      "method": "GET",
+      "path": "/saved-views?entity={entity}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSavedViews.ts",
+      "line": 44,
+      "method": "POST",
+      "path": "/saved-views",
+      "kind": "literal",
+      "keys": [
+        "entity",
+        "name",
+        "filters"
+      ]
+    },
+    {
+      "file": "src/hooks/useSavedViews.ts",
+      "line": 61,
+      "method": "PATCH",
+      "path": "/saved-views/{id}",
+      "kind": "literal",
+      "keys": [
+        "name",
+        "filters"
+      ]
+    },
+    {
+      "file": "src/hooks/useSavedViews.ts",
+      "line": 70,
+      "method": "DELETE",
+      "path": "/saved-views/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSendAllowance.ts",
+      "line": 24,
+      "method": "GET",
+      "path": "/bulk/quota",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSendInvoice.ts",
+      "line": 19,
+      "method": "GET",
+      "path": "/inbox/conversations/{conversationId}/invoices",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSendInvoice.ts",
+      "line": 68,
+      "method": "POST",
+      "path": "/finance/invoices/{invoiceId}/send-document",
+      "kind": "literal",
+      "keys": [
+        "caption"
+      ]
+    },
+    {
+      "file": "src/hooks/useSentiment.ts",
+      "line": 15,
+      "method": "POST",
+      "path": "/ai/sentiment/{messageId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSessions.ts",
+      "line": 21,
+      "method": "GET",
+      "path": "/auth/sessions",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSessions.ts",
+      "line": 32,
+      "method": "DELETE",
+      "path": "/auth/sessions/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSessions.ts",
+      "line": 42,
+      "method": "POST",
+      "path": "/auth/sessions/end-others",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useTasks.ts",
+      "line": 42,
+      "method": "GET",
+      "path": "/tasks",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useTasks.ts",
+      "line": 55,
+      "method": "GET",
+      "path": "/tasks",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useTasks.ts",
+      "line": 65,
+      "method": "POST",
+      "path": "/tasks",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useTasks.ts",
+      "line": 77,
+      "method": "PATCH",
+      "path": "/tasks/{id}",
+      "kind": "literal",
+      "keys": [
+        "due_at"
+      ]
+    },
+    {
+      "file": "src/hooks/useTasks.ts",
+      "line": 92,
+      "method": "POST",
+      "path": "/tasks/{id}/cancel",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useTasks.ts",
+      "line": 95,
+      "method": "POST",
+      "path": "/tasks/{id}/complete",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useTenant.ts",
+      "line": 9,
+      "method": "GET",
+      "path": "/tenants/{tenantId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useTenantUsers.ts",
+      "line": 11,
+      "method": "GET",
+      "path": "/auth/tenant/users",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useUpdatePassword.ts",
+      "line": 12,
+      "method": "PUT",
+      "path": "/auth/users/password",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useUpdateProfile.ts",
+      "line": 14,
+      "method": "PUT",
+      "path": "/auth/users/me",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useUpdateTenant.ts",
+      "line": 35,
+      "method": "PATCH",
+      "path": "/tenants/{tenantId}",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useUpdateTenantCredentials.ts",
+      "line": 16,
+      "method": "PATCH",
+      "path": "/tenants/{tenantId}/credentials",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useUpdateUserRole.ts",
+      "line": 18,
+      "method": "POST",
+      "path": "/roles/users/{datauser_id}/assign",
+      "kind": "literal",
+      "keys": [
+        "role_name"
+      ]
+    },
+    {
+      "file": "src/hooks/useVoidInvoice.ts",
+      "line": 21,
+      "method": "POST",
+      "path": "/finance/invoices/{datainvoice_id}/void",
+      "kind": "literal",
+      "keys": [
+        "reason"
+      ]
+    },
+    {
+      "file": "src/hooks/useWhatsAppStatus.ts",
+      "line": 20,
+      "method": "GET",
+      "path": "/whatsapp/status",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useWhatsAppTemplates.ts",
+      "line": 30,
+      "method": "GET",
+      "path": "/whatsapp/templates",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useWhatsAppTemplates.ts",
+      "line": 42,
+      "method": "POST",
+      "path": "/whatsapp/templates",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useWhatsAppTemplates.ts",
+      "line": 59,
+      "method": "POST",
+      "path": "/whatsapp/templates/{id}/submit",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useWhatsAppTemplates.ts",
+      "line": 76,
+      "method": "POST",
+      "path": "/whatsapp/templates/sync",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/lib/api.ts",
+      "line": 63,
+      "method": "POST",
+      "path": "/auth/token",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/lib/api.ts",
+      "line": 81,
+      "method": "POST",
+      "path": "/auth/mfa/verify",
+      "kind": "incomplete",
+      "keys": [
+        "challenge_token"
+      ]
+    },
+    {
+      "file": "src/pages/AcceptInvite.tsx",
+      "line": 43,
+      "method": "POST",
+      "path": "/auth/invite/accept",
+      "kind": "literal",
+      "keys": [
+        "token",
+        "name",
+        "password"
+      ]
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 99,
+      "method": "PATCH",
+      "path": "/deals/{id}",
+      "kind": "literal",
+      "keys": [
+        "stage"
+      ]
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 129,
+      "method": "DELETE",
+      "path": "/deals/{id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 146,
+      "method": "POST",
+      "path": "/deals/{id}/close",
+      "kind": "incomplete",
+      "keys": [
+        "outcome"
+      ]
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 165,
+      "method": "POST",
+      "path": "/deals/{id}/reopen",
+      "kind": "literal",
+      "keys": []
+    },
+    {
+      "file": "src/pages/Deals.tsx",
+      "line": 179,
+      "method": "POST",
+      "path": "/deals/",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/pages/Evidence.tsx",
+      "line": 56,
+      "method": "GET",
+      "path": "/evidence/who-opened",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 376,
+      "method": "POST",
+      "path": "/finance/invoices/{pendingInvoiceid}/send-email",
+      "kind": "literal",
+      "keys": [
+        "to_email"
+      ]
+    },
+    {
+      "file": "src/pages/ForgotPassword.tsx",
+      "line": 32,
+      "method": "POST",
+      "path": "/auth/password-reset/request",
+      "kind": "literal",
+      "keys": [
+        "email"
+      ]
+    },
+    {
+      "file": "src/pages/Import.tsx",
+      "line": 140,
+      "method": "POST",
+      "path": "/imports/preview",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/pages/Import.tsx",
+      "line": 153,
+      "method": "POST",
+      "path": "/imports/commit",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/pages/Pipeline.tsx",
+      "line": 50,
+      "method": "GET",
+      "path": "/leads/{focusId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/pages/ResetPassword.tsx",
+      "line": 42,
+      "method": "POST",
+      "path": "/auth/password-reset/confirm",
+      "kind": "literal",
+      "keys": [
+        "token",
+        "new_password"
+      ]
+    },
+    {
+      "file": "src/pages/VerifyEmail.tsx",
+      "line": 33,
+      "method": "POST",
+      "path": "/auth/email/verify",
+      "kind": "literal",
+      "keys": [
+        "token"
+      ]
+    }
+  ]
+}
