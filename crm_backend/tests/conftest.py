@@ -722,6 +722,26 @@ def headers_for():
 
 
 @pytest.fixture(scope="function")
+def deal_stage(db_session):
+    """
+    A workspace's stage id, by the name a person would use for it.
+
+    Deals name their stage by id now - the stages are rows, so there is no fixed
+    vocabulary to write in a fixture. A test that wants "qualified" asks for it by
+    name and gets the row this workspace actually has, which is also what proves
+    the rename works: a workspace that calls it "Site visit" asks for that.
+    """
+    from app.services import deal_stages
+
+    def _id(name: str, tenant_id: int) -> int:
+        row = deal_stages.stage_named(db_session, tenant_id, name)
+        assert row is not None, f"this workspace has no stage called {name!r}"
+        return row.id
+
+    return _id
+
+
+@pytest.fixture(scope="function")
 def test_workspace(db_session):
     """
     The workspace the default test user belongs to, with its three roles.
