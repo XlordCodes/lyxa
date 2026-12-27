@@ -11,6 +11,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/automations/{automation_id}` | admin, member |
 | DELETE | `/v1/api/companies/{company_id}/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
+| DELETE | `/v1/api/custom-fields/{definition_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}/attachments/{file_id}` | admin, member |
 | DELETE | `/v1/api/finance/invoices/{invoice_id}` | admin, member |
@@ -62,6 +63,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/contacts/{contact_id}` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/companies` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/consent` | admin, member |
+| GET | `/v1/api/custom-fields` | any authenticated role |
 | GET | `/v1/api/deals/` | any authenticated role |
 | GET | `/v1/api/deals/export` | admin, member |
 | GET | `/v1/api/deals/{deal_id}/attachments` | any authenticated role |
@@ -164,6 +166,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/contacts` | admin, member |
 | POST | `/v1/api/contacts/merge` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |
+| POST | `/v1/api/custom-fields` | admin, member |
 | POST | `/v1/api/deals/` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/attachments` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/close` | admin, member |
@@ -226,6 +229,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PUT | `/v1/api/auth/users/me` | any authenticated role |
 | PUT | `/v1/api/auth/users/password` | any authenticated role |
 | PUT | `/v1/api/contacts/{contact_id}` | admin, member |
+| PUT | `/v1/api/custom-fields/values/{entity}/{record_id}` | admin, member |
 | PUT | `/v1/api/finance/invoices/{invoice_id}/document` | admin, member |
 | PUT | `/v1/api/finance/payments-provider` | admin, member |
 | PUT | `/v1/api/ingest-keys/{key_id}/feed` | admin |
