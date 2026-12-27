@@ -44,8 +44,21 @@ the hook and the types: the board names a renamed and an invented stage, and doe
 words the product used to hardcode. Frontend suite 163 passed, `tsc -b` and `eslint --max-warnings 0`
 clean.
 
-Still to do before a PR: `docs/role-matrix.md` (push.sh cannot regenerate it - the three new admin
-routes are missing from it); then gate, harness, merge_check.
+`176877b`: the tenant sweep grew a stage_id resource and a body for the rename route, and found a real
+leak - a stranger's delete of a real stage id answered 400 while an id that never existed answered
+404, which tells a stranger which ids are real. Both answer 404 now. Sweep 350 passed.
+`docs/role-matrix.md` regenerated; push.sh could not do it because it runs the matrix test and that
+test was failing on the same missing fixture.
+
+`7e63b68`, from the gate's first run: `stages_for` seeded a workspace with no stages, so a read could
+write, and under row level security a session reading another workspace's board was refused mid-read.
+Seeding moved to where a workspace is created - signup, the migration, and the test factory - and the
+board's fixtures seed a board. Also: a tool call naming a stage the workspace does not have raises
+ToolError with the names it does have, rather than answering "no deals".
+
+The gate's first run was red on those two and is invalidated by the fix; it needs a clean run.
+
+Still to do before a PR: gate (clean), harness, merge_check.
 
 ## Configurable pipeline stages, 27 Dec - earlier note
 
