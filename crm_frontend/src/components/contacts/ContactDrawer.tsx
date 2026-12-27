@@ -23,6 +23,7 @@ import { useDeals } from '@/hooks/useDeals'
 import { formatMoneyFromCents } from '@/lib/money'
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency'
 import { ConsentPanel } from '@/components/contacts/ConsentPanel'
+import { ContactCustomFields } from './ContactCustomFields'
 import { ContactCompanies } from '@/components/contacts/ContactCompanies'
 import { RecordTasks } from '@/components/tasks/RecordTasks'
 
@@ -138,6 +139,12 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                                     </dd>
                                 </div>
                             </dl>
+                        )}
+                        {contact && (
+                            <ContactCustomFields
+                                contactId={contact.id}
+                                values={contact.custom_fields}
+                            />
                         )}
                         {contact && <ConsentPanel contactId={contact.id} />}
                         {contact && (
