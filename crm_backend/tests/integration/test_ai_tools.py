@@ -411,9 +411,14 @@ def test_unknown_arguments_are_refused():
                                                         "date_to": "2026-01-31", "limit": 5000})
 
 
-def test_bad_values_are_refused():
+def test_bad_values_are_refused(db_session, two_workspaces):
+    # A stage name is no longer checked against a fixed list here: the stages are
+    # rows, so "does this workspace have that stage" is a question only the
+    # database can answer, and the handler asks it. The schema-level checks below
+    # are still the schema's job.
+    a, _b = two_workspaces
     with pytest.raises(ToolError):
-        validate_arguments(TOOLS["list_deals"], {"stage": ["wishful"]})
+        run_tool("list_deals", db_session, a["tenant_id"], {"stage": ["wishful"]})
     with pytest.raises(ToolError):
         validate_arguments(TOOLS["revenue_for_period"], {"basis": "profit", "date_from": "2026-01-01",
                                                         "date_to": "2026-01-31"})

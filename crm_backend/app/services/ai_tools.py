@@ -329,14 +329,13 @@ def _list_deals(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResult
     if stages:
         wanted = [row.id for row in stage_rows if row.name.strip().lower() in {s.strip().lower() for s in stages}]
         if not wanted:
-            # A stage name the workspace does not have: an empty result, not every
-            # deal. Answering "all deals" here would be the wrong answer to the
-            # question actually asked.
-            return ToolResult(
-                columns=["Deal", "Customer", "Stage", "Value", "Owner", "Created"],
-                rows=[],
-                summary=f"No deals: this workspace has no stage called {', '.join(stages)}.",
-                truncated=False,
+            # A stage name this workspace does not have is a refusal, not an empty
+            # answer: "no deals" reads as a fact about the pipeline when the truth
+            # is that the question used a word this business does not use.
+            known = ", ".join(row.name for row in stage_rows)
+            raise ToolError(
+                f"This workspace has no stage called {', '.join(stages)}. "
+                f"Its stages are: {known}."
             )
         query = query.filter(Deal.stage_id.in_(wanted))
     if args.get("owner_id"):

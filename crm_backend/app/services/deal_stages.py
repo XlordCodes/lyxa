@@ -71,13 +71,13 @@ def stages_for(db: Session, tenant_id: int) -> List[DealStage]:
     """
     This workspace's board, left to right.
 
-    A workspace that has no stage rows gets the six defaults here, because every
-    caller of this function is asking "what can a deal be in" and the answer "none"
-    is never usable. The migration seeded every workspace that existed and signup
-    seeds every new one; this covers the paths that insert a tenant directly - a
-    test fixture, a restore, a script.
+    Reads only. It used to seed a workspace with none, which meant a read could
+    write - and under row level security a session reading another workspace's
+    board was refused mid-read, which is the right refusal for the wrong reason.
+    Seeding belongs where a workspace is created: signup, the migration, and the
+    connection that inserts a deal into a board that has none.
     """
-    return _rows(db, tenant_id) or seed_defaults(db, tenant_id)
+    return _rows(db, tenant_id)
 
 
 def stages_by_id(db: Session, tenant_id: int) -> Dict[int, DealStage]:
