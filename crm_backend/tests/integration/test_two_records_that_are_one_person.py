@@ -165,3 +165,66 @@ async def test_another_workspaces_contact_reads_as_not_found(
     assert res.status_code == 404, res.text
     db_session.expire_all()
     assert db_session.query(Contact).filter(Contact.id == theirs.id).one().deleted_at is None
+
+
+# --- the same question for a firm -------------------------------------------
+
+
+def _company(db, user, name, domain=None):
+    row = Company(tenant_id=user.tenant_id, name=name, domain=domain)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+async def test_two_companies_on_one_domain_are_a_candidate(
+    client, headers_for, db_session, make_workspace_user
+):
+    me = make_workspace_user()
+    first = _company(db_session, me, "Acme", domain="acme.example")
+    second = _company(db_session, me, "Acme Pvt Ltd", domain="www.acme.example")
+
+    res = await client.get("/v1/api/companies/duplicates", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    pairs = res.json()
+    ids = {frozenset((pair["keep"]["id"], pair["other"]["id"])) for pair in pairs}
+    assert frozenset((first.id, second.id)) in ids, pairs
+    pair = next(p for p in pairs if {p["keep"]["id"], p["other"]["id"]} == {first.id, second.id})
+    assert any("website" in reason for reason in pair["reasons"]), pair["reasons"]
+
+
+async def test_merging_two_companies_moves_their_people_once(
+    client, headers_for, db_session, make_workspace_user
+):
+    """A person at both firms is at the survivor once, not twice."""
+    from app.models.company import ContactCompany
+
+    me = make_workspace_user()
+    keep = _company(db_session, me, "Acme", domain="acme.example")
+    gone = _company(db_session, me, "Acme Pvt Ltd", domain="www.acme.example")
+    person = _contact(db_session, me, "Priya", phone="+919855555555")
+    other = _contact(db_session, me, "Arun", phone="+919866666666")
+
+    db_session.add(ContactCompany(tenant_id=me.tenant_id, contact_id=person.id, company_id=keep.id))
+    db_session.add(ContactCompany(tenant_id=me.tenant_id, contact_id=person.id, company_id=gone.id))
+    db_session.add(ContactCompany(tenant_id=me.tenant_id, contact_id=other.id, company_id=gone.id))
+    db_session.commit()
+
+    res = await client.post(
+        "/v1/api/companies/merge",
+        json={"keep_id": keep.id, "merge_id": gone.id},
+        headers=headers_for(me),
+    )
+    assert res.status_code == 200, res.text
+
+    db_session.expire_all()
+    at_keep = db_session.query(ContactCompany).filter(ContactCompany.company_id == keep.id).all()
+    people = sorted(row.contact_id for row in at_keep)
+    assert people == sorted([person.id, other.id]), people
+    assert (
+        db_session.query(ContactCompany).filter(ContactCompany.company_id == gone.id).count() == 0
+    ), "nobody is left at the folded-in firm"
+    gone_after = db_session.query(Company).filter(Company.id == gone.id).one()
+    assert gone_after.merged_into_id == keep.id
+    assert gone_after.deleted_at is not None

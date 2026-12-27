@@ -50,7 +50,12 @@ class CompanyService:
 
     def list(self, tenant_id: int, query: Optional[str] = None) -> List[Company]:
         """The workspace's companies by name, narrowed by a term that matches name or domain."""
-        q = self.db.query(Company).filter(Company.tenant_id == tenant_id)
+        # Live firms only: one merged into another is not a firm a person can act
+        # on, and a list that still offered it would send them to the record the
+        # merge folded away.
+        q = self.db.query(Company).filter(
+            Company.tenant_id == tenant_id, Company.deleted_at.is_(None)
+        )
         if query:
             like = f"%{query.strip()}%"
             q = q.filter(Company.name.ilike(like) | Company.domain.ilike(like))

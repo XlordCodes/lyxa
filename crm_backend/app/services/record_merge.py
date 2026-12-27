@@ -64,6 +64,14 @@ def _live(query):
     return query.filter(Contact.deleted_at.is_(None))
 
 
+#: Every table that points at a company. Same rule as the contacts list: a table
+#: missing from here is a table whose history a merge drops.
+COMPANY_LINKS: tuple[tuple[str, str], ...] = (
+    ("quotes", "company_id"),
+    ("contact_companies", "company_id"),
+)
+
+
 def candidates(db: Session, tenant_id: int, limit: int = 50) -> List[Dict[str, Any]]:
     """
     Pairs of live contacts in this workspace that may be one person, and why.
@@ -223,3 +231,126 @@ def _move_pairs(db: Session, table: str, column: str, winner_id: int, loser_id: 
         {"winner": winner_id, "loser": loser_id},
     ).rowcount
     return kept, dropped
+
+
+def company_candidates(db: Session, tenant_id: int, limit: int = 50) -> List[Dict[str, Any]]:
+    """
+    Pairs of live companies in this workspace that may be one firm, and why.
+
+    Two reasons, and the second is the one that matters: the same registrable
+    domain, which is what a company's identity actually is, and the same name,
+    which is what catches "Acme Pvt Ltd" typed twice with different domains. The
+    domain is compared lowercased and without "www", because a firm that moved to
+    a new domain is a merge somebody has to decide, not one a spelling decides.
+    """
+    live = (
+        db.query(Company)
+        .filter(Company.tenant_id == tenant_id, Company.deleted_at.is_(None))
+        .all()
+    )
+    by_id = {row.id: row for row in live}
+    pairs: Dict[tuple[int, int], set[str]] = {}
+
+    def note(a: int, b: int, reason: str) -> None:
+        key = (a, b) if a < b else (b, a)
+        pairs.setdefault(key, set()).add(reason)
+
+    by_domain: Dict[str, List[int]] = {}
+    by_name: Dict[str, List[int]] = {}
+    for row in live:
+        if row.domain:
+            domain = row.domain.strip().lower().removeprefix("www.")
+            if domain:
+                by_domain.setdefault(domain, []).append(row.id)
+        if row.name:
+            by_name.setdefault(row.name.strip().lower(), []).append(row.id)
+
+    for domain, ids in by_domain.items():
+        for other in ids[1:]:
+            note(ids[0], other, f"the same website ({domain})")
+    for name, ids in by_name.items():
+        for other in ids[1:]:
+            note(ids[0], other, f"the same name ({name})")
+
+    found = []
+    for (a, b), reasons in pairs.items():
+        first, second = by_id[a], by_id[b]
+        found.append(
+            {
+                "keep": {"id": first.id, "name": first.name, "domain": first.domain},
+                "other": {"id": second.id, "name": second.name, "domain": second.domain},
+                "reasons": sorted(reasons),
+            }
+        )
+        if len(found) >= limit:
+            break
+    return found
+
+
+def merge_companies(
+    db: Session,
+    tenant_id: int,
+    winner_id: int,
+    loser_id: int,
+    actor_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Fold one company into another, moving its quotes and its people with it."""
+    from app.services.audit_service import AuditService
+
+    if winner_id == loser_id:
+        raise Refusal("A record cannot be merged into itself.", status_code=409)
+    rows = {
+        row.id: row
+        for row in db.query(Company).filter(
+            Company.tenant_id == tenant_id,
+            Company.id.in_([winner_id, loser_id]),
+            Company.deleted_at.is_(None),
+        )
+    }
+    winner, loser = rows.get(winner_id), rows.get(loser_id)
+    if winner is None or loser is None:
+        raise Refusal(
+            "Both records have to be live companies in this workspace.", status_code=404
+        )
+
+    moved: Dict[str, int] = {}
+    # The pair table first, and its collisions dropped: a person who was at both
+    # records is at the winner once afterwards, not twice.
+    dropped = db.execute(
+        _text(
+            "DELETE FROM contact_companies WHERE company_id = :loser AND contact_id IN "
+            "(SELECT contact_id FROM contact_companies WHERE company_id = :winner)"
+        ),
+        {"winner": winner_id, "loser": loser_id},
+    ).rowcount
+    if dropped:
+        moved["contact_companies (already on the winner)"] = dropped
+    for table, column in COMPANY_LINKS:
+        result = db.execute(
+            _text_update(table, column), {"winner": winner_id, "loser": loser_id}
+        )
+        if result.rowcount:
+            moved[table] = result.rowcount
+
+    loser.deleted_at = datetime.now(timezone.utc)
+    loser.merged_into_id = winner.id
+    db.flush()
+
+    AuditService(db).log_event(
+        actor_id=actor_id,
+        entity="Company",
+        entity_id=winner.id,
+        action="merge",
+        changes={
+            "merged_from": {"old": None, "new": loser.id},
+            "moved": {"old": None, "new": moved},
+        },
+        tenant_id=tenant_id,
+    )
+    return {"kept": winner.id, "merged": loser.id, "moved": moved}
+
+
+def _text(statement: str):
+    from sqlalchemy import text
+
+    return text(statement)
