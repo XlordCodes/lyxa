@@ -1,0 +1,80 @@
+# app/models/mailbox_connection.py
+"""
+Module: Mailbox Connection
+Context: A workspace's own mail account, connected so its threads can reach a
+contact's timeline.
+
+The tokens are the mailbox's keys, so they are stored encrypted with the same
+Fernet helper the contact ID document uses, and no route returns them. A
+disconnect is a soft delete: the history already filed against contacts stays
+where it is, and reconnecting the same address starts a new connection rather
+than resurrecting the old row's secrets.
+"""
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy.orm import relationship
+
+from app.core.security import decrypt_value, encrypt_value
+from app.database import Base
+
+
+class MailboxConnection(Base):
+    """One mail account a workspace has connected, and the tokens to read it."""
+
+    __tablename__ = "mailbox_connections"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    # Security boundary: a mailbox belongs to one workspace and is read nowhere else.
+    tenant_id = Column(
+        Integer,
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    # "gmail" or "outlook". A closed pair, checked at the route.
+    provider = Column(String(20), nullable=False)
+
+    # The address as the provider spells it. Lower-cased on the way in, because
+    # one mailbox written two ways is still one mailbox.
+    address = Column(String(320), nullable=False)
+
+    # Fernet tokens. Never selected into a response model, never logged.
+    access_token_enc = Column(Text, nullable=False)
+    refresh_token_enc = Column(Text, nullable=True)
+
+    # The scopes the provider actually granted, as it spelled them.
+    scopes = Column(String(500), nullable=True)
+
+    # connected | error. "error" means the tokens stopped working and somebody
+    # has to reconnect; the row stays so the reason is visible.
+    status = Column(String(20), nullable=False, server_default="connected")
+
+    last_synced_at = Column(DateTime(timezone=True), nullable=True)
+
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    # A disconnect, not a delete: the threads already filed stay filed.
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def access_token(self) -> str:
+        """The token in the clear, for the sync worker only."""
+        return decrypt_value(self.access_token_enc)
+
+    @access_token.setter
+    def access_token(self, value: str) -> None:
+        self.access_token_enc = encrypt_value(value)
+
+    @property
+    def refresh_token(self) -> str:
+        return decrypt_value(self.refresh_token_enc)
+
+    @refresh_token.setter
+    def refresh_token(self, value: str) -> None:
+        self.refresh_token_enc = encrypt_value(value) if value else None

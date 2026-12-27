@@ -10,6 +10,19 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## A mailbox can be connected - branch `a-mailbox-can-be-connected`
+
+Table stake 3 of 6, first slice: the connection itself, not the sync. A workspace records its own mail
+account - provider, address, encrypted access and refresh tokens, granted scopes, status, last sync - and
+disconnects it. Reading the list is any role's; connecting and disconnecting are an admin's, because
+handing the workspace's key to a provider is a workspace credential the way the sending keys are. No
+response model in the file has a field for a token, and a test proves the plaintext appears in no body
+and that the stored column is the Fernet token, not the secret. A second connection to the same address
+is refused 409, because one mailbox connected twice would sync twice.
+
+Not in this slice, and deliberately: the OAuth dance (it needs provider credentials this box does not
+have), the sync worker, and threads on the contact timeline. The row is what those three will hang off.
+
 ## Duplicate detection and merge - MERGED as `69307c8`
 
 Table stake 2 of 6 is on main. Contacts and companies: candidates with the reason each pair is on the
