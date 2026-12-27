@@ -10,20 +10,30 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
-## Microsoft Graph sign-in - branch `graph-sign-in`, in progress, NOT merged
+## Microsoft Graph sign-in - MERGED as `812c97d`
 
-The provider sits behind an interface with two implementations: `GraphProvider`, which talks to Microsoft,
-and `FakeProvider`, which answers from a fixture. Everything worth testing is then testable, because only
-the HTTP request itself needs Microsoft: the state parameter, the code exchange, token storage and
-encryption, the refresh path including rotation, an expired token refreshed before a read, and a refusal
-landing on the connection as a state a screen can show. The state is a row in `mailbox_oauth_states`,
-stored as a hash, tied to its workspace, spent the first time it is presented, good for fifteen minutes.
+Table stake 3, part two. The provider sits behind an interface with two implementations: `GraphProvider`,
+which talks to Microsoft, and `FakeProvider`, which answers from a fixture. Everything worth testing is
+then testable, because only the HTTP request itself needs Microsoft: the state parameter, the code
+exchange, token storage and encryption, the refresh path including rotation, an expired token refreshed
+before a read, and a refusal landing on the connection as a state a screen can show.
 
-Three of five tests pass. The two refresh-path tests fail: the refresh route reports `status: error` where
-the connection should be `connected`, and the fake records no refresh call, which says the route found no
-refresh token on a row the test's own session sees populated. That is either a real bug in how the route
-loads the row or a fixture problem, and it is the first thing to settle before this branch goes near a
-gate. Do not merge it as it stands.
+Gate 2443 passed, harness green, merge_check OK, all on tree `d02b46b2`; the merge commit's tree was
+re-verified as identical before pushing.
+
+The state is the security of the callback: a row in `mailbox_oauth_states`, stored as a sha256 hash, tied
+to its workspace, good for fifteen minutes and spent on first use. A replay and a ticket that never
+existed answer the same 400, and the code is not exchanged twice.
+
+What this branch cost, and it is the honest part: four gate runs. The first red was mine - a composite
+index that existed only in the migration and two property setters with no docstrings. Then the diagnosis
+that mattered: the refresh route called `provider_registry()` directly instead of taking it as a
+dependency, so the fake a test swaps in never applied and the route used the real Graph client, which
+reached Microsoft and came back with `AADSTS9002313`. The refresh token was never missing; the fake was a
+stranger to the route. The third red was the tenant sweep and the provider class's docstrings. And two
+commits were made on local `main` by mistake because the branch was never checked out after the previous
+merge - nothing reached remote main, and the lesson is that a push target is not a checkout: assert the
+branch before committing.
 
 Pre-launch prerequisite for Syed, at pre-launch and not before:
 1. Register an app in Entra (Microsoft Entra ID) and take its client id and client secret.
@@ -33,6 +43,9 @@ Pre-launch prerequisite for Syed, at pre-launch and not before:
    signing in, which is a support cost rather than a blocker.
 Gmail stays deferred: a restricted scope needs Google review plus a yearly accredited-lab assessment, and
 that is a decision about money, not about code.
+
+Still to come in this stake: the sync worker that calls `fetch_messages` and maps a message onto a
+contact's timeline, and a screen that shows a connection's status and `last_error`.
 
 ## A mailbox can be connected - branch `a-mailbox-can-be-connected`
 
