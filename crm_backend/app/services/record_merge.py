@@ -32,25 +32,35 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import Refusal
 from app.core.phones import normalise_phone, phone_forms
-from app.models.crm import Contact, Lead
+from app.models.activity import Activity
+from app.models.bulk import BulkMessage
+from app.models.chat import Message
 from app.models.company import Company, ContactCompany
+from app.models.consent import ConsentEvent
+from app.models.crm import Contact, Deal, Lead
+from app.models.dunning import InvoiceReminder
+from app.models.finance import Invoice
+from app.models.recurring import InvoiceSchedule
+from app.models.page_view import PageView
+from app.models.quote import Quote
+from app.models.task import Task
 
 #: Every table that points at a contact, and what to do with its rows on a merge.
 #: A table missing from this list is a table whose history a merge silently drops,
 #: which is why a test asserts each one moved rather than trusting this comment.
-CONTACT_LINKS: tuple[tuple[str, str], ...] = (
-    ("leads", "contact_id"),
-    ("deals", "contact_id"),
-    ("invoices", "contact_id"),
-    ("invoice_schedules", "contact_id"),
-    ("invoice_reminders", "contact_id"),
-    ("quotes", "contact_id"),
-    ("messages", "contact_id"),
-    ("tasks", "contact_id"),
-    ("consent_events", "contact_id"),
-    ("activities", "contact_id"),
-    ("bulk_messages", "contact_id"),
-    ("page_views", "contact_id"),
+CONTACT_LINKS: tuple[tuple[str, Any], ...] = (
+    ("leads", Lead),
+    ("deals", Deal),
+    ("invoices", Invoice),
+    ("invoice_schedules", InvoiceSchedule),
+    ("invoice_reminders", InvoiceReminder),
+    ("quotes", Quote),
+    ("messages", Message),
+    ("tasks", Task),
+    ("consent_events", ConsentEvent),
+    ("activities", Activity),
+    ("bulk_messages", BulkMessage),
+    ("page_views", PageView),
 )
 
 #: The tables whose row is a pair rather than a reference: moving the loser's row
@@ -66,9 +76,9 @@ def _live(query):
 
 #: Every table that points at a company. Same rule as the contacts list: a table
 #: missing from here is a table whose history a merge drops.
-COMPANY_LINKS: tuple[tuple[str, str], ...] = (
-    ("quotes", "company_id"),
-    ("contact_companies", "company_id"),
+COMPANY_LINKS: tuple[tuple[str, Any], ...] = (
+    ("quotes", Quote),
+    ("contact_companies", ContactCompany),
 )
 
 
@@ -161,18 +171,17 @@ def merge(
         )
 
     moved: Dict[str, int] = {}
-    for table, column in CONTACT_LINKS:
-        result = db.execute(
-            _text_update(table, column), {"winner": winner_id, "loser": loser_id}
+    for table, model in CONTACT_LINKS:
+        result = db.query(model).filter(model.contact_id == loser_id).update(
+            {model.contact_id: winner_id}, synchronize_session=False
         )
-        if result.rowcount:
-            moved[table] = result.rowcount
+        if result:
+            moved[table] = result
 
-    for table, column in CONTACT_PAIRS:
-        kept, dropped = _move_pairs(db, table, column, winner_id, loser_id)
-        if kept or dropped:
-            moved[table] = kept
-            moved[f"{table} (already on the winner)"] = dropped
+    kept, dropped = _move_pairs(db, ContactCompany, ContactCompany.contact_id, winner_id, loser_id)
+    if kept or dropped:
+        moved["contact_companies"] = kept
+        moved["contact_companies (already on the winner)"] = dropped
 
     # A lead that names the loser by phone or email as well as by contact_id would
     # otherwise still resolve to the folded-in row.
@@ -199,16 +208,13 @@ def merge(
         },
         tenant_id=tenant_id,
     )
+    # The merge is one operation, so it owns its transaction: the audit row and
+    # every moved row land together or not at all.
+    db.commit()
     return {"kept": winner.id, "merged": loser.id, "moved": moved}
 
 
-def _text_update(table: str, column: str):
-    from sqlalchemy import text
-
-    return text(f"UPDATE {table} SET {column} = :winner WHERE {column} = :loser")
-
-
-def _move_pairs(db: Session, table: str, column: str, winner_id: int, loser_id: int):
+def _move_pairs(db: Session, model, column, winner_id: int, loser_id: int):
     """
     Move the loser's pair rows, dropping the ones the winner already has.
 
@@ -217,19 +223,20 @@ def _move_pairs(db: Session, table: str, column: str, winner_id: int, loser_id: 
     company_id): moving blindly would fail the constraint and take the whole merge
     down with it.
     """
-    from sqlalchemy import text
-
-    dropped = db.execute(
-        text(
-            f"DELETE FROM {table} WHERE {column} = :loser AND company_id IN "
-            f"(SELECT company_id FROM {table} WHERE {column} = :winner)"
-        ),
-        {"winner": winner_id, "loser": loser_id},
-    ).rowcount
-    kept = db.execute(
-        text(f"UPDATE {table} SET {column} = :winner WHERE {column} = :loser"),
-        {"winner": winner_id, "loser": loser_id},
-    ).rowcount
+    winner_ids = [
+        getattr(row, column.key) for row in db.query(model).filter(column == winner_id).all()
+    ]
+    dropped = 0
+    if winner_ids:
+        dropped = (
+            db.query(model)
+            .filter(column == loser_id, getattr(model, "company_id") == model.company_id)
+            .filter(model.company_id.in_(winner_ids))
+            .delete(synchronize_session=False)
+        )
+    kept = db.query(model).filter(column == loser_id).update(
+        {column: winner_id}, synchronize_session=False
+    )
     return kept, dropped
 
 
@@ -316,21 +323,28 @@ def merge_companies(
     moved: Dict[str, int] = {}
     # The pair table first, and its collisions dropped: a person who was at both
     # records is at the winner once afterwards, not twice.
-    dropped = db.execute(
-        _text(
-            "DELETE FROM contact_companies WHERE company_id = :loser AND contact_id IN "
-            "(SELECT contact_id FROM contact_companies WHERE company_id = :winner)"
-        ),
-        {"winner": winner_id, "loser": loser_id},
-    ).rowcount
+    winner_people = [
+        row.contact_id
+        for row in db.query(ContactCompany).filter(ContactCompany.company_id == winner_id).all()
+    ]
+    dropped = 0
+    if winner_people:
+        dropped = (
+            db.query(ContactCompany)
+            .filter(
+                ContactCompany.company_id == loser_id,
+                ContactCompany.contact_id.in_(winner_people),
+            )
+            .delete(synchronize_session=False)
+        )
     if dropped:
         moved["contact_companies (already on the winner)"] = dropped
-    for table, column in COMPANY_LINKS:
-        result = db.execute(
-            _text_update(table, column), {"winner": winner_id, "loser": loser_id}
+    for table, model in COMPANY_LINKS:
+        result = db.query(model).filter(model.company_id == loser_id).update(
+            {model.company_id: winner_id}, synchronize_session=False
         )
-        if result.rowcount:
-            moved[table] = result.rowcount
+        if result:
+            moved[table] = result
 
     loser.deleted_at = datetime.now(timezone.utc)
     loser.merged_into_id = winner.id
@@ -347,13 +361,11 @@ def merge_companies(
         },
         tenant_id=tenant_id,
     )
+    # The merge is one operation, so it owns its transaction: the audit row and
+    # every moved row land together or not at all.
+    db.commit()
     return {"kept": winner.id, "merged": loser.id, "moved": moved}
 
-
-def _text(statement: str):
-    from sqlalchemy import text
-
-    return text(statement)
 
 
 #: How far a merge chain is followed before we call it broken. A chain is one hop

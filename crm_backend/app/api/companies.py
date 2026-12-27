@@ -144,7 +144,33 @@ def create_company(
     return _out(service, current_user.tenant_id, company)
 
 
-@router.get("/companies/duplicates")
+class DuplicateSideOut(BaseModel):
+    """One side of a pair: enough to recognise the firm without opening it."""
+
+    id: int
+    name: str
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    domain: Optional[str] = None
+
+
+class DuplicatePairOut(BaseModel):
+    """Two firms that may be one, and why."""
+
+    keep: DuplicateSideOut
+    other: DuplicateSideOut
+    reasons: List[str]
+
+
+class MergeOut(BaseModel):
+    """What a merge did: which record survived, and what moved onto it."""
+
+    kept: int
+    merged: int
+    moved: dict
+
+
+@router.get("/companies/duplicates", response_model=List[DuplicatePairOut])
 def list_duplicate_companies(
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -163,7 +189,7 @@ class CompanyMergeIn(BaseModel):
     merge_id: int = Field(..., ge=1)
 
 
-@router.post("/companies/merge")
+@router.post("/companies/merge", response_model=MergeOut)
 async def merge_two_companies(
     payload: CompanyMergeIn,
     db: Session = Depends(get_db),
@@ -183,7 +209,6 @@ async def merge_two_companies(
             loser_id=payload.merge_id,
             actor_id=current_user.id,
         )
-        db.commit()
     except Refusal as refused:
         db.rollback()
         raise HTTPException(status_code=refused.status_code, detail=str(refused))

@@ -108,7 +108,33 @@ async def get_contacts(
         order=order,
     )
 
-@router.get("/contacts/duplicates")
+class DuplicateSideOut(BaseModel):
+    """One side of a pair: enough to recognise the record without opening it."""
+
+    id: int
+    name: str
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    domain: Optional[str] = None
+
+
+class DuplicatePairOut(BaseModel):
+    """Two records that may be one, and why."""
+
+    keep: DuplicateSideOut
+    other: DuplicateSideOut
+    reasons: List[str]
+
+
+class MergeOut(BaseModel):
+    """What a merge did: which record survived, and what moved onto it."""
+
+    kept: int
+    merged: int
+    moved: dict
+
+
+@router.get("/contacts/duplicates", response_model=List[DuplicatePairOut])
 def list_duplicate_contacts(
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -134,7 +160,7 @@ class MergeIn(BaseModel):
     merge_id: int = Field(..., ge=1)
 
 
-@router.post("/contacts/merge")
+@router.post("/contacts/merge", response_model=MergeOut)
 async def merge_two_contacts(
     payload: MergeIn,
     db: Session = Depends(get_db),
@@ -156,7 +182,6 @@ async def merge_two_contacts(
             loser_id=payload.merge_id,
             actor_id=current_user.id,
         )
-        db.commit()
     except Refusal as refused:
         db.rollback()
         raise HTTPException(status_code=refused.status_code, detail=str(refused))
