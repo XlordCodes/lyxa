@@ -10,6 +10,17 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The mailbox screen - branch `the-mailbox-screen`
+
+The last person-facing piece of table stake 3: `/mailboxes` lists the workspace's connected mailboxes, says
+whether each one still works, and offers to read one now or disconnect it. A connection whose grant was
+revoked stays in the list with the provider's words on it, because a mailbox that silently stops syncing is
+the failure the screen exists for - the same shape as a setting that fails silently.
+
+Two frontend tests, one for the reason a broken connection shows and one for the read-it-again button, and
+a check in the harness's click-through so the screen is looked at rather than merely routed. The connect
+button starts the provider sign-in and leaves the browser for it; the callback lands on the API, not here.
+
 ## Mail on the contact timeline - branch `mail-on-the-timeline`
 
 Table stake 3, part three: the sync. A connected mailbox is read and each message becomes an activity -

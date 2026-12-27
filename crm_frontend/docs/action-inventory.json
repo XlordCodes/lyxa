@@ -1008,7 +1008,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 238,
+      "line": 242,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -1021,7 +1021,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 247,
+      "line": 251,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
@@ -1040,7 +1040,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 416,
+      "line": 420,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -1053,7 +1053,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 425,
+      "line": 429,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
@@ -4832,6 +4832,54 @@
       "verdict": "local-ui",
       "reason": "changes only what is on the screen",
       "calls": []
+    },
+    {
+      "file": "src/pages/Mailboxes.tsx",
+      "line": 60,
+      "tag": "Button",
+      "label": "Connect Outlook",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/mailboxes/outlook/authorize",
+          "route": "/v1/api/mailboxes/{provider}/authorize"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Mailboxes.tsx",
+      "line": 94,
+      "tag": "Button",
+      "label": "Sync now",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/mailboxes/{param}/sync",
+          "route": "/v1/api/mailboxes/{mailbox_id}/sync"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Mailboxes.tsx",
+      "line": 104,
+      "tag": "Button",
+      "label": "Disconnect",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/mailboxes/{param}",
+          "route": "/v1/api/mailboxes/{mailbox_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
     },
     {
       "file": "src/pages/Pipeline.tsx",
