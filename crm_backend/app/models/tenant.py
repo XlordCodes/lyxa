@@ -13,7 +13,7 @@ payments provider keys (Razorpay) so money is taken in the workspace's account
 rather than the platform's.
 """
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, func, text
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, event, func, text
 from sqlalchemy.orm import relationship
 from app.core.security import decrypt_value, encrypt_value
 from app.database import Base
@@ -212,3 +212,40 @@ class Tenant(Base):
         cascade="all, delete-orphan",
         lazy="dynamic",
     )
+
+
+@event.listens_for(Tenant, "after_insert")
+def _a_workspace_is_created_with_a_board(mapper, connection, target) -> None:
+    """
+    Every workspace gets the six stages the product ships with, the moment it exists.
+
+    A workspace with no board is a workspace where a deal has nowhere to go, and
+    the product refuses every deal route rather than inventing a column. The
+    migration seeded the workspaces that existed and signup seeds the one it
+    creates; this is the net under every other way a workspace can come into
+    being - a restore, a script, a test fixture - so "a workspace has a board" is
+    true of workspaces, not of the paths somebody remembered to update.
+
+    It writes on the connection that just inserted the row, not the session: the
+    session is mid-flush here. Idempotent by the unique constraint on
+    (tenant_id, name), so a caller that seeds explicitly cannot double it.
+    """
+    from app.models.crm import DealStage
+    from app.services.deal_stages import DEFAULT_STAGES
+
+    existing = connection.execute(
+        DealStage.__table__.select().where(DealStage.tenant_id == target.id).limit(1)
+    ).first()
+    if existing is not None:
+        return
+    for position, (name, probability, is_won, is_closed) in enumerate(DEFAULT_STAGES):
+        connection.execute(
+            DealStage.__table__.insert().values(
+                tenant_id=target.id,
+                name=name,
+                position=position,
+                probability=probability,
+                is_won=is_won,
+                is_closed=is_closed,
+            )
+        )

@@ -656,7 +656,6 @@ def make_workspace_user(db_session):
     """
     from app.core.roles import ROLE_ADMIN, seed_workspace_roles
     from app.models.tenant import Tenant
-    from app.services.deal_stages import seed_defaults as seed_default_stages
 
     def _make(role: str = ROLE_ADMIN, tenant_id: int | None = None, name: str = "Test User"):
         if tenant_id is None:
@@ -666,10 +665,6 @@ def make_workspace_user(db_session):
             db_session.refresh(tenant)
             tenant_id = tenant.id
 
-        # A workspace is created with a board, the way signup creates one. Without
-        # it every deal route refuses - which is the product behaving correctly
-        # and the fixture not building a workspace the product would build.
-        seed_default_stages(db_session, tenant_id)
         roles = seed_workspace_roles(db_session, tenant_id)
         user = User(
             email=f"user_{uuid.uuid4().hex[:8]}@example.com",
@@ -737,13 +732,11 @@ def test_workspace(db_session):
     """
     from app.core.roles import seed_workspace_roles
     from app.models.tenant import Tenant
-    from app.services.deal_stages import seed_defaults as seed_default_stages
 
     tenant = Tenant(name=f"Test Workspace {uuid.uuid4().hex[:6]}")
     db_session.add(tenant)
     db_session.commit()
     db_session.refresh(tenant)
-    seed_default_stages(db_session, tenant.id)
     return tenant, seed_workspace_roles(db_session, tenant.id)
 
 
