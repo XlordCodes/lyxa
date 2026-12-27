@@ -2083,6 +2083,44 @@ CREATE SEQUENCE public.payments_id_seq
 ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
 
 --
+-- Name: price_book_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.price_book_items (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(200) NOT NULL,
+    sku character varying(64),
+    unit_price numeric(10,2) NOT NULL,
+    tax_rate_bp integer DEFAULT 0 NOT NULL,
+    unit character varying(16),
+    hsn_sac character varying(8),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.price_book_items FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: price_book_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.price_book_items_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: price_book_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.price_book_items_id_seq OWNED BY public.price_book_items.id;
+
+--
 -- Name: products; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2163,7 +2201,8 @@ CREATE TABLE public.quote_items (
     unit character varying(16),
     tax_rate_bp integer DEFAULT 0 NOT NULL,
     taxable_value numeric(12,2),
-    tenant_id integer NOT NULL
+    tenant_id integer NOT NULL,
+    price_book_item_id integer
 );
 
 ALTER TABLE ONLY public.quote_items FORCE ROW LEVEL SECURITY;
@@ -3042,6 +3081,12 @@ ALTER TABLE ONLY public.password_resets ALTER COLUMN id SET DEFAULT nextval('pub
 ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.payments_id_seq'::regclass);
 
 --
+-- Name: price_book_items id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.price_book_items ALTER COLUMN id SET DEFAULT nextval('public.price_book_items_id_seq'::regclass);
+
+--
 -- Name: products id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3520,6 +3565,13 @@ ALTER TABLE ONLY public.password_resets
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
+--
+-- Name: price_book_items price_book_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.price_book_items
+    ADD CONSTRAINT price_book_items_pkey PRIMARY KEY (id);
 
 --
 -- Name: products products_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4802,6 +4854,18 @@ CREATE INDEX ix_payments_invoice_id ON public.payments USING btree (invoice_id);
 CREATE INDEX ix_payments_tenant_id ON public.payments USING btree (tenant_id);
 
 --
+-- Name: ix_price_book_items_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_price_book_items_tenant_id ON public.price_book_items USING btree (tenant_id);
+
+--
+-- Name: ix_price_book_items_tenant_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_price_book_items_tenant_name ON public.price_book_items USING btree (tenant_id, name);
+
+--
 -- Name: ix_products_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5046,6 +5110,12 @@ CREATE UNIQUE INDEX uq_notifications_tenant_user_dedupe ON public.notifications 
 --
 
 CREATE UNIQUE INDEX uq_payment_tenant_reference ON public.payments USING btree (tenant_id, reference_id) WHERE (reference_id IS NOT NULL);
+
+--
+-- Name: uq_price_book_items_tenant_sku; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_price_book_items_tenant_sku ON public.price_book_items USING btree (tenant_id, sku) WHERE ((deleted_at IS NULL) AND (sku IS NOT NULL));
 
 --
 -- Name: uq_quotes_tenant_number; Type: INDEX; Schema: public; Owner: -
@@ -5341,6 +5411,13 @@ ALTER TABLE ONLY public.leads
     ADD CONSTRAINT fk_leads_contact_same_tenant FOREIGN KEY (tenant_id, contact_id) REFERENCES public.contacts(tenant_id, id);
 
 --
+-- Name: quote_items fk_quote_items_price_book_item; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_items
+    ADD CONSTRAINT fk_quote_items_price_book_item FOREIGN KEY (price_book_item_id) REFERENCES public.price_book_items(id) ON DELETE SET NULL;
+
+--
 -- Name: quotes fk_quotes_supersedes_id; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5591,6 +5668,13 @@ ALTER TABLE ONLY public.password_resets
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
+
+--
+-- Name: price_book_items price_book_items_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.price_book_items
+    ADD CONSTRAINT price_book_items_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 --
 -- Name: quote_items quote_items_quote_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -6047,6 +6131,12 @@ ALTER TABLE public.password_resets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: price_book_items; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.price_book_items ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: products; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6421,6 +6511,12 @@ CREATE POLICY tenant_isolation ON public.password_resets USING (((NULLIF(current
 --
 
 CREATE POLICY tenant_isolation ON public.payments USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: price_book_items tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.price_book_items USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: products tenant_isolation; Type: POLICY; Schema: public; Owner: -

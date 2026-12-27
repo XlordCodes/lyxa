@@ -10,6 +10,29 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The price book - branch `the-price-book`
+
+Table stake 5 of 6, first slice. The finding: a quote line's price was a number somebody typed, with
+nothing tying it to anything, so the same service was a different number on the next quote and nothing
+noticed. This adds the workspace's own price list - name, optional code, unit price, tax rate in basis
+points, unit and HSN code - and makes a quote line that names an item take the book's price, rate, unit and
+code.
+
+The judgement call: a line whose price disagrees with the book is refused with both numbers in the message,
+not quietly re-priced. A total that changes without anybody being told is the same failure as a setting that
+fails silently, and the person who typed the price would find out from the customer. The caller sends the
+line again with the book's price, or changes the book, and either way it is a decision somebody made.
+
+Items are soft-deleted, and `quote_items.price_book_item_id` is SET NULL, so a quote already written keeps
+the price it was written at. Another workspace's item, a removed one and one that never existed answer the
+same 404.
+
+Six tests, two proved red first: accepting a disagreeing price silently, and not applying the book's tax
+rate. The tenant sweep needed an item fixture and a body for the change route. Migration `0091` verified up,
+down and up on a scratch database with RLS forced.
+
+Still to come in this stake: invoice lines reading the book, and the screen for the book itself.
+
 ## Custom values on the contact - branch `custom-values-on-the-contact`
 
 Table stake 4, part three: the drawer shows the workspace's own fields with this contact's values in them,

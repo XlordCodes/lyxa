@@ -20,6 +20,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
 from app.core.money import line_total, money
+from app.services import price_book
 from typing import Iterable, List, Optional
 
 from fastapi import HTTPException, status
@@ -150,6 +151,18 @@ class QuoteService:
         subtotal = Decimal("0")
         tax_total = Decimal("0")
         for line in lines:
+            # A line that names a price book item takes its price from the book.
+            # A line that disagrees with the book is refused with both numbers in
+            # the message, because a total that changed without being said is a
+            # total somebody finds out about from the customer.
+            try:
+                price_book.price_line(self.db, tenant_id, line)
+            except LookupError as missing:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(missing))
+            except price_book.PriceRefused as refused:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(refused)
+                )
             quantity = Decimal(str(line.quantity))
             unit_price = Decimal(str(line.unit_price))
             taxable = money(quantity * unit_price)
@@ -170,6 +183,7 @@ class QuoteService:
                     unit=line.unit,
                     tax_rate_bp=rate,
                     taxable_value=taxable,
+                    price_book_item_id=getattr(line, "price_book_item_id", None),
                 )
             )
 

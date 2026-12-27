@@ -38,6 +38,9 @@ class QuoteLineIn(BaseModel):
     hsn_sac: Optional[str] = Field(None, max_length=8)
     unit: Optional[str] = Field(None, max_length=16)
     tax_rate_bp: int = Field(0, ge=0, le=10000)
+    #: When the line names something in the price book, the book's price is the
+    #: price. A line that disagrees is refused rather than quietly re-priced.
+    price_book_item_id: Optional[int] = None
 
 
 class QuoteLineOut(QuoteLineIn):
