@@ -29,6 +29,7 @@ import bulkQuota from './fixtures/bulk_quota.json';
 import contacts from './fixtures/contacts.json';
 import conversations from './fixtures/conversations.json';
 import deals from './fixtures/deals.json';
+import dealStages from './fixtures/deal_stages.json';
 import followups from './fixtures/followups.json';
 import invoices from './fixtures/invoices.json';
 import kpis from './fixtures/kpis.json';
@@ -55,6 +56,7 @@ const FIXTURES: Array<[string, unknown]> = [
   ['/companies', companies],
   ['/contacts', contacts],
   ['/deals', deals],
+  ['/stages', dealStages],
   ['/finance/invoices', invoices],
   ['/finance/receivables', receivables],
   ['/inbox/conversations', conversations],

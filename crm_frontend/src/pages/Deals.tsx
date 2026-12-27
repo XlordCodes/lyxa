@@ -6,8 +6,9 @@ import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea
 import { toast } from 'sonner';
 
 import api from '@/lib/api';
-import { DealOut, DealStage } from '@/types/crm';
+import { DealOut, DealStageRow } from '@/types/crm';
 import { useDeals } from '@/hooks/useDeals';
+import { useDealStages } from '@/hooks/useDealStages';
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency';
 import { formatMoneyFromCents } from '@/lib/money';
 import { formatDate } from '@/lib/dates';
@@ -38,14 +39,14 @@ import { useContacts } from '@/hooks/useContacts';
 import { useLeads } from '@/hooks/useLeads';
 import { Input } from '@/components/ui/input';
 
-const COLUMNS: { id: DealStage; label: string; rule: string }[] = [
-    { id: 'new', label: 'New', rule: 'bg-data-2' },
-    { id: 'qualified', label: 'Qualified', rule: 'bg-data-4' },
-    { id: 'proposal', label: 'Proposal', rule: 'bg-data-1' },
-    { id: 'negotiation', label: 'Negotiation', rule: 'bg-data-3' },
-    { id: 'won', label: 'Won', rule: 'bg-data-2' },
-    { id: 'lost', label: 'Lost', rule: 'bg-data-4' },
-];
+/**
+ * The colours the columns are ruled with, in order.
+ *
+ * A workspace names its own stages, so a colour cannot be attached to a word. It
+ * is attached to a position: the first column is the first rule, and the list
+ * repeats if a workspace has more stages than rules.
+ */
+const COLUMN_RULES = ['bg-data-2', 'bg-data-4', 'bg-data-1', 'bg-data-3'];
 
 /**
  * The server's own sentence for a failed request, when it sent one.
@@ -65,6 +66,19 @@ export default function Deals() {
     // list is memoised on the response it came from.
     const deals = useMemo(() => data?.items ?? [], [data]);
     const currency = useWorkspaceCurrency();
+    // The board is the workspace's: these are the columns it actually has.
+    const stagesQuery = useDealStages();
+    // Memoised on the response: a fresh [] every render would rebuild the columns,
+    // the grouping and the drag handler on every render.
+    const stages = useMemo(() => stagesQuery.data ?? [], [stagesQuery.data]);
+    const columns = useMemo(
+        () => stages.map((stage, index) => ({ ...stage, rule: COLUMN_RULES[index % COLUMN_RULES.length] })),
+        [stages],
+    );
+    const closedIds = useMemo(
+        () => new Set(stages.filter((stage) => stage.is_closed).map((stage) => stage.id)),
+        [stages],
+    );
     const queryClient = useQueryClient();
     const [localDeals, setLocalDeals] = useState<DealOut[]>(deals);
     // Deleting a deal is irreversible, so it asks first. A trash icon that
@@ -73,7 +87,7 @@ export default function Deals() {
     // Closing a deal ends it: the value is frozen and only an audited reopen
     // undoes it. A drag into Won is a gesture, not a decision, so it asks - and
     // the question names the deal and the amount, so the answer is informed.
-    const [pendingClose, setPendingClose] = useState<{ deal: DealOut; outcome: DealStage } | null>(null);
+    const [pendingClose, setPendingClose] = useState<{ deal: DealOut; outcome: 'won' | 'lost' } | null>(null);
     // Why it was lost, typed once in the dialog that asks. The route refuses a
     // loss with no reason, so the confirm stays disabled until there is one.
     const [lostReason, setLostReason] = useState('');
@@ -95,8 +109,8 @@ export default function Deals() {
     }, [deals]);
 
     const moveStage = useMutation({
-        mutationFn: async ({ id, stage }: { id: number; stage: DealStage }) => {
-            const response = await api.patch(`/deals/${id}`, { stage });
+        mutationFn: async ({ id, stage }: { id: number; stage: DealStageRow }) => {
+            const response = await api.patch(`/deals/${id}`, { stage_id: stage.id });
             return response.data as DealOut;
         },
         onMutate: async ({ id, stage }) => {
@@ -105,14 +119,18 @@ export default function Deals() {
             // card back. Waiting for a refetch left it sitting in a column the
             // server had rejected, which is the board telling a lie.
             const previous = localDeals;
-            setLocalDeals((prev) => prev.map((deal) => (deal.id === id ? { ...deal, stage } : deal)));
+            setLocalDeals((prev) =>
+                prev.map((deal) =>
+                    deal.id === id ? { ...deal, stage_id: stage.id, stage: stage.name } : deal,
+                ),
+            );
             return { previous };
         },
         onSuccess: (updated, { stage }) => {
             // The server's answer is the state: if it stored a different stage
             // than the one asked for, the card shows what is stored.
-            if (updated?.stage && updated.stage !== stage) {
-                toast.warning(`Deal ${updated.id} is in ${updated.stage}, not ${stage}`);
+            if (updated?.stage_id != null && updated.stage_id !== stage.id) {
+                toast.warning(`Deal ${updated.id} is in ${updated.stage}, not ${stage.name}`);
             }
         },
         onError: (err, _vars, context) => {
@@ -142,7 +160,7 @@ export default function Deals() {
     });
 
     const closeDeal = useMutation({
-        mutationFn: async ({ id, outcome, lostReason }: { id: number; outcome: DealStage; lostReason?: string }) => {
+        mutationFn: async ({ id, outcome, lostReason }: { id: number; outcome: 'won' | 'lost'; lostReason?: string }) => {
             const response = await api.post(`/deals/${id}/close`, {
                 outcome,
                 ...(outcome === 'lost' ? { lost_reason: lostReason } : {}),
@@ -195,31 +213,35 @@ export default function Deals() {
         if (destination.droppableId === source.droppableId) return;
         const id = Number(draggableId);
         if (!Number.isFinite(id)) return;
-        const stage = destination.droppableId as DealStage;
+        const stage = stages.find((row) => String(row.id) === destination.droppableId);
         const deal = localDeals.find((row) => row.id === id);
-        if ((stage === 'won' || stage === 'lost') && deal) {
+        if (!stage || !deal) return;
+        if (stage.is_closed) {
             // A closed deal cannot be closed again, and the server says so with a
             // 409. Asking first and then failing would be the board offering an
             // action it knows is refused, so it says the truth instead.
-            if (deal.stage === 'won' || deal.stage === 'lost') {
+            if (deal.stage_id != null && closedIds.has(deal.stage_id)) {
                 toast.error(`This deal is already ${deal.stage}, so reopen it first.`);
                 return;
             }
-            setPendingClose({ deal, outcome: stage });
+            setPendingClose({ deal, outcome: stage.is_won ? 'won' : 'lost' });
             return;
         }
         moveStage.mutate({ id, stage });
-    }, [localDeals, moveStage]);
+    }, [localDeals, moveStage, stages, closedIds]);
 
     const byStage = useMemo(() => {
         const map: Record<string, DealOut[]> = {};
-        for (const col of COLUMNS) map[col.id] = [];
+        for (const col of columns) map[String(col.id)] = [];
         for (const deal of localDeals) {
-            const stage = deal.stage ?? 'new';
-            if (map[stage]) map[stage].push(deal);
+            // A deal in no column is not shown rather than guessed into the first
+            // one: the server refuses to store that, so seeing it would mean the
+            // board is reading something the database would not hold.
+            const key = deal.stage_id == null ? null : String(deal.stage_id);
+            if (key && map[key]) map[key].push(deal);
         }
         return map;
-    }, [localDeals]);
+    }, [localDeals, columns]);
 
     // The pipeline's value comes from the server, which summed every deal the
     // list's filters match. Summing localDeals answers a different question -
@@ -269,9 +291,9 @@ export default function Deals() {
                                 if (el) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
                             }}
                             className="tap-24 rounded-md border border-line bg-panel px-2.5 py-1 text-micro font-medium text-ink-3 hover:text-ink"
-                            aria-label="Scroll the board to the last stage, Lost"
+                            aria-label={`Scroll the board to the last stage, ${columns[columns.length - 1]?.name ?? ''}`}
                         >
-                            Lost →
+                            {columns[columns.length - 1]?.name ?? 'Last'} →
                         </button>
                     )}
                     <div className="flex items-center rounded-md border border-line bg-panel p-0.5">
@@ -320,8 +342,8 @@ export default function Deals() {
                     <div className="relative min-h-0 flex-1">
                     <div ref={boardRef} className="flex gap-6 h-full overflow-x-auto pb-4 pr-16">
                         <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-canvas to-transparent" />
-                        {COLUMNS.map((col) => (
-                            <Droppable key={col.id} droppableId={col.id}>
+                        {columns.map((col) => (
+                            <Droppable key={col.id} droppableId={String(col.id)}>
                                 {(provided, snapshot) => (
                                     <div
                                         ref={provided.innerRef}
@@ -330,22 +352,22 @@ export default function Deals() {
                                     >
                                         <div className={`h-0.5 w-full rounded-full ${col.rule}`} />
                                         <div className="flex items-center justify-between px-0.5 pt-1.5">
-                                            <h2 className="text-body font-medium text-ink">{col.label}</h2>
+                                            <h2 className="text-body font-medium text-ink">{col.name}</h2>
                                             <span className="text-micro font-normal text-ink-3">
                                                 {partial
-                                                    ? `${byStage[col.id].length}+`
-                                                    : byStage[col.id].length}
+                                                    ? `${byStage[String(col.id)].length}+`
+                                                    : byStage[String(col.id)].length}
                                             </span>
                                         </div>
                                         <div className="flex flex-col gap-3 flex-1">
-                                            {byStage[col.id].length === 0 ? (
+                                            {byStage[String(col.id)].length === 0 ? (
                                                 <div className="flex h-20 items-center justify-center rounded-md border border-dashed border-line">
                                                     <span className="text-micro font-normal text-ink-3">
                                                         {partial ? 'None on this page' : 'Drop a deal here'}
                                                     </span>
                                                 </div>
                                             ) : (
-                                                byStage[col.id].map((deal, index) => (
+                                                byStage[String(col.id)].map((deal, index) => (
                                                     <Draggable key={deal.id} draggableId={String(deal.id)} index={index}>
                                                         {(dragProvided, dragSnapshot) => (
                                                             <div
@@ -356,6 +378,7 @@ export default function Deals() {
                                                                 <DealCard
                                                                     deal={deal}
                                                                     currency={currency}
+                                                                    closed={deal.stage_id != null && closedIds.has(deal.stage_id)}
                                                                     isDragging={dragSnapshot.isDragging}
                                                                     onReopen={() => reopenDeal.mutate(deal.id)}
                                                                     reopening={reopenDeal.isPending}
@@ -405,7 +428,7 @@ export default function Deals() {
                                         )}
                                     </td>
                                     <td className="px-6 py-3">
-                                        {deal.stage === 'won' || deal.stage === 'lost' ? (
+                                        {deal.stage_id != null && closedIds.has(deal.stage_id) ? (
                                             // A closed deal is not moved by a dropdown: every
                                             // pick would be refused. It says where it is and
                                             // offers the one action that can succeed.
@@ -424,10 +447,14 @@ export default function Deals() {
                                             </div>
                                         ) : (
                                             <StageSelect
-                                                value={(deal.stage ?? 'new') as DealStage}
+                                                value={deal.stage_id ?? null}
+                                                stages={stages}
                                                 onChange={(stage) => {
-                                                    if (stage === 'won' || stage === 'lost') {
-                                                        setPendingClose({ deal, outcome: stage });
+                                                    if (stage.is_closed) {
+                                                        setPendingClose({
+                                                            deal,
+                                                            outcome: stage.is_won ? 'won' : 'lost',
+                                                        });
                                                         return;
                                                     }
                                                     moveStage.mutate({ id: deal.id, stage });
@@ -523,6 +550,7 @@ export default function Deals() {
                 open={newDealOpen}
                 onClose={() => setNewDealOpen(false)}
                 pending={createDeal.isPending}
+                stages={stages}
                 onSubmit={(payload) => createDeal.mutate(payload)}
             />
 
@@ -622,17 +650,19 @@ export default function Deals() {
 function DealCard({
     deal,
     currency,
+    closed,
     isDragging,
     onReopen,
     reopening,
 }: {
     deal: DealOut;
     currency: string;
+    /** Whether the workspace's own board marks this deal's stage as an ended one. */
+    closed: boolean;
     isDragging: boolean;
     onReopen: () => void;
     reopening: boolean;
 }) {
-    const closed = deal.stage === 'won' || deal.stage === 'lost';
     return (
         <Card className={`gap-0 border-line bg-panel py-0 ${isDragging ? 'shadow-e2' : 'shadow-e1'}`}>
             <CardContent className="flex flex-col gap-0.5 p-3">
@@ -670,16 +700,30 @@ function DealCard({
  * Moving a deal by keyboard, and on the list view where there is nothing to
  * drag. The board also accepts a drag; both call the same endpoint.
  */
-function StageSelect({ value, onChange }: { value: DealStage; onChange: (stage: DealStage) => void }) {
+function StageSelect({
+    value,
+    stages,
+    onChange,
+}: {
+    value: number | null;
+    stages: DealStageRow[];
+    onChange: (stage: DealStageRow) => void;
+}) {
     return (
-        <Select value={value} onValueChange={(next) => onChange(next as DealStage)}>
+        <Select
+            value={value == null ? undefined : String(value)}
+            onValueChange={(next) => {
+                const chosen = stages.find((stage) => String(stage.id) === next);
+                if (chosen) onChange(chosen);
+            }}
+        >
             <SelectTrigger className="h-7 w-[130px] border-none bg-sunken text-[11px] font-semibold uppercase text-ink-2 shadow-none focus:ring-0">
-                <SelectValue />
+                <SelectValue placeholder="No stage" />
             </SelectTrigger>
             <SelectContent className="border-none py-1 shadow-e2">
-                {COLUMNS.map((col) => (
-                    <SelectItem key={col.id} value={col.id} className="cursor-pointer text-xs capitalize">
-                        {col.label}
+                {stages.map((stage) => (
+                    <SelectItem key={stage.id} value={String(stage.id)} className="cursor-pointer text-xs">
+                        {stage.name}
                     </SelectItem>
                 ))}
             </SelectContent>
@@ -705,18 +749,23 @@ function NewDealDialog({
     open,
     onClose,
     pending,
+    stages,
     onSubmit,
 }: {
     open: boolean;
     onClose: () => void;
     pending: boolean;
+    stages: DealStageRow[];
     onSubmit: (payload: Record<string, unknown>) => void;
 }) {
     const [owner, setOwner] = useState<'customer' | 'lead'>('customer');
     const [contactId, setContactId] = useState('');
     const [leadId, setLeadId] = useState('');
     const [value, setValue] = useState('');
-    const [stage, setStage] = useState<DealStage>('new');
+    // The first open stage on this workspace's board: where a new deal starts,
+    // which is what the server would pick if the dialog said nothing.
+    const openStages = stages.filter((row) => !row.is_closed);
+    const [stageId, setStageId] = useState<number | null>(openStages[0]?.id ?? null);
     const [closeDate, setCloseDate] = useState('');
     const [probability, setProbability] = useState('');
 
@@ -808,14 +857,20 @@ function NewDealDialog({
                     <div className="flex gap-2">
                         <label className="block flex-1 text-micro text-ink-3">
                             Stage
-                            <Select value={stage} onValueChange={(next) => setStage(next as DealStage)}>
+                            <Select
+                                value={stageId == null ? undefined : String(stageId)}
+                                onValueChange={(next) => setStageId(Number(next))}
+                            >
                                 <SelectTrigger aria-label="Stage" className="mt-1 h-9">
-                                    <SelectValue />
+                                    <SelectValue placeholder="Pick a stage" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {(['new', 'qualified', 'proposal', 'negotiation'] as DealStage[]).map((option) => (
-                                        <SelectItem key={option} value={option}>
-                                            {option}
+                                    {/* Open stages only: a deal does not start out
+                                        already ended, and the server refuses a
+                                        create that lands on a closed one. */}
+                                    {openStages.map((option) => (
+                                        <SelectItem key={option.id} value={String(option.id)}>
+                                            {option.name}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -862,7 +917,7 @@ function NewDealDialog({
                                     ? { contact_id: Number(contactId) }
                                     : { lead_id: Number(leadId) }),
                                 value_cents: Math.round(Number(value || '0') * 100),
-                                stage,
+                                ...(stageId == null ? {} : { stage_id: stageId }),
                                 ...(closeDate ? { expected_close_date: closeDate } : {}),
                                 ...(probability.trim() ? { probability: Number(probability) } : {}),
                             })

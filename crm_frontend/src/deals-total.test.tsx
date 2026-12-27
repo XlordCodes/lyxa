@@ -15,12 +15,21 @@ import { screen, waitFor } from '@testing-library/react';
 import Deals from '@/pages/Deals';
 import { renderScreen } from '@/test/render-screen';
 
+// The board draws the workspace's own stages, so the mock answers /stages too:
+// without them there are no columns and the screen under test is not the screen.
+const stages = [
+  { id: 1, name: 'New', position: 0, probability: 10, is_won: false, is_closed: false },
+  { id: 2, name: 'Qualified', position: 1, probability: 30, is_won: false, is_closed: false },
+  { id: 5, name: 'Won', position: 2, probability: 100, is_won: true, is_closed: true },
+];
+
 const deal = (id: number, valueCents: number) => ({
   id,
   tenant_id: 1,
   lead_id: id,
   lead_name: `Lead ${id}`,
-  stage: 'new',
+  stage_id: 1,
+  stage: 'New',
   value_cents: valueCents,
   currency: 'INR',
   created_at: '2026-12-01T00:00:00Z',
@@ -35,6 +44,9 @@ const pipelineValueCents = 1500000;
 
 const servePartialPage = (async (config: { url?: string }) => {
   const url = config.url ?? '';
+  if (url.startsWith('/stages')) {
+    return { data: stages, status: 200, statusText: 'OK', headers: {}, config } as never;
+  }
   if (url.startsWith('/deals')) {
     return {
       data: page,

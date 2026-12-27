@@ -1,6 +1,6 @@
 {
   "summary": {
-    "calls": 201,
+    "calls": 202,
     "literal": 46,
     "incomplete": 4,
     "non_literal": 34,
@@ -779,6 +779,14 @@
       "line": 29,
       "method": "GET",
       "path": "/analytics/dashboard/kpis",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDealStages.ts",
+      "line": 15,
+      "method": "GET",
+      "path": "/stages",
       "kind": "none",
       "keys": []
     },
@@ -1631,17 +1639,17 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 99,
+      "line": 113,
       "method": "PATCH",
       "path": "/deals/{id}",
       "kind": "literal",
       "keys": [
-        "stage"
+        "stage_id"
       ]
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 129,
+      "line": 147,
       "method": "DELETE",
       "path": "/deals/{id}",
       "kind": "none",
@@ -1649,7 +1657,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 146,
+      "line": 164,
       "method": "POST",
       "path": "/deals/{id}/close",
       "kind": "incomplete",
@@ -1659,7 +1667,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 165,
+      "line": 183,
       "method": "POST",
       "path": "/deals/{id}/reopen",
       "kind": "literal",
@@ -1667,7 +1675,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 179,
+      "line": 197,
       "method": "POST",
       "path": "/deals/",
       "kind": "non-literal",

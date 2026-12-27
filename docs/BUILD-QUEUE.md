@@ -36,9 +36,16 @@ reopen whose trail names a stage the workspace no longer has falls back to the f
 instead of the hardcoded word "negotiation"; an imported deal that arrives already won records its
 close out of the stage it was created in rather than claiming it passed through "new".
 
-Still to do before a PR: the frontend board rendering the workspace's own stages (Pipeline, Deals,
-Reports, Import, ContactDrawer, types, useSalesSummary); regenerate `api-payloads.json`,
-`ops/all_routes.txt` and `expected_schema.sql`; then gate, harness, merge_check.
+The board draws the workspace's stages now: `useDealStages` fetches them, the columns are the rows the
+workspace has (colours follow position, not a word), a card groups by `stage_id`, a drag PATCHes
+`stage_id`, and a column the workspace marked closed asks the close question instead of moving the
+card. The New deal dialog offers only open stages. Two frontend tests, proved red by stashing the page,
+the hook and the types: the board names a renamed and an invented stage, and does not draw the six
+words the product used to hardcode. Frontend suite 163 passed, `tsc -b` and `eslint --max-warnings 0`
+clean.
+
+Still to do before a PR: `docs/role-matrix.md` (push.sh cannot regenerate it - the three new admin
+routes are missing from it); then gate, harness, merge_check.
 
 ## Configurable pipeline stages, 27 Dec - earlier note
 
