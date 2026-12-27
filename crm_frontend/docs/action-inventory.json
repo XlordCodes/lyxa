@@ -1008,7 +1008,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 234,
+      "line": 238,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -1021,7 +1021,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 243,
+      "line": 247,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
@@ -1040,7 +1040,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 412,
+      "line": 416,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -1053,7 +1053,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 421,
+      "line": 425,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
@@ -3253,6 +3253,28 @@
       "calls": [
         "onSubmit"
       ]
+    },
+    {
+      "file": "src/pages/Duplicates.tsx",
+      "line": 66,
+      "tag": "button",
+      "label": "button at line 66",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Duplicates.tsx",
+      "line": 140,
+      "tag": "Button",
+      "label": "Keep this one",
+      "handler": "onKeep",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
     },
     {
       "file": "src/pages/Evidence.tsx",
