@@ -10,6 +10,27 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Configurable pipeline stages, 27 Dec - on branch `stages-are-rows`, not merged
+
+Table stake 1 of 6. The six stages were spelled four times and fixed by a CHECK constraint; they are
+rows now (`deal_stages`), seeded with the six for every workspace, with `is_won`/`is_closed` carrying
+what the tuples spelled. One resolver, `app/services/deal_stages.py`.
+
+Landed on the branch (`2720ba7`): the table and migration with RLS, backfill by name, downgrade that
+maps a custom name back to won/lost/new; the service, repo, API, reports, importer, assistant tools and
+assistant context reading rows; signup seeding; `stages_for` seeding a workspace that has none.
+
+**Not green, so not merged.** 54 failed / 21 errors on `pytest -k "deal or stage or pipeline"`:
+16 fail because a fixture constructs `Deal(stage="new")` and `Deal.stage` is now a read-only property
+over the row; 18 on `stage_id` NOT NULL for the same reason. Those fixtures move to `stage_id` next.
+Two product bugs found by that run and fixed in it: the import audit wrote a name variable that no
+longer existed (`NameError`), and `deal_stages` had no RLS policy - a new tenant table with isolation
+off, which the RLS sweep caught.
+
+Still to do before a PR: fixtures to `stage_id`, stage CRUD routes (refuse a delete naming the deal
+count), the frontend board rendering the workspace's own stages, `api-payloads.json` and
+`expected_schema.sql` regenerated, then gate and harness.
+
 ## The capability pass, 27 Dec (a reading of main at `c13a3c6`, not a count of the old checklist)
 
 The old checklist File returns SOURCE_NOT_AVAILABLE, so this was rebuilt from the product: 231 routes in
