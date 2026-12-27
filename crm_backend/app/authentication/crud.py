@@ -19,7 +19,6 @@ from . import schemas
 from . import hashing
 from ..repos.role_repo import RoleRepo
 from ..core.roles import ROLE_ADMIN, seed_workspace_roles
-from ..services.deal_stages import seed_defaults as seed_default_stages
 
 
 def normalise_email(email: str) -> str:
@@ -263,10 +262,8 @@ def register_workspace(
         # needs: without member and viewer, an invite can only grant admin,
         # because there is no UI to create a role.
         seeded_roles = seed_workspace_roles(db, tenant.id)
-        # Every workspace starts with the six stages the product shipped with, so
-        # a new business has a board the moment it signs in rather than an empty
-        # one it cannot fill without first inventing a vocabulary.
-        seed_default_stages(db, tenant.id)
+        # The board is not seeded here: the database seeds it on insert, so a
+        # workspace cannot exist without one however it was created.
         admin_role = seeded_roles[ROLE_ADMIN]
 
         # Step 3: Create the User bound to the new tenant with explicit admin role assignment

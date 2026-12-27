@@ -56,7 +56,12 @@ Seeding moved to where a workspace is created - signup, the migration, and the t
 board's fixtures seed a board. Also: a tool call naming a stage the workspace does not have raises
 ToolError with the names it does have, rather than answering "no deals".
 
-The gate's first run was red on those two and is invalidated by the fix; it needs a clean run.
+The gate's second run found the rest of the class: twenty test files build a Tenant by hand, so those
+workspaces had no board at all. The invariant is about workspaces, not about the paths somebody
+updated, so it moved to the database: an `AFTER INSERT ON tenants` trigger seeds the six rows
+(SECURITY DEFINER, `ON CONFLICT DO NOTHING`), and the application-code seeding came out. Verified on a
+scratch database: insert a tenant, six rows appear; `downgrade -1` drops the trigger; `upgrade head`
+puts it back.
 
 Still to do before a PR: gate (clean), harness, merge_check.
 

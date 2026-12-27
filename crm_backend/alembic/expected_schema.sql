@@ -144,6 +144,27 @@ CREATE FUNCTION public.legal_acceptances_is_append_only() RETURNS trigger
         END;
         $$;
 
+--
+-- Name: seed_deal_stages(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.seed_deal_stages() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    AS $$
+        BEGIN
+            INSERT INTO deal_stages (tenant_id, name, position, probability, is_won, is_closed)
+            VALUES
+                (NEW.id, 'new', 0, 10, false, false),
+                (NEW.id, 'qualified', 1, 30, false, false),
+                (NEW.id, 'proposal', 2, 50, false, false),
+                (NEW.id, 'negotiation', 3, 70, false, false),
+                (NEW.id, 'won', 4, 100, true, true),
+                (NEW.id, 'lost', 5, 0, false, true)
+            ON CONFLICT (tenant_id, name) DO NOTHING;
+            RETURN NEW;
+        END;
+        $$;
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -4855,6 +4876,12 @@ CREATE TRIGGER trg_lead_provenance_append_only BEFORE DELETE OR UPDATE ON public
 --
 
 CREATE TRIGGER trg_legal_acceptances_append_only BEFORE DELETE OR UPDATE ON public.legal_acceptances FOR EACH ROW EXECUTE FUNCTION public.legal_acceptances_is_append_only();
+
+--
+-- Name: tenants trg_seed_deal_stages; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_seed_deal_stages AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION public.seed_deal_stages();
 
 --
 -- Name: activities activities_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

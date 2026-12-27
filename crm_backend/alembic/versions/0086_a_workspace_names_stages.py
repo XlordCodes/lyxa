@@ -67,6 +67,39 @@ def upgrade() -> None:
     for statement in policy_statements("deal_stages", "tenant_id"):
         op.execute(statement)
 
+    # A workspace cannot exist without a board, so the database is where that is
+    # enforced. A trigger covers every way a tenant row can arrive - signup, a
+    # restore, a script, a fixture that inserts with raw SQL - where seeding from
+    # application code only covers the paths somebody remembered.
+    #
+    # SECURITY DEFINER because the rows belong to the new workspace and the caller
+    # may be a role whose row level security policy does not cover a tenant that
+    # did not exist a moment ago. The body writes six fixed rows for NEW.id and
+    # reads nothing, so there is no input to smuggle.
+    op.execute(
+        """
+        CREATE OR REPLACE FUNCTION seed_deal_stages() RETURNS trigger
+        LANGUAGE plpgsql SECURITY DEFINER AS $$
+        BEGIN
+            INSERT INTO deal_stages (tenant_id, name, position, probability, is_won, is_closed)
+            VALUES
+                (NEW.id, 'new', 0, 10, false, false),
+                (NEW.id, 'qualified', 1, 30, false, false),
+                (NEW.id, 'proposal', 2, 50, false, false),
+                (NEW.id, 'negotiation', 3, 70, false, false),
+                (NEW.id, 'won', 4, 100, true, true),
+                (NEW.id, 'lost', 5, 0, false, true)
+            ON CONFLICT (tenant_id, name) DO NOTHING;
+            RETURN NEW;
+        END;
+        $$;
+
+        CREATE TRIGGER trg_seed_deal_stages
+            AFTER INSERT ON tenants
+            FOR EACH ROW EXECUTE FUNCTION seed_deal_stages();
+        """
+    )
+
     # Every workspace gets the six that existed, in order. Seeded here rather than
     # lazily in the app: a workspace with no stages would make every board empty and
     # every stage edit impossible, and "the migration forgot to seed" is not a state
@@ -149,6 +182,8 @@ def downgrade() -> None:
     op.drop_index("ix_deals_stage_id", table_name="deals")
     op.drop_constraint("fk_deals_stage_id", "deals", type_="foreignkey")
     op.drop_column("deals", "stage_id")
+    op.execute("DROP TRIGGER IF EXISTS trg_seed_deal_stages ON tenants")
+    op.execute("DROP FUNCTION IF EXISTS seed_deal_stages()")
     for statement in drop_statements("deal_stages"):
         op.execute(statement)
     op.drop_index("ix_deal_stages_tenant_position", table_name="deal_stages")
