@@ -46,6 +46,11 @@ class MailboxOut(BaseModel):
     scopes: Optional[str] = None
     status: str
     last_synced_at: Optional[datetime] = None
+    # When the access token stops working, and the provider's words the last time
+    # it refused. A screen shows a mailbox that stopped syncing; it never shows a
+    # token, and no field here can carry one.
+    expires_at: Optional[datetime] = None
+    last_error: Optional[str] = None
     created_at: Optional[datetime] = None
 
 
@@ -222,6 +227,7 @@ def finish_mailbox_sign_in(
 @router.post("/{mailbox_id}/refresh", response_model=MailboxOut)
 def refresh_mailbox(
     mailbox_id: int,
+    registry: Dict[str, MailboxProvider] = Depends(provider_registry),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin()),
 ):
@@ -236,7 +242,12 @@ def refresh_mailbox(
     if mailbox is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mailbox not found")
 
-    provider = provider_registry()[mailbox.provider]
+    provider = registry.get(mailbox.provider)
+    if provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That mail provider is not one this workspace can connect.",
+        )
     try:
         mailbox_connect.access_token(db, mailbox, provider)
     except MailboxRefused:
