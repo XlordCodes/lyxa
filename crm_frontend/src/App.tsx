@@ -17,6 +17,7 @@ import VerifyEmail from "./pages/VerifyEmail"
 import Deals from "./pages/Deals"
 import Pipeline from "./pages/Pipeline"
 import { Contacts } from "./pages/Contacts"
+import CustomFields from "./pages/CustomFields"
 import Duplicates from "./pages/Duplicates"
 import Mailboxes from "./pages/Mailboxes"
 import { Leads } from "./pages/Leads"
@@ -67,6 +68,7 @@ function App() {
                 <Route path="deals" element={<ModuleRoute module="deals"><Deals /></ModuleRoute>} />
                 <Route path="contacts" element={<Contacts />} />
                 <Route path="duplicates" element={<Duplicates />} />
+                <Route path="custom-fields" element={<CustomFields />} />
                 <Route path="mailboxes" element={<Mailboxes />} />
                 <Route path="leads" element={<ModuleRoute module="leads"><Leads /></ModuleRoute>} />
                 <Route path="finance" element={<ModuleRoute module="finance"><Finance /></ModuleRoute>} />

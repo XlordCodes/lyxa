@@ -112,6 +112,10 @@ export function Sidebar({
                         <Inbox className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
                         <span>Mailboxes</span>
                     </NavLink>
+                    <NavLink to="/custom-fields" className={({ isActive }) => navRowClass(isActive)}>
+                        <SettingsIcon className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                        <span>Custom fields</span>
+                    </NavLink>
                     {leadsModule ? (
                         <NavLink to="/leads" className={({ isActive }) => navRowClass(isActive)}>
                             <UserPlus className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />

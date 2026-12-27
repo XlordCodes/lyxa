@@ -10,6 +10,20 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The field editor - branch `the-field-editor`
+
+Table stake 4, part two: the screen. `/custom-fields` lists the workspace's definitions per record type,
+says what each one holds - key, type, and a select's choices - and offers to add one or remove one. A
+definition list that showed only labels would leave a person unable to tell a select from a text box, or to
+see which choices it will accept, which is the whole reason the definition exists.
+
+Two frontend tests, one for what a field says about itself and one for the remove control, and an entry in
+the harness click-through so the route is checked rather than assumed. Frontend checks clean: tsc, eslint at
+zero warnings, 169 vitest tests, copy-check, api-payloads.
+
+Not in this slice, and next: showing a record's custom values on the contact page and editing them there.
+The API for it landed in the previous slice (`PUT /v1/api/custom-fields/values/{entity}/{id}`).
+
 ## Custom fields - branch `custom-fields`, first slice
 
 Table stake 4 of 6, part one: the definitions. Contacts and companies already carry a `custom_fields`
