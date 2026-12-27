@@ -179,31 +179,20 @@ def _record(db: Session, tenant_id: int, entity: str, record_id: int):
     )
 
 
-@router.put("/values/{entity}/{record_id}", response_model=ValuesOut)
-def set_values(
-    entity: str,
-    record_id: int,
-    payload: ValuesIn,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_member()),
-):
+def _set_values(db: Session, tenant_id: int, entity: str, record_id: int, values: Dict[str, Any]) -> ValuesOut:
     """
-    Set some of a record's custom values, checked against the definitions.
+    Check a payload against the definitions and merge it into the record.
 
-    A refused value names the field and the reason, and nothing is stored: half a
-    record is worse than a refusal somebody can act on.
+    An unknown record type answers exactly like a record that is not there: the
+    difference would tell a stranger which ids are real, and a route that names an
+    id has no business saying more than "not found".
     """
-    # An unknown record type answers exactly like a record that is not there: the
-    # difference would tell a stranger which ids are real, and a route that names
-    # an id has no business saying more than "not found".
-    record = None if entity not in service.ENTITIES else _record(
-        db, current_user.tenant_id, entity, record_id
-    )
+    record = None if entity not in service.ENTITIES else _record(db, tenant_id, entity, record_id)
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
 
     try:
-        service.apply(db, current_user.tenant_id, entity, record, payload.values)
+        service.apply(db, tenant_id, entity, record, values)
     except service.FieldRefused as refused:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -213,3 +202,25 @@ def set_values(
     db.commit()
     db.refresh(record)
     return ValuesOut(id=record.id, custom_fields=record.custom_fields or {})
+
+
+@router.put("/values/contact/{record_id}", response_model=ValuesOut)
+def set_contact_values(
+    record_id: int,
+    payload: ValuesIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """Set some of a contact's custom values, checked against the definitions."""
+    return _set_values(db, current_user.tenant_id, "contact", record_id, payload.values)
+
+
+@router.put("/values/company/{record_id}", response_model=ValuesOut)
+def set_company_values(
+    record_id: int,
+    payload: ValuesIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """Set some of a company's custom values, checked against the definitions."""
+    return _set_values(db, current_user.tenant_id, "company", record_id, payload.values)

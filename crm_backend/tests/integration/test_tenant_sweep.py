@@ -213,9 +213,8 @@ RESOURCE_FOR_PARAM = {
     # A field definition in the other workspace: deleting it from here must read
     # as not found, and must not remove a field their forms show.
     "definition_id": "custom_field_id",
-    # A record type is a word from a closed list, not a row; the record id beside
-    # it is the other workspace's contact, which must read as not found.
-    "entity": "entity_name",
+    # The contact on the values route is the other workspace's contact, which must
+    # read as not found.
     "record_id": "contact_id",
 }
 
@@ -251,7 +250,8 @@ BODY_FOR = {
     ("POST", "/v1/api/mailboxes/{provider}/callback"): {"code": "sweep", "state": "sweep-state"},
     # Setting custom values names the fields to set. An empty map reaches the
     # handler, where the question is whose record this is.
-    ("PUT", "/v1/api/custom-fields/values/{entity}/{record_id}"): {"values": {}},
+    ("PUT", "/v1/api/custom-fields/values/contact/{record_id}"): {"values": {}},
+    ("PUT", "/v1/api/custom-fields/values/company/{record_id}"): {"values": {}},
     ("POST", "/v1/api/mailboxes"): {
         "provider": "gmail",
         "address": "sweep@example.com",
@@ -719,7 +719,6 @@ def sweep(db_session, make_workspace_user, headers_for):
         "mailbox_id": _sweep_mailbox(db_session, a.tenant.id, a.user.id),
         "provider_name": "outlook",
         "custom_field_id": _sweep_custom_field(db_session, a.tenant.id),
-        "entity_name": "contact",
     }
     return a, b
 

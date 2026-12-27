@@ -260,7 +260,8 @@ POST /v1/api/whatsapp/templates/{template_id}/submit
 PUT /v1/api/auth/users/me
 PUT /v1/api/auth/users/password
 PUT /v1/api/contacts/{contact_id}
-PUT /v1/api/custom-fields/values/{entity}/{record_id}
+PUT /v1/api/custom-fields/values/company/{record_id}
+PUT /v1/api/custom-fields/values/contact/{record_id}
 PUT /v1/api/finance/invoices/{invoice_id}/document
 PUT /v1/api/finance/payments-provider
 PUT /v1/api/ingest-keys/{key_id}/feed

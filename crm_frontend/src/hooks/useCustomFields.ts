@@ -45,6 +45,32 @@ export function useCreateField() {
     });
 }
 
+/**
+ * Set some of a record's values, checked against the definitions.
+ *
+ * The API refuses the whole payload when one value does not fit, and names the
+ * field, so a form can show which one to fix instead of saving half of it.
+ */
+export function useSetFieldValues(entity: 'contact' | 'company', recordId: number) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (values: Record<string, unknown>) => {
+            // Two literal calls rather than one path held in a variable: the
+            // action inventory reads this file against the API's routes, and a
+            // path it cannot see is a control it reports as reaching nothing.
+            if (entity === 'contact') {
+                const response = await api.put(`/custom-fields/values/contact/${recordId}`, { values });
+                return response.data as { id: number; custom_fields: Record<string, unknown> };
+            }
+            const response = await api.put(`/custom-fields/values/company/${recordId}`, { values });
+            return response.data as { id: number; custom_fields: Record<string, unknown> };
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: [entity, recordId] });
+        },
+    });
+}
+
 /** Stop offering a field. The values already recorded under it stay recorded. */
 export function useDeleteField() {
     const queryClient = useQueryClient();

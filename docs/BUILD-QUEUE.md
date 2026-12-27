@@ -10,6 +10,20 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Custom values on the contact - branch `custom-values-on-the-contact`
+
+Table stake 4, part three: the drawer shows the workspace's own fields with this contact's values in them,
+and a member edits and saves them through the API that landed two slices ago. Only defined fields appear:
+a value under a key nobody defined is a string somebody typed under a name they guessed, and offering it
+back as a field would make that guess look official. A refused value names the field, because the API
+refuses the whole payload when one value does not fit and the form has to say which one to fix.
+
+Two frontend tests, one for a defined field showing its value and one for an undefined key staying out of
+the form. Frontend checks clean: tsc, eslint at zero warnings, 171 vitest tests, copy-check, api-payloads.
+
+That completes table stake 4 except for company records, which share the same API and the same component
+with a different entity.
+
 ## The field editor - branch `the-field-editor`
 
 Table stake 4, part two: the screen. `/custom-fields` lists the workspace's definitions per record type,
