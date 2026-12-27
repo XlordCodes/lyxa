@@ -323,7 +323,10 @@ class SegmentService:
         Picking the right segment never makes a send compliant on its own.
         """
         cleaned = validate_definition(definition)
-        query = self.db.query(Contact).filter(Contact.tenant_id == tenant_id)
+        # A merged contact is not a live record, so it is not a member of anything.
+        query = self.db.query(Contact).filter(
+            Contact.tenant_id == tenant_id, Contact.deleted_at.is_(None)
+        )
 
         # A segment describes the records. Consent is not a rule it can hold:
         # eligibility is the gate below, answered per contact on the sending

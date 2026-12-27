@@ -12,14 +12,17 @@ from typing import List, Literal, Optional
 import logging
 
 from fastapi import APIRouter, HTTPException, Depends, Query, Response, status, Header
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.core.cache import invalidate_cache
+from app.core.errors import Refusal
 from app.database import get_db
 from app.models.auth import User
 from app.core.permissions import require_member, require_viewer 
 from app.core.reauth import CONFIRM_HEADER, require_password
 from app.api.pagination import set_total
+from app.services import record_merge
 from app.services.contact_service import ContactService
 from app.schemas.crm import ContactCreate, ContactUpdate, ContactOut
 from app.models.crm import Contact
@@ -105,19 +108,118 @@ async def get_contacts(
         order=order,
     )
 
+class DuplicateSideOut(BaseModel):
+    """One side of a pair: enough to recognise the record without opening it."""
+
+    id: int
+    name: str
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    domain: Optional[str] = None
+
+
+class DuplicatePairOut(BaseModel):
+    """Two records that may be one, and why."""
+
+    keep: DuplicateSideOut
+    other: DuplicateSideOut
+    reasons: List[str]
+
+
+class MergeOut(BaseModel):
+    """What a merge did: which record survived, and what moved onto it."""
+
+    kept: int
+    merged: int
+    moved: dict
+
+
+@router.get("/contacts/duplicates", response_model=List[DuplicatePairOut])
+def list_duplicate_contacts(
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """
+    Pairs of contacts in this workspace that may be the same person, and why.
+
+    A pair is on the list because the two records share a phone number, an email
+    address or a name. The reason travels with the pair: "these two look alike" is
+    not something a person can act on, and a list that does not say why is a list
+    somebody has to check by hand.
+    """
+    return record_merge.candidates(db, current_user.tenant_id, limit=limit)
+
+
+class MergeIn(BaseModel):
+    """Which record survives, and which is folded into it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    keep_id: int = Field(..., ge=1)
+    merge_id: int = Field(..., ge=1)
+
+
+@router.post("/contacts/merge", response_model=MergeOut)
+async def merge_two_contacts(
+    payload: MergeIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Fold one contact into another, moving everything that pointed at it.
+
+    The loser keeps its row and stops being a live record: the invoices, the
+    thread and the trail still name it, and a merge that removed the row would
+    make its own trail unreadable. The response says what moved, so a person can
+    see the merge did what it claimed.
+    """
+    try:
+        result = record_merge.merge(
+            db,
+            current_user.tenant_id,
+            winner_id=payload.keep_id,
+            loser_id=payload.merge_id,
+            actor_id=current_user.id,
+        )
+    except Refusal as refused:
+        db.rollback()
+        raise HTTPException(status_code=refused.status_code, detail=str(refused))
+    # The list is cached for a minute, and a merge changes it. Without this the
+    # screen keeps showing the record that was just folded away for a minute after
+    # somebody merged it, which reads as the merge not having happened.
+    await invalidate_cache(f"contacts:{current_user.tenant_id}:*")
+    return result
+
+
 @router.get("/contacts/{contact_id}", response_model=ContactOut)
 async def get_contact(
-    contact_id: int, 
+    contact_id: int,
+    response: Response,
     current_user: User = Depends(require_viewer()),
-    service: ContactService = Depends(get_service)
+    service: ContactService = Depends(get_service),
+    db: Session = Depends(get_db),
 ):
     """
     Get a specific contact by ID.
+
+    A link somebody saved months ago can name a row that has since been merged into
+    another one. It lands on the person who exists, not on a tombstone: the survivor
+    is returned, and the response says which id was asked for so the screen can say
+    "merged into this record" rather than quietly showing a different person.
     """
-    try:
-        return await service.get_contact(contact_id, current_user.tenant_id)
-    except ValueError:
+    row, asked, was_merged = record_merge.resolve_live(db, current_user.tenant_id, contact_id)
+    if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+    if was_merged:
+        # In the body rather than a header: the screen has to render it, and a
+        # header a client forgets to read is a silent lie about which person is on
+        # screen.
+        response.headers["X-Merged-From"] = str(asked)
+        body = ContactOut.model_validate(row).model_dump()
+        body["merged_from_id"] = asked
+        return body
+    return row
 
 @router.put("/contacts/{contact_id}", response_model=ContactOut)
 async def update_contact(
@@ -131,11 +233,23 @@ async def update_contact(
 
     Any member may update any contact in the workspace; the cached list is
     cleared for the whole workspace.
+
+    A contact that was merged into another one is refused: a write landing on a
+    record the client did not name is a surprise that changes somebody else's data,
+    and the refusal carries the survivor's id so the client can retry deliberately.
     """
     try:
+        record_merge.refuse_write_to_merged(
+            service.db, current_user.tenant_id, contact_id
+        )
         return await service.update_contact(
             contact_id, current_user.tenant_id, contact_update, actor_id=current_user.id
         )
+    except Refusal as refused:
+        # A Refusal carries its own status, and it is more specific than the
+        # ValueError branch below: "this record was merged into that one" is a
+        # conflict, not a bad request, and a client branches on the difference.
+        raise HTTPException(status_code=refused.status_code, detail=str(refused))
     except ValueError as e:
         # Check if error message implies 'Not Found' or 'Conflict'
         if "not found" in str(e).lower():
@@ -156,6 +270,7 @@ async def delete_contact(
     a session token alone is not enough to remove a record.
     """
     require_password(current_user, confirm_password)
+    record_merge.refuse_write_to_merged(service.db, current_user.tenant_id, contact_id)
     try:
         await service.delete_contact(
             contact_id, current_user.tenant_id, actor_id=current_user.id

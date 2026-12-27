@@ -184,6 +184,10 @@ class ContactOut(ContactBase):
     created_at: datetime
     # Where the record came from. None on rows that predate the column.
     source: Optional[str] = None
+    #: Set only when the id that was asked for had been merged into this record:
+    #: the id the client used. The screen says "merged into this record" rather
+    #: than quietly showing a different person.
+    merged_from_id: Optional[int] = None
 
     # Pydantic V2 config for ORM compatibility
     model_config = ConfigDict(from_attributes=True)

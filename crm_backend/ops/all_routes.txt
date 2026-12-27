@@ -60,8 +60,10 @@ GET /v1/api/chat/conversations/{cid}
 GET /v1/api/chat/media/{media_id}
 GET /v1/api/chat/media/{media_id}/state
 GET /v1/api/companies
+GET /v1/api/companies/duplicates
 GET /v1/api/companies/{company_id}
 GET /v1/api/contacts
+GET /v1/api/contacts/duplicates
 GET /v1/api/contacts/export
 GET /v1/api/contacts/{contact_id}
 GET /v1/api/contacts/{contact_id}/companies
@@ -180,8 +182,10 @@ POST /v1/api/capture/view/{token}
 POST /v1/api/capture/{token}
 POST /v1/api/chat/media/{media_id}/retry
 POST /v1/api/companies
+POST /v1/api/companies/merge
 POST /v1/api/companies/{company_id}/contacts
 POST /v1/api/contacts
+POST /v1/api/contacts/merge
 POST /v1/api/contacts/{contact_id}/consent
 POST /v1/api/deals/
 POST /v1/api/deals/{deal_id}/attachments

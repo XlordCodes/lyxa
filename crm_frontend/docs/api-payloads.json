@@ -1,6 +1,6 @@
 {
   "summary": {
-    "calls": 202,
+    "calls": 204,
     "literal": 46,
     "incomplete": 4,
     "non_literal": 34,
@@ -841,6 +841,22 @@
       "keys": [
         "stopped"
       ]
+    },
+    {
+      "file": "src/hooks/useDuplicates.ts",
+      "line": 30,
+      "method": "GET",
+      "path": "/contacts/duplicates",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDuplicates.ts",
+      "line": 37,
+      "method": "GET",
+      "path": "/companies/duplicates",
+      "kind": "none",
+      "keys": []
     },
     {
       "file": "src/hooks/useFollowupQueue.ts",

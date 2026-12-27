@@ -11,12 +11,14 @@ this contact to another company" is a question that gets asked.
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.core.permissions import require_member, require_viewer
 from app.database import get_db
 from app.models.auth import User
+from app.core.errors import Refusal
+from app.services import record_merge
 from app.services.company_service import CompanyService
 
 router = APIRouter()
@@ -140,6 +142,77 @@ def create_company(
     """Create a company. A domain another company holds is refused, not merged."""
     company = service.create(current_user.tenant_id, current_user, payload)
     return _out(service, current_user.tenant_id, company)
+
+
+class DuplicateSideOut(BaseModel):
+    """One side of a pair: enough to recognise the firm without opening it."""
+
+    id: int
+    name: str
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    domain: Optional[str] = None
+
+
+class DuplicatePairOut(BaseModel):
+    """Two firms that may be one, and why."""
+
+    keep: DuplicateSideOut
+    other: DuplicateSideOut
+    reasons: List[str]
+
+
+class MergeOut(BaseModel):
+    """What a merge did: which record survived, and what moved onto it."""
+
+    kept: int
+    merged: int
+    moved: dict
+
+
+@router.get("/companies/duplicates", response_model=List[DuplicatePairOut])
+def list_duplicate_companies(
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer()),
+):
+    """Pairs of companies in this workspace that may be one firm, and why."""
+    return record_merge.company_candidates(db, current_user.tenant_id, limit=limit)
+
+
+class CompanyMergeIn(BaseModel):
+    """Which firm survives, and which is folded into it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    keep_id: int = Field(..., ge=1)
+    merge_id: int = Field(..., ge=1)
+
+
+@router.post("/companies/merge", response_model=MergeOut)
+async def merge_two_companies(
+    payload: CompanyMergeIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Fold one company into another, moving its quotes and its people.
+
+    A person who was at both firms is at the winner once afterwards: the pair is
+    unique on (contact, company), so the loser's duplicate link is what goes.
+    """
+    try:
+        result = record_merge.merge_companies(
+            db,
+            current_user.tenant_id,
+            winner_id=payload.keep_id,
+            loser_id=payload.merge_id,
+            actor_id=current_user.id,
+        )
+    except Refusal as refused:
+        db.rollback()
+        raise HTTPException(status_code=refused.status_code, detail=str(refused))
+    return result
 
 
 @router.get("/companies/{company_id}", response_model=CompanyDetailOut)

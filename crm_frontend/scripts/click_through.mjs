@@ -34,6 +34,9 @@ const SCREENS = [
   { path: '/pipeline', name: 'Pipeline', marker: /pipeline|stage|deal/i },
   { path: '/deals', name: 'Deals', marker: /deal/i },
   { path: '/contacts', name: 'Contacts', marker: /contact/i },
+  // The merge screen. Its marker is the word the page exists for: a page that
+  // rendered the shell but not the duplicates list would pass on "contact".
+  { path: '/duplicates', name: 'Duplicates', marker: /duplicate/i },
   { path: '/leads', name: 'Leads', marker: /lead/i },
   { path: '/companies', name: 'Companies', marker: /compan/i },
   { path: '/tasks', name: 'Tasks', marker: /task/i },
