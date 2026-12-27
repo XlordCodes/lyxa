@@ -47,7 +47,7 @@ export default function Duplicates() {
                     const what = moved.length
                         ? moved.map(([table, count]) => `${count} ${table.replace('_', ' ')}`).join(', ')
                         : 'nothing else';
-                    toast.success(`Merged. Moved ${what}.`);
+                    toast.success(`Merged, and moved ${what}`);
                 },
                 onError: (error) => toast.error(errorMessage(error) || 'The records were not merged'),
             },
@@ -58,7 +58,7 @@ export default function Duplicates() {
         <div className="px-8 pt-8 animate-in fade-in duration-500">
             <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Possible duplicates</h1>
             <p className="mb-6 text-[13px] font-medium text-ink-3">
-                Records that may be the same one. Pick the one to keep, and the other is folded into it.
+                Pick the one to keep and the other is folded into it
             </p>
 
             <div className="mb-6 flex items-center gap-1 rounded-md border border-line bg-panel p-0.5 w-fit">
