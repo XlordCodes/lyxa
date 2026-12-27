@@ -26,8 +26,17 @@ reads as the merge not having happened.
 
 Seven tests, proved red on the code before them (all five of the contact ones fail: no route).
 
-Still to do before a PR: the screen (a list of candidate pairs with Keep this one / Merge); gate,
-harness, merge_check; and a look at the screen.
+`41049f8`, Syed's call on the by-id route: a link to a merged contact opens the survivor, the chain is
+followed to the end (the survivor of one merge can be the loser of a later one), a cycle stops the walk
+instead of spinning, and a write to a merged id is refused 409 naming the survivor. The body carries
+`merged_from_id` so the screen can say "merged into this record".
+
+The screen is `pages/Duplicates.tsx`: contacts and companies, each pair side by side with the reason it
+is on the list, "Keep this one" per side, and the merge reporting what moved. Two frontend tests, and
+the red proof is the honest kind for a new screen - without the page the test file cannot import, so it
+runs no tests at all. Frontend suite 165 passed, tsc and eslint clean.
+
+Still to do before a PR: gate, harness, merge_check; and a look at the screen.
 
 ## Configurable pipeline stages - MERGED as `c26314d`
 

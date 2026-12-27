@@ -17,6 +17,7 @@ import VerifyEmail from "./pages/VerifyEmail"
 import Deals from "./pages/Deals"
 import Pipeline from "./pages/Pipeline"
 import { Contacts } from "./pages/Contacts"
+import Duplicates from "./pages/Duplicates"
 import { Leads } from "./pages/Leads"
 import PrintInvoice from "@/pages/PrintInvoice";
 import { Finance } from "./pages/Finance"
@@ -64,6 +65,7 @@ function App() {
                 <Route path="pipeline" element={<ModuleRoute module="deals"><Pipeline /></ModuleRoute>} />
                 <Route path="deals" element={<ModuleRoute module="deals"><Deals /></ModuleRoute>} />
                 <Route path="contacts" element={<Contacts />} />
+                <Route path="duplicates" element={<Duplicates />} />
                 <Route path="leads" element={<ModuleRoute module="leads"><Leads /></ModuleRoute>} />
                 <Route path="finance" element={<ModuleRoute module="finance"><Finance /></ModuleRoute>} />
                 <Route path="reports" element={<ModuleRoute module="finance"><Reports /></ModuleRoute>} />

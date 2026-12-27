@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 202,
-    "literal": 46,
+    "calls": 205,
+    "literal": 47,
     "incomplete": 4,
     "non_literal": 34,
-    "with_body": 84
+    "with_body": 85
   },
   "calls": [
     {
@@ -840,6 +840,33 @@
       "kind": "literal",
       "keys": [
         "stopped"
+      ]
+    },
+    {
+      "file": "src/hooks/useDuplicates.ts",
+      "line": 30,
+      "method": "GET",
+      "path": "/contacts/duplicates",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDuplicates.ts",
+      "line": 37,
+      "method": "GET",
+      "path": "/companies/duplicates",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useDuplicates.ts",
+      "line": 46,
+      "method": "POST",
+      "path": "/{kind}/merge",
+      "kind": "literal",
+      "keys": [
+        "keep_id",
+        "merge_id"
       ]
     },
     {
