@@ -272,10 +272,13 @@ const dragTo = async (from, to) => {
 
 let layout = await measure(NAME, wonColumn);
 if (layout && !layout.inView) {
-  await page.evaluate(() => {
-    const column = document.querySelector(`[data-rfd-droppable-id="${wonColumn}"]`);
+  // The id is passed in: this runs in the page, where a Node variable is not in
+  // scope. The first version of this line threw ReferenceError and took the whole
+  // leads phase down, which is the harness telling on itself.
+  await page.evaluate((id) => {
+    const column = document.querySelector(`[data-rfd-droppable-id="${id}"]`);
     if (column) column.scrollIntoView({ block: 'nearest', inline: 'center' });
-  });
+  }, wonColumn);
   await sleep(500);
   layout = await measure(NAME, wonColumn);
 }
