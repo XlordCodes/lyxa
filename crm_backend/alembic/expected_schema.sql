@@ -546,7 +546,9 @@ CREATE TABLE public.companies (
     website character varying(300),
     notes text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone,
+    merged_into_id integer
 );
 
 ALTER TABLE ONLY public.companies FORCE ROW LEVEL SECURITY;
@@ -667,7 +669,9 @@ CREATE TABLE public.contacts (
     shipping_state_code character varying(2),
     shipping_address text,
     whatsapp_state character varying(16),
-    whatsapp_checked_at timestamp with time zone
+    whatsapp_checked_at timestamp with time zone,
+    deleted_at timestamp with time zone,
+    merged_into_id integer
 );
 
 ALTER TABLE ONLY public.contacts FORCE ROW LEVEL SECURITY;
@@ -3936,6 +3940,12 @@ CREATE INDEX ix_chat_messages_tenant_id ON public.chat_messages USING btree (ten
 CREATE INDEX ix_chat_messages_text_fts ON public.chat_messages USING gin (to_tsvector('simple'::regconfig, text));
 
 --
+-- Name: ix_companies_tenant_deleted; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_companies_tenant_deleted ON public.companies USING btree (tenant_id, deleted_at);
+
+--
 -- Name: ix_companies_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4018,6 +4028,12 @@ CREATE INDEX ix_contacts_phone ON public.contacts USING btree (phone);
 --
 
 CREATE INDEX ix_contacts_phone_trgm ON public.contacts USING gin (phone public.gin_trgm_ops);
+
+--
+-- Name: ix_contacts_tenant_deleted; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_contacts_tenant_deleted ON public.contacts USING btree (tenant_id, deleted_at);
 
 --
 -- Name: ix_contacts_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -5078,6 +5094,20 @@ ALTER TABLE ONLY public.bulk_jobs
 
 ALTER TABLE ONLY public.bulk_messages
     ADD CONSTRAINT fk_bulk_messages_contact_id FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
+--
+-- Name: companies fk_companies_merged_into; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.companies
+    ADD CONSTRAINT fk_companies_merged_into FOREIGN KEY (merged_into_id) REFERENCES public.companies(id) ON DELETE SET NULL;
+
+--
+-- Name: contacts fk_contacts_merged_into; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contacts
+    ADD CONSTRAINT fk_contacts_merged_into FOREIGN KEY (merged_into_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
 
 --
 -- Name: deals fk_deals_contact_id_contacts; Type: FK CONSTRAINT; Schema: public; Owner: -

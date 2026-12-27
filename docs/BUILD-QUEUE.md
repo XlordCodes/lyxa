@@ -10,6 +10,25 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Duplicate detection and merge, 27 Dec - branch `merge-the-duplicates`, not merged
+
+Table stake 2 of 6. The product refused a duplicate it saw at the door and had nothing to say about
+the ones already inside, which is how importing the same list twice leaves two of everyone.
+
+On the branch: `contacts.deleted_at` / `merged_into_id` and the same pair on companies (migration 0087,
+verified up and down on a scratch database); `app/services/record_merge.py` with candidates that carry
+the reason a pair is on the list, and a merge that moves every referencing table before it marks the
+loser, so a failure leaves both records as they were; `GET /v1/api/contacts/duplicates`,
+`POST /v1/api/contacts/merge`, and the same two for companies; the list, its count, segment membership,
+the follow-up queue and the companies list all leave a merged record out; the merge clears the contacts
+cache, because the list is cached for a minute and a screen that keeps showing a folded-away record
+reads as the merge not having happened.
+
+Seven tests, proved red on the code before them (all five of the contact ones fail: no route).
+
+Still to do before a PR: the screen (a list of candidate pairs with Keep this one / Merge); gate,
+harness, merge_check; and a look at the screen.
+
 ## Configurable pipeline stages - MERGED as `c26314d`
 
 Table stake 1 of 6 is on main. The six stages are rows (`deal_stages`), seeded by an `AFTER INSERT ON
