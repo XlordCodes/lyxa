@@ -162,6 +162,18 @@ class Settings(BaseSettings):
 
     # --- AI Services (OpenAI) ---
     # Required for RAG (Embeddings). Replaces Cohere.
+    # --- Mailbox connection (Microsoft Graph) ---
+    # The app registration in Entra. Empty means no mailbox can be connected
+    # here yet: the sign-in needs a client id, a secret and a redirect URI that
+    # the registration knows about.
+    MS_GRAPH_CLIENT_ID: Optional[str] = None
+    MS_GRAPH_CLIENT_SECRET: Optional[str] = None
+    MS_GRAPH_REDIRECT_URI: Optional[str] = None
+    # "common" accepts work and personal accounts. An organisation that wants to
+    # keep it to its own tenant sets its tenant id here.
+    MS_GRAPH_TENANT: str = "common"
+    MS_GRAPH_AUTHORITY: str = "https://login.microsoftonline.com"
+    MS_GRAPH_BASE_URL: str = "https://graph.microsoft.com/v1.0"
     OPENAI_API_KEY: Optional[str] = None
     # One attempt, and a short one. The SDK's default is a 600 second read
     # timeout with two retries, which can hold a worker for half an hour.

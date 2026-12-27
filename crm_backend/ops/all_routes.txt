@@ -223,6 +223,9 @@ POST /v1/api/leads/bulk-delete
 POST /v1/api/leads/bulk-import
 POST /v1/api/leads/{lead_id}/convert
 POST /v1/api/mailboxes
+POST /v1/api/mailboxes/{mailbox_id}/refresh
+POST /v1/api/mailboxes/{provider}/authorize
+POST /v1/api/mailboxes/{provider}/callback
 POST /v1/api/messages
 POST /v1/api/modules/profile
 POST /v1/api/notifications/read-all

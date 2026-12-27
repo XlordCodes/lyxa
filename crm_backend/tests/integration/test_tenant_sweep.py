@@ -199,6 +199,9 @@ RESOURCE_FOR_PARAM = {
     # The other workspace's connected mailbox: a disconnect from here must read
     # as not found, and must not stop them reading their own mail.
     "mailbox_id": "mailbox_id",
+    # A provider is a word from a closed list, not a row: it names the same
+    # provider in every workspace, so there is nothing of anybody's to leak.
+    "provider": "provider_name",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -228,6 +231,9 @@ BODY_FOR = {
     # Connecting names a provider, an address and a token. Without a body the
     # request model answers 422 and the question "whose workspace is this" is
     # never asked; the token is a throwaway, not a real one.
+    # A callback names a code and a state. Both are throwaways: the point is
+    # whose ticket it is, and a ticket from nowhere is refused the same way.
+    ("POST", "/v1/api/mailboxes/{provider}/callback"): {"code": "sweep", "state": "sweep-state"},
     ("POST", "/v1/api/mailboxes"): {
         "provider": "gmail",
         "address": "sweep@example.com",
@@ -693,6 +699,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         # The last stage on A's board, so a removal from B has a real id to miss.
         "stage_id": _sweep_stage(db_session, a.tenant.id),
         "mailbox_id": _sweep_mailbox(db_session, a.tenant.id, a.user.id),
+        "provider_name": "outlook",
     }
     return a, b
 

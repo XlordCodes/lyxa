@@ -1670,7 +1670,9 @@ CREATE TABLE public.mailbox_connections (
     created_by integer,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone
+    deleted_at timestamp with time zone,
+    expires_at timestamp with time zone,
+    last_error character varying(200)
 );
 
 ALTER TABLE ONLY public.mailbox_connections FORCE ROW LEVEL SECURITY;
@@ -1692,6 +1694,41 @@ CREATE SEQUENCE public.mailbox_connections_id_seq
 --
 
 ALTER SEQUENCE public.mailbox_connections_id_seq OWNED BY public.mailbox_connections.id;
+
+--
+-- Name: mailbox_oauth_states; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mailbox_oauth_states (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    provider character varying(20) NOT NULL,
+    state_hash character varying(64) NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    used_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.mailbox_oauth_states FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: mailbox_oauth_states_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mailbox_oauth_states_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: mailbox_oauth_states_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.mailbox_oauth_states_id_seq OWNED BY public.mailbox_oauth_states.id;
 
 --
 -- Name: message_media; Type: TABLE; Schema: public; Owner: -
@@ -2901,6 +2938,12 @@ ALTER TABLE ONLY public.legal_acceptances ALTER COLUMN id SET DEFAULT nextval('p
 ALTER TABLE ONLY public.mailbox_connections ALTER COLUMN id SET DEFAULT nextval('public.mailbox_connections_id_seq'::regclass);
 
 --
+-- Name: mailbox_oauth_states id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mailbox_oauth_states ALTER COLUMN id SET DEFAULT nextval('public.mailbox_oauth_states_id_seq'::regclass);
+
+--
 -- Name: message_media id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3342,6 +3385,13 @@ ALTER TABLE ONLY public.legal_acceptances
 
 ALTER TABLE ONLY public.mailbox_connections
     ADD CONSTRAINT mailbox_connections_pkey PRIMARY KEY (id);
+
+--
+-- Name: mailbox_oauth_states mailbox_oauth_states_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mailbox_oauth_states
+    ADD CONSTRAINT mailbox_oauth_states_pkey PRIMARY KEY (id);
 
 --
 -- Name: message_media message_media_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4521,6 +4571,18 @@ CREATE INDEX ix_mailbox_connections_tenant_deleted ON public.mailbox_connections
 CREATE INDEX ix_mailbox_connections_tenant_id ON public.mailbox_connections USING btree (tenant_id);
 
 --
+-- Name: ix_mailbox_oauth_states_state_hash; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_mailbox_oauth_states_state_hash ON public.mailbox_oauth_states USING btree (state_hash);
+
+--
+-- Name: ix_mailbox_oauth_states_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_mailbox_oauth_states_tenant_id ON public.mailbox_oauth_states USING btree (tenant_id);
+
+--
 -- Name: ix_message_media_message_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5371,6 +5433,20 @@ ALTER TABLE ONLY public.mailbox_connections
     ADD CONSTRAINT mailbox_connections_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 --
+-- Name: mailbox_oauth_states mailbox_oauth_states_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mailbox_oauth_states
+    ADD CONSTRAINT mailbox_oauth_states_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: mailbox_oauth_states mailbox_oauth_states_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mailbox_oauth_states
+    ADD CONSTRAINT mailbox_oauth_states_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+--
 -- Name: message_media message_media_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5829,6 +5905,12 @@ ALTER TABLE public.legal_acceptances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mailbox_connections ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: mailbox_oauth_states; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.mailbox_oauth_states ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: message_media; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6187,6 +6269,12 @@ CREATE POLICY tenant_isolation ON public.legal_acceptances USING (((NULLIF(curre
 --
 
 CREATE POLICY tenant_isolation ON public.mailbox_connections USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: mailbox_oauth_states tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.mailbox_oauth_states USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: message_media tenant_isolation; Type: POLICY; Schema: public; Owner: -
