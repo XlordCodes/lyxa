@@ -55,11 +55,14 @@ export function useSetFieldValues(entity: 'contact' | 'company', recordId: numbe
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async (values: Record<string, unknown>) => {
-            const path =
-                entity === 'contact'
-                    ? `/custom-fields/values/contact/${recordId}`
-                    : `/custom-fields/values/company/${recordId}`;
-            const response = await api.put(path, { values });
+            // Two literal calls rather than one path held in a variable: the
+            // action inventory reads this file against the API's routes, and a
+            // path it cannot see is a control it reports as reaching nothing.
+            if (entity === 'contact') {
+                const response = await api.put(`/custom-fields/values/contact/${recordId}`, { values });
+                return response.data as { id: number; custom_fields: Record<string, unknown> };
+            }
+            const response = await api.put(`/custom-fields/values/company/${recordId}`, { values });
             return response.data as { id: number; custom_fields: Record<string, unknown> };
         },
         onSuccess: () => {

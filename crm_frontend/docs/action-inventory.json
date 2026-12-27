@@ -256,12 +256,20 @@
       "tag": "Button",
       "label": "Save fields",
       "handler": "onSave",
-      "endpoints": [],
-      "verdict": "local-unverified",
-      "reason": null,
-      "calls": [
-        "errorMessage"
-      ]
+      "endpoints": [
+        {
+          "verb": "PUT",
+          "path": "/custom-fields/values/contact/{param}",
+          "route": "/v1/api/custom-fields/values/{entity}/{record_id}"
+        },
+        {
+          "verb": "PUT",
+          "path": "/custom-fields/values/company/{param}",
+          "route": "/v1/api/custom-fields/values/{entity}/{record_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
@@ -5866,20 +5874,5 @@
       "reason": null
     }
   ],
-  "problems": [
-    {
-      "file": "src/components/contacts/ContactCustomFields.tsx",
-      "line": 118,
-      "tag": "Button",
-      "label": "Save fields",
-      "handler": "onSave",
-      "endpoints": [],
-      "verdict": "local-unverified",
-      "reason": null,
-      "calls": [
-        "errorMessage"
-      ],
-      "problem": "calls errorMessage and reaches no endpoint this file can see"
-    }
-  ]
+  "problems": []
 }
