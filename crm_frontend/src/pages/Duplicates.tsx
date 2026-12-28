@@ -11,6 +11,14 @@ import { errorMessage } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 
 /**
  * Records that may be the same person or the same firm, and the merge.
@@ -21,6 +29,13 @@ import { Card, CardContent } from '@/components/ui/card';
  *
  * Each pair says why it is on the list. A pair with no reason is a pair somebody
  * has to check by hand, which is the work this page is supposed to remove.
+ *
+ * The merge asks first. Two identical buttons sit side by side, the merge has no
+ * undo, and the records differ by a phone number's formatting, so a misclick is
+ * one of the likeliest mistakes on this screen and the one with the worst result:
+ * the pair that was meant to survive becomes the pointer. The dialog names both
+ * records and says which one stops being live, so the click that folds a record
+ * is a click somebody made on purpose.
  */
 export default function Duplicates() {
     const [tab, setTab] = useState<'contacts' | 'companies'>('contacts');
@@ -28,6 +43,9 @@ export default function Duplicates() {
     const companies = useDuplicateCompanies();
     const query = tab === 'contacts' ? contacts : companies;
     const merge = useMergeRecords(tab);
+    const [asked, setAsked] = useState<{ keep: DuplicatePair['keep']; other: DuplicatePair['keep'] } | null>(
+        null,
+    );
 
     const pairs = (query.data ?? []) as DuplicatePair[];
     const status = query.isLoading
@@ -38,18 +56,27 @@ export default function Duplicates() {
             ? 'empty'
             : 'ready';
 
-    const onMerge = (keepId: number, mergeId: number) => {
+    const onMerge = (keep: DuplicatePair['keep'], other: DuplicatePair['keep']) => {
+        setAsked({ keep, other });
+    };
+
+    const onConfirm = () => {
+        if (!asked) return;
         merge.mutate(
-            { keepId, mergeId },
+            { keepId: asked.keep.id, mergeId: asked.other.id },
             {
                 onSuccess: (result) => {
+                    setAsked(null);
                     const moved = Object.entries(result.moved ?? {});
                     const what = moved.length
                         ? moved.map(([table, count]) => `${count} ${table.replace('_', ' ')}`).join(', ')
                         : 'nothing else';
                     toast.success(`Merged, and moved ${what}`);
                 },
-                onError: (error) => toast.error(errorMessage(error) || 'The records were not merged'),
+                onError: (error) => {
+                    setAsked(null);
+                    toast.error(errorMessage(error) || 'The records were not merged');
+                },
             },
         );
     };
@@ -100,13 +127,13 @@ export default function Duplicates() {
                                         <Side
                                             record={pair.keep}
                                             other={pair.other}
-                                            onKeep={() => onMerge(pair.keep.id, pair.other.id)}
+                                            onKeep={() => onMerge(pair.keep, pair.other)}
                                             pending={merge.isPending}
                                         />
                                         <Side
                                             record={pair.other}
                                             other={pair.keep}
-                                            onKeep={() => onMerge(pair.other.id, pair.keep.id)}
+                                            onKeep={() => onMerge(pair.other, pair.keep)}
                                             pending={merge.isPending}
                                         />
                                     </div>
@@ -116,6 +143,34 @@ export default function Duplicates() {
                     ))}
                 </ul>
             )}
+
+            <Dialog open={asked !== null} onOpenChange={(open) => (open ? null : setAsked(null))}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {asked ? `Fold ${asked.other.name} into ${asked.keep.name}?` : 'Fold one record into the other?'}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {asked
+                                ? `Everything that points at ${asked.other.name} moves onto ${asked.keep.name}.`
+                                : ''}
+                        </DialogDescription>
+                        <DialogDescription>
+                            {asked
+                                ? `${asked.other.name} stops being a live record, and the merge cannot be undone from here.`
+                                : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setAsked(null)}>
+                            Keep both for now
+                        </Button>
+                        <Button onClick={onConfirm} disabled={merge.isPending}>
+                            {asked ? `Merge into ${asked.keep.name}` : 'Merge'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

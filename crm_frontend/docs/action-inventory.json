@@ -3396,9 +3396,9 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 66,
+      "line": 93,
       "tag": "button",
-      "label": "button at line 66",
+      "label": "button at line 93",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3407,7 +3407,31 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 140,
+      "line": 165,
+      "tag": "Button",
+      "label": "Keep both for now",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Duplicates.tsx",
+      "line": 168,
+      "tag": "Button",
+      "label": "onConfirm",
+      "handler": "onConfirm",
+      "endpoints": [],
+      "verdict": "local",
+      "reason": "Confirms the merge the pair's button opened. It posts /contacts/merge through useMergeRecords, the same request the pair's own button is inventoried for.",
+      "calls": [
+        "errorMessage"
+      ]
+    },
+    {
+      "file": "src/pages/Duplicates.tsx",
+      "line": 195,
       "tag": "Button",
       "label": "Keep this one",
       "handler": "onKeep",

@@ -27,5 +27,6 @@
   "src/pages/InboxPage.tsx|Send an invoice into this chat": "Chooses the invoice and fills the panel's caption. Nothing is sent here: the panel's own send (`Button at line 720`) is the control that reaches POST /finance/invoices/{id}/send-document.",
   "src/pages/Leads.tsx|Convert": "Opens ConvertLeadDialog for that lead. The dialog's own submit calls POST /leads/{id}/convert.",
   "src/pages/Settings.tsx|Remove": "Opens the confirmation for removing that member. Its confirm (`Remove User`) calls DELETE /auth/users/{id}.",
-  "src/components/settings/LeadCaptureCard.tsx|Copy with page views": "Puts the form and the page-view script on the clipboard. Nothing is sent from this screen: the view is posted later by the shop's own page to POST /capture/view/{token}, which the beacon's own test drives."
+  "src/components/settings/LeadCaptureCard.tsx|Copy with page views": "Puts the form and the page-view script on the clipboard. Nothing is sent from this screen: the view is posted later by the shop's own page to POST /capture/view/{token}, which the beacon's own test drives.",
+  "src/pages/Duplicates.tsx|onConfirm": "Confirms the merge the pair's button opened. It posts /contacts/merge through useMergeRecords, the same request the pair's own button is inventoried for."
 }
