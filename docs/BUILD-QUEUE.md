@@ -10,6 +10,19 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Not now: the free route for Gmail customers
+
+Not next, and not started. Syed ruled out Google's review and its annual lab assessment, so Gmail cannot be
+read through a provider connection; this is the route that needs no provider approval, and he wants it
+remembered for later rather than built.
+
+- **What it is.** Forwarding into an inbound address the product owns, plus Reply-To on CRM-sent mail so a
+  customer's reply comes back to us instead of to the person who pressed send.
+- **What it costs.** Nothing. No review, no assessment, no per-year fee.
+- **What it cannot do.** It only catches what somebody forwards, so a mailbox's history is not in the
+  product unless it is forwarded in; and Microsoft 365 tenants block external forwarding by default, which
+  means the setup step for those customers is a change their own admin has to make.
+
 ## A record carries files - branch `records-carry-files`
 
 Table stake 6 of 6, first slice. The finding: deals already carry documents through their own link table,
