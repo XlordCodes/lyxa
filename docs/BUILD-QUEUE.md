@@ -23,6 +23,21 @@ remembered for later rather than built.
   product unless it is forwarded in; and Microsoft 365 tenants block external forwarding by default, which
   means the setup step for those customers is a change their own admin has to make.
 
+## Documents on the contact - branch `documents-on-the-contact`
+
+Table stake 6, part two: the drawer now lists the documents filed against this customer, with a download for
+each and a way to unfile one, and an "Add a document" control that uploads through `/files` and then files
+the id against the contact. The two steps are the deal screen's two steps, so a file still enters this
+product in one place, where the type comes from the bytes and the size is capped.
+
+A list of names with no download would be a record that says "there is a signed order" and then leaves
+somebody hunting for it, which is worse than not filing it at all - so each row carries a download and the
+empty state says there are none rather than showing an empty space.
+
+Three frontend tests: the list with sizes, a download and a remove control per row, and the empty state.
+Frontend checks clean: tsc, eslint at zero warnings, 176 vitest tests, copy-check, api-payloads, and the
+action inventory at 472 controls.
+
 ## A record carries files - branch `records-carry-files`
 
 Table stake 6 of 6, first slice. The finding: deals already carry documents through their own link table,
