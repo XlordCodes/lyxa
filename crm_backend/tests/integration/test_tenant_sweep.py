@@ -219,6 +219,9 @@ RESOURCE_FOR_PARAM = {
     # A price book item in the other workspace: changing or removing it from here
     # must read as not found, and must not change what they charge.
     "item_id": "price_book_item_id",
+    # The file on an attachment route is the other workspace's stored file, which
+    # must read as not found rather than be served or unfiled.
+    "file_id": "stored_file_id",
 }
 
 # (method, path) -> the body the route needs to reach its handler. Only routes
@@ -256,6 +259,10 @@ BODY_FOR = {
     ("PUT", "/v1/api/custom-fields/values/contact/{record_id}"): {"values": {}},
     ("PUT", "/v1/api/custom-fields/values/company/{record_id}"): {"values": {}},
     # Changing a price names the whole item, because the route replaces it.
+    # Filing a document names the file; the file is a throwaway id here, because
+    # the question is whose contact it is being filed against.
+    ("POST", "/v1/api/contacts/{contact_id}/attachments"): {"file_id": "$stored_file_id"},
+    ("POST", "/v1/api/companies/{company_id}/attachments"): {"file_id": "$stored_file_id"},
     ("PATCH", "/v1/api/price-book/{item_id}"): {
         "name": "Sweep item",
         "unit_price": "1.00",

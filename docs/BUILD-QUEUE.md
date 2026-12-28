@@ -10,6 +10,28 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## A record carries files - branch `records-carry-files`
+
+Table stake 6 of 6, first slice. The finding: deals already carry documents through their own link table,
+and a customer did not - the other place a document belongs (a signed order, an ID, a tax certificate) had
+nowhere to put it. `record_attachments` is a link, not a second copy: the bytes stay in `stored_files`, and
+the same file filed against a contact and against a company is one set of bytes.
+
+Three rules, each the answer to a way this goes wrong:
+- **The record and the file must both be this workspace's.** A stranger's contact, a stranger's file and a
+  made-up id answer the same 404 with the same words. Proved red by removing the record's tenant check: the
+  test then sees 200 where it expects 404.
+- **One link per record and file.** Attaching the same document twice would show it twice and deleting one
+  link would leave the other. Proved red by removing the duplicate check.
+- **Unfiling does not delete the file.** Another record may carry the same document, so the bytes stay.
+
+Six routes over one service: attach, list and unfile, for contacts and for companies. Uploading stays where
+it was (`POST /v1/api/files`, which takes the type from the bytes and caps the size). Five tests, two proved
+red; the tenant sweep has bodies for the two attach routes. Migration `0093` verified up, down and up on a
+scratch database with RLS forced.
+
+Still to come in this stake: the screen, and the download link from the record rather than from the file id.
+
 ## The price book screen - branch `the-price-book-screen`
 
 Table stake 5, part three: `/price-book` lists what the workspace sells with the price, the rate in basis
