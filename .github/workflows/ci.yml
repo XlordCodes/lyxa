@@ -314,15 +314,17 @@ jobs:
           # on it. The steps after this one (the bypass-role refusal and the cost
           # report) only run once the container starts.
           FILE_STORAGE_DIR=/data
-          # The deploy starts the container as root for one reason: a mounted
-          # volume arrives owned by root, so the entrypoint takes ownership of the
-          # storage path and hands the process back to appuser. Without this the
-          # image starts as appuser, cannot write to the mount, and the startup
-          # check refuses - which is what the message on the first attempt named.
-          RAILWAY_RUN_UID=0
           ENV
           mkdir -p "$PWD/.ci-files"
-          docker run -d --name api --network host --env-file /tmp/ci.env \
+          # As root, for one reason: a mounted volume arrives owned by root, and
+          # the entrypoint takes ownership of the storage path and hands the
+          # process back to appuser. The image's own user is appuser, so without
+          # --user 0 the container starts as uid 999, cannot write to the mount,
+          # and the startup check refuses. An earlier attempt set
+          # RAILWAY_RUN_UID=0 instead, which is the platform's name for the same
+          # idea but not something this entrypoint reads - it only looks at the
+          # uid it actually has.
+          docker run -d --name api --network host --user 0 --env-file /tmp/ci.env \
             -v "$PWD/.ci-files:/data" lyxa-backend:ci
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8000/ops/health; then
