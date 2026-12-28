@@ -558,3 +558,19 @@ deal and asserts the customer's name is there and the word "null" is not; proved
 fallback back.
 
 Still owed: the deals board at 640 with a card dragged between columns, and the close dialog over the board.
+
+## Each gate slice gets its own Redis - branch `a-slice-its-own-redis`
+
+The campaign-allowance test that failed in chunks which had done nothing wrong. The cause was not the
+quota code: every counter and rate limit here is keyed by workspace id, and a workspace id is unique inside
+one Postgres database, not across them. The gate gives each slice its own database, so workspace 1 exists in
+every slice - and while the slices shared Redis db 0, so did workspace 1's send-quota counter, its rate
+limits and its idempotency keys.
+
+The fix is one line in `ops/gate.sh`: each slice runs with `REDIS_DB=$i`. Nothing in the product changed,
+because nothing in the product was wrong - in a deployment there is one database, so a workspace id is
+unique there. The guard is a unit test that reads the gate and refuses a slice without a `REDIS_DB` set to
+the slice index; a comment cannot enforce that. Proved red by removing the line.
+
+Proved the setting is honoured end to end by running the send-quota, allowance and daily-cap tests against
+Redis db 5: 14 passed.

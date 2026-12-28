@@ -304,6 +304,13 @@ FAILED_COUNT=0
 PASSED_COUNT=0
 PENDING=""
 
+# Every slice gets its own Redis database, for the same reason it gets its own
+# Postgres one: the keys inside Redis are keyed by workspace id, and a workspace
+# id is only unique inside one database. Two slices sharing Redis db 0 share the
+# send-quota counter, the rate limits and the idempotency keys of whatever
+# workspace happened to have the same id in the other slice - which is how
+# test_two_campaigns_created_at_once_cannot_both_take_the_day came to fail in a
+# chunk that had done nothing wrong. The keys are correct; the sharing was the bug.
 for ((i = 0; i < CHUNKS; i++)); do
   start=$(( i * SLICE ))
   [ "$start" -ge "$TOTAL" ] && break
@@ -317,6 +324,7 @@ for ((i = 0; i < CHUNKS; i++)); do
   echo "--- slice $i: ${#slice[@]} files ---" >> "$LOG"
   before=$(wc -c < "$LOG")
   TEST_DB_PER_RUN=0 \
+  REDIS_DB=$i \
   RLS_APP_DATABASE_URL="postgresql://$APP_USER:$APP_PASS@/$DB?host=$PGHOST&port=$PGPORT" \
   APP_DB_USER=$APP_USER APP_DB_PASSWORD=$APP_PASS POSTGRES_USER=$PGUSER POSTGRES_DB=$DB PGHOST=$PGHOST PGPORT=$PGPORT \
     "$PYTHON" -m pytest -q -rf "${slice[@]}" >> "$LOG" 2>&1
