@@ -59,6 +59,24 @@ function apiErrorMessage(error: unknown, fallback: string): string {
     return errorMessage(error) || fallback;
 }
 
+/**
+ * What a deal's customer is called on a card, in a row, and in a dialog.
+ *
+ * A deal has a lead or a contact, never both and never neither (the constraint on
+ * the table says so), and since a repeat order from an existing customer has no
+ * lead, `lead_name` is absent on a perfectly ordinary deal. Printing the lead id
+ * anyway put "Lead #null" on the board for every one of those, which is a number
+ * at a person and a word that is not the customer's name. One resolver, so the
+ * card and the list cannot disagree about who the deal belongs to.
+ */
+function dealCustomer(deal: {
+    id: number;
+    lead_name?: string | null;
+    contact_name?: string | null;
+}): string {
+    return deal.lead_name || deal.contact_name || `Deal #${deal.id}`;
+}
+
 export default function Deals() {
     const [view, setView] = useState<'board' | 'list'>('board');
     const { data, isLoading, isError, error, refetch, isFetching } = useDeals(1, 200);
@@ -413,7 +431,7 @@ export default function Deals() {
                             {localDeals.map((deal) => (
                                 <tr key={deal.id} className="border-b border-line last:border-0 hover:bg-canvas">
                                     <td className="px-6 py-3 font-medium text-ink">#{deal.id}</td>
-                                    <td className="px-6 py-3 text-ink">{deal.lead_name || `Lead #${deal.lead_id}`}</td>
+                                    <td className="px-6 py-3 text-ink">{dealCustomer(deal)}</td>
                                     <td className="px-6 py-3">
                                         {deal.contact_name ? (
                                             <span className="text-ink">{deal.contact_name}</span>
@@ -562,7 +580,7 @@ export default function Deals() {
                         </DialogTitle>
                         <DialogDescription className="text-ink-3">
                             {pendingClose
-                                ? `${pendingClose.deal.lead_name || `Lead #${pendingClose.deal.lead_id}`} closes at ${formatMoneyFromCents(pendingClose.deal.value_cents, currency)}. A closed deal cannot be edited; reopening it is its own action, and both are written to the trail.`
+                                ? `${dealCustomer(pendingClose.deal)} closes at ${formatMoneyFromCents(pendingClose.deal.value_cents, currency)}. A closed deal cannot be edited; reopening it is its own action, and both are written to the trail.`
                                 : ''}
                         </DialogDescription>
                     </DialogHeader>
@@ -617,7 +635,7 @@ export default function Deals() {
                         <DialogTitle className="text-ink">Delete this deal?</DialogTitle>
                         <DialogDescription className="text-ink-3">
                             {pendingDelete
-                                ? `Deal #${pendingDelete.id} for ${pendingDelete.lead_name || `lead #${pendingDelete.lead_id}`} will be removed. This cannot be undone.`
+                                ? `Deal #${pendingDelete.id} for ${pendingDelete.lead_name || pendingDelete.contact_name || 'its customer'} will be removed. This cannot be undone.`
                                 : ''}
                         </DialogDescription>
                     </DialogHeader>
@@ -666,12 +684,11 @@ function DealCard({
     return (
         <Card className={`gap-0 border-line bg-panel py-0 ${isDragging ? 'shadow-e2' : 'shadow-e1'}`}>
             <CardContent className="flex flex-col gap-0.5 p-3">
-                <div className="text-body font-medium text-ink line-clamp-1">
-                    {deal.lead_name || `Lead #${deal.lead_id}`}
-                </div>
-                {/* A deal with no contact says so. A blank reads like a bug. */}
+                <div className="text-body font-medium text-ink line-clamp-1">{dealCustomer(deal)}</div>
+                {/* Whichever side of the deal the title did not use, named; and
+                    when there is none, said. A blank reads like a bug. */}
                 <div className="truncate text-micro font-normal text-ink-3">
-                    {deal.contact_name || 'No contact linked'}
+                    {deal.lead_name ? deal.contact_name || 'No contact linked' : 'No lead linked'}
                 </div>
                 <div className="mt-1.5 flex items-center justify-between">
                     <span className="text-micro font-medium text-ink-2">

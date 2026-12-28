@@ -1805,7 +1805,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 113,
+      "line": 131,
       "method": "PATCH",
       "path": "/deals/{id}",
       "kind": "literal",
@@ -1815,7 +1815,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 147,
+      "line": 165,
       "method": "DELETE",
       "path": "/deals/{id}",
       "kind": "none",
@@ -1823,7 +1823,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 164,
+      "line": 182,
       "method": "POST",
       "path": "/deals/{id}/close",
       "kind": "incomplete",
@@ -1833,7 +1833,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 183,
+      "line": 201,
       "method": "POST",
       "path": "/deals/{id}/reopen",
       "kind": "literal",
@@ -1841,7 +1841,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 197,
+      "line": 215,
       "method": "POST",
       "path": "/deals/",
       "kind": "non-literal",

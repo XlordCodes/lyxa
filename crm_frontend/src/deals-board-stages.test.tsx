@@ -52,6 +52,41 @@ const serve = (async (config: { url?: string }) => {
 }) as never;
 
 describe("the deals board draws this workspace's stages", () => {
+  it('names a deal with no lead after its customer, never "Lead #null"', async () => {
+    // A repeat order from an existing customer has a contact and no lead, which is
+    // an ordinary deal. The card printed the absent lead id anyway: "Lead #null"
+    // over the customer's own name, which is a number at a person.
+    const contactDeal = {
+      ...deal(3, 11, 'Enquiry'),
+      lead_id: null,
+      lead_name: null,
+      contact_name: 'Meera Textiles',
+    };
+    const withContact = (async (config: { url?: string }) => {
+      const url = config.url ?? '';
+      if (url.startsWith('/stages')) {
+        return { data: stages, status: 200, statusText: 'OK', headers: {}, config } as never;
+      }
+      if (url.startsWith('/deals')) {
+        return {
+          data: [contactDeal],
+          status: 200,
+          statusText: 'OK',
+          headers: { 'x-total-count': '1', 'x-total-value-cents': '100000' },
+          config,
+        } as never;
+      }
+      return { data: [], status: 200, statusText: 'OK', headers: {}, config } as never;
+    }) as never;
+    renderScreen(<Deals />, '/deals', [], withContact);
+
+    await waitFor(() => {
+      expect(screen.getByText('Meera Textiles')).toBeTruthy();
+    });
+    expect(screen.queryByText(/null/)).toBeNull();
+    expect(screen.getByText('No lead linked')).toBeTruthy();
+  });
+
   it('names the columns the workspace has, including one it invented', async () => {
     renderScreen(<Deals />, '/deals', [], serve);
 

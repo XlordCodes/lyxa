@@ -541,3 +541,20 @@ Textiles." (the stored spelling, not the lowercased key the match was made on) -
 companies, and the page joins them with a space instead of a comma. A backend test asserts every reason
 starts uppercase, ends with a full stop and has no unclosed bracket; proved red by putting the old strings
 back. The frontend fixture moved with them.
+
+## Deals on the board, and the card that said "Lead #null" - branch `a-deal-names-its-customer`
+
+The deals board had only been looked at empty. The harness seed now puts three deals in three columns, so
+the board is seen with cards on it on every run. At 640 the columns scroll sideways and each card holds its
+name, its customer, its value and its id without clipping.
+
+The empty board was hiding a real defect: a deal with a contact and no lead printed "Lead #null" as its
+title, over the customer's own name, because the card fell back to the absent lead id. A repeat order from
+an existing customer has no lead - it is the ordinary shape since 0072 - so this was the card for every one
+of those. One resolver (`dealCustomer`) now names the lead, else the contact, else `Deal #<id>`, and the
+card's second line names whichever side the title did not use, saying "No lead linked" when there is none.
+The list row, the close dialog and the delete dialog read the same resolver. A test renders a contact-only
+deal and asserts the customer's name is there and the word "null" is not; proved red by putting the old
+fallback back.
+
+Still owed: the deals board at 640 with a card dragged between columns, and the close dialog over the board.

@@ -19,7 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from app.authentication.hashing import hash_password  # noqa: E402
 from app.core.roles import ROLE_ADMIN, seed_workspace_roles  # noqa: E402
 from app.models.auth import User  # noqa: E402
-from app.models.crm import Contact  # noqa: E402
+from app.models.crm import Contact, Deal  # noqa: E402
+from app.services import deal_stages  # noqa: E402
 from app.models.tenant import Tenant  # noqa: E402
 
 
@@ -67,6 +68,45 @@ def main() -> int:
             continue
         session.add(
             Contact(tenant_id=tenant.id, name=name, phone=phone, owner_id=admin.id if admin else None)
+        )
+    session.commit()
+
+    # Deals across three columns, so the board is looked at with cards on it
+    # rather than in its empty state. A board with no deals is the one state it
+    # cannot get wrong: what needs looking at is columns holding cards of
+    # different widths at the narrowest screen.
+    stages = deal_stages.seed_defaults(session, tenant.id)
+    session.commit()
+    # A deal has no name of its own: it is the customer's, so each one here gets
+    # its own customer and the board prints that name on the card.
+    board = (
+        ("Harness Deal Meera", 12500000, 0),
+        ("Harness Deal Salem", 480000, 1),
+        ("Harness Deal Chennai", 9500000, 2),
+    )
+    for position, (name, value_cents, stage_index) in enumerate(board):
+        customer = session.query(Contact).filter(Contact.name == name).first()
+        if customer is None:
+            customer = Contact(
+                tenant_id=tenant.id,
+                name=name,
+                phone=f"+9190000000{position + 10:02d}",
+                owner_id=admin.id if admin else None,
+            )
+            session.add(customer)
+            session.commit()
+            session.refresh(customer)
+        if session.query(Deal).filter(Deal.contact_id == customer.id).first() is not None:
+            continue
+        session.add(
+            Deal(
+                tenant_id=tenant.id,
+                value_cents=value_cents,
+                stage_id=stages[stage_index].id,
+                contact_id=customer.id,
+                seller_id=admin.id if admin else None,
+                probability=stages[stage_index].probability,
+            )
         )
     session.commit()
 
