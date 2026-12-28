@@ -28,7 +28,10 @@ import {
  * everyone gets in, and the only other place the product noticed was the door.
  *
  * Each pair says why it is on the list. A pair with no reason is a pair somebody
- * has to check by hand, which is the work this page is supposed to remove.
+ * has to check by hand, which is the work this page is supposed to remove. Each
+ * reason arrives as a finished sentence from the API, so the page joins them with
+ * a space and prints them as they come: the wording and its punctuation belong
+ * with the rule that found the pair, not with the screen that happens to show it.
  *
  * The merge asks first. Two identical buttons sit side by side, the merge has no
  * undo, and the records differ by a phone number's formatting, so a misclick is
@@ -121,7 +124,7 @@ export default function Duplicates() {
                             <Card className="border-line bg-panel py-0 shadow-e1">
                                 <CardContent className="flex flex-col gap-3 p-4">
                                     <p className="text-micro font-medium text-ink-2">
-                                        {pair.reasons.join(', ')}
+                                        {pair.reasons.join(' ')}
                                     </p>
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <Side

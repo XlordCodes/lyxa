@@ -18,7 +18,7 @@ import { renderScreen } from '@/test/render-screen';
 const pair = {
     keep: { id: 1, name: 'Meera Textiles', phone: '+919876543210', email: null, domain: null },
     other: { id: 2, name: 'Meera Textiles (old)', phone: '098765 43210', email: null, domain: null },
-    reasons: ['the same phone number (+919876543210)'],
+    reasons: ['Same phone number: +919876543210.'],
 };
 
 const serve = (async (config: { url?: string }) => {
@@ -34,7 +34,7 @@ describe('the duplicates page', () => {
         renderScreen(<Duplicates />, '/duplicates', [], serve);
 
         await waitFor(() => {
-            expect(screen.getByText(/the same phone number/i)).toBeTruthy();
+            expect(screen.getByText('Same phone number: +919876543210.')).toBeTruthy();
         });
         expect(screen.getByText('Meera Textiles')).toBeTruthy();
         expect(screen.getByText('Meera Textiles (old)')).toBeTruthy();
@@ -44,7 +44,7 @@ describe('the duplicates page', () => {
         renderScreen(<Duplicates />, '/duplicates', [], serve);
 
         await waitFor(() => {
-            expect(screen.getByText(/the same phone number/i)).toBeTruthy();
+            expect(screen.getByText('Same phone number: +919876543210.')).toBeTruthy();
         });
         const buttons = screen.getAllByRole('button', { name: /Keep .* and merge/i });
         expect(buttons).toHaveLength(2);

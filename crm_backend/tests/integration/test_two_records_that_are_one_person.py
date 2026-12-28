@@ -55,6 +55,35 @@ async def test_a_number_typed_two_ways_is_a_candidate_and_says_so(
     assert any("phone" in reason for reason in pair["reasons"]), pair["reasons"]
 
 
+async def test_every_reason_is_a_sentence_the_screen_can_print(
+    client, headers_for, db_session, make_workspace_user
+):
+    """
+    The class: a reason written for a developer and printed to a person.
+
+    The pair's reason is the only thing on the duplicates screen that explains why
+    two records are there, and the page prints it as it arrives. A fragment that
+    starts lowercase, or a value left inside a parenthesis, reads as an unfinished
+    line - and the fix belongs here, where the sentence is written, not in the page
+    that happens to print it.
+    """
+    me = make_workspace_user()
+    _contact(db_session, me, "Meera Textiles", phone="+919876543210", email="Meera@Textiles.in")
+    _contact(db_session, me, "meera textiles", phone="098765 43210", email="meera@textiles.in")
+    _contact(db_session, me, "Salem Print Works", phone="+919000000001")
+
+    res = await client.get("/v1/api/contacts/duplicates", headers=headers_for(me))
+    assert res.status_code == 200, res.text
+    pairs = res.json()
+    assert pairs, "no pair was reported for records that share a number and an address"
+    reasons = [reason for pair in pairs for reason in pair["reasons"]]
+    assert reasons
+    for reason in reasons:
+        assert reason[0].isupper(), f"a reason starts lowercase: {reason!r}"
+        assert reason.endswith("."), f"a reason does not finish with a full stop: {reason!r}"
+        assert reason.count("(") == reason.count(")"), f"a reason has an unclosed bracket: {reason!r}"
+
+
 async def test_a_merge_moves_everything_that_pointed_at_the_loser(
     client, headers_for, db_session, make_workspace_user
 ):
