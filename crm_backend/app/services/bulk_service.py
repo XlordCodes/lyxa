@@ -377,6 +377,10 @@ class BulkService:
         # nothing.
         already_finished = job.status in ("completed", "partial", "failed", "held")
         job.status = "running"
+        # The moment this run is known to be alive. A campaign that dies later
+        # leaves this behind, and it is the only thing that tells a dead run
+        # from a slow one: nothing else about a running campaign changes.
+        job.last_progress_at = datetime.now(timezone.utc)
         self.db.commit()
 
         # 2b. Resolve this workspace's own number before touching a single
@@ -421,6 +425,14 @@ class BulkService:
         consent_svc = ConsentService(self.db)
 
         while True:
+            # The marker goes down before the batch is claimed, not after it.
+            # This commit expires every loaded row, and the messages in the
+            # batch are loaded objects: writing the marker after claiming them
+            # made each one reload itself, which is the per-message query the
+            # consent test counts. Before the claim, nothing is loaded yet.
+            job.last_progress_at = datetime.now(timezone.utc)
+            self.db.commit()
+
             # 3. Fetch Batch (Limit 50 to balance speed vs risk)
             # We select only 'pending' messages. This acts as a cursor.
             msgs = _claim(self.db, job_id)
@@ -650,9 +662,19 @@ def _describe_sent(template_name: str, components) -> str:
 #: merely waiting its turn, and a stopped campaign is a person having to notice.
 STUCK_AFTER = timedelta(hours=6)
 
+#: How long a running campaign may go without moving before it is treated as one
+#: whose worker died. A campaign send is minutes, so two hours is far past the
+#: longest real send this product runs - and the expensive mistake is the other
+#: direction: a floor short enough to stop a send that is merely slow turns one
+#: stuck campaign into a half-sent one, which is a customer's messages.
+RUNNING_FLOOR = timedelta(hours=2)
+
 
 def reap_stuck_campaigns(
-    db: Session, now: Optional[datetime] = None, stuck_after: timedelta = STUCK_AFTER
+    db: Session,
+    now: Optional[datetime] = None,
+    stuck_after: timedelta = STUCK_AFTER,
+    running_after: timedelta = RUNNING_FLOOR,
 ) -> List[int]:
     """
     Stop the campaigns that were queued and that nothing ever picked up.
@@ -671,6 +693,18 @@ def reap_stuck_campaigns(
     What never left is given back to the day's allowance, the same way a campaign
     that failed on its own does, so a workspace does not lose part of its day to a
     campaign that never happened.
+
+    The second half is the worker that died after the status moved. "running" with
+    nothing else recorded is a state that says in progress for ever, and a dead
+    worker and a slow one look identical from the row. So the worker writes
+    last_progress_at as it moves, and a running campaign whose marker is older than
+    RUNNING_FLOOR is stopped. A row written before that column existed has no
+    marker, and queued_at is read instead - when the campaign entered the queue,
+    which is the last moment anything is known to have happened.
+
+    Stopping a running campaign gives back only what never left: the messages
+    already sent are sent, and returning their allowance would let the workspace
+    spend the same day twice.
     """
     now = now or datetime.now(timezone.utc)
     cutoff = now - stuck_after
@@ -683,7 +717,22 @@ def reap_stuck_campaigns(
         )
         .all()
     )
-    if not stuck:
+
+    # A running campaign is judged by when it last moved. coalesce, so a row from
+    # before the marker existed is read against queued_at rather than never being
+    # reaped at all - which would leave the very rows this is for looking live.
+    running_cutoff = now - running_after
+    stalled = (
+        db.query(BulkJob)
+        .filter(
+            BulkJob.status == "running",
+            func.coalesce(BulkJob.last_progress_at, BulkJob.queued_at, BulkJob.created_at)
+            <= running_cutoff,
+        )
+        .all()
+    )
+
+    if not stuck and not stalled:
         return []
 
     stopped: List[int] = []
@@ -712,6 +761,40 @@ def reap_stuck_campaigns(
                 "queued_at": str(job.queued_at),
                 "waited_hours": round((now - job.queued_at).total_seconds() / 3600, 1),
                 "floor_hours": stuck_after.total_seconds() / 3600,
+                "messages_never_sent": never_left,
+                "allowance_returned": never_left if job.channel == "whatsapp" else 0,
+            },
+        )
+
+    for job in stalled:
+        # Only what never left comes back: the messages already sent are sent,
+        # and returning their allowance would let the workspace spend the same
+        # day twice.
+        never_left = (
+            db.query(BulkMessage)
+            .filter(BulkMessage.job_id == job.id, BulkMessage.status == "pending")
+            .count()
+        )
+        last_moved = job.last_progress_at or job.queued_at or job.created_at
+        job.status = "failed"
+        job.completed_at = now
+        job.last_error = (
+            "This campaign stopped moving and nothing is working on it, so it was "
+            "stopped rather than left looking like it was still sending."
+        )
+        db.commit()
+        if job.channel == "whatsapp" and never_left:
+            send_quota.release(job.tenant_id, never_left)
+        stopped.append(job.id)
+        logger.warning(
+            "stopped a campaign that stopped moving",
+            extra={
+                "job_id": job.id,
+                "tenant_id": job.tenant_id,
+                "channel": job.channel,
+                "last_progress_at": str(last_moved),
+                "silent_minutes": round((now - last_moved).total_seconds() / 60, 1),
+                "floor_minutes": running_after.total_seconds() / 60,
                 "messages_never_sent": never_left,
                 "allowance_returned": never_left if job.channel == "whatsapp" else 0,
             },

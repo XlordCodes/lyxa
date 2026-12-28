@@ -434,7 +434,8 @@ CREATE TABLE public.bulk_jobs (
     personalisation json,
     created_by integer,
     queued_at timestamp with time zone,
-    last_error text
+    last_error text,
+    last_progress_at timestamp with time zone
 );
 
 ALTER TABLE ONLY public.bulk_jobs FORCE ROW LEVEL SECURITY;
