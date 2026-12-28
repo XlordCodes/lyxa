@@ -272,8 +272,40 @@
       "reason": null
     },
     {
+      "file": "src/components/contacts/ContactDocuments.tsx",
+      "line": 121,
+      "tag": "Button",
+      "label": "Button at line 121",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/files/{param}",
+          "route": "/v1/api/files/{file_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/contacts/ContactDocuments.tsx",
+      "line": 130,
+      "tag": "Button",
+      "label": "Button at line 130",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/contacts/{param}/attachments/{param}",
+          "route": "/v1/api/contacts/{contact_id}/attachments/{file_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 84,
+      "line": 85,
       "tag": "Button",
       "label": "Ask about this contact",
       "handler": "inline",
@@ -286,7 +318,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 103,
+      "line": 104,
       "tag": "button",
       "label": "Close",
       "handler": "onClose",
@@ -297,7 +329,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 274,
+      "line": 276,
       "tag": "Button",
       "label": "Erase messages",
       "handler": "inline",
@@ -308,7 +340,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 314,
+      "line": 316,
       "tag": "Button",
       "label": "Keep the messages",
       "handler": "inline",
@@ -319,7 +351,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 317,
+      "line": 319,
       "tag": "Button",
       "label": "erase",
       "handler": "erase",
@@ -335,7 +367,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 358,
+      "line": 360,
       "tag": "Button",
       "label": "Delete customer",
       "handler": "inline",
@@ -346,7 +378,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 392,
+      "line": 394,
       "tag": "Button",
       "label": "Keep the customer",
       "handler": "inline",
@@ -357,7 +389,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 395,
+      "line": 397,
       "tag": "Button",
       "label": "remove",
       "handler": "remove",

@@ -1,15 +1,57 @@
 {
   "summary": {
-    "calls": 217,
-    "literal": 48,
+    "calls": 222,
+    "literal": 49,
     "incomplete": 4,
-    "non_literal": 37,
-    "with_body": 89
+    "non_literal": 38,
+    "with_body": 91
   },
   "calls": [
     {
+      "file": "src/components/contacts/ContactDocuments.tsx",
+      "line": 41,
+      "method": "GET",
+      "path": "/contacts/{contactId}/attachments",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/contacts/ContactDocuments.tsx",
+      "line": 52,
+      "method": "POST",
+      "path": "/files",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/components/contacts/ContactDocuments.tsx",
+      "line": 55,
+      "method": "POST",
+      "path": "/contacts/{contactId}/attachments",
+      "kind": "literal",
+      "keys": [
+        "file_id"
+      ]
+    },
+    {
+      "file": "src/components/contacts/ContactDocuments.tsx",
+      "line": 69,
+      "method": "DELETE",
+      "path": "/contacts/{contactId}/attachments/{fileId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/contacts/ContactDocuments.tsx",
+      "line": 82,
+      "method": "GET",
+      "path": "/files/{filefile_id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 56,
+      "line": 57,
       "method": "GET",
       "path": "/contacts/{contactId}",
       "kind": "none",
@@ -17,7 +59,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 223,
+      "line": 225,
       "method": "DELETE",
       "path": "/privacy/customers/{contactid}",
       "kind": "none",
@@ -25,7 +67,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 338,
+      "line": 340,
       "method": "DELETE",
       "path": "/contacts/{contactid}",
       "kind": "none",
