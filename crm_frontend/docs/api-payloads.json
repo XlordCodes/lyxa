@@ -1841,7 +1841,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 215,
+      "line": 224,
       "method": "POST",
       "path": "/deals/",
       "kind": "non-literal",

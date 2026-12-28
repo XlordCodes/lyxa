@@ -43,6 +43,27 @@ const boxOf = (page, selector, source) =>
     { selector, source: source ? source.source : null },
   );
 
+/** The first match that is actually rendered, for the same reason as above. */
+const pressVisible = async (page, selector, source) => {
+  const box = await page.evaluate(
+    ({ selector, source }) => {
+      const wanted = source ? new RegExp(source) : null;
+      const hit = [...document.querySelectorAll(selector)].find(
+        (node) =>
+          node.getClientRects().length > 0 &&
+          (!wanted || wanted.test((node.innerText || node.getAttribute('aria-label') || '').trim())),
+      );
+      if (!hit) return null;
+      const rect = hit.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    },
+    { selector, source: source ? source.source : null },
+  );
+  if (!box) return false;
+  await page.mouse.click(box.x, box.y);
+  return true;
+};
+
 const press = async (page, selector, source) => {
   const box = await boxOf(page, selector, source);
   if (!box) return false;
@@ -79,6 +100,50 @@ if (!(await press(page, 'button', /^List$/))) {
   await sleep(1500);
   await shot(page, '02-deals-list');
 
+  // A row whose value cannot be read is a row a person on a phone cannot use.
+  // The value is checked where it lives: a table cell from md up, a stacked row
+  // below it. Two things fail here - a cell whose text is clipped by its own
+  // width, and a cell whose text sits off the screen. The first version of this
+  // check only asked whether the cell was on the screen, and a cell showing
+  // "\u20b995,00" under the sticky action column passed it.
+  const values = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('tbody tr')];
+    const stacked = [...document.querySelectorAll('ul.md\\:hidden > li')];
+    // Only the layout on screen counts: the other one is in the DOM and hidden,
+    // and a hidden cell has no width. Flagging it would fail every run at every
+    // width for a row nobody can see.
+    const shown = (node) => node.getClientRects().length > 0;
+    const read = (node) => {
+      const box = node.getBoundingClientRect();
+      return {
+        text: (node.innerText || '').trim(),
+        clipped: node.scrollWidth > node.clientWidth + 1,
+        offScreen: box.right > window.innerWidth + 1,
+      };
+    };
+    const fromTable = rows
+      .map((row) => row.querySelectorAll('td')[4])
+      .filter((cell) => cell && shown(cell))
+      .map(read);
+    const fromStacked = stacked
+      .filter(shown)
+      .map((item) => {
+        const amount = [...item.querySelectorAll('span')].find((span) => /\u20b9/.test(span.innerText || ''));
+        return amount ? read(amount) : { text: '', clipped: true, offScreen: true };
+      });
+    return { rows: [...fromTable, ...fromStacked], tableRows: rows.length, stackedRows: stacked.length };
+  });
+
+  if (!values.rows.length) problems.push('the list has no rows to read a value from');
+  const unreadable = values.rows.filter(
+    (value) => !/\u20b9[\d,]+\.\d\d/.test(value.text) || value.clipped || value.offScreen,
+  );
+  if (unreadable.length) {
+    problems.push(
+      `the value is not readable in ${unreadable.length} row(s) at ${WIDTH}px: ${JSON.stringify(unreadable)}`,
+    );
+  }
+
   const before = await page.evaluate(() => document.body.innerText);
   const rowStage = (before.match(/NEW/g) || []).length;
 
@@ -86,14 +151,22 @@ if (!(await press(page, 'button', /^List$/))) {
   // off the row rather than assumed. A driver that named the customer itself
   // would pass on the day the order changed and fail on the day it did not.
   const firstRow = await page.evaluate(() => {
-    const trigger = document.querySelector('button[role="combobox"]');
+    const trigger = [...document.querySelectorAll('button[role="combobox"]')].find(
+      (node) => node.getClientRects().length > 0,
+    );
     const row = trigger ? trigger.closest('tr') : null;
-    const cells = row ? [...row.querySelectorAll('td')].map((cell) => cell.innerText.trim()) : [];
-    return { name: cells[1] || '', stage: cells[3] || '' };
+    if (row) {
+      const cells = [...row.querySelectorAll('td')].map((cell) => cell.innerText.trim());
+      return { name: cells[1] || '', stage: cells[3] || '' };
+    }
+    // Below md the row is a stacked item: the name is its first line.
+    const item = trigger ? trigger.closest('li') : null;
+    const name = item ? (item.querySelector('.text-body') || {}).innerText || '' : '';
+    return { name: name.trim(), stage: '' };
   });
 
   // Open the stage control on the first row and pick the closed "won" stage.
-  const opened = await press(page, 'button[role="combobox"]');
+  const opened = await pressVisible(page, 'button[role="combobox"]');
   if (!opened) problems.push('no stage control on the first deal row');
   else {
     await sleep(800);

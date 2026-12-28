@@ -210,6 +210,15 @@ export default function Deals() {
         },
     });
 
+    /** A stage pick: a closed stage asks first, an open one moves straight away. */
+    const onStageChange = (deal: DealOut, stage: DealStageRow) => {
+        if (stage.is_closed) {
+            setPendingClose({ deal, outcome: stage.is_won ? 'won' : 'lost' });
+            return;
+        }
+        moveStage.mutate({ id: deal.id, stage });
+    };
+
     const createDeal = useMutation({
         mutationFn: async (payload: Record<string, unknown>) => {
             const response = await api.post('/deals/', payload);
@@ -416,12 +425,29 @@ export default function Deals() {
                     </div>
                 </DragDropContext>
             ) : (
-                <ScrollableTable label="Deals table, scrollable" className="rounded-md border border-line bg-panel">
-                    <table className="w-full text-sm">
+                <>
+                <ScrollableTable
+                    label="Deals table, scrollable"
+                    className="hidden rounded-md border border-line bg-panel md:block"
+                >
+                    {/* Who and how much, at every width. Closes and Chance are
+                        what you read once you have opened a deal, not what you
+                        scan a list for, so they drop out below md - the same
+                        breakpoint the contacts table swaps to stacked blocks at.
+                        Above it the table keeps a minimum width and scrolls
+                        rather than crushing a column, which is how the value
+                        column came to read "₹" on its own. */}
+                    <table className="w-full text-sm md:min-w-[880px]">
                         <thead className="bg-canvas">
                             <tr className="border-b border-line">
                                 {['Deal', 'Lead', 'Contact', 'Stage', 'Value', 'Closes', 'Chance', ''].map((heading) => (
-                                    <th scope="col" key={heading} className={`px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${heading === '' ? 'sticky right-0 bg-canvas' : ''}`}>
+                                    <th
+                                        scope="col"
+                                        key={heading}
+                                        className={`whitespace-nowrap px-3 py-3 md:px-6 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${
+                                            heading === '' ? 'sticky right-0 bg-canvas' : ''
+                                        } ${heading === 'Closes' || heading === 'Chance' ? 'hidden md:table-cell' : ''}`}
+                                    >
                                         {heading}
                                     </th>
                                 ))}
@@ -430,9 +456,11 @@ export default function Deals() {
                         <tbody>
                             {localDeals.map((deal) => (
                                 <tr key={deal.id} className="border-b border-line last:border-0 hover:bg-canvas">
-                                    <td className="px-6 py-3 font-medium text-ink">#{deal.id}</td>
-                                    <td className="px-6 py-3 text-ink">{dealCustomer(deal)}</td>
-                                    <td className="px-6 py-3">
+                                    <td className="px-3 py-3 md:px-6 font-medium text-ink">#{deal.id}</td>
+                                    <td className="max-w-[220px] truncate px-3 py-3 md:px-6 text-ink" title={dealCustomer(deal)}>
+                                        {dealCustomer(deal)}
+                                    </td>
+                                    <td className="px-3 py-3 md:px-6">
                                         {deal.contact_name ? (
                                             <span className="text-ink">{deal.contact_name}</span>
                                         ) : deal.lead_id ? (
@@ -445,7 +473,7 @@ export default function Deals() {
                                             <span className="text-ink-3">No contact linked</span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-3">
+                                    <td className="px-3 py-3 md:px-6">
                                         {deal.stage_id != null && closedIds.has(deal.stage_id) ? (
                                             // A closed deal is not moved by a dropdown: every
                                             // pick would be refused. It says where it is and
@@ -467,26 +495,19 @@ export default function Deals() {
                                             <StageSelect
                                                 value={deal.stage_id ?? null}
                                                 stages={stages}
-                                                onChange={(stage) => {
-                                                    if (stage.is_closed) {
-                                                        setPendingClose({
-                                                            deal,
-                                                            outcome: stage.is_won ? 'won' : 'lost',
-                                                        });
-                                                        return;
-                                                    }
-                                                    moveStage.mutate({ id: deal.id, stage });
-                                                }}
+                                                onChange={(stage) => onStageChange(deal, stage)}
                                             />
                                         )}
                                     </td>
-                                    <td className="px-6 py-3 text-ink">{formatMoneyFromCents(deal.value_cents, currency)}</td>
+                                    <td className="whitespace-nowrap px-3 py-3 md:px-6 text-ink">
+                                        {formatMoneyFromCents(deal.value_cents, currency)}
+                                    </td>
                                     {/* The stored percentage, not a guess from the
                                         stage: this is the figure the forecast reads. */}
-                                    <td className="px-6 py-3 text-ink-3">
+                                    <td className="hidden px-3 py-3 md:px-6 text-ink-3 md:table-cell">
                                         {deal.expected_close_date ? formatDate(deal.expected_close_date) : '-'}
                                     </td>
-                                    <td className="px-6 py-3 text-ink-3">
+                                    <td className="hidden px-3 py-3 md:px-6 text-ink-3 md:table-cell">
                                         {deal.probability === null || deal.probability === undefined
                                             ? '-'
                                             : `${deal.probability}%`}
@@ -494,7 +515,7 @@ export default function Deals() {
                                     {/* The row's controls, held against the right
                                         edge so the columns scroll under them rather
                                         than past them at 640. */}
-                                    <td className="sticky right-0 bg-panel px-6 py-3 text-right">
+                                    <td className="sticky right-0 bg-panel px-3 py-3 md:px-6 text-right">
                                         <button
                                             type="button"
                                             aria-label={`Notes and files for deal ${deal.id}`}
@@ -526,7 +547,80 @@ export default function Deals() {
                         </tbody>
                     </table>
                 </ScrollableTable>
+            {/* Below md the table has six columns in 576 pixels, and the value -
+                what the list exists to answer - is the one that gave way: it read
+                "₹95,00" under the sticky action column. The contacts table answers
+                the same problem the same way, so this is a stacked list rather than
+                a narrower table: the name, then the stage and the value under it,
+                with the row's controls beside them. */}
+            <ul className="divide-y divide-line rounded-md border border-line bg-panel md:hidden">
+                {localDeals.map((deal) => (
+                    <li key={`stacked-${deal.id}`} className="px-3 py-3">
+                        <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                                <div className="truncate text-body font-medium text-ink">{dealCustomer(deal)}</div>
+                                <div className="truncate text-micro text-ink-3">
+                                    {deal.lead_name ? deal.contact_name || 'No contact linked' : 'No lead linked'}
+                                </div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                    type="button"
+                                    aria-label={`Notes and files for deal ${deal.id}`}
+                                    onClick={() => setNotesDeal(deal)}
+                                    className="rounded-sm p-1 text-ink-3 hover:bg-sunken hover:text-ink"
+                                >
+                                    <Paperclip className="size-3.5" strokeWidth={1.5} />
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-label={`Tasks for deal ${deal.id}`}
+                                    onClick={() => setTasksDeal(deal)}
+                                    className="rounded-sm p-1 text-ink-3 hover:bg-sunken hover:text-ink"
+                                >
+                                    <ListChecks className="size-3.5" strokeWidth={1.5} />
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-label={`Delete deal ${deal.id}`}
+                                    onClick={() => setPendingDelete(deal)}
+                                    disabled={removeDeal.isPending}
+                                    className="rounded-sm p-1 text-ink-3 hover:bg-sunken hover:text-ink disabled:opacity-50"
+                                >
+                                    <Trash2 className="size-3.5" strokeWidth={1.5} />
+                                </button>
+                            </div>
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                            {deal.stage_id != null && closedIds.has(deal.stage_id) ? (
+                                <div className="flex items-center gap-2">
+                                    <span className="text-[11px] font-semibold uppercase text-ink-2">{deal.stage}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => reopenDeal.mutate(deal.id)}
+                                        disabled={reopenDeal.isPending}
+                                        className="rounded-sm border border-line px-2 py-0.5 text-[11px] font-medium text-ink-2 hover:bg-sunken hover:text-ink disabled:opacity-50"
+                                    >
+                                        Reopen
+                                    </button>
+                                </div>
+                            ) : (
+                                <StageSelect
+                                    value={deal.stage_id ?? null}
+                                    stages={stages}
+                                    onChange={(stage) => onStageChange(deal, stage)}
+                                />
+                            )}
+                            <span className="whitespace-nowrap text-body font-medium text-ink">
+                                {formatMoneyFromCents(deal.value_cents, currency)}
+                            </span>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+                </>
             )}
+
 
             <Dialog open={notesDeal !== null} onOpenChange={(open) => !open && setNotesDeal(null)}>
                 <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-lg">
