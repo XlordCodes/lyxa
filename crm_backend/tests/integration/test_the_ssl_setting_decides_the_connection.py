@@ -14,10 +14,29 @@
 # No warning change is needed, and none was made: when the setting is unset the
 # warning fires anyway, which is the noisy-but-safe direction.
 
+from urllib.parse import urlsplit, urlunsplit
+
 from sqlalchemy import create_engine, text
 
 from app.core.config import settings
 from app.database import ssl_connect_args
+
+
+def _with_sslmode(url: str, mode: str) -> str:
+    """
+    The same address with an sslmode in its query string.
+
+    Built rather than appended. This used to be `url + "&sslmode=..."`, which is
+    only a query string when the URL already has one: the local gate's URL carries
+    `?host=/tmp`, so the append landed in the query and the test passed, while
+    CI's URL has no query at all and the same append became part of the database
+    name - "database crm_test_...&sslmode=bogus-not-a-mode does not exist". The
+    test was reading the shape of the box's own DATABASE_URL, and the box that
+    decides is GitHub's.
+    """
+    parts = urlsplit(url)
+    query = f"{parts.query}&sslmode={mode}" if parts.query else f"sslmode={mode}"
+    return urlunsplit(parts._replace(query=query))
 
 
 def test_the_setting_overrides_a_contradictory_url(monkeypatch):
@@ -25,7 +44,7 @@ def test_the_setting_overrides_a_contradictory_url(monkeypatch):
     # the connection would fail. It connects, so the setting won.
     monkeypatch.setattr(settings, "DATABASE_SSLMODE", "disable")
     monkeypatch.setattr(settings, "DATABASE_SSLROOTCERT", None)
-    url = settings.DATABASE_URL + "&sslmode=bogus-not-a-mode"
+    url = _with_sslmode(settings.DATABASE_URL, "bogus-not-a-mode")
 
     engine = create_engine(url, connect_args=ssl_connect_args())
     try:
