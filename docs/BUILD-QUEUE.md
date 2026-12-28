@@ -10,6 +10,23 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The price book screen - branch `the-price-book-screen`
+
+Table stake 5, part three: `/price-book` lists what the workspace sells with the price, the rate in basis
+points, the code, the unit and the HSN code, and offers to add or remove an item. The row has to say the
+numbers, not just the name: a price book whose rows hide the price cannot be checked against what a customer
+was quoted, which is the only reason it exists. An item with no code shows its price and rate and invents
+neither.
+
+The price is sent as a string rather than a number, because money in this product is a decimal everywhere
+else and a float on the way in is a price that rounds.
+
+Two frontend tests, one for what a row says and one for the remove control, plus an entry in the harness
+click-through. Frontend checks clean: tsc, eslint at zero warnings, 173 vitest tests, copy-check,
+api-payloads, and the action inventory at 470 controls with nothing reaching an unserved endpoint.
+
+That completes table stake 5. Next: table stake 6, attachments on contacts and companies.
+
 ## Invoices read the book - branch `invoices-read-the-book`
 
 Table stake 5, part two. The finding: a quote line could be priced from the workspace's price book, and an

@@ -116,6 +116,10 @@ export function Sidebar({
                         <SettingsIcon className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
                         <span>Custom fields</span>
                     </NavLink>
+                    <NavLink to="/price-book" className={({ isActive }) => navRowClass(isActive)}>
+                        <DollarSign className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                        <span>Price book</span>
+                    </NavLink>
                     {leadsModule ? (
                         <NavLink to="/leads" className={({ isActive }) => navRowClass(isActive)}>
                             <UserPlus className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
