@@ -574,3 +574,18 @@ the slice index; a comment cannot enforce that. Proved red by removing the line.
 
 Proved the setting is honoured end to end by running the send-quota, allowance and daily-cap tests against
 Redis db 5: 14 passed.
+
+## The merge dialog, driven in a browser - branch `a-the-dialog-looked-at`
+
+The follow-up this queue kept carrying: the confirm dialog on /duplicates had tests and no eyes. A new
+harness phase (`HARNESS_PHASE=duplicates`, `crm_frontend/scripts/duplicates_drive.mjs`) opens /duplicates
+with the seeded pair, clicks "Keep this one" with a real pointer, and checks the dialog names both records,
+says what moves and says the merge cannot be undone. It then backs out and asserts the pair is still there:
+if a merge had fired on the first click, one of the two buttons would be gone.
+
+The driver never confirms a merge. The merge has no undo, and a harness that folded the pair would leave
+every later run without the thing it is meant to look at.
+
+Lesson, again: a single phase only works against a stack that is already up. `run_harness.sh` does not
+start the API or the frontend; `harness_run.sh start` does. A phase run on a cold box fails with
+ERR_CONNECTION_REFUSED in every phase, which is not the phase's fault.
