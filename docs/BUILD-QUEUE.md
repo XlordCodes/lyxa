@@ -609,3 +609,19 @@ worth in the list. Next item.
 
 Also learned: `harness_run.sh` refuses a dirty tree before it starts, which is the right refusal - a
 screenshot of a tree that is not the commit is evidence of nothing.
+
+## A deal row on a phone - MERGED as `947c7cb`
+
+The 640 shot of the deals list showed the value column crushed to a bare rupee sign, then to a clipped
+"₹95,00" under the sticky action column. Six columns do not fit in 576 pixels whatever their padding.
+
+Syed's call: on a phone a deal list answers "who and how much", so name, stage and value stay and Closes and
+Chance drop out. Done the way the product already handles width - below md the list is a stacked block, the
+same breakpoint and shape the contacts table uses, and the table exists from md up. Two false starts are
+worth remembering: dropping the two columns and halving padding still left the value clipped, and the first
+version of the harness check only asked whether the value cell was on the screen, which a clipped number
+passes. The check now reads whichever layout is rendered and fails on a value that is clipped, off screen,
+or not an amount at all.
+
+Follow-up still owed: the stacked rows' notes, tasks and delete controls were not pressed in the harness -
+only the stage control was driven.
