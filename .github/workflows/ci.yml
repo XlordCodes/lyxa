@@ -314,6 +314,12 @@ jobs:
           # on it. The steps after this one (the bypass-role refusal and the cost
           # report) only run once the container starts.
           FILE_STORAGE_DIR=/data
+          # The deploy starts the container as root for one reason: a mounted
+          # volume arrives owned by root, so the entrypoint takes ownership of the
+          # storage path and hands the process back to appuser. Without this the
+          # image starts as appuser, cannot write to the mount, and the startup
+          # check refuses - which is what the message on the first attempt named.
+          RAILWAY_RUN_UID=0
           ENV
           mkdir -p "$PWD/.ci-files"
           docker run -d --name api --network host --env-file /tmp/ci.env \
