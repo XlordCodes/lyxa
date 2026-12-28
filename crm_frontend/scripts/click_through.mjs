@@ -42,6 +42,8 @@ const SCREENS = [
   { path: '/mailboxes', name: 'Mailboxes', marker: /mailbox|mailboxes/i },
   // The field editor. Its marker is the word the page exists for.
   { path: '/custom-fields', name: 'Custom fields', marker: /custom field|fields/i },
+  // The price book. Its marker is the word the page exists for.
+  { path: '/price-book', name: 'Price book', marker: /price book|price/i },
   { path: '/leads', name: 'Leads', marker: /lead/i },
   { path: '/companies', name: 'Companies', marker: /compan/i },
   { path: '/tasks', name: 'Tasks', marker: /task/i },

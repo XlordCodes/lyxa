@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 213,
+    "calls": 217,
     "literal": 48,
     "incomplete": 4,
-    "non_literal": 35,
-    "with_body": 87
+    "non_literal": 37,
+    "with_body": 89
   },
   "calls": [
     {
@@ -1246,6 +1246,38 @@
       "line": 85,
       "method": "POST",
       "path": "/finance/invoices/{invoiceId}/pay-link/revoke",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/usePriceBook.ts",
+      "line": 28,
+      "method": "GET",
+      "path": "/price-book",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/usePriceBook.ts",
+      "line": 42,
+      "method": "POST",
+      "path": "/price-book",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/usePriceBook.ts",
+      "line": 56,
+      "method": "PATCH",
+      "path": "/price-book/{id}",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/usePriceBook.ts",
+      "line": 70,
+      "method": "DELETE",
+      "path": "/price-book/{id}",
       "kind": "none",
       "keys": []
     },

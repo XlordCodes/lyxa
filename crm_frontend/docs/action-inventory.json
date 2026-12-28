@@ -1040,7 +1040,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 246,
+      "line": 250,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -1053,7 +1053,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 255,
+      "line": 259,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
@@ -1072,7 +1072,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 424,
+      "line": 428,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -1085,7 +1085,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 433,
+      "line": 437,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",
@@ -5103,6 +5103,104 @@
       "verdict": "local-ui",
       "reason": "changes only what is on the screen",
       "calls": []
+    },
+    {
+      "file": "src/pages/PriceBook.tsx",
+      "line": 85,
+      "tag": "Input",
+      "label": "Input at line 85",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/PriceBook.tsx",
+      "line": 97,
+      "tag": "Input",
+      "label": "Input at line 97",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/PriceBook.tsx",
+      "line": 109,
+      "tag": "Input",
+      "label": "Input at line 109",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/PriceBook.tsx",
+      "line": 121,
+      "tag": "Input",
+      "label": "Input at line 121",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/PriceBook.tsx",
+      "line": 129,
+      "tag": "Button",
+      "label": "Add price",
+      "handler": "onAdd",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/price-book",
+          "route": "/v1/api/price-book"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/PriceBook.tsx",
+      "line": 141,
+      "tag": "Input",
+      "label": "Input at line 141",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/PriceBook.tsx",
+      "line": 153,
+      "tag": "Input",
+      "label": "Input at line 153",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/PriceBook.tsx",
+      "line": 188,
+      "tag": "Button",
+      "label": "Remove",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "DELETE",
+          "path": "/price-book/{param}",
+          "route": "/v1/api/price-book/{item_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
     },
     {
       "file": "src/pages/Quotes.tsx",

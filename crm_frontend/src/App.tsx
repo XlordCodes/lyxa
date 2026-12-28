@@ -18,6 +18,7 @@ import Deals from "./pages/Deals"
 import Pipeline from "./pages/Pipeline"
 import { Contacts } from "./pages/Contacts"
 import CustomFields from "./pages/CustomFields"
+import PriceBook from "./pages/PriceBook"
 import Duplicates from "./pages/Duplicates"
 import Mailboxes from "./pages/Mailboxes"
 import { Leads } from "./pages/Leads"
@@ -69,6 +70,7 @@ function App() {
                 <Route path="contacts" element={<Contacts />} />
                 <Route path="duplicates" element={<Duplicates />} />
                 <Route path="custom-fields" element={<CustomFields />} />
+                <Route path="price-book" element={<PriceBook />} />
                 <Route path="mailboxes" element={<Mailboxes />} />
                 <Route path="leads" element={<ModuleRoute module="leads"><Leads /></ModuleRoute>} />
                 <Route path="finance" element={<ModuleRoute module="finance"><Finance /></ModuleRoute>} />
