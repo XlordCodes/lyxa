@@ -589,3 +589,23 @@ every later run without the thing it is meant to look at.
 Lesson, again: a single phase only works against a stack that is already up. `run_harness.sh` does not
 start the API or the frontend; `harness_run.sh start` does. A phase run on a cold box fails with
 ERR_CONNECTION_REFUSED in every phase, which is not the phase's fault.
+
+## The deal close dialog, driven - branch `a-the-close-dialog`
+
+The last screen element with tests and no eyes. A new harness phase (`HARNESS_PHASE=deals`,
+`crm_frontend/scripts/deals_drive.mjs`) opens the list view, reads the first row's own customer name,
+picks the closed "won" stage on it, and checks that the dialog names that customer, names the value, and
+says a closed deal cannot be edited. It backs out and asserts the row is still in its stage: it never
+closes a deal, because every later run needs this board. Green at 1440 and at 640.
+
+The dialog reads "Harness Deal Chennai closes at ₹95,000.00. A closed deal cannot be edited; reopening it
+is its own action, and both are written to the trail." At 640 it sits inside the viewport with both buttons
+on screen.
+
+New finding, from the 640 shot, not fixed here: in the list view at 640 the VALUE column is squeezed to a
+bare "₹" - the number is not visible at all, and the header reads "V.". The row's action buttons are held
+against the right edge and the columns between them give way. A person on a phone cannot see what a deal is
+worth in the list. Next item.
+
+Also learned: `harness_run.sh` refuses a dirty tree before it starts, which is the right refusal - a
+screenshot of a tree that is not the commit is evidence of nothing.
