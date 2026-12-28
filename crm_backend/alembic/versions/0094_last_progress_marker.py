@@ -10,7 +10,9 @@ looks live for ever.
 This column is what makes the difference visible: the worker writes it as it
 works, so a row whose marker is old is a row nothing is working on. Nullable,
 because every campaign that already exists has no marker to backfill and a guess
-would be worse than the absence - the reaper reads started_at as the fallback.
+would be worse than the absence - the reaper reads queued_at as the fallback, which
+is when the campaign entered the queue and therefore the last moment anything is
+known to have happened.
 
 Revision ID: 0094_last_progress_marker
 Revises: 0093_a_record_carries_files

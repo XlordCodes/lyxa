@@ -52,7 +52,7 @@ class BulkJob(Base):
     #: row whose marker is old is a row nothing is working on: without it a dead
     #: worker and a slow one look the same, and the campaign says "running" for
     #: ever. Nullable - the campaigns that predate this have no marker to
-    #: backfill, and the reaper falls back to started_at rather than a guess.
+    #: backfill, and the reaper falls back to queued_at rather than a guess.
     last_progress_at = Column(DateTime(timezone=True), nullable=True)
 
     #: Why a campaign stopped, in words somebody can read on the campaign screen.
