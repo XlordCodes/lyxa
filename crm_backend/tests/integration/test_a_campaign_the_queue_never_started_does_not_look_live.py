@@ -27,7 +27,16 @@ from app.services import bulk_service, send_quota
 pytestmark = pytest.mark.asyncio
 
 
-def _job(db_session, tenant_id, *, status="queued", queued_at=None, pending=3, channel="whatsapp"):
+def _job(
+    db_session,
+    tenant_id,
+    *,
+    status="queued",
+    queued_at=None,
+    pending=3,
+    channel="whatsapp",
+    last_progress_at=None,
+):
     job = BulkJob(
         tenant_id=tenant_id,
         template_name="promo",
@@ -36,6 +45,7 @@ def _job(db_session, tenant_id, *, status="queued", queued_at=None, pending=3, c
         name="Stuck campaign",
         status=status,
         queued_at=queued_at,
+        last_progress_at=last_progress_at,
     )
     db_session.add(job)
     db_session.commit()
@@ -96,11 +106,16 @@ async def test_a_campaign_queued_a_moment_ago_is_left_alone(db_session, test_use
 async def test_a_campaign_a_worker_has_started_is_left_alone(db_session, test_user):
     """Running means somebody has it. A reaper that guesses about a live send turns
     one stuck row into a partial send, which is worse than the row it was chasing."""
+    # A live send now says when it last moved, which is what tells it from one
+    # whose worker died. Without the marker this row would be judged on its
+    # queued_at, and a campaign that has been running for hours would be stopped
+    # in the middle of a send - which is the mistake this test exists to prevent.
     job = _job(
         db_session,
         test_user.tenant_id,
         status="running",
         queued_at=datetime.now(timezone.utc) - bulk_service.STUCK_AFTER - timedelta(hours=1),
+        last_progress_at=datetime.now(timezone.utc),
     )
 
     stopped = bulk_service.reap_stuck_campaigns(db_session)

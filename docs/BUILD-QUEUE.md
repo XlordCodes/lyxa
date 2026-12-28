@@ -649,9 +649,10 @@ the status moved: nothing about a running campaign changes, so a dead send and a
 and the row stayed `running` with its allowance spent.
 
 - **The marker.** `bulk_jobs.last_progress_at` (migration `0094`, verified up, down and up on a scratch
-  database; `expected_schema.sql` regenerated from it). The worker writes it when it starts and after every
-  batch it claims, before the sends in that batch - a run that dies mid-batch is exactly the one the reaper
-  has to tell from a slow one.
+  database; `expected_schema.sql` regenerated from it). The worker writes it when it starts and at the top of
+  every batch, before the batch is claimed: that commit expires every loaded row, and writing it after the
+  claim made each message in the batch reload itself - which the consent query-count test caught as 65
+  selects for 50 recipients where there had been 15.
 - **The reaper.** `reap_stuck_campaigns` now has a second half: a running campaign whose marker is older
   than `RUNNING_FLOOR` (two hours) is stopped, with the reason on the row and a log line carrying how long
   it had been silent. A row written before the column existed is judged on `queued_at`, which is when
@@ -663,4 +664,5 @@ and the row stayed `running` with its allowance spent.
   pair Main asked for is there: a row touched five minutes ago is left alone, a stale one is stopped and
   gives back exactly its three pending messages, and a markerless row is judged on when it was queued.
   Proved red in both directions - deleting the running half fails the two reap tests, and removing the floor
-  (reaping every running row) fails the leave-alone test, which is the half that damages a customer.
+  (reaping every running row) fails the leave-alone test, which is the half that damages a customer. A fourth
+  test runs a campaign to the end and asserts the marker was written; proved red by deleting both writes.

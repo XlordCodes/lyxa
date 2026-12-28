@@ -22,7 +22,11 @@ import pytest
 
 from app.core.config import settings
 from app.models.bulk import BulkJob, BulkMessage
+from app.models.consent import ConsentEvent
+from app.models.crm import Contact
+from app.models.tenant import Tenant
 from app.services import bulk_service, send_quota
+from app.services.bulk_service import BulkService
 
 pytestmark = pytest.mark.asyncio
 
@@ -119,3 +123,69 @@ async def test_a_running_row_from_before_the_marker_is_judged_on_when_it_was_que
     assert stopped == [job.id]
     db_session.refresh(job)
     assert job.status == "failed"
+
+
+async def test_a_run_that_works_writes_the_marker_it_is_judged_on(db_session, test_user, monkeypatch):
+    """
+    The reaper is only as honest as the marker it reads.
+
+    A worker that never wrote one would leave every real campaign looking dead
+    two hours after it started, so this runs a campaign to the end and checks the
+    marker is there. The send itself is patched: nothing here goes near a real
+    number.
+    """
+    tenant = db_session.query(Tenant).filter(Tenant.id == test_user.tenant_id).one()
+    tenant.wa_access_token = "test-token"
+    tenant.wa_phone_number_id = "123456789"
+    contact = Contact(
+        tenant_id=test_user.tenant_id,
+        name="Marker Check",
+        phone="+919400099001",
+        owner_id=test_user.id,
+    )
+    db_session.add(contact)
+    db_session.commit()
+    db_session.refresh(contact)
+    db_session.add(
+        ConsentEvent(
+            tenant_id=test_user.tenant_id,
+            contact_id=contact.id,
+            channel="whatsapp",
+            purpose="marketing",
+            action="granted",
+            basis="explicit",
+            source="in_person",
+            wording="Send me the offers.",
+        )
+    )
+    job = BulkJob(
+        tenant_id=test_user.tenant_id,
+        template_name="promo",
+        language_code="en_US",
+        channel="whatsapp",
+        status="queued",
+    )
+    db_session.add(job)
+    db_session.commit()
+    db_session.refresh(job)
+    db_session.add(
+        BulkMessage(
+            job_id=job.id,
+            tenant_id=test_user.tenant_id,
+            to_number=contact.phone,
+            status="pending",
+        )
+    )
+    db_session.commit()
+
+    monkeypatch.setattr(
+        bulk_service.whatsapp_client,
+        "send_template_sync",
+        lambda **kwargs: {"messages": [{"id": "wamid"}]},
+    )
+    BulkService(db_session).run_job(job.id)
+
+    db_session.refresh(job)
+    assert job.last_progress_at is not None, (
+        "a campaign ran and left no marker, so the reaper would stop the next real one"
+    )

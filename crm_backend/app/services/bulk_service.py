@@ -425,6 +425,14 @@ class BulkService:
         consent_svc = ConsentService(self.db)
 
         while True:
+            # The marker goes down before the batch is claimed, not after it.
+            # This commit expires every loaded row, and the messages in the
+            # batch are loaded objects: writing the marker after claiming them
+            # made each one reload itself, which is the per-message query the
+            # consent test counts. Before the claim, nothing is loaded yet.
+            job.last_progress_at = datetime.now(timezone.utc)
+            self.db.commit()
+
             # 3. Fetch Batch (Limit 50 to balance speed vs risk)
             # We select only 'pending' messages. This acts as a cursor.
             msgs = _claim(self.db, job_id)
@@ -432,13 +440,6 @@ class BulkService:
             if not msgs:
                 # No more pending messages, job is done.
                 break
-
-            # A batch was claimed, so this run is moving. Written before the
-            # sends rather than after them, because a run that dies in the
-            # middle of a batch is exactly the one the reaper has to be able to
-            # tell from a run that is merely slow.
-            job.last_progress_at = datetime.now(timezone.utc)
-            self.db.commit()
 
             # One query for the batch's contacts and one for their consent,
             # instead of four or five per message. Asked one message at a time
