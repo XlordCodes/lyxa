@@ -292,11 +292,9 @@ audit row whose commit was in the caller, bare-dict responses, f-string SQL, and
 in the harness. The gate is worth its fourteen minutes; the lesson is to run it earlier in a branch
 rather than after the screen.
 
-Next:
-1. The deals board at 640 - still not looked at.
-2. `test_two_campaigns_cannot_spend_the_same_allowance` still flickers across gate chunks (quota counter
-   keyed by tenant id, chunks share one redis across databases).
-3. Table stake 3 of 6: mailbox connect and threads on the contact timeline.
+Next: see the "Open" table at the top of this file. The three items that stood here are done - the deals
+board has been looked at at both widths and driven by a harness phase, the allowance flake was the gate's
+shared Redis and each slice has its own now, and mailbox connect and threads landed as 3a-3d.
 
 ## Duplicate detection and merge, 27 Dec - branch history (kept for the record)
 
@@ -487,8 +485,8 @@ built since, which is why the old number should not be quoted as current.
 | A campaign stuck in `running` | Waiting on a progress marker | `running` means a worker has it, and nothing records when it last made progress, so a dead worker leaves it looking live for ever. Needs a last-progress column written as messages go out, then the same reaper shape: stop it only when nothing has moved for a floor well past the longest real send, and leave a live one alone |
 | A held campaign row cannot be re-sent by hand | Waiting, not started | From the per-contact throttle fix: a held row keeps its reason until the campaign is rebuilt. Needs a button and a route |
 | The calendar-feed guard still lets the request reach an internal address | Open, named limitation | The peer address is checked before anything is read, so nothing internal is used - but a rebinding host can still cause a GET to an internal service. The URL allowlist stays the first line |
-| The billing screen still offers a plan change it cannot make | Follow-up owed | The route answers 402 and says a payment is needed; the screen should say why before it is pressed |
-| `frontend/narrow-layout.test.tsx:43` fires Escape and asserts `onClose` was called | Waiting, small | Nothing checks the drawer left the document. Assert it is gone |
+| The billing screen still offers a plan change it cannot make | Already fixed before this stretch; row was stale | `PlanCard.tsx` offers a move only to plans below the current one and prints "Moving up to X needs a payment, and this business cannot take one yet" for the rest, with a comment saying why a button that asks the server for a refusal is worse than no button. Verified by reading the component against the route's 402 in `api/billing.py` |
+| `frontend/narrow-layout.test.tsx:43` fires Escape and asserts `onClose` was called | Fixed, this commit | The drawer is now held by a state of its own in the test, and the assertion is that the dialog has left the document - a mock that ignores the close fails it. Proved red by removing the state update: the old shape passed with the drawer still over the page |
 | The saved-views hook has no test | Waiting, small | The component test mocks it entirely, so the fetching, the optimistic update and the error path are unproven |
 | Two vacuous tests found by the independent audit | Fixed, this commit - see below | `test_gst_schema.py:62` asserted nothing and `test_public_rate_limit.py:62` treated "no exception" as the assertion |
 

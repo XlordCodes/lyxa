@@ -11,6 +11,7 @@
  * opened and closed. The pixel claim itself is a screenshot taken from main.
  */
 
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 
@@ -41,14 +42,31 @@ describe('the shell at a narrow width', () => {
   });
 
   it('closes the drawer when the page changes, rather than leaving it over the page', async () => {
+    // The drawer is held by a state of its own here, because the claim is that
+    // it leaves the page. A mock onClose that does nothing would let the test
+    // pass while the drawer stayed over the page for ever - which is the shape
+    // this test used to have: it asserted the callback fired and nothing else.
     const onClose = vi.fn();
-    renderScreen(<Sidebar open onClose={onClose} />, '/settings');
+    function Shell() {
+      const [open, setOpen] = useState(true);
+      return (
+        <Sidebar
+          open={open}
+          onClose={() => {
+            setOpen(false);
+            onClose();
+          }}
+        />
+      );
+    }
+    renderScreen(<Shell />, '/settings');
 
     await screen.findByRole('dialog');
     // Escape is the dialog's own close; it must reach the shell's state too,
     // or the button that opened it would say "open" about an open drawer.
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('offers the menu button only where the rail is not on the page', () => {
