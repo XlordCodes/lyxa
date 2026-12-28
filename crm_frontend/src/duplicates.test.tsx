@@ -3,9 +3,15 @@
 // The class this guards: a screen that shows two records side by side without
 // saying what made them a candidate. A person then has to work out the reason by
 // comparing two phone numbers, which is the work the page exists to remove.
-import { describe, expect, it } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+//
+// The second class: a destructive action one click away from two buttons that
+// look the same. A merge has no undo, so the click that folds a record has to be
+// a click somebody meant: the button opens a dialog naming both records, and only
+// the dialog's own button merges.
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
+import api from '@/lib/api';
 import Duplicates from '@/pages/Duplicates';
 import { renderScreen } from '@/test/render-screen';
 
@@ -43,5 +49,44 @@ describe('the duplicates page', () => {
         const buttons = screen.getAllByRole('button', { name: /Keep .* and merge/i });
         expect(buttons).toHaveLength(2);
         expect(buttons[0].getAttribute('aria-label')).toMatch(/Keep Meera Textiles and merge/);
+    });
+
+    it('does not merge until the dialog is confirmed', async () => {
+        const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { moved: {} } } as never);
+        renderScreen(<Duplicates />, '/duplicates', [], serve);
+
+        const buttons = await screen.findAllByRole('button', { name: /Keep .* and merge/i });
+        fireEvent.click(buttons[1]);
+
+        const dialog = await screen.findByRole('dialog');
+        // The button under a card keeps that card, so the second button keeps the
+        // old record and folds the live one into it. The dialog has to say that,
+        // not the other way round.
+        expect(dialog.textContent).toContain('Fold Meera Textiles into Meera Textiles (old)?');
+        expect(dialog.textContent).toContain('cannot be undone');
+        expect(post).not.toHaveBeenCalled();
+
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Merge into Meera Textiles (old)' }));
+        await waitFor(() => {
+            expect(post).toHaveBeenCalledTimes(1);
+        });
+        const [url, body] = post.mock.calls[0] as [string, Record<string, unknown>];
+        expect(url).toBe('/contacts/merge');
+        expect(body).toEqual({ keep_id: 2, merge_id: 1 });
+    });
+
+    it('closes the dialog without merging when told to keep both', async () => {
+        const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { moved: {} } } as never);
+        renderScreen(<Duplicates />, '/duplicates', [], serve);
+
+        const buttons = await screen.findAllByRole('button', { name: /Keep .* and merge/i });
+        fireEvent.click(buttons[0]);
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Keep both for now' }));
+
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog')).toBeNull();
+        });
+        expect(post).not.toHaveBeenCalled();
     });
 });

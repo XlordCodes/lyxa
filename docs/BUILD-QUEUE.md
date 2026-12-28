@@ -293,12 +293,10 @@ in the harness. The gate is worth its fourteen minutes; the lesson is to run it 
 rather than after the screen.
 
 Next:
-1. The duplicates page was looked at at 1440 in its empty state only. A pair rendered with its reason
-   has two frontend tests and no eyes. Seed a duplicate in a harness workspace and look.
-2. The deals board at 640 - still not looked at.
-3. `test_two_campaigns_cannot_spend_the_same_allowance` still flickers across gate chunks (quota counter
+1. The deals board at 640 - still not looked at.
+2. `test_two_campaigns_cannot_spend_the_same_allowance` still flickers across gate chunks (quota counter
    keyed by tenant id, chunks share one redis across databases).
-4. Table stake 3 of 6: mailbox connect and threads on the contact timeline.
+3. Table stake 3 of 6: mailbox connect and threads on the contact timeline.
 
 ## Duplicate detection and merge, 27 Dec - branch history (kept for the record)
 
@@ -513,3 +511,22 @@ built since, which is why the old number should not be quoted as current.
 - `a728955` adds only a test (`test_the_production_doors_are_closed.py`) and a ledger row, and the ledger
   row for the production-posture fix says it was closed "in three parts, one of them by a test". No
   application change is claimed for that commit, so there is nothing miscredited.
+
+## The duplicates pair on screen, and the merge asking first - branch `a-merge-asks-first`
+
+The pair had never been rendered. Every screen looked at until now was in its empty state, which is the
+one state a list cannot get wrong, so `ops/harness/seed.py` now seeds two contacts that are the same
+person written two ways - `+919876543210` and `098765 43210` - and every future harness run has a pair
+on the page. Looked at both widths: the reason line ("the same phone number (+919876543210)") sits above
+two cards, each with the name, the number as stored, and a "Keep this one" button. Nothing clipped at 640;
+the two cards stay side by side there.
+
+What the pixels showed that the tests could not: the merge was one click away with no undo. Two buttons
+sit side by side, the records differ only by a phone number's formatting, and a misclick folds the record
+that was meant to survive into the one that was meant to go. The page now opens a dialog that names both
+records, says what moves, and says the merge cannot be undone from here; only the dialog's own button
+posts `/contacts/merge`. Two tests: the pair's button does not post and the dialog names both records, and
+closing the dialog without confirming posts nothing. Both proved red against the old handler.
+
+Limit: the dialog was not looked at in a browser. The harness seeds the pair and shoots the list, not the
+dialog, so its layout is covered by tests and copy-check only.
