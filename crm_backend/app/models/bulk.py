@@ -48,6 +48,13 @@ class BulkJob(Base):
     #: tell a campaign waiting its turn from one nothing is ever going to start.
     queued_at = Column(DateTime(timezone=True), nullable=True)
 
+    #: When the worker last moved this campaign forward. Written as it works, so a
+    #: row whose marker is old is a row nothing is working on: without it a dead
+    #: worker and a slow one look the same, and the campaign says "running" for
+    #: ever. Nullable - the campaigns that predate this have no marker to
+    #: backfill, and the reaper falls back to started_at rather than a guess.
+    last_progress_at = Column(DateTime(timezone=True), nullable=True)
+
     #: Why a campaign stopped, in words somebody can read on the campaign screen.
     #: Set when a run fails and when the reaper stops one that never started.
     last_error = Column(Text, nullable=True)
