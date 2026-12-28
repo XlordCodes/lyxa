@@ -417,11 +417,16 @@ export default function Deals() {
                 </DragDropContext>
             ) : (
                 <ScrollableTable label="Deals table, scrollable" className="rounded-md border border-line bg-panel">
-                    <table className="w-full text-sm">
+                    {/* A minimum width, so the table scrolls instead of crushing
+                        itself. Without it the table fits the screen by shrinking
+                        every column, and at 640 the value column gave way to a
+                        bare rupee sign: a person on a phone could not see what a
+                        deal was worth. */}
+                    <table className="w-full min-w-[880px] text-sm">
                         <thead className="bg-canvas">
                             <tr className="border-b border-line">
                                 {['Deal', 'Lead', 'Contact', 'Stage', 'Value', 'Closes', 'Chance', ''].map((heading) => (
-                                    <th scope="col" key={heading} className={`px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${heading === '' ? 'sticky right-0 bg-canvas' : ''}`}>
+                                    <th scope="col" key={heading} className={`whitespace-nowrap px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${heading === '' ? 'sticky right-0 bg-canvas' : ''}`}>
                                         {heading}
                                     </th>
                                 ))}
@@ -431,7 +436,9 @@ export default function Deals() {
                             {localDeals.map((deal) => (
                                 <tr key={deal.id} className="border-b border-line last:border-0 hover:bg-canvas">
                                     <td className="px-6 py-3 font-medium text-ink">#{deal.id}</td>
-                                    <td className="px-6 py-3 text-ink">{dealCustomer(deal)}</td>
+                                    <td className="max-w-[220px] truncate px-6 py-3 text-ink" title={dealCustomer(deal)}>
+                                        {dealCustomer(deal)}
+                                    </td>
                                     <td className="px-6 py-3">
                                         {deal.contact_name ? (
                                             <span className="text-ink">{deal.contact_name}</span>
@@ -480,7 +487,9 @@ export default function Deals() {
                                             />
                                         )}
                                     </td>
-                                    <td className="px-6 py-3 text-ink">{formatMoneyFromCents(deal.value_cents, currency)}</td>
+                                    <td className="whitespace-nowrap px-6 py-3 text-ink">
+                                        {formatMoneyFromCents(deal.value_cents, currency)}
+                                    </td>
                                     {/* The stored percentage, not a guess from the
                                         stage: this is the figure the forecast reads. */}
                                     <td className="px-6 py-3 text-ink-3">

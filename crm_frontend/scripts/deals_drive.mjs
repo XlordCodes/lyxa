@@ -79,6 +79,20 @@ if (!(await press(page, 'button', /^List$/))) {
   await sleep(1500);
   await shot(page, '02-deals-list');
 
+  // A row whose value column cannot show a number is a row a person on a phone
+  // cannot read. The column is checked by its text, not by its width: the width
+  // is how the bug happened, and the unreadable cell is what the bug is.
+  const values = await page.evaluate(() =>
+    [...document.querySelectorAll('tbody tr')].map((row) => {
+      const cells = [...row.querySelectorAll('td')].map((cell) => cell.innerText.trim());
+      return cells[4] || '';
+    }),
+  );
+  const unreadable = values.filter((value) => !/₹[\d,]+\.\d\d/.test(value));
+  if (unreadable.length) {
+    problems.push(`the value column does not show an amount in ${unreadable.length} row(s): ${JSON.stringify(unreadable)}`);
+  }
+
   const before = await page.evaluate(() => document.body.innerText);
   const rowStage = (before.match(/NEW/g) || []).length;
 
