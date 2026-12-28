@@ -82,6 +82,16 @@ if (!(await press(page, 'button', /^List$/))) {
   const before = await page.evaluate(() => document.body.innerText);
   const rowStage = (before.match(/NEW/g) || []).length;
 
+  // Which deal the first row is: the list is newest-first, so the name is read
+  // off the row rather than assumed. A driver that named the customer itself
+  // would pass on the day the order changed and fail on the day it did not.
+  const firstRow = await page.evaluate(() => {
+    const trigger = document.querySelector('button[role="combobox"]');
+    const row = trigger ? trigger.closest('tr') : null;
+    const cells = row ? [...row.querySelectorAll('td')].map((cell) => cell.innerText.trim()) : [];
+    return { name: cells[1] || '', stage: cells[3] || '' };
+  });
+
   // Open the stage control on the first row and pick the closed "won" stage.
   const opened = await press(page, 'button[role="combobox"]');
   if (!opened) problems.push('no stage control on the first deal row');
@@ -99,8 +109,10 @@ if (!(await press(page, 'button', /^List$/))) {
       if (!dialog) problems.push('choosing a closed stage opened no dialog');
       else {
         if (!/Mark this deal won\?/.test(dialog)) problems.push(`the dialog asks the wrong question: ${dialog}`);
-        if (!/Harness Deal Meera/.test(dialog)) {
-          problems.push('the dialog does not name the customer whose deal it is closing');
+        if (!firstRow.name || !dialog.includes(firstRow.name)) {
+          problems.push(
+            `the dialog does not name the customer whose deal it is closing: row ${JSON.stringify(firstRow.name)}, dialog ${dialog}`,
+          );
         }
         if (!/closes at ₹/.test(dialog)) problems.push('the dialog does not name the value');
         if (!/cannot be edited/i.test(dialog)) problems.push('the dialog does not say a closed deal cannot be edited');
