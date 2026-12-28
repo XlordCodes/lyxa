@@ -3396,9 +3396,9 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 93,
+      "line": 96,
       "tag": "button",
-      "label": "button at line 93",
+      "label": "button at line 96",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3407,7 +3407,7 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 165,
+      "line": 168,
       "tag": "Button",
       "label": "Keep both for now",
       "handler": "inline",
@@ -3418,7 +3418,7 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 168,
+      "line": 171,
       "tag": "Button",
       "label": "onConfirm",
       "handler": "onConfirm",
@@ -3431,7 +3431,7 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 195,
+      "line": 198,
       "tag": "Button",
       "label": "Keep this one",
       "handler": "onKeep",

@@ -276,7 +276,7 @@ file could not follow.
 | src/pages/Deals.tsx | Chance of winning | inline | — | local-ui |
 | src/pages/Deals.tsx | Cancel | onClose | — | local-ui |
 | src/pages/Deals.tsx | Open the deal | inline | — | passed-in |
-| src/pages/Duplicates.tsx | button at line 93 | inline | — | local-ui |
+| src/pages/Duplicates.tsx | button at line 96 | inline | — | local-ui |
 | src/pages/Duplicates.tsx | Keep both for now | inline | — | local-ui |
 | src/pages/Duplicates.tsx | onConfirm | onConfirm | — | local |
 | src/pages/Duplicates.tsx | Keep this one | onKeep | — | local-ui |

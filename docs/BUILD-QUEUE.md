@@ -530,3 +530,14 @@ closing the dialog without confirming posts nothing. Both proved red against the
 
 Limit: the dialog was not looked at in a browser. The harness seeds the pair and shoots the list, not the
 dialog, so its layout is covered by tests and copy-check only.
+
+## The duplicates reason is a sentence - branch `a-reason-is-a-sentence`
+
+The reason line on the duplicates page arrived from the API as a lowercase fragment with the value in a
+parenthesis: "the same phone number (+919876543210)". The page prints the reason as it comes, so the
+unfinished line was the API's wording, not the page's. Each reason is now a sentence with a capital, the
+value named in plain words and a full stop - "Same phone number: +919876543210.", "Same name: Meera
+Textiles." (the stored spelling, not the lowercased key the match was made on) - for contacts and for
+companies, and the page joins them with a space instead of a comma. A backend test asserts every reason
+starts uppercase, ends with a full stop and has no unclosed bracket; proved red by putting the old strings
+back. The frontend fixture moved with them.

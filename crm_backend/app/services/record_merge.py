@@ -90,6 +90,11 @@ def candidates(db: Session, tenant_id: int, limit: int = 50) -> List[Dict[str, A
     two ways, the same email address in different case, and the same name with a
     number or address that differs only in spelling. A pair is reported once, with
     every reason that applies, because two reasons are a stronger case than one.
+
+    Each reason is a sentence a person reads on the screen, so each one is written
+    as one: a capital, the value named in plain words, and a full stop. The page
+    prints them in order and nothing else, which is why the punctuation and the
+    wording live here rather than in the page.
     """
     live = _live(db.query(Contact).filter(Contact.tenant_id == tenant_id)).all()
     by_id = {row.id: row for row in live}
@@ -115,13 +120,15 @@ def candidates(db: Session, tenant_id: int, limit: int = 50) -> List[Dict[str, A
 
     for number, ids in by_number.items():
         for other in ids[1:]:
-            note(ids[0], other, f"the same phone number ({number})")
+            note(ids[0], other, f"Same phone number: {number}.")
     for email, ids in by_email.items():
         for other in ids[1:]:
-            note(ids[0], other, f"the same email address ({email})")
+            note(ids[0], other, f"Same email address: {email}.")
     for name, ids in by_name.items():
         for other in ids[1:]:
-            note(ids[0], other, f"the same name ({name})")
+            # The stored spelling, not the lowercased key: a reason that reads
+            # "meera textiles" is a reason somebody has to retype to check.
+            note(ids[0], other, f"Same name: {by_id[ids[0]].name}.")
 
     found = []
     for (a, b), reasons in pairs.items():
@@ -244,8 +251,9 @@ def company_candidates(db: Session, tenant_id: int, limit: int = 50) -> List[Dic
     """
     Pairs of live companies in this workspace that may be one firm, and why.
 
-    Two reasons, and the second is the one that matters: the same registrable
-    domain, which is what a company's identity actually is, and the same name,
+    Two reasons, each written as the sentence the screen prints, and the second is
+    the one that matters: the same registrable domain, which is what a company's
+    identity actually is, and the same name,
     which is what catches "Acme Pvt Ltd" typed twice with different domains. The
     domain is compared lowercased and without "www", because a firm that moved to
     a new domain is a merge somebody has to decide, not one a spelling decides.
@@ -274,10 +282,10 @@ def company_candidates(db: Session, tenant_id: int, limit: int = 50) -> List[Dic
 
     for domain, ids in by_domain.items():
         for other in ids[1:]:
-            note(ids[0], other, f"the same website ({domain})")
+            note(ids[0], other, f"Same website: {domain}.")
     for name, ids in by_name.items():
         for other in ids[1:]:
-            note(ids[0], other, f"the same name ({name})")
+            note(ids[0], other, f"Same name: {by_id[ids[0]].name}.")
 
     found = []
     for (a, b), reasons in pairs.items():
