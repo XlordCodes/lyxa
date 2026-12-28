@@ -417,16 +417,24 @@ export default function Deals() {
                 </DragDropContext>
             ) : (
                 <ScrollableTable label="Deals table, scrollable" className="rounded-md border border-line bg-panel">
-                    {/* A minimum width, so the table scrolls instead of crushing
-                        itself. Without it the table fits the screen by shrinking
-                        every column, and at 640 the value column gave way to a
-                        bare rupee sign: a person on a phone could not see what a
-                        deal was worth. */}
-                    <table className="w-full min-w-[880px] text-sm">
+                    {/* Who and how much, at every width. Closes and Chance are
+                        what you read once you have opened a deal, not what you
+                        scan a list for, so they drop out below md - the same
+                        breakpoint the contacts table swaps to stacked blocks at.
+                        Above it the table keeps a minimum width and scrolls
+                        rather than crushing a column, which is how the value
+                        column came to read "₹" on its own. */}
+                    <table className="w-full min-w-[560px] text-sm md:min-w-[880px]">
                         <thead className="bg-canvas">
                             <tr className="border-b border-line">
                                 {['Deal', 'Lead', 'Contact', 'Stage', 'Value', 'Closes', 'Chance', ''].map((heading) => (
-                                    <th scope="col" key={heading} className={`whitespace-nowrap px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${heading === '' ? 'sticky right-0 bg-canvas' : ''}`}>
+                                    <th
+                                        scope="col"
+                                        key={heading}
+                                        className={`whitespace-nowrap px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${
+                                            heading === '' ? 'sticky right-0 bg-canvas' : ''
+                                        } ${heading === 'Closes' || heading === 'Chance' ? 'hidden md:table-cell' : ''}`}
+                                    >
                                         {heading}
                                     </th>
                                 ))}
@@ -492,10 +500,10 @@ export default function Deals() {
                                     </td>
                                     {/* The stored percentage, not a guess from the
                                         stage: this is the figure the forecast reads. */}
-                                    <td className="px-6 py-3 text-ink-3">
+                                    <td className="hidden px-6 py-3 text-ink-3 md:table-cell">
                                         {deal.expected_close_date ? formatDate(deal.expected_close_date) : '-'}
                                     </td>
-                                    <td className="px-6 py-3 text-ink-3">
+                                    <td className="hidden px-6 py-3 text-ink-3 md:table-cell">
                                         {deal.probability === null || deal.probability === undefined
                                             ? '-'
                                             : `${deal.probability}%`}

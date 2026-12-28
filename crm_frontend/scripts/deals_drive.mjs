@@ -93,6 +93,18 @@ if (!(await press(page, 'button', /^List$/))) {
     problems.push(`the value column does not show an amount in ${unreadable.length} row(s): ${JSON.stringify(unreadable)}`);
   }
 
+  // And the amount has to be on the screen, not merely in the DOM: a cell that
+  // holds "₹95,000.00" two scrolls to the right is the same unreadable row.
+  const offScreen = await page.evaluate(() =>
+    [...document.querySelectorAll('tbody tr')].filter((row) => {
+      const cell = row.querySelectorAll('td')[4];
+      if (!cell) return true;
+      const box = cell.getBoundingClientRect();
+      return box.width === 0 || box.right > window.innerWidth + 1;
+    }).length,
+  );
+  if (offScreen) problems.push(`${offScreen} row(s) keep their value off the screen at ${WIDTH}px`);
+
   const before = await page.evaluate(() => document.body.innerText);
   const rowStage = (before.match(/NEW/g) || []).length;
 
