@@ -301,6 +301,14 @@ run_phase() {
       echo "== the merge dialog"
       ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/duplicates" node scripts/duplicates_drive.mjs ) || status=1
       ;;
+    deals)
+      # The close dialog. Choosing a closed stage is one choice from a deal that
+      # cannot be edited again, so the sentence that asks has to name the deal,
+      # its value and what closing costs. Backing out has to leave the board
+      # exactly as it was, which is what this checks.
+      echo "== the deal close dialog"
+      ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/deals" node scripts/deals_drive.mjs ) || status=1
+      ;;
     imports)
       # The import table's words. The Outcome column is an expression over data,
       # so no reading of the source can see what it says; jsdom would not
@@ -309,12 +317,12 @@ run_phase() {
       echo "== the import table"
       ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/imports" node scripts/import_drive.mjs ) || status=1
       ;;
-    *) fail "unknown HARNESS_PHASE $1 (sweep, flows, screens, duplicates, invoices, leads, imports, all)" ;;
+    *) fail "unknown HARNESS_PHASE $1 (sweep, flows, screens, duplicates, deals, invoices, leads, imports, all)" ;;
   esac
 }
 
 if [ "$PHASE" = "all" ]; then
-  for one in sweep flows screens duplicates invoices leads imports; do run_phase "$one"; done
+  for one in sweep flows screens duplicates deals invoices leads imports; do run_phase "$one"; done
 else
   run_phase "$PHASE"
 fi
