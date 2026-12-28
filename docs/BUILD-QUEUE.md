@@ -208,8 +208,9 @@ Pre-launch prerequisite for Syed, at pre-launch and not before:
    `MS_GRAPH_REDIRECT_URI` in the deployment.
 3. Decide whether to request publisher verification: unverified apps show a consent warning to the person
    signing in, which is a support cost rather than a blocker.
-Gmail stays deferred: a restricted scope needs Google review plus a yearly accredited-lab assessment, and
-that is a decision about money, not about code.
+Gmail is out, by Syed's decision (28 Dec): reading a Gmail inbox needs Google's review plus an annual
+accredited-lab assessment he will not pay for. This is a decision, not a question left open - do not
+reopen it as "pending".
 
 Still to come in this stake: the sync worker that calls `fetch_messages` and maps a message onto a
 contact's timeline, and a screen that shows a connection's status and `last_error`.
@@ -232,13 +233,15 @@ Merged as `82997ea` (gate 2429 passed, harness green, merge_check OK, all on tre
 Provider order, decided from research rather than preference:
 1. Microsoft Graph connect and read is what ships next. Mail.Read delegated needs no assessment and no
    fee; a work tenant may need one admin-consent click, a personal Outlook account needs nothing.
-2. Gmail's OAuth dance is deferred, not refused. Reading a Gmail inbox needs a restricted scope, which
-   means Google's review plus an annual accredited-lab assessment - hundreds to thousands of dollars a
-   year, paid to the lab, not to Google - and the under-100-user exemption is worded for people you know
-   personally, so it cannot serve paying customers. The yearly fee is Syed's decision, and the verified
-   domain, homepage and privacy policy are its prerequisites.
-3. Gmail coverage without the fee comes from two things that need no provider approval: forwarding into
-   an inbound address we own, and Reply-To on CRM-sent mail so replies come back to us. Both after Graph.
+2. **Gmail is out, by Syed's decision on 28 December.** Reading a Gmail inbox needs a restricted scope,
+   which means Google's review plus an annual accredited-lab assessment - hundreds to thousands of dollars
+   a year, paid to the lab - and the under-100-user exemption is worded for people you know personally, so
+   it cannot serve paying customers. He will not pay it, so Microsoft Graph is the only mailbox
+   integration. The earlier commit message on `812c97d` says "deferred" because that was the state of the
+   question then; the question is now answered, and this file is the live record.
+3. A Gmail customer will not see mail on the timeline through a provider connection. Whether the free route
+   - forwarding into an inbound address we own plus Reply-To on CRM-sent mail - is built is Syed's
+   decision and he has been asked; it is not to be built until he answers.
 4. No IMAP. Outlook has killed basic auth, and the Gmail app-password route would mean holding a
    customer's password.
 
@@ -416,7 +419,7 @@ PB = partly built, the storage or the route exists and the use of it does not.
 | Configurable pipeline stages | **TS**, missing | `Deal.stage` is a fixed string set; a business whose process is not ours cannot model it |
 | Duplicate detection and merge for contacts and companies | **TS**, missing | importing the same list twice makes two of everyone, and the list stops being trustworthy |
 | Custom field definitions and the screen to manage them | **TS**, PB | `custom_fields` JSON exists on the contact; nothing lets a workspace define a field |
-| Mailbox connect (Gmail/Outlook) and threads on the contact timeline | **TS**, missing | email today is outbound plus an inbound webhook; the customer's replies are not in the product |
+| Mailbox connect (Microsoft Graph only - Gmail is out by Syed's decision) and threads on the contact timeline | **built**: `82997ea`, `812c97d`, `e5763c1`, `774d869` | email was outbound plus an inbound webhook; the customer's replies now land on the timeline |
 | Price book on quote and invoice lines | **TS**, PB | inventory products exist, but lines carry free text - no `product_id`, so picking a product cannot fill a price |
 | Attachments on contacts and companies | **TS**, missing | deals have them; the contract that belongs to the account has nowhere to go |
 | Bulk actions on contacts | PB | leads have bulk assign/update/delete; contacts have export and single delete |
