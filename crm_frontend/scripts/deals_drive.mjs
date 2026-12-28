@@ -79,31 +79,47 @@ if (!(await press(page, 'button', /^List$/))) {
   await sleep(1500);
   await shot(page, '02-deals-list');
 
-  // A row whose value column cannot show a number is a row a person on a phone
-  // cannot read. The column is checked by its text, not by its width: the width
-  // is how the bug happened, and the unreadable cell is what the bug is.
-  const values = await page.evaluate(() =>
-    [...document.querySelectorAll('tbody tr')].map((row) => {
-      const cells = [...row.querySelectorAll('td')].map((cell) => cell.innerText.trim());
-      return cells[4] || '';
-    }),
-  );
-  const unreadable = values.filter((value) => !/₹[\d,]+\.\d\d/.test(value));
-  if (unreadable.length) {
-    problems.push(`the value column does not show an amount in ${unreadable.length} row(s): ${JSON.stringify(unreadable)}`);
-  }
-
-  // And the amount has to be on the screen, not merely in the DOM: a cell that
-  // holds "₹95,000.00" two scrolls to the right is the same unreadable row.
-  const offScreen = await page.evaluate(() =>
-    [...document.querySelectorAll('tbody tr')].filter((row) => {
+  // A row whose value cannot be read is a row a person on a phone cannot use.
+  // The value is checked where it lives: a table cell from md up, a stacked row
+  // below it. Two things fail here - a cell whose text is clipped by its own
+  // width, and a cell whose text sits off the screen. The first version of this
+  // check only asked whether the cell was on the screen, and a cell showing
+  // "\u20b995,00" under the sticky action column passed it.
+  const values = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('tbody tr')];
+    const stacked = [...document.querySelectorAll('ul.md\\:hidden > li')];
+    const fromTable = rows.map((row) => {
       const cell = row.querySelectorAll('td')[4];
-      if (!cell) return true;
+      if (!cell) return { text: '', clipped: true, offScreen: true };
       const box = cell.getBoundingClientRect();
-      return box.width === 0 || box.right > window.innerWidth + 1;
-    }).length,
+      return {
+        text: (cell.innerText || '').trim(),
+        clipped: cell.scrollWidth > cell.clientWidth + 1,
+        offScreen: box.width === 0 || box.right > window.innerWidth + 1,
+      };
+    });
+    const fromStacked = stacked.map((item) => {
+      const amount = [...item.querySelectorAll('span')].find((span) => /\u20b9/.test(span.innerText || ''));
+      if (!amount) return { text: '', clipped: true, offScreen: true };
+      const box = amount.getBoundingClientRect();
+      return {
+        text: (amount.innerText || '').trim(),
+        clipped: amount.scrollWidth > amount.clientWidth + 1,
+        offScreen: box.width === 0 || box.right > window.innerWidth + 1,
+      };
+    });
+    return { rows: [...fromTable, ...fromStacked], tableRows: rows.length, stackedRows: stacked.length };
+  });
+
+  if (!values.rows.length) problems.push('the list has no rows to read a value from');
+  const unreadable = values.rows.filter(
+    (value) => !/\u20b9[\d,]+\.\d\d/.test(value.text) || value.clipped || value.offScreen,
   );
-  if (offScreen) problems.push(`${offScreen} row(s) keep their value off the screen at ${WIDTH}px`);
+  if (unreadable.length) {
+    problems.push(
+      `the value is not readable in ${unreadable.length} row(s) at ${WIDTH}px: ${JSON.stringify(unreadable)}`,
+    );
+  }
 
   const before = await page.evaluate(() => document.body.innerText);
   const rowStage = (before.match(/NEW/g) || []).length;
