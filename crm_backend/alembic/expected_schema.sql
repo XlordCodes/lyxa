@@ -2277,6 +2277,40 @@ CREATE SEQUENCE public.quotes_id_seq
 ALTER SEQUENCE public.quotes_id_seq OWNED BY public.quotes.id;
 
 --
+-- Name: record_attachments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.record_attachments (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    entity character varying(16) NOT NULL,
+    record_id integer NOT NULL,
+    file_id integer NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.record_attachments FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: record_attachments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.record_attachments_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: record_attachments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.record_attachments_id_seq OWNED BY public.record_attachments.id;
+
+--
 -- Name: reply_suggestions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3112,6 +3146,12 @@ ALTER TABLE ONLY public.quote_items ALTER COLUMN id SET DEFAULT nextval('public.
 ALTER TABLE ONLY public.quotes ALTER COLUMN id SET DEFAULT nextval('public.quotes_id_seq'::regclass);
 
 --
+-- Name: record_attachments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_attachments ALTER COLUMN id SET DEFAULT nextval('public.record_attachments_id_seq'::regclass);
+
+--
 -- Name: reply_suggestions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3603,6 +3643,13 @@ ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_pkey PRIMARY KEY (id);
 
 --
+-- Name: record_attachments record_attachments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_attachments
+    ADD CONSTRAINT record_attachments_pkey PRIMARY KEY (id);
+
+--
 -- Name: reply_suggestions reply_suggestions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3811,6 +3858,13 @@ ALTER TABLE ONLY public.products
 
 ALTER TABLE ONLY public.quote_counters
     ADD CONSTRAINT uq_quote_counters_tenant_year UNIQUE (tenant_id, year);
+
+--
+-- Name: record_attachments uq_record_attachment_once; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_attachments
+    ADD CONSTRAINT uq_record_attachment_once UNIQUE (tenant_id, entity, record_id, file_id);
 
 --
 -- Name: roles uq_role_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4915,6 +4969,18 @@ CREATE INDEX ix_quotes_tenant_id ON public.quotes USING btree (tenant_id);
 CREATE INDEX ix_quotes_tenant_status ON public.quotes USING btree (tenant_id, status);
 
 --
+-- Name: ix_record_attachments_record; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_record_attachments_record ON public.record_attachments USING btree (tenant_id, entity, record_id);
+
+--
+-- Name: ix_record_attachments_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_record_attachments_tenant_id ON public.record_attachments USING btree (tenant_id);
+
+--
 -- Name: ix_reply_suggestions_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5720,6 +5786,27 @@ ALTER TABLE ONLY public.quotes
     ADD CONSTRAINT quotes_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id) ON DELETE SET NULL;
 
 --
+-- Name: record_attachments record_attachments_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_attachments
+    ADD CONSTRAINT record_attachments_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: record_attachments record_attachments_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_attachments
+    ADD CONSTRAINT record_attachments_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.stored_files(id) ON DELETE CASCADE;
+
+--
+-- Name: record_attachments record_attachments_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_attachments
+    ADD CONSTRAINT record_attachments_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+--
 -- Name: reply_suggestions reply_suggestions_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6169,6 +6256,12 @@ ALTER TABLE public.quote_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quotes ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: record_attachments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.record_attachments ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: reply_suggestions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6549,6 +6642,12 @@ CREATE POLICY tenant_isolation ON public.quote_items USING (((NULLIF(current_set
 --
 
 CREATE POLICY tenant_isolation ON public.quotes USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: record_attachments tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.record_attachments USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: reply_suggestions tenant_isolation; Type: POLICY; Schema: public; Owner: -

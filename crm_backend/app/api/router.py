@@ -51,6 +51,7 @@ from app.api.inbox_assign import router as inbox_assign_router
 from app.api.inbox_search import router as inbox_search_router
 from app.api.custom_fields import router as custom_fields_router
 from app.api.price_book import router as price_book_router
+from app.api.record_attachments import router as record_attachments_router
 from app.api.mailboxes import router as mailboxes_router
 from app.api.saved_replies import router as saved_replies_router
 from app.api.tasks import router as tasks_router
@@ -187,6 +188,7 @@ api_router.include_router(
 )
 api_router.include_router(custom_fields_router, prefix="/custom-fields", tags=["Custom fields"])
 api_router.include_router(price_book_router, prefix="/price-book", tags=["Price book"])
+api_router.include_router(record_attachments_router, tags=["Attachments"])
 api_router.include_router(
     receivables_router, prefix="/finance", tags=["Finance"], dependencies=[Depends(require_module("finance"))]
 )
