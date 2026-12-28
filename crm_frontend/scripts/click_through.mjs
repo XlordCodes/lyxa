@@ -104,7 +104,11 @@ const browser = await puppeteer.launch({
 });
 
 const page = await browser.newPage();
-await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
+//: The width a person is at. 1440 is the desktop the harness has always used;
+//: 640 is a phone held sideways, where a row that only fits on a wide screen
+//: starts to overlap. Set VIEWPORT_WIDTH to look at the other one.
+const WIDTH = Number(process.env.VIEWPORT_WIDTH || 1440);
+await page.setViewport({ width: WIDTH, height: 1000, deviceScaleFactor: 1 });
 
 let currentScreen = 'sign-in';
 page.on('console', (message) => {
