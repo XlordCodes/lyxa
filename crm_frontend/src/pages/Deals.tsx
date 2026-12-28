@@ -424,14 +424,14 @@ export default function Deals() {
                         Above it the table keeps a minimum width and scrolls
                         rather than crushing a column, which is how the value
                         column came to read "₹" on its own. */}
-                    <table className="w-full min-w-[560px] text-sm md:min-w-[880px]">
+                    <table className="w-full text-sm md:min-w-[880px]">
                         <thead className="bg-canvas">
                             <tr className="border-b border-line">
                                 {['Deal', 'Lead', 'Contact', 'Stage', 'Value', 'Closes', 'Chance', ''].map((heading) => (
                                     <th
                                         scope="col"
                                         key={heading}
-                                        className={`whitespace-nowrap px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${
+                                        className={`whitespace-nowrap px-3 py-3 md:px-6 text-left text-[11px] font-medium uppercase tracking-wide text-ink-3 ${
                                             heading === '' ? 'sticky right-0 bg-canvas' : ''
                                         } ${heading === 'Closes' || heading === 'Chance' ? 'hidden md:table-cell' : ''}`}
                                     >
@@ -443,11 +443,11 @@ export default function Deals() {
                         <tbody>
                             {localDeals.map((deal) => (
                                 <tr key={deal.id} className="border-b border-line last:border-0 hover:bg-canvas">
-                                    <td className="px-6 py-3 font-medium text-ink">#{deal.id}</td>
-                                    <td className="max-w-[220px] truncate px-6 py-3 text-ink" title={dealCustomer(deal)}>
+                                    <td className="px-3 py-3 md:px-6 font-medium text-ink">#{deal.id}</td>
+                                    <td className="max-w-[220px] truncate px-3 py-3 md:px-6 text-ink" title={dealCustomer(deal)}>
                                         {dealCustomer(deal)}
                                     </td>
-                                    <td className="px-6 py-3">
+                                    <td className="px-3 py-3 md:px-6">
                                         {deal.contact_name ? (
                                             <span className="text-ink">{deal.contact_name}</span>
                                         ) : deal.lead_id ? (
@@ -460,7 +460,7 @@ export default function Deals() {
                                             <span className="text-ink-3">No contact linked</span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-3">
+                                    <td className="px-3 py-3 md:px-6">
                                         {deal.stage_id != null && closedIds.has(deal.stage_id) ? (
                                             // A closed deal is not moved by a dropdown: every
                                             // pick would be refused. It says where it is and
@@ -495,15 +495,15 @@ export default function Deals() {
                                             />
                                         )}
                                     </td>
-                                    <td className="whitespace-nowrap px-6 py-3 text-ink">
+                                    <td className="whitespace-nowrap px-3 py-3 md:px-6 text-ink">
                                         {formatMoneyFromCents(deal.value_cents, currency)}
                                     </td>
                                     {/* The stored percentage, not a guess from the
                                         stage: this is the figure the forecast reads. */}
-                                    <td className="hidden px-6 py-3 text-ink-3 md:table-cell">
+                                    <td className="hidden px-3 py-3 md:px-6 text-ink-3 md:table-cell">
                                         {deal.expected_close_date ? formatDate(deal.expected_close_date) : '-'}
                                     </td>
-                                    <td className="hidden px-6 py-3 text-ink-3 md:table-cell">
+                                    <td className="hidden px-3 py-3 md:px-6 text-ink-3 md:table-cell">
                                         {deal.probability === null || deal.probability === undefined
                                             ? '-'
                                             : `${deal.probability}%`}
@@ -511,7 +511,7 @@ export default function Deals() {
                                     {/* The row's controls, held against the right
                                         edge so the columns scroll under them rather
                                         than past them at 640. */}
-                                    <td className="sticky right-0 bg-panel px-6 py-3 text-right">
+                                    <td className="sticky right-0 bg-panel px-3 py-3 md:px-6 text-right">
                                         <button
                                             type="button"
                                             aria-label={`Notes and files for deal ${deal.id}`}
