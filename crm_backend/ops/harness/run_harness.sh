@@ -293,6 +293,14 @@ run_phase() {
       echo "== the leads flow"
       ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/leads" node scripts/leads_drive.mjs ) || status=1
       ;;
+    duplicates)
+      # The merge dialog. Two identical buttons one click from an irreversible
+      # fold: jsdom can prove the handler waits for the dialog, and only a
+      # browser can show that the dialog is readable, names both records, and
+      # leaves the pair alone when it is closed.
+      echo "== the merge dialog"
+      ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/duplicates" node scripts/duplicates_drive.mjs ) || status=1
+      ;;
     imports)
       # The import table's words. The Outcome column is an expression over data,
       # so no reading of the source can see what it says; jsdom would not
@@ -301,12 +309,12 @@ run_phase() {
       echo "== the import table"
       ( cd "$FRONTEND" && SHOT_DIR="$SHOT_DIR/imports" node scripts/import_drive.mjs ) || status=1
       ;;
-    *) fail "unknown HARNESS_PHASE $1 (sweep, flows, screens, invoices, leads, imports, all)" ;;
+    *) fail "unknown HARNESS_PHASE $1 (sweep, flows, screens, duplicates, invoices, leads, imports, all)" ;;
   esac
 }
 
 if [ "$PHASE" = "all" ]; then
-  for one in sweep flows screens invoices leads imports; do run_phase "$one"; done
+  for one in sweep flows screens duplicates invoices leads imports; do run_phase "$one"; done
 else
   run_phase "$PHASE"
 fi

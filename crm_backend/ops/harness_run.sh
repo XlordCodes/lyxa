@@ -20,14 +20,14 @@
 #   ops/harness_run.sh stop             kill the run
 #
 # Environment: HARNESS_REPO (default the repository this script is in),
-# PHASES (default "sweep flows screens invoices leads"), REUSE=1 to reuse a build.
+# PHASES (default "sweep flows screens duplicates invoices leads imports"), REUSE=1 to reuse a build.
 set -u
 
 VERDICT=${HARNESS_VERDICT:-/tmp/harness-verdict.txt}
 PIDFILE=${HARNESS_PIDFILE:-/tmp/harness-run.pid}
 LOG=${HARNESS_LOG:-/tmp/harness-all.log}
 REPO=${HARNESS_REPO:-$(cd "$(dirname "$0")/../.." && pwd)}
-PHASES=${PHASES:-"sweep flows screens invoices leads imports"}
+PHASES=${PHASES:-"sweep flows screens duplicates invoices leads imports"}
 # shellcheck source=ops/gate_lib.sh
 source "$(cd "$(dirname "$0")" && pwd)/gate_lib.sh"
 
