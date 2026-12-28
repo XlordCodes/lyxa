@@ -666,3 +666,29 @@ and the row stayed `running` with its allowance spent.
   Proved red in both directions - deleting the running half fails the two reap tests, and removing the floor
   (reaping every running row) fails the leave-alone test, which is the half that damages a customer. A fourth
   test runs a campaign to the end and asserts the marker was written; proved red by deleting both writes.
+
+## Hosted CI has been red on every push - finding, 29 Dec
+
+Main reported the repo's own CI failing on every push to main while the local gate is green, and the "run
+failed" mail landing in Syed's inbox. Two jobs, two different causes, both found from the run logs of
+`52381850277` (commit `7fd85c2`).
+
+**Backend tests: one test, and it was reading the shape of the box's own DATABASE_URL.**
+`test_the_ssl_setting_decides_the_connection.py` built its contradictory URL as `settings.DATABASE_URL +
+"&sslmode=bogus-not-a-mode"`. That is only a query string when the URL already has one. The local gate's URL
+is `postgresql://postgres@/crm_phone_1218?host=/tmp`, so the append landed in the query and the test passed
+for months. CI's URL has no query at all, so the same append became part of the *database name*:
+`database "crm_test_r3768_1798490751&sslmode=bogus-not-a-mode" does not exist`. Fixed by building the URL
+with `urlsplit`/`urlunsplit` instead of string-concatenating, with the reason written next to it. Proved red
+by running the file against a DATABASE_URL with no query string, which reproduced CI's exact error, and
+green after, in both shapes.
+
+**PDF in the deploy image: the workflow sets a flag the application refuses in production, and the
+application is right.** The container step writes `FILE_STORAGE_ALLOW_UNMOUNTED=true` into its env file, and
+`file_store.startup_problem` refuses exactly that combination when `ENVIRONMENT` is production - which is
+what the image runs as. The guard exists because that flag says the files may be lost on restart, and a
+deployment that silently drops a setting is the harder failure to find. So the workflow is what is wrong,
+not the check: the smoke run should look like a deployment, with a real mounted directory, rather than
+borrowing the development flag. Proposed change, not yet made: drop `FILE_STORAGE_ALLOW_UNMOUNTED` from
+`/tmp/ci.env`, set `FILE_STORAGE_DIR=/data`, and run the container with `-v "$PWD/.ci-files:/data"` so the
+startup check passes for the reason it exists.
