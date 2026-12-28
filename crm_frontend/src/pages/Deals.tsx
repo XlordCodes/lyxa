@@ -425,6 +425,7 @@ export default function Deals() {
                     </div>
                 </DragDropContext>
             ) : (
+                <>
                 <ScrollableTable
                     label="Deals table, scrollable"
                     className="hidden rounded-md border border-line bg-panel md:block"
@@ -546,8 +547,6 @@ export default function Deals() {
                         </tbody>
                     </table>
                 </ScrollableTable>
-            )}
-
             {/* Below md the table has six columns in 576 pixels, and the value -
                 what the list exists to answer - is the one that gave way: it read
                 "₹95,00" under the sticky action column. The contacts table answers
@@ -619,6 +618,9 @@ export default function Deals() {
                     </li>
                 ))}
             </ul>
+                </>
+            )}
+
 
             <Dialog open={notesDeal !== null} onOpenChange={(open) => !open && setNotesDeal(null)}>
                 <DialogContent className="border-none bg-panel shadow-e2 sm:max-w-lg">

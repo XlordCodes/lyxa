@@ -84,7 +84,7 @@ describe("the deals board draws this workspace's stages", () => {
       expect(screen.getByText('Meera Textiles')).toBeTruthy();
     });
     expect(screen.queryByText(/null/)).toBeNull();
-    expect(screen.getByText('No lead linked')).toBeTruthy();
+    expect(screen.getAllByText('No lead linked').length).toBeGreaterThan(0);
   });
 
   it('names the columns the workspace has, including one it invented', async () => {
