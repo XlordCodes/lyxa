@@ -305,10 +305,19 @@ jobs:
           WHATSAPP_APP_SECRET=test_secret
           WHATSAPP_VERIFY_TOKEN=test_verify_token
           BACKEND_CORS_ORIGINS=[]
-          # No mounted volume in CI, and the startup check refuses one on purpose.
-          FILE_STORAGE_ALLOW_UNMOUNTED=true
+          # Where documents live, and a real directory mounted there. The image
+          # runs as production, and the startup check refuses a storage path that
+          # is not a mounted volume unless FILE_STORAGE_ALLOW_UNMOUNTED is set -
+          # which is the development flag, and setting it here turned the guard
+          # off in the one place it exists for. This step is a smoke run of a
+          # deployment, so it gets a deployment's shape: a directory with a volume
+          # on it. The steps after this one (the bypass-role refusal and the cost
+          # report) only run once the container starts.
+          FILE_STORAGE_DIR=/data
           ENV
-          docker run -d --name api --network host --env-file /tmp/ci.env lyxa-backend:ci
+          mkdir -p "$PWD/.ci-files"
+          docker run -d --name api --network host --env-file /tmp/ci.env \
+            -v "$PWD/.ci-files:/data" lyxa-backend:ci
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8000/ops/health; then
               echo
