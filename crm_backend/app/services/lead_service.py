@@ -15,6 +15,7 @@ SECURITY CONTROLS:
 
 from app.core.errors import Refusal
 from app.services import deal_identity
+from app.services.money import new_document_currency
 import logging
 from typing import List, Optional
 from fastapi import HTTPException, status
@@ -650,7 +651,7 @@ class LeadService:
                 deal_id=deal.id,
                 lead_id=lead.id,
                 value_cents=value_cents,
-                currency=(tenant.currency if tenant else None) or "USD",
+                currency=new_document_currency(self.db, tenant_id),
                 seller_id=seller_id
             )
             

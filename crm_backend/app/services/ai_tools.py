@@ -45,6 +45,7 @@ from app.models.activity import Activity
 from app.models.auth import User
 from app.models.chat import ChatMessage, Conversation, Message
 from app.services import deal_stages
+from app.services.money import new_document_currency
 from app.models.crm import Contact, Deal, DealStage, Lead
 from app.models.finance import Invoice, Payment
 from app.models.tenant import Tenant
@@ -217,8 +218,8 @@ def _stamp(value: Optional[datetime]) -> str:
 
 
 def _currency(db: Session, tenant_id: int) -> str:
-    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
-    return ((tenant.currency if tenant else None) or "USD").upper()
+    """The workspace's currency, from the one resolver every document uses."""
+    return new_document_currency(db, tenant_id)
 
 
 _CHANNEL_LABELS = {

@@ -465,6 +465,10 @@ class DealOut(BaseModel):
     #: no lead behind it. A row always has one of the two; see deal_identity.
     lead_id: Optional[int] = None
     value_cents: int
+    #: What that value is worth, in ISO 4217 letters, taken when the deal was
+    #: written. A screen that printed the workspace's current currency instead
+    #: read a deal from before a currency change in the wrong money.
+    currency: str = "INR"
     stage_id: Optional[int] = None
     #: What this workspace calls that stage. The name is what a screen shows and what
     #: an export column holds; the id is what everything joins on.

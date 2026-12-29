@@ -25,6 +25,7 @@ from app.repos.finance_repo import FinanceRepo
 from app.models.finance import Invoice
 from app.models.tenant import Tenant
 from app.services.audit_service import AuditService
+from app.services.money import new_document_currency
 from app.core.money import sum_lines
 
 logger = logging.getLogger(__name__)
@@ -60,9 +61,10 @@ class FinanceService:
         # currency is part of the document and changing the workspace default
         # must not relabel it.
         if not schema.currency:
-            tenant = self.db.query(Tenant).filter(Tenant.id == tenant_id).first()
+            # One resolver answers this for every new document, so the invoice,
+            # the quote and the deal cannot disagree about the fallback.
             schema = schema.model_copy(
-                update={"currency": (tenant.currency if tenant else None) or "USD"}
+                update={"currency": new_document_currency(self.db, tenant_id)}
             )
 
         # 1. Calculate Total Amount

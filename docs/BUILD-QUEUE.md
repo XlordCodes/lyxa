@@ -948,3 +948,29 @@ Two failed attempts before it worked, both my driver rather than the page: the d
 "Delete deal 3" and I matched it against a pattern built from "Delete for deal". The lesson is the same one
 this file keeps recording - a check that reports a missing control has to be sure it looked for the right
 name first.
+
+## A deal knows its own currency - IN PROGRESS
+
+**The finding.** A quote has carried its own currency since it was built; a deal never did. A deal's amount was
+printed, summed and forecast in whatever the workspace's currency happened to be that day, and the rule for
+"what currency is this document in" was spelled four times in four services with two different fallbacks
+(one hard-coded `USD`, one `INR`). So changing the workspace's currency silently restated every historical
+deal, and two deals written months apart could be added together under a code neither was priced in.
+
+**The fix.** One resolver - `app/services/money.py:new_document_currency` - and a column. `deals.currency`
+is `NOT NULL DEFAULT 'INR'`, backfilled from `tenants.currency` in `0096_a_deal_knows_its_currency` so an old
+deal keeps the code it was written in. `DealOut` returns it, and the four old spellings in
+`finance_service`, `quote_service`, `ai_tools` and `lead_service` now call the resolver instead of repeating it.
+
+**On screen.** `DealsTable` prints each row in that row's own code; `DealsKPI` adds the rows up only when they
+agree on one code and says "Mixed currencies" when they do not, because a sum of rupees and dollars is a
+number with no unit.
+
+**The tests.** `tests/integration/test_a_deal_knows_its_currency.py` (4) - a deal is written in the
+workspace's currency, a later change to the workspace does not relabel it, a converted lead hands its deal the
+currency, and the resolver falls back rather than guessing. `crm_frontend/src/deal-currency.test.tsx` (3) - the
+table prints two codes on one page, the cards refuse to add them, and still add them when they agree.
+
+**Proved red before trusted green.** Writing a deal with no currency of its own failed two of the four backend
+tests; printing one code for every row and summing anyway failed two of the three frontend tests. Restored,
+both green.

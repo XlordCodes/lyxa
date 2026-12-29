@@ -3,9 +3,11 @@ import { useAuth } from '@/hooks/useAuth'
 /**
  * The workspace's currency, in three letters.
  *
- * Deals and inventory prices carry no currency of their own, so they are shown
- * in this one. An invoice carries its own code and that code wins: it is a
- * document a customer keeps, and its currency is part of the document.
+ * What a screen falls back to when the record itself has no code, and what a
+ * new record is written in. Invoices and deals carry their own code and that
+ * code wins: it is part of the record a customer keeps, so a later change to
+ * the workspace's currency does not restate it. Inventory prices are still
+ * shown in this one.
  *
  * The code travels on the signed-in user's profile (/auth/users/me) because
  * every role needs it and the tenant endpoint is admin-only. USD is the

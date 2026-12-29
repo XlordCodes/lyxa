@@ -63,6 +63,9 @@ export interface DealOut {
     /** Null when the deal belongs to a customer directly: a repeat order with no lead. */
     lead_id: number | null;
     value_cents: number;
+    /** The deal's own three-letter code. A deal is priced when it is written, so
+     *  a later change to the workspace's currency does not restate it. */
+    currency: string;
     seller_id: number | null;
     tenant_id: number;
     created_at: string;

@@ -254,6 +254,13 @@ class Deal(Base):
     #: Bigint, because a 32-bit cent value tops out around 2.1 crore and one
     #: enterprise quote went over it with a 500.
     value_cents = Column(BigInteger, nullable=False, default=0)
+    #: What that value is worth, in ISO 4217 letters, taken from the workspace
+    #: when the deal is written and kept from then on. Deals used to have no code
+    #: of their own, so every deal was read in whatever the workspace's currency
+    #: was at the time of reading: a workspace that changed from dollars to
+    #: rupees silently rewrote what last year's pipeline was worth. The invoice
+    #: has carried its own code since it was written, for the same reason.
+    currency = Column(String(3), nullable=False, default="INR", server_default="INR")
 
     #: True on the one deal a lead's conversion created. A lead may have other
     #: deals; it may only be converted once, and migration 0065 enforces that

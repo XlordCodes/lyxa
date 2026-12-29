@@ -20,7 +20,6 @@ import {
 } from '@/components/ui/table';
 import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { formatMoneyFromCents } from '@/lib/money';
-import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency';
 
 interface DealsTableProps {
     deals: DealOut[];
@@ -58,9 +57,6 @@ function SortIcon({ state }: { state: 'asc' | 'desc' | false }) {
 }
 
 export function DealsTable({ deals }: DealsTableProps) {
-    // Deals carry no currency of their own: their amounts are in the
-    // workspace's currency.
-    const currency = useWorkspaceCurrency();
     const [sorting, setSorting] = useState<SortingState>([]);
 
     const columns = useMemo<ColumnDef<DealOut>[]>(() => [
@@ -84,7 +80,9 @@ export function DealsTable({ deals }: DealsTableProps) {
                 </button>
             ),
             cell: ({ row }) => (
-                <span className="font-medium text-ink">{formatMoneyFromCents(row.original.value_cents, currency)}</span>
+                <span className="font-medium text-ink">
+                    {formatMoneyFromCents(row.original.value_cents, row.original.currency)}
+                </span>
             ),
         },
         {
@@ -119,7 +117,7 @@ export function DealsTable({ deals }: DealsTableProps) {
                 <span className="text-ink-3">#{row.original.lead_id}</span>
             ),
         },
-    ], [currency]);
+    ], []);
 
     const table = useReactTable({
         data: deals,

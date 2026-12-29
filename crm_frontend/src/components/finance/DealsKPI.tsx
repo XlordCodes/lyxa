@@ -11,9 +11,15 @@ interface DealsKPIProps {
 }
 
 export function DealsKPI({ deals, total }: DealsKPIProps) {
-    // Deals carry no currency of their own, so their amounts are in the
-    // workspace's currency.
-    const currency = useWorkspaceCurrency();
+    // Every deal carries its own currency. Adding rupees to dollars would give a
+    // figure with no unit, so when the rows on this page disagree the cards say
+    // so instead of putting one symbol in front of the sum.
+    const workspaceCurrency = useWorkspaceCurrency();
+    const codes = new Set(
+        deals.map((deal) => (deal.currency || workspaceCurrency).trim().toUpperCase()),
+    );
+    const mixed = codes.size > 1;
+    const currency = mixed ? '' : (Array.from(codes)[0] ?? workspaceCurrency);
     const partial = total !== undefined && total > deals.length;
     const scope = partial ? ' (this page)' : '';
     const totalPipelineValueCents = deals.reduce((acc, deal) => acc + deal.value_cents, 0);
@@ -34,7 +40,7 @@ export function DealsKPI({ deals, total }: DealsKPIProps) {
                     <h3 className="text-sm font-medium text-ink-3">Total Pipeline Value{scope}</h3>
                 </div>
                 <div className="text-3xl font-semibold text-ink mt-2">
-                    {formatMoney(totalPipelineValueDollars, currency)}
+                    {mixed ? 'Mixed currencies' : formatMoney(totalPipelineValueDollars, currency)}
                 </div>
             </div>
 
@@ -62,7 +68,7 @@ export function DealsKPI({ deals, total }: DealsKPIProps) {
                     <h3 className="text-sm font-medium text-ink-3">Average Deal Size{scope}</h3>
                 </div>
                 <div className="text-3xl font-semibold text-ink mt-2">
-                    {formatMoney(averageSizeDollars, currency)}
+                    {mixed ? 'Mixed currencies' : formatMoney(averageSizeDollars, currency)}
                 </div>
             </div>
         </div>

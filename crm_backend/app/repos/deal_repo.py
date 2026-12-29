@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, or_
 
 from app.models.crm import Deal, Lead
+from app.services.money import new_document_currency
 from app.models.auth import User
 
 class DealRepo:
@@ -40,6 +41,7 @@ class DealRepo:
         contact_id: Optional[int] = None,
         expected_close_date=None,
         probability: Optional[int] = None,
+        currency: Optional[str] = None,
     ) -> Deal:
         """
         Creates a new Deal record linked to a specific Lead.
@@ -67,6 +69,9 @@ class DealRepo:
             lead_id=lead_id,
             contact_id=contact_id,
             value_cents=value_cents,
+            # One resolver answers this for every new document; a deal written
+            # without a code is a value nobody can price later.
+            currency=currency or new_document_currency(self.db, tenant_id),
             converted_from_lead=converted_from_lead,
             stage_id=stage_id,
             seller_id=seller_id,

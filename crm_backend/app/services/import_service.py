@@ -20,6 +20,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from app.core.phones import normalise_phone, phone_forms
 from app.services import deal_stages
+from app.services.money import new_document_currency
 from app.services.audit_service import AuditService
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -441,6 +442,10 @@ def apply(
                 tenant_id=tenant_id,
                 lead_id=int(values["lead_id"]),
                 value_cents=parse_money_cents(values["value"]) or 0,
+                # The same resolver every other new document uses: an imported
+                # deal is a deal, and its value is in the workspace's money at the
+                # moment it arrives.
+                currency=new_document_currency(db, tenant_id),
                 stage_id=stage_row.id if stage_row is not None else None,
                 seller_id=owner_id,
             )

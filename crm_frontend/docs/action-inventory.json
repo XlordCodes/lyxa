@@ -752,7 +752,7 @@
     },
     {
       "file": "src/components/finance/DealsTable.tsx",
-      "line": 78,
+      "line": 74,
       "tag": "button",
       "label": "Value",
       "handler": "inline",
@@ -763,7 +763,7 @@
     },
     {
       "file": "src/components/finance/DealsTable.tsx",
-      "line": 94,
+      "line": 92,
       "tag": "button",
       "label": "Date Closed",
       "handler": "inline",

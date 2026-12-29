@@ -891,6 +891,7 @@ CREATE TABLE public.deals (
     probability smallint,
     lost_reason character varying(200),
     stage_id integer NOT NULL,
+    currency character varying(3) DEFAULT 'INR'::character varying NOT NULL,
     CONSTRAINT ck_deals_has_an_owner CHECK (((lead_id IS NOT NULL) OR (contact_id IS NOT NULL))),
     CONSTRAINT ck_deals_probability_is_a_percentage CHECK (((probability IS NULL) OR ((probability >= 0) AND (probability <= 100))))
 );

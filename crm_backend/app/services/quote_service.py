@@ -21,6 +21,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from app.core.money import line_total, money
 from app.services import price_book
+from app.services.money import new_document_currency
 from typing import Iterable, List, Optional
 
 from fastapi import HTTPException, status
@@ -243,7 +244,7 @@ class QuoteService:
             contact_id=payload.contact_id,
             status=DRAFT,
             valid_until=payload.valid_until,
-            currency=(tenant.currency or "INR").upper(),
+            currency=new_document_currency(self.db, tenant_id),
             notes=payload.notes,
             created_by=actor.id,
         )
