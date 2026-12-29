@@ -165,6 +165,8 @@ RESOURCE_FOR_PARAM = {
     "target_id": "sales_target_id",
     # A sequence is a row of its own, so its step, enable and run routes need one.
     "sequence_id": "sequence_id",
+    # A saved report is a row of its own.
+    "report_id": "report_id",
     "job_id": "job_id",
     "user_id": "user_id",
     "convo_id": "conversation_id",
@@ -327,6 +329,7 @@ BODY_FOR = {
     # the sweep is testing, and that is answered before the body matters.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/void"): {"reason": "Sweep"},
     ("POST", "/v1/api/sequences"): {"name": "Sweep sequence", "trigger": "lead.created"},
+    ("POST", "/v1/api/reports"): {"name": "Sweep report", "dataset": "deals", "columns": ["value_cents"]},
     ("POST", "/v1/api/sequences/{sequence_id}/enabled"): {"enabled": False},
     ("PUT", "/v1/api/sequences/{sequence_id}/steps"): {
         "steps": [{"wait_minutes": 0, "action": "create_task", "task_title": "Sweep"}]
@@ -736,6 +739,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "deal_id": deal.id,
         "sales_target_id": _sweep_target(db_session, a.tenant.id, a.user.id),
         "sequence_id": _sweep_sequence(db_session, a.tenant.id, a.user.id),
+        "report_id": _sweep_report(db_session, a.tenant.id, a.user.id),
         "conversation_id": conversation.id,
         "chat_message_id": chat_message.id,
         "job_id": job.id,
@@ -961,6 +965,25 @@ def _sweep_notification(db, tenant_id: int, user_id: int) -> int:
     db.add(row)
     db.commit()
     db.refresh(row)
+    return row.id
+
+
+def _sweep_report(db_session, tenant_id: int, user_id: int) -> int:
+    """A saved report in the owner's workspace, so its run and export routes have one."""
+    from app.models.report import Report
+
+    row = Report(
+        tenant_id=tenant_id,
+        name=f"Sweep report {uuid.uuid4().hex[:6]}",
+        dataset="deals",
+        columns=["value_cents"],
+        filters=[],
+        group_by=[],
+        created_by=user_id,
+    )
+    db_session.add(row)
+    db_session.commit()
+    db_session.refresh(row)
     return row.id
 
 

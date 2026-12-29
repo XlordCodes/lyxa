@@ -2384,6 +2384,42 @@ CREATE SEQUENCE public.reply_suggestions_id_seq
 ALTER SEQUENCE public.reply_suggestions_id_seq OWNED BY public.reply_suggestions.id;
 
 --
+-- Name: reports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reports (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(120) NOT NULL,
+    dataset character varying(40) NOT NULL,
+    columns json NOT NULL,
+    filters json NOT NULL,
+    group_by json NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.reports FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: reports_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.reports_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: reports_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.reports_id_seq OWNED BY public.reports.id;
+
+--
 -- Name: roles; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3414,6 +3450,12 @@ ALTER TABLE ONLY public.record_attachments ALTER COLUMN id SET DEFAULT nextval('
 ALTER TABLE ONLY public.reply_suggestions ALTER COLUMN id SET DEFAULT nextval('public.reply_suggestions_id_seq'::regclass);
 
 --
+-- Name: reports id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports ALTER COLUMN id SET DEFAULT nextval('public.reports_id_seq'::regclass);
+
+--
 -- Name: roles id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3956,6 +3998,13 @@ ALTER TABLE ONLY public.reply_suggestions
     ADD CONSTRAINT reply_suggestions_pkey PRIMARY KEY (id);
 
 --
+-- Name: reports reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_pkey PRIMARY KEY (id);
+
+--
 -- Name: roles roles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4206,6 +4255,13 @@ ALTER TABLE ONLY public.quote_counters
 
 ALTER TABLE ONLY public.record_attachments
     ADD CONSTRAINT uq_record_attachment_once UNIQUE (tenant_id, entity, record_id, file_id);
+
+--
+-- Name: reports uq_reports_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT uq_reports_tenant_name UNIQUE (tenant_id, name);
 
 --
 -- Name: roles uq_role_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
@@ -5399,6 +5455,12 @@ CREATE INDEX ix_reply_suggestions_id ON public.reply_suggestions USING btree (id
 CREATE INDEX ix_reply_suggestions_tenant_id ON public.reply_suggestions USING btree (tenant_id);
 
 --
+-- Name: ix_reports_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_reports_tenant_id ON public.reports USING btree (tenant_id);
+
+--
 -- Name: ix_roles_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6305,6 +6367,13 @@ ALTER TABLE ONLY public.reply_suggestions
     ADD CONSTRAINT reply_suggestions_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
 
 --
+-- Name: reports reports_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
 -- Name: saved_replies saved_replies_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6828,6 +6897,12 @@ ALTER TABLE public.record_attachments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reply_suggestions ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: reports; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: roles; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -7250,6 +7325,12 @@ CREATE POLICY tenant_isolation ON public.record_attachments USING (((NULLIF(curr
 --
 
 CREATE POLICY tenant_isolation ON public.reply_suggestions USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: reports tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.reports USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: roles tenant_isolation; Type: POLICY; Schema: public; Owner: -

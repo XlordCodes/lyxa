@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 237,
-    "literal": 56,
+    "calls": 241,
+    "literal": 57,
     "incomplete": 4,
     "non_literal": 39,
-    "with_body": 99
+    "with_body": 100
   },
   "calls": [
     {
@@ -320,6 +320,44 @@
       "keys": [
         "status"
       ]
+    },
+    {
+      "file": "src/components/reports/ReportBuilderCard.tsx",
+      "line": 63,
+      "method": "GET",
+      "path": "/reports/datasets",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/reports/ReportBuilderCard.tsx",
+      "line": 68,
+      "method": "GET",
+      "path": "/reports",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/reports/ReportBuilderCard.tsx",
+      "line": 76,
+      "method": "POST",
+      "path": "/reports",
+      "kind": "literal",
+      "keys": [
+        "name",
+        "dataset",
+        "columns",
+        "filters",
+        "group_by"
+      ]
+    },
+    {
+      "file": "src/components/reports/ReportBuilderCard.tsx",
+      "line": 96,
+      "method": "POST",
+      "path": "/reports/{reportId}/run",
+      "kind": "none",
+      "keys": []
     },
     {
       "file": "src/components/settings/AutomationsCard.tsx",

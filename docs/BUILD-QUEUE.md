@@ -1122,3 +1122,46 @@ the owner's to refuse and a body for each write; the schema guard caught two id 
 the models did not declare; the docstring guard caught three public methods that arrived bare; and the sweep
 also caught the routes answering 400 instead of 404 for another workspace's sequence, which is now its own
 error type.
+
+## The report builder - IN PROGRESS
+
+**The finding.** The queue's line: "the KPI and sales-summary routes are fixed reports" (line 502), and "a
+query surface over every model; the fixed reports answer the common questions; the odd one has no answer"
+(line 630). Reading the code confirms it: five hand-written answers - `/analytics/dashboard/kpis`, `/analytics/kpis`,
+`/analytics/sales-summary`, `/finance/gst/summary`, `/finance/receivables` - each written for one question. A
+workspace that wants "deals won by seller by month" or "overdue invoices by state" has no way to ask.
+
+**The design, and why it is bounded.** A report is a SAVED DEFINITION over a closed registry, never a query
+surface over every model. A builder that lets a caller name any table or column is an injection surface and a
+cross-tenant leak waiting to happen, so `app/reports/datasets.py` declares the six datasets (deals, invoices,
+payments, contacts, leads, credit notes), the columns each one offers, and the filter operations each column
+allows. A report can only name what is in that registry; anything else is refused BY NAME, which is the
+difference between "fix this column" and "something about your report is wrong". The plumbing - id, tenant_id -
+is not in the registry at all.
+
+**What it does.** `reports` (migration `0101`) stores the dataset, the columns, the filters and the grouping, with
+a forced RLS policy like every other tenant table. `ReportService` validates the definition every time it runs,
+not once when it was saved, so a report saved before a column was removed is refused with that column's name
+rather than failing halfway through a query. It always adds the tenant filter itself, never trusting the caller
+to. Grouped reports sum the number and currency columns and add a count. A run answers at most 1000 rows and
+says when there were more; the export is the same answer as CSV.
+
+**On screen.** A report builder on the Reports page: pick a dataset, tick columns, group, save, run, and the rows
+render in a table. The choices come from the registry through `GET /reports/datasets`, so the screen and the
+builder cannot drift apart.
+
+**The tests.** `tests/integration/test_a_report_is_a_saved_definition.py` (8) - the registry is what a screen
+builds from and the plumbing is not in it, a report with no filters answers only this workspace's rows, a
+grouped report sums the money column, an unknown column is refused by name (including a real column from another
+dataset), a filter operation a column does not offer is refused, a saved report is re-validated when it runs,
+another workspace gets 404 and cannot delete it, and the export is a CSV with the same header.
+`crm_frontend/src/report-builder.test.tsx` (3).
+
+**Proved red.** Dropping the tenant filter from the query failed the workspace test; accepting unknown columns
+failed two tests; offering a column the registry does not declare failed two frontend tests.
+
+**Guards that caught real things.** The tenant sweep wanted a report fixture and caught the run and export
+routes answering 400 instead of 404 for another workspace's report (now their own error type); the
+response-model guard wanted the CSV export and the 204 delete declared; the docstring guard caught one bare
+method; and the schema guard caught a JSON server default Postgres cannot compare, which is now no default at
+all since the service always writes the lists.

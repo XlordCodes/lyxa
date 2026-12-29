@@ -2,6 +2,7 @@ import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { useSalesSummary, type MonthlyRevenue, type SalesSummary } from '@/hooks/useSalesSummary'
 import { formatMoneyFromCents } from '@/lib/money'
 import { ListState } from '@/components/ui/list-state'
+import { ReportBuilderCard } from '@/components/reports/ReportBuilderCard'
 
 /*
   Reports: the questions somebody selling asks on a Monday morning.
@@ -282,6 +283,12 @@ export default function Reports() {
         >
           {data ? <Body summary={data} /> : null}
         </ListState>
+
+        {/* The fixed reports answer the common questions; this is for the ones
+            nobody wrote a route for. */}
+        <div className="mt-4">
+          <ReportBuilderCard />
+        </div>
       </div>
     </div>
   )

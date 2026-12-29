@@ -29,6 +29,9 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("GET", "/ops/limits"): "infrastructure probe",
     ("GET", "/v1/api/contacts/export"): "file download",
     ("GET", "/v1/api/files/{file_id}"): "file download",
+    # A saved report as CSV: a file download, not JSON.
+    ("GET", "/v1/api/reports/{report_id}/export"): "file download",
+    ("DELETE", "/v1/api/reports/{report_id}"): "204, no body; the report is gone",
     ("GET", "/v1/api/deals/{deal_id}/attachments/{file_id}"): "file download",
     ("DELETE", "/v1/api/deals/{deal_id}/attachments/{file_id}"): "204, no body; the file stays in the store, only the link goes",
     # Unfiling a document from a contact or a company: the link goes and the

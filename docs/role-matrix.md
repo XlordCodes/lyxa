@@ -27,6 +27,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/price-book/{item_id}` | admin, member |
 | DELETE | `/v1/api/privacy/customers/{contact_id}` | admin |
 | DELETE | `/v1/api/quotes/{quote_id}` | admin, member |
+| DELETE | `/v1/api/reports/{report_id}` | admin, member |
 | DELETE | `/v1/api/sales/targets/{target_id}` | admin, member |
 | DELETE | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
 | DELETE | `/v1/api/saved-views/{view_id}` | admin, member |
@@ -120,6 +121,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/price-book` | any authenticated role |
 | GET | `/v1/api/quotes` | any authenticated role |
 | GET | `/v1/api/quotes/{quote_id}` | any authenticated role |
+| GET | `/v1/api/reports` | admin, member |
+| GET | `/v1/api/reports/datasets` | admin, member |
+| GET | `/v1/api/reports/{report_id}/export` | admin, member |
 | GET | `/v1/api/roles/` | admin |
 | GET | `/v1/api/sales/targets` | admin, member |
 | GET | `/v1/api/sales/targets/progress` | admin, member |
@@ -241,6 +245,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/quotes/{quote_id}/contact` | admin, member |
 | POST | `/v1/api/quotes/{quote_id}/convert` | admin, member |
 | POST | `/v1/api/quotes/{quote_id}/revise` | admin, member |
+| POST | `/v1/api/reports` | admin, member |
+| POST | `/v1/api/reports/{report_id}/run` | admin, member |
 | POST | `/v1/api/roles/` | admin |
 | POST | `/v1/api/roles/users/{user_id}/assign` | admin |
 | POST | `/v1/api/sales/targets` | admin, member |
