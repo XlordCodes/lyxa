@@ -518,6 +518,41 @@ built since, which is why the old number should not be quoted as current.
    reuses the thread and consent plumbing that is already there. Sending from the workspace's own mailbox is
    already built; reading the replies is what is missing.
 
+## The fourteen nice-to-haves, in the order I would put them - proposed, not decided
+
+The capability pass lists twenty items, six of them table stakes. Six of the table stakes are
+built (stages, duplicates, price book, attachments, custom fields, mailbox), which leaves
+fourteen that are not table stakes. This is the order I would build them in, and why. It is
+a proposal for Syed to reorder or refuse; nothing here has been started.
+
+The reasoning is one line per item, but the order follows three rules: cheap things that
+change how somebody uses the product every day come first, money-correctness comes before
+new surfaces, and platform work that touches every record comes last, because it is the
+most expensive to get wrong and the least visible.
+
+| # | Item | State | Cost | What it unblocks |
+| --- | --- | --- | --- | --- |
+| 1 | Tags or labels on contacts and deals | missing | small: a link table, a filter, a chip | the cheapest grouping there is; today every grouping needs a segment built first |
+| 2 | Bulk actions on contacts | PB | small: the leads bulk routes already exist to copy | acting on a list instead of one row at a time, which is what an import produces |
+| 3 | Multi-currency on quotes and deals | PB | small: the invoice already carries the rule, two documents do not | a quote in the wrong currency is a money error the customer sees |
+| 4 | Credit notes | missing | medium: a document type, its numbering, its effect on the invoice | a return or a correction for a GST filer; void is not the same document |
+| 5 | Sales targets against actuals | missing | medium: a table, a comparison, a screen | the forecast exists; a target to measure it against does not |
+| 6 | Customer portal for invoices and payments | missing | medium-high: an outside surface with its own access rules | a pay link exists; the customer's history and documents do not |
+| 7 | Email sequences | PB | medium: automations can send, a drip needs stops and exits | follow-up that happens without somebody remembering |
+| 8 | Calendar connect and meeting booking | missing | high: OAuth per provider plus booking links | `ingest/calendar` takes events; nothing connects a calendar or offers a time |
+| 9 | E-invoice (IRN) for Indian GST | missing | high: a provider integration and a compliance surface | a legal requirement above the turnover threshold, and nothing below it |
+| 10 | Custom report builder | missing | high: a query surface over every model | the fixed reports answer the common questions; the odd one has no answer |
+| 11 | Teams, territories, round-robin assignment | missing | high: a team object that ownership everywhere has to respect | one owner per record, and no way to share a queue |
+| 12 | Field-level permissions | missing | high: a permission check on every read and write | role-level only; some fields are for managers |
+| 13 | Public REST API and customer API keys | missing | high: a versioned surface, keys, rate limits, documentation | `ingest-keys` is inbound only; a customer's other systems cannot read or write |
+| 14 | Mobile app or offline | missing | very high: a second client and a sync story | the layout adapts; nothing installs |
+
+Two things I would say out loud when this goes to Syed. Items 3 and 4 are the ones where
+being wrong costs money rather than time, so they belong above the interesting ones. And
+items 11 to 14 are the four I would expect to be refused or deferred: each is a platform
+decision with a real ongoing cost, and none of them is what makes the next workspace able
+to use the product.
+
 ## Open
 
 ## A service container is not a step - branch `a-ci-steps-knows-a-container`
