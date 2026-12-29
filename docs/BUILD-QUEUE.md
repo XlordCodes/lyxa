@@ -518,6 +518,36 @@ built since, which is why the old number should not be quoted as current.
    reuses the thread and consent plumbing that is already there. Sending from the workspace's own mailbox is
    already built; reading the replies is what is missing.
 
+## Bulk actions on contacts - branch `a-selection-of-contacts`
+
+The second of the fourteen. The finding: the leads screens have had bulk actions for a
+while and contacts had export and a single delete, so a list that came out of an import had
+to be worked through one row at a time - which is the work an import exists to avoid.
+
+Three routes: hand a selection to one person, put one label on a selection, and delete a
+selection. Three rules, and the first is the one the rest hangs on:
+
+- **A selection is all or nothing.** Any id that is not a live contact in this workspace and
+  nothing is applied, with the same 404 a made-up id gets. Skipping the stranger and
+  changing the rest would let a caller learn which ids are real by watching what changed.
+- **Assigning is the bulk edit that makes sense.** Changing one field across twenty records
+  is a data-entry accident waiting to happen; handing twenty customers to a colleague is
+  what a person actually does to a selection.
+- **A delete refuses before it deletes.** A customer with deals in the pipeline or a live
+  invoice schedule cannot be deleted one at a time, so it cannot be deleted in a selection
+  either, and the refusal names them - "one of these twenty" is not an answer somebody can
+  act on. Deleting then does what a single delete does: a lead is detached and an invoice
+  keeps the name it was issued under.
+
+Bulk delete asks for the password again, because one request that removes a list is the
+shape a stolen session would use.
+
+Seven tests, proved red by removing the blockers check (the refusal test then deletes a
+customer who has deals). The tenant sweep took the three routes with an empty selection, so
+it reaches the handler and changes nothing.
+
+Still to come in this item: the selection UI on the contacts table - checkboxes and a bar.
+
 ## Tags on contacts and deals - branch `a-label-on-a-record`
 
 The first of the fourteen, backend half. The finding: a segment is a rule the server

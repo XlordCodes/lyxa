@@ -179,6 +179,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/companies/{company_id}/attachments` | admin, member |
 | POST | `/v1/api/companies/{company_id}/contacts` | admin, member |
 | POST | `/v1/api/contacts` | admin, member |
+| POST | `/v1/api/contacts/bulk-assign` | admin, member |
+| POST | `/v1/api/contacts/bulk-delete` | admin, member |
+| POST | `/v1/api/contacts/bulk-tag` | admin, member |
 | POST | `/v1/api/contacts/merge` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/attachments` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |

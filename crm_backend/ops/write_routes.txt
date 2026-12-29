@@ -89,6 +89,9 @@ POST /v1/api/companies/merge
 POST /v1/api/companies/{company_id}/attachments
 POST /v1/api/companies/{company_id}/contacts
 POST /v1/api/contacts
+POST /v1/api/contacts/bulk-assign
+POST /v1/api/contacts/bulk-delete
+POST /v1/api/contacts/bulk-tag
 POST /v1/api/contacts/merge
 POST /v1/api/contacts/{contact_id}/attachments
 POST /v1/api/contacts/{contact_id}/consent

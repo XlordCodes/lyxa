@@ -22,7 +22,7 @@ from app.models.auth import User
 from app.core.permissions import require_member, require_viewer 
 from app.core.reauth import CONFIRM_HEADER, require_password
 from app.api.pagination import set_total
-from app.services import record_merge
+from app.services import contact_bulk, record_merge
 from app.services.contact_service import ContactService
 from app.schemas.crm import ContactCreate, ContactUpdate, ContactOut
 from app.models.crm import Contact
@@ -137,6 +137,100 @@ class MergeOut(BaseModel):
     kept: int
     merged: int
     moved: dict
+
+
+class ContactSelectionIn(BaseModel):
+    """The customers a bulk action applies to."""
+
+    contact_ids: List[int] = Field(default_factory=list)
+
+
+class BulkAssignIn(ContactSelectionIn):
+    owner_id: int
+
+
+class BulkTagIn(ContactSelectionIn):
+    tag_id: Optional[int] = None
+    name: Optional[str] = None
+
+
+class BulkOut(BaseModel):
+    """What a bulk action did, in the numbers the person sees."""
+
+    affected: int
+
+
+def _bulk_refusal(exc: Exception) -> HTTPException:
+    return HTTPException(
+        status_code=getattr(exc, "status_code", status.HTTP_400_BAD_REQUEST), detail=str(exc)
+    )
+
+
+@router.post("/contacts/bulk-assign", response_model=BulkOut)
+def bulk_assign_contacts(
+    payload: BulkAssignIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Hand a selection of customers to one person.
+
+    A selection is all or nothing: an id that is not a live contact here answers
+    the same 404 a made-up one does, and nothing is assigned.
+    """
+    try:
+        moved = contact_bulk.assign(
+            db, current_user.tenant_id, payload.contact_ids, payload.owner_id, current_user.id
+        )
+    except contact_bulk.BulkRefused as refused:
+        raise _bulk_refusal(refused)
+    return BulkOut(affected=moved)
+
+
+@router.post("/contacts/bulk-tag", response_model=BulkOut)
+def bulk_tag_contacts(
+    payload: BulkTagIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """Put one label on a selection of customers, creating it once if it is new."""
+    try:
+        labelled = contact_bulk.tag(
+            db,
+            current_user.tenant_id,
+            payload.contact_ids,
+            name=payload.name,
+            tag_id=payload.tag_id,
+            actor_id=current_user.id,
+        )
+    except contact_bulk.BulkRefused as refused:
+        raise _bulk_refusal(refused)
+    return BulkOut(affected=labelled)
+
+
+@router.post("/contacts/bulk-delete", response_model=BulkOut)
+def bulk_delete_contacts(
+    payload: ContactSelectionIn,
+    confirm_password: Optional[str] = Header(None, alias=CONFIRM_HEADER),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Delete a selection of customers, or none of them.
+
+    One request can remove a whole list, which is exactly the shape a stolen
+    session would use, so the caller proves it is them first. A customer with deals
+    or a live invoice schedule stops the whole selection, and the refusal names
+    them.
+    """
+    require_password(current_user, confirm_password)
+    try:
+        deleted = contact_bulk.delete(
+            db, current_user.tenant_id, payload.contact_ids, current_user.id
+        )
+    except contact_bulk.BulkRefused as refused:
+        raise _bulk_refusal(refused)
+    return BulkOut(affected=deleted)
 
 
 @router.get("/contacts/duplicates", response_model=List[DuplicatePairOut])

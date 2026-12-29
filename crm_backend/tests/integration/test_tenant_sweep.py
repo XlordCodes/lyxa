@@ -268,6 +268,11 @@ BODY_FOR = {
     # A name rather than an id: the route creates the label in the caller's own
     # workspace, and the stranger's contact is what has to answer 404.
     ("POST", "/v1/api/contacts/{contact_id}/tags"): {"name": "sweep-label"},
+    # An empty selection, so the sweep reaches the handler and changes nothing:
+    # the routes refuse a selection with nothing in it.
+    ("POST", "/v1/api/contacts/bulk-assign"): {"contact_ids": [], "owner_id": 0},
+    ("POST", "/v1/api/contacts/bulk-tag"): {"contact_ids": [], "name": "sweep-label"},
+    ("POST", "/v1/api/contacts/bulk-delete"): {"contact_ids": []},
     ("POST", "/v1/api/deals/{deal_id}/tags"): {"name": "sweep-label"},
     ("POST", "/v1/api/tags"): {"name": "sweep-label"},
     ("POST", "/v1/api/companies/{company_id}/attachments"): {"file_id": "$stored_file_id"},
