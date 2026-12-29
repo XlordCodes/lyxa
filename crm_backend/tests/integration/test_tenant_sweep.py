@@ -219,6 +219,9 @@ RESOURCE_FOR_PARAM = {
     # A price book item in the other workspace: changing or removing it from here
     # must read as not found, and must not change what they charge.
     "item_id": "price_book_item_id",
+    # A label in the other workspace: removing it from here must read as not
+    # found, and must not take a tag off any of their records.
+    "tag_id": "tag_id",
     # The file on an attachment route is the other workspace's stored file, which
     # must read as not found rather than be served or unfiled.
     "file_id": "stored_file_id",
@@ -262,6 +265,11 @@ BODY_FOR = {
     # Filing a document names the file; the file is a throwaway id here, because
     # the question is whose contact it is being filed against.
     ("POST", "/v1/api/contacts/{contact_id}/attachments"): {"file_id": "$stored_file_id"},
+    # A name rather than an id: the route creates the label in the caller's own
+    # workspace, and the stranger's contact is what has to answer 404.
+    ("POST", "/v1/api/contacts/{contact_id}/tags"): {"name": "sweep-label"},
+    ("POST", "/v1/api/deals/{deal_id}/tags"): {"name": "sweep-label"},
+    ("POST", "/v1/api/tags"): {"name": "sweep-label"},
     ("POST", "/v1/api/companies/{company_id}/attachments"): {"file_id": "$stored_file_id"},
     ("PATCH", "/v1/api/price-book/{item_id}"): {
         "name": "Sweep item",
@@ -735,8 +743,20 @@ def sweep(db_session, make_workspace_user, headers_for):
         "provider_name": "outlook",
         "custom_field_id": _sweep_custom_field(db_session, a.tenant.id),
         "price_book_item_id": _sweep_price_book_item(db_session, a.tenant.id),
+        "tag_id": _sweep_tag(db_session, a.tenant.id),
     }
     return a, b
+
+
+def _sweep_tag(db, tenant_id: int) -> int:
+    """One label in workspace A, so a removal from B must not find it."""
+    from app.models.tag import Tag
+
+    row = Tag(tenant_id=tenant_id, name="sweep-label")
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row.id
 
 
 def _sweep_price_book_item(db, tenant_id: int) -> int:

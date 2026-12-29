@@ -518,6 +518,36 @@ built since, which is why the old number should not be quoted as current.
    reuses the thread and consent plumbing that is already there. Sending from the workspace's own mailbox is
    already built; reading the replies is what is missing.
 
+## Tags on contacts and deals - branch `a-label-on-a-record`
+
+The first of the fourteen, backend half. The finding: a segment is a rule the server
+evaluates, and a tag is a decision somebody made about one record - "the people I met at
+the trade fair" is not a rule anything can evaluate. Only the first existed, so every
+grouping meant building a segment first.
+
+Two tables. `tags` is the label in a workspace, unique on the lowercased name, so
+"Chennai" and "chennai" are one tag rather than two a person cannot tell apart. `tag_links`
+is one tag on one record, unique on the pair, so attaching twice is the same fact instead
+of two rows that make the count wrong. RLS forced on both, and `record_id` is not a foreign
+key because one column points at contacts and at deals - the service checks the record is in
+the workspace before it writes.
+
+Eight routes: the workspace's labels with their counts, create, delete, and the tags on a
+contact or a deal - read, put on, take off, for each. The status belongs with the fact, not
+with the route: a name that cannot be a label is 400 wherever it is typed, and a record that
+is not this workspace's is 404 with the same words a made-up id gets.
+
+**The tenant sweep found two real bugs in the first draft, which is what it is for.** The
+read and the detach did not check the record at all: a stranger's contact id answered 200
+with an empty list and 204 on a detach. Both now check the record first, and the sweep
+passes. Proved red the other way too: matching the name case-sensitively fails the
+one-name-one-tag test.
+
+Eight tests; the sweep's fixtures grew a tag and two bodies. Suite 2547 to 2555.
+
+Still to come in this item: the screen - a chip on the contact and the deal, and a filter on
+the contacts list.
+
 ## The fourteen nice-to-haves, in the order I would put them - proposed, not decided
 
 The capability pass lists twenty items, six of them table stakes. Six of the table stakes are

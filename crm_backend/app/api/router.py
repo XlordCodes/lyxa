@@ -52,6 +52,7 @@ from app.api.inbox_search import router as inbox_search_router
 from app.api.custom_fields import router as custom_fields_router
 from app.api.price_book import router as price_book_router
 from app.api.record_attachments import router as record_attachments_router
+from app.api.tags import router as tags_router
 from app.api.mailboxes import router as mailboxes_router
 from app.api.saved_replies import router as saved_replies_router
 from app.api.tasks import router as tasks_router
@@ -113,6 +114,7 @@ api_router.include_router(exports_router, tags=["Exports"])
 
 # CRM
 api_router.include_router(contacts_router, tags=["Contacts"]) 
+api_router.include_router(tags_router, tags=["Tags"])
 api_router.include_router(imports_router, prefix="/imports", tags=["Imports"])
 api_router.include_router(capture_router, tags=["Lead capture"])
 api_router.include_router(evidence_router, tags=["Evidence"])
