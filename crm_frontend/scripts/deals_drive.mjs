@@ -213,6 +213,59 @@ if (!(await press(page, 'button', /^List$/))) {
   }
 }
 
+// The stacked rows below md carry the same three controls as a table row, and
+// they were the part nobody had pressed. Each opens a dialog; each is opened and
+// backed out of here, so the board the next run looks at is unchanged.
+const stacked = await page.evaluate(() =>
+  [...document.querySelectorAll('ul.md\\:hidden > li')].filter(
+    (item) => item.getClientRects().length > 0,
+  ).length,
+);
+if (stacked > 0) {
+  const opened = [];
+  // The control's own aria-label is the name it goes by: "Notes and files for
+  // deal 3", "Tasks for deal 3", "Delete deal 3". The dialog it opens is checked
+  // separately, because the two are allowed to differ - the delete control says
+  // "Delete deal", the dialog asks "Delete this deal?".
+  for (const [control, label, expected] of [
+    ['Notes and files', /^Notes and files for deal \d+$/, /Notes and files/],
+    ['Tasks', /^Tasks for deal \d+$/, /Tasks/],
+    ['Delete deal', /^Delete deal \d+$/, /Delete this deal\?/],
+  ]) {
+    const box = await page.evaluate((source) => {
+      const wanted = new RegExp(source);
+      const hit = [...document.querySelectorAll('ul.md\\:hidden > li button')].find(
+        (button) => wanted.test(button.getAttribute('aria-label') || '') && button.getClientRects().length > 0,
+      );
+      if (!hit) return null;
+      const rect = hit.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }, label.source);
+    if (!box) {
+      problems.push(`a stacked row has no "${control}" control`);
+      continue;
+    }
+    await page.mouse.click(box.x, box.y);
+    await sleep(700);
+    const dialog = await page.evaluate(() => {
+      const node = document.querySelector('[role="dialog"]');
+      return node ? node.innerText : '';
+    });
+    if (!expected.test(dialog)) {
+      problems.push(`"${control}" on a stacked row opened the wrong dialog: ${dialog.slice(0, 120)}`);
+    } else {
+      opened.push(control);
+      await shot(page, `05-stacked-${control.toLowerCase().replace(/ /g, '-')}`);
+    }
+    // Back out: the delete dialog would remove a deal every later run needs.
+    await page.keyboard.press('Escape');
+    await sleep(500);
+  }
+  if (opened.length !== 3) {
+    problems.push(`only ${opened.length} of the stacked row's three controls opened their dialog`);
+  }
+}
+
 await browser.close();
 if (problems.length) {
   console.error('\nPROBLEMS');
