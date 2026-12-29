@@ -68,6 +68,10 @@ PUBLIC_ROUTES = {
     # network (tests/integration/test_evidence_of_interest.py).
     ("POST", "/v1/api/capture/view/{token}"),
     ("GET", "/v1/api/pay/{token}"),
+    # The customer's own page: public by design, because the person opening it
+    # is the customer and the signed token in the path is the credential. It
+    # shows only their own invoices and nothing about them.
+    ("GET", "/v1/api/portal/{token}"),
     # The two halves of paying: starting an order and receiving the provider's
     # signed webhook. The customer has no session (they are the customer), the
     # token in the path authorises the start, and the webhook is authorised by
