@@ -13,7 +13,7 @@ Responsible for:
 from app.core.errors import Refusal
 import logging
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -22,10 +22,10 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.core import invoice_status
 from app.schemas.finance import InvoiceCreate, PaymentCreate
 from app.repos.finance_repo import FinanceRepo
-from app.models.finance import Invoice
+from app.models.finance import CreditNote, Invoice
 from app.models.tenant import Tenant
 from app.services.audit_service import AuditService
-from app.services.money import new_document_currency
+from app.services.money import invoice_outstanding, new_document_currency
 from app.core.money import sum_lines
 
 logger = logging.getLogger(__name__)
@@ -289,6 +289,144 @@ class FinanceService:
         self.db.refresh(invoice)
         return invoice
 
+    def credit_invoice(
+        self,
+        tenant_id: int,
+        invoice_id: int,
+        *,
+        amount: Decimal,
+        reason: str,
+        actor_id: Optional[int] = None,
+    ) -> Invoice:
+        """
+        Take money off an invoice that has already been issued.
+
+        This is the third thing a workspace can do to a charge, and the one it
+        was missing. Voiding erases the whole invoice; a payment reduces the
+        balance by saying money arrived. Neither can say "400 less, because the
+        customer returned one of them", which is what a credit note says.
+
+        The invoice itself does not change: it is a document the customer holds,
+        and its total stays what they were quoted. What changes is what is still
+        owed, which is now total minus payments minus credits, in one place
+        (app/services/money.py) instead of the two copies that disagreed.
+
+        Refused, with the reason, when:
+        - the invoice was never issued, because a draft is edited rather than
+          credited - there is no charge to take anything off;
+        - it was voided, because voiding already says the charge is gone;
+        - the amount is not positive, or is more than is left on the invoice,
+          because a credit larger than the debt is a refund, and refunds are not
+          in this build.
+        """
+        invoice = self.repo.get_invoice(invoice_id, tenant_id)
+        if invoice is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found.")
+
+        if invoice.cancelled_at is not None:
+            raise Refusal(
+                "This invoice is voided, so there is nothing left to credit. Voiding already "
+                "took the whole charge off the books."
+            )
+        if invoice.invoice_number is None and invoice.document_file_id is None and not invoice.document_issuer:
+            raise Refusal(
+                "This invoice was never issued - it is still a draft. Edit the draft instead of "
+                "crediting it."
+            )
+
+        amount = Decimal(str(amount))
+        if amount <= 0:
+            raise Refusal("A credit note takes money off, so its amount has to be more than zero.")
+
+        outstanding = invoice_outstanding(invoice)
+        if amount > outstanding:
+            raise Refusal(
+                f"Only {outstanding} is left on invoice {invoice.invoice_number or invoice.id}. "
+                "A credit larger than what is owed would be a refund, and refunds are not in "
+                "this build."
+            )
+
+        # The note is part of the document it credits, so it is written in that
+        # document's currency rather than whatever the workspace says today.
+        currency = invoice.currency or new_document_currency(self.db, tenant_id)
+        number = f"CN-{invoice.invoice_number or invoice.id}/{len(invoice.credit_notes) + 1}"
+        note = CreditNote(
+            tenant_id=tenant_id,
+            invoice_id=invoice.id,
+            number=number,
+            amount=amount,
+            currency=currency,
+            reason=reason.strip()[:200],
+            created_by=actor_id,
+        )
+        self.db.add(note)
+        self.db.flush()
+
+        self._write_credit_ledger(tenant_id, invoice, note)
+
+        AuditService(self.db).log_event(
+            actor_id=actor_id,
+            entity="Invoice",
+            entity_id=invoice.id,
+            action="credit",
+            changes={
+                "credit_note": {"old": None, "new": number},
+                "amount": {"old": None, "new": str(amount)},
+            },
+            tenant_id=tenant_id,
+        )
+        self.db.commit()
+        self.db.refresh(invoice)
+        return invoice
+
+    def _write_credit_ledger(self, tenant_id: int, invoice: Invoice, note: CreditNote) -> None:
+        """
+        Reverse the mix the invoice was posted in.
+
+        Issuing an invoice debits receivable and credits revenue and tax payable.
+        A credit note walks the same three accounts backwards, and it splits the
+        amount in the proportions the invoice was priced in rather than guessing:
+        crediting a taxed invoice as pure revenue would leave the tax summary
+        saying the workspace collected tax it has since given back.
+        """
+        total = Decimal(str(invoice.total_amount))
+        subtotal = Decimal(str(invoice.subtotal)) if invoice.subtotal is not None else None
+        revenue_share = note.amount
+        if subtotal is not None and total > 0:
+            revenue_share = (note.amount * subtotal / total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if revenue_share > note.amount:
+                revenue_share = note.amount
+        tax_share = note.amount - revenue_share
+
+        self.repo.add_ledger_entry(
+            tenant_id=tenant_id,
+            tx_type="credit",
+            amount=note.amount,
+            description=f"Credit note {note.number} receivable",
+            ref_entity="CreditNote",
+            ref_id=note.id,
+            account="receivable",
+        )
+        self.repo.add_ledger_entry(
+            tenant_id=tenant_id,
+            tx_type="debit",
+            amount=revenue_share,
+            description=f"Credit note {note.number} revenue",
+            ref_entity="CreditNote",
+            ref_id=note.id,
+            account="revenue",
+        )
+        if tax_share > 0:
+            self.repo.add_ledger_entry(
+                tenant_id=tenant_id,
+                tx_type="debit",
+                amount=tax_share,
+                description=f"Credit note {note.number} output tax",
+                ref_entity="CreditNote",
+                ref_id=note.id,
+                account="tax_payable",
+            )
+
     def attach_document(
         self, tenant_id: int, invoice_id: int, *, file_id: int, issuer: str, number: str, document_date
     ) -> Invoice:
@@ -452,11 +590,10 @@ class FinanceService:
 
             # 2. Calculate Current Balance (BEFORE new payment)
             # CRITICAL: Use Decimal arithmetic to prevent float errors
-            previous_paid = sum(
-                (Decimal(str(p.amount)) for p in invoice.payments),
-                start=Decimal("0")
-            )
-            remaining_balance = Decimal(str(invoice.total_amount)) - previous_paid
+            # What is left to pay, from the one place that knows: the total,
+            # less payments, less credit notes. This used to subtract payments
+            # only, so a credited invoice would have accepted an overpayment.
+            remaining_balance = invoice_outstanding(invoice)
             
             # 3. Overpayment Validation
             # CRITICAL: Prevent collecting more than owed
@@ -470,14 +607,18 @@ class FinanceService:
             # 4. Record the Payment (Flush only)
             payment = self.repo.record_payment(tenant_id, schema)
 
-            # 5. Calculate New Total Paid
-            total_paid = previous_paid + schema.amount
-            
+            # 5. Where the invoice stands after this payment. What is left is
+            # the balance the check above used, less what just arrived - the
+            # same rule as everywhere else, so a credited invoice reaches
+            # "paid" when the credit and the payment together cover it rather
+            # than waiting for money nobody owes.
+            outstanding_after = remaining_balance - payment_amount
+
             # 6. Update Status Logic
             new_status = invoice.status
-            if total_paid >= Decimal(str(invoice.total_amount)):
+            if outstanding_after <= 0:
                 new_status = "paid"
-            elif total_paid > 0:
+            elif outstanding_after < Decimal(str(invoice.total_amount)):
                 new_status = "partial"
             
             if new_status != invoice.status:

@@ -120,6 +120,9 @@ class Invoice(Base):
     contact = relationship("app.models.crm.Contact", back_populates="invoices")
     items = relationship("InvoiceItem", back_populates="invoice", cascade="all, delete-orphan")
     payments = relationship("Payment", back_populates="invoice")
+    credit_notes = relationship(
+        "CreditNote", back_populates="invoice", cascade="all, delete-orphan", order_by="CreditNote.id"
+    )
 
 class InvoiceHistory(Base):
     """
@@ -190,6 +193,41 @@ class InvoiceItem(Base):
     )
 
     invoice = relationship("Invoice", back_populates="items")
+
+class CreditNote(Base):
+    """
+    A document that takes money off an invoice that has already been issued.
+
+    The product had two ways to change what a customer owes and neither is this
+    one: void the whole invoice, which erases the charge, or record a payment,
+    which reduces the balance by saying money arrived. Neither can say "this
+    customer owes 400 less than the invoice says, and here is why", which is
+    what a credit note is for - a return, a price correction, a goodwill
+    adjustment.
+
+    It is its own document, so it carries its own number and the invoice's
+    currency: a credit note is denominated in the document it credits, not in
+    whatever the workspace's currency is today.
+    """
+
+    __tablename__ = "credit_notes"
+    __table_args__ = (
+        Index("ix_credit_notes_tenant_invoice", "tenant_id", "invoice_id"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, index=True, nullable=False)
+    invoice_id = Column(Integer, ForeignKey("invoices.id"), nullable=False, index=True)
+    #: CN-<invoice number>/<n>, built where the note is written.
+    number = Column(String(64), nullable=False)
+    amount = Column(Numeric(10, 2), nullable=False)
+    currency = Column(String(3), nullable=False)
+    reason = Column(String(200), nullable=False)
+    created_by = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    invoice = relationship("Invoice", back_populates="credit_notes")
+
 
 class Payment(Base):
     __tablename__ = "payments"

@@ -18,12 +18,14 @@ import api from "@/lib/api"
 import { toast } from "sonner"
 import { useAttachInvoiceDocument, useSendInvoiceDocument } from "@/hooks/useInvoiceDocument"
 import { useWorkspaceCurrency } from "@/hooks/useWorkspaceCurrency"
+import { useCreditInvoice } from "@/hooks/useCreditInvoice"
+import { CreditNoteDialog } from "@/components/finance/CreditNoteDialog"
 import { FilePicker } from "@/components/ui/file-picker"
 import { InvoiceCreate, InvoiceResponse } from "@/types/finance"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, Link2Off, FileCheck, Trash2, Users } from "lucide-react"
+import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, Link2Off, FileCheck, FileMinus, Trash2, Users } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
 import { DunningCard } from "@/components/finance/DunningCard"
@@ -69,6 +71,7 @@ export function Finance() {
     const [paymentAmount, setPaymentAmount] = useState("")
     const [paymentError, setPaymentError] = useState<string | null>(null)
     const voidInvoice = useVoidInvoice()
+    const creditInvoice = useCreditInvoice()
     // The pay link is only offered when the workspace can take payment: an action
     // that answers 409 is an action that should not have been on the menu.
     const paymentsProvider = usePaymentsProvider()
@@ -117,6 +120,12 @@ export function Finance() {
     // without a reason is a number that vanishes with no explanation, so the
     // reason is required here exactly as the server requires it.
     const [voidingInvoice, setVoidingInvoice] = useState<InvoiceResponse | null>(null)
+    // The invoice a credit note is being written against, and the sentence the
+    // server sent back when it refused one.
+    const [creditingInvoice, setCreditingInvoice] = useState<InvoiceResponse | null>(null)
+    const [creditAmount, setCreditAmount] = useState("")
+    const [creditReason, setCreditReason] = useState("")
+    const [creditError, setCreditError] = useState<string | null>(null)
     // Moving an invoice to another customer. This is the control the customer
     // delete's refusal assumes exists: "Void or reassign them".
     const [movingInvoice, setMovingInvoice] = useState<InvoiceResponse | null>(null)
@@ -458,6 +467,31 @@ export function Finance() {
         }
     }
 
+    const submitCreditNote = () => {
+        if (!creditingInvoice || creditInvoice.isPending) return
+        creditInvoice.mutate(
+            {
+                invoice_id: creditingInvoice.id,
+                amount: creditAmount,
+                reason: creditReason,
+            },
+            {
+                onSuccess: (invoice) => {
+                    setCreditingInvoice(null)
+                    setCreditError(null)
+                    toast.success(
+                        `Credited ${formatCurrency(Number(invoice.amount_credited ?? 0), invoice.currency)} against invoice ${
+                            invoice.invoice_number ?? invoice.id
+                        }.`,
+                    )
+                },
+                // The server decides whether the amount is too large, so its
+                // sentence is the one the person reads.
+                onError: (error: unknown) => setCreditError(errorMessage(error) || "Not credited. The server refused it."),
+            },
+        )
+    }
+
     const formatCurrency = (amount: number, curr: string) => {
         // A currency is a fact about the invoice, not something to guess. When it
         // is missing or unusable, print the amount with no symbol: a dollar sign
@@ -722,6 +756,11 @@ export function Finance() {
                                     <td className="px-4 py-4 text-[13px] text-ink-2">{formatCurrency(inv.amount_paid ?? 0, inv.currency)}</td>
                                     <td className={`px-4 py-4 text-[13px] ${Number(inv.balance ?? 0) > 0 ? 'font-medium text-ink' : 'text-ink-3'}`}>
                                         {formatCurrency(inv.balance ?? 0, inv.currency)}
+                                        {Number(inv.amount_credited ?? 0) > 0 ? (
+                                            <span className="ml-1 text-micro text-ink-3">
+                                                {formatCurrency(Number(inv.amount_credited), inv.currency)} credited
+                                            </span>
+                                        ) : null}
                                     </td>
                                     <td className="px-4 py-4">
                                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium
@@ -841,6 +880,20 @@ export function Finance() {
                                                         >
                                                             <Ban className="w-3.5 h-3.5" />
                                                             Void invoice
+                                                        </DropdownMenuItem>
+                                                    ) : null}
+                                                    {inv.invoice_number && inv.status !== 'void' && Number(inv.balance ?? 0) > 0 ? (
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setCreditingInvoice(inv)
+                                                                setCreditAmount("")
+                                                                setCreditReason("")
+                                                                setCreditError(null)
+                                                            }}
+                                                            className="text-[13px] cursor-pointer"
+                                                        >
+                                                            <FileMinus className="w-3.5 h-3.5" />
+                                                            Credit note
                                                         </DropdownMenuItem>
                                                     ) : null}
                                                     {inv.status !== 'void' ? (
@@ -1351,6 +1404,25 @@ export function Finance() {
                     </form>
                 </DialogContent>
             </Dialog>
+
+            {/* A credit note takes money off an invoice that has already been
+                issued. Keyed by invoice so the amount and reason start empty for
+                each one rather than carrying the last dialog's typing over. */}
+            <CreditNoteDialog
+                key={creditingInvoice?.id ?? 'none'}
+                invoice={creditingInvoice}
+                pending={creditInvoice.isPending}
+                error={creditError}
+                onCancel={() => {
+                    setCreditingInvoice(null)
+                    setCreditError(null)
+                }}
+                onCredit={(amount, reason) => {
+                    setCreditAmount(amount)
+                    setCreditReason(reason)
+                    submitCreditNote()
+                }}
+            />
 
             {/* The invoice the accounting tool issued. This product carries it
                 and sends it; it never issues one, so there is no number here

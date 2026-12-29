@@ -51,6 +51,7 @@ from sqlalchemy.orm import Session
 from app.models.crm import Contact
 from app.models.dunning import CLAIMED, FAILED, SENT, SKIPPED, InvoiceReminder
 from app.core.invoice_status import OWED_STATUSES
+from app.services.money import invoice_outstanding
 from app.models.finance import Invoice, Payment
 from app.models.task import Task
 from app.models.tenant import Tenant
@@ -106,13 +107,14 @@ class Outcome:
 
 
 def _outstanding(db: Session, tenant_id: int, invoice: Invoice) -> Decimal:
-    """What is still owed, from the payments themselves rather than the status."""
-    paid = (
-        db.query(func.coalesce(func.sum(Payment.amount), 0))
-        .filter(Payment.tenant_id == tenant_id, Payment.invoice_id == invoice.id)
-        .scalar()
-    )
-    return Decimal(str(invoice.total_amount or 0)) - Decimal(str(paid or 0))
+    """What is still owed, from the rows themselves rather than the status.
+
+    The arithmetic lives in app/services/money.py: a credited invoice is owed
+    less than an unpaid one, and this used to subtract payments only, so a
+    customer who had been credited would have been chased for money they no
+    longer owed.
+    """
+    return invoice_outstanding(invoice)
 
 
 def _steps_taken(db: Session, invoice: Invoice, due_on: date) -> set:

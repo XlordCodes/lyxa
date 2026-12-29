@@ -322,6 +322,12 @@ BODY_FOR = {
     # A reason is required; whether the invoice belongs to the caller is what
     # the sweep is testing, and that is answered before the body matters.
     ("POST", "/v1/api/finance/invoices/{invoice_id}/void"): {"reason": "Sweep"},
+    # A credit note has to carry an amount and a reason, or the route answers 422
+    # before it ever asks whose invoice this is.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/credit-notes"): {
+        "amount": "1.00",
+        "reason": "Sweep",
+    },
     ("POST", "/v1/api/finance/invoices/{invoice_id}/chase"): {"stopped": True},
     ("PATCH", "/v1/api/finance/dunning"): {"enabled": True},
     # An address is optional; the sweep only needs the handler reached, and the

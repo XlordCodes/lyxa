@@ -297,8 +297,15 @@ class SalesSummaryService:
             )
             .all()
         )
+        from app.services.money import credits_by_invoice
+
+        credited = credits_by_invoice(self.db, tenant_id)
         for invoice in open_invoices:
-            outstanding = _cents(invoice.total_amount) - _cents(paid_by_invoice.get(invoice.id, 0))
+            outstanding = (
+                _cents(invoice.total_amount)
+                - _cents(paid_by_invoice.get(invoice.id, 0))
+                - _cents(credited.get(invoice.id, 0))
+            )
             if outstanding <= 0:
                 continue
             receivables.invoice_count += 1

@@ -38,6 +38,17 @@ export interface PaymentResponse {
     tenant_id: number;
 }
 
+export interface CreditNoteResponse {
+    id: number;
+    invoice_id: number;
+    number: string;
+    amount: number;
+    /** The invoice's currency, not the workspace's: a note belongs to the document. */
+    currency: string;
+    reason: string;
+    created_at: string | null;
+}
+
 export interface InvoiceResponse {
     id: number;
     tenant_id: number;
@@ -58,6 +69,11 @@ export interface InvoiceResponse {
     payments: PaymentResponse[];
     /** Server-computed, so the client never does money arithmetic of its own. */
     amount_paid: number;
+    /** What credit notes have taken off this invoice. */
+    amount_credited: number;
+    /** The notes themselves, each in the invoice's own currency. */
+    credit_notes: CreditNoteResponse[];
+    /** What is still owed: the total, less paid, less credited. Server-computed. */
     balance: number;
     // The invoice as the workspace's accounting tool issued it. This product
     // carries the document and never issues one, so these are what the document

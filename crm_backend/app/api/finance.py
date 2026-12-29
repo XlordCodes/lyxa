@@ -28,6 +28,7 @@ from app.core.permissions import require_member, require_viewer
 # FIX: Use InvoiceResponse to match your actual schema file
 from pydantic import BaseModel
 from app.schemas.finance import (
+    CreditNoteIn,
     GstRateRow,
     InvoiceEmailIn,
     InvoiceEmailedOut,
@@ -430,6 +431,32 @@ def void_invoice(
         return service.void_invoice(
             current_user.tenant_id,
             invoice_id,
+            reason=payload.reason,
+            actor_id=current_user.id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/invoices/{invoice_id}/credit-notes", response_model=InvoiceResponse)
+def credit_invoice(
+    invoice_id: int,
+    payload: CreditNoteIn,
+    service: FinanceService = Depends(get_service),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Take money off an invoice that has already been issued.
+
+    The invoice keeps its total and its number: it is a document the customer
+    holds. What this changes is what is still owed, which the response's balance
+    answers.
+    """
+    try:
+        return service.credit_invoice(
+            current_user.tenant_id,
+            invoice_id,
+            amount=payload.amount,
             reason=payload.reason,
             actor_id=current_user.id,
         )

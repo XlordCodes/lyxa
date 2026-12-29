@@ -766,6 +766,42 @@ CREATE SEQUENCE public.conversations_id_seq
 ALTER SEQUENCE public.conversations_id_seq OWNED BY public.conversations.id;
 
 --
+-- Name: credit_notes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.credit_notes (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    invoice_id integer NOT NULL,
+    number character varying(64) NOT NULL,
+    amount numeric(10,2) NOT NULL,
+    currency character varying(3) NOT NULL,
+    reason character varying(200) NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY public.credit_notes FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: credit_notes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.credit_notes_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: credit_notes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.credit_notes_id_seq OWNED BY public.credit_notes.id;
+
+--
 -- Name: custom_field_definitions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2974,6 +3010,12 @@ ALTER TABLE ONLY public.conversation_merges ALTER COLUMN id SET DEFAULT nextval(
 ALTER TABLE ONLY public.conversations ALTER COLUMN id SET DEFAULT nextval('public.conversations_id_seq'::regclass);
 
 --
+-- Name: credit_notes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_notes ALTER COLUMN id SET DEFAULT nextval('public.credit_notes_id_seq'::regclass);
+
+--
 -- Name: custom_field_definitions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3420,6 +3462,13 @@ ALTER TABLE ONLY public.conversation_merges
 
 ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
+
+--
+-- Name: credit_notes credit_notes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_notes
+    ADD CONSTRAINT credit_notes_pkey PRIMARY KEY (id);
 
 --
 -- Name: custom_field_definitions custom_field_definitions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4426,6 +4475,30 @@ CREATE INDEX ix_conversations_customer_number ON public.conversations USING btre
 --
 
 CREATE INDEX ix_conversations_tenant_id ON public.conversations USING btree (tenant_id);
+
+--
+-- Name: ix_credit_notes_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_credit_notes_id ON public.credit_notes USING btree (id);
+
+--
+-- Name: ix_credit_notes_invoice_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_credit_notes_invoice_id ON public.credit_notes USING btree (invoice_id);
+
+--
+-- Name: ix_credit_notes_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_credit_notes_tenant_id ON public.credit_notes USING btree (tenant_id);
+
+--
+-- Name: ix_credit_notes_tenant_invoice; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_credit_notes_tenant_invoice ON public.credit_notes USING btree (tenant_id, invoice_id);
 
 --
 -- Name: ix_custom_field_definitions_tenant_entity; Type: INDEX; Schema: public; Owner: -
@@ -5476,6 +5549,13 @@ ALTER TABLE ONLY public.conversations
     ADD CONSTRAINT conversations_assigned_user_id_fkey FOREIGN KEY (assigned_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
+-- Name: credit_notes credit_notes_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_notes
+    ADD CONSTRAINT credit_notes_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
+
+--
 -- Name: custom_field_definitions custom_field_definitions_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6182,6 +6262,12 @@ ALTER TABLE public.conversation_merges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: credit_notes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.credit_notes ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: custom_field_definitions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6576,6 +6662,12 @@ CREATE POLICY tenant_isolation ON public.conversation_merges USING (((NULLIF(cur
 --
 
 CREATE POLICY tenant_isolation ON public.conversations USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: credit_notes tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.credit_notes USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: custom_field_definitions tenant_isolation; Type: POLICY; Schema: public; Owner: -

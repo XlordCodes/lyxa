@@ -33,6 +33,7 @@ from app.core.phones import normalise_phone
 from app.models.chat import ChatMessage, Conversation
 from app.models.crm import Contact
 from app.core.invoice_status import OWED_STATUSES
+from app.services.money import credits_by_invoice
 from app.models.finance import Invoice, Payment
 
 #: How long a customer's message may sit before the row appears.
@@ -141,9 +142,16 @@ def _unpaid_invoices(db: Session, tenant_id: int, contact_ids: List[int], now: d
         )
         .all()
     )
+    # A credited invoice is not owed at its full total, and a queue that chases
+    # it anyway asks a customer for money they no longer owe.
+    credited = credits_by_invoice(db, tenant_id)
     by_contact: Dict[int, tuple] = {}
     for invoice, paid_amount in rows:
-        outstanding = Decimal(str(invoice.total_amount or 0)) - Decimal(str(paid_amount or 0))
+        outstanding = (
+            Decimal(str(invoice.total_amount or 0))
+            - Decimal(str(paid_amount or 0))
+            - credited.get(invoice.id, Decimal("0"))
+        )
         if outstanding <= 0:
             continue
         current = by_contact.get(invoice.contact_id)

@@ -47,6 +47,7 @@ from app.models.chat import ChatMessage, Conversation, Message
 from app.services import deal_stages
 from app.services.money import new_document_currency
 from app.models.crm import Contact, Deal, DealStage, Lead
+from app.services.money import credited_expression
 from app.models.finance import Invoice, Payment
 from app.models.tenant import Tenant
 
@@ -638,7 +639,14 @@ def _unpaid_total(db: Session, tenant_id: int, args: Dict[str, Any]) -> ToolResu
     query = (
         db.query(
             Invoice.currency,
-            func.coalesce(func.sum(Invoice.total_amount - func.coalesce(paid.c.paid, 0)), 0),
+            func.coalesce(
+                func.sum(
+                    Invoice.total_amount
+                    - func.coalesce(paid.c.paid, 0)
+                    - credited_expression(Invoice)
+                ),
+                0,
+            ),
             func.count(Invoice.id),
         )
         .outerjoin(paid, paid.c.invoice_id == Invoice.id)

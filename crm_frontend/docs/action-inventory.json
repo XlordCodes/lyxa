@@ -751,6 +751,52 @@
       "reason": null
     },
     {
+      "file": "src/components/finance/CreditNoteDialog.tsx",
+      "line": 58,
+      "tag": "form",
+      "label": "form at line 58",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "passed-in",
+      "reason": "calls onCredit, all props supplied by the component that renders this one",
+      "calls": [
+        "onCredit"
+      ]
+    },
+    {
+      "file": "src/components/finance/CreditNoteDialog.tsx",
+      "line": 67,
+      "tag": "Input",
+      "label": "Input at line 67",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/CreditNoteDialog.tsx",
+      "line": 78,
+      "tag": "Input",
+      "label": "Input at line 78",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/finance/CreditNoteDialog.tsx",
+      "line": 97,
+      "tag": "Button",
+      "label": "Cancel",
+      "handler": "onCancel",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
       "file": "src/components/finance/DealsTable.tsx",
       "line": 74,
       "tag": "button",
@@ -3694,7 +3740,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 512,
+      "line": 546,
       "tag": "form",
       "label": "handleSubmit",
       "handler": "handleSubmit",
@@ -3710,7 +3756,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 519,
+      "line": 553,
       "tag": "button",
       "label": "Change",
       "handler": "inline",
@@ -3721,9 +3767,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 529,
+      "line": 563,
       "tag": "Input",
-      "label": "Input at line 529",
+      "label": "Input at line 563",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3732,9 +3778,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 547,
+      "line": 581,
       "tag": "button",
-      "label": "button at line 547",
+      "label": "button at line 581",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3743,7 +3789,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 572,
+      "line": 606,
       "tag": "Input",
       "label": "Currency",
       "handler": "inline",
@@ -3754,9 +3800,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 576,
+      "line": 610,
       "tag": "Input",
-      "label": "Input at line 576",
+      "label": "Input at line 610",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3765,7 +3811,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 584,
+      "line": 618,
       "tag": "Button",
       "label": "Add",
       "handler": "handleAddItem",
@@ -3776,9 +3822,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 592,
+      "line": 626,
       "tag": "button",
-      "label": "button at line 592",
+      "label": "button at line 626",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3787,9 +3833,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 599,
+      "line": 633,
       "tag": "Input",
-      "label": "Input at line 599",
+      "label": "Input at line 633",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3798,9 +3844,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 604,
+      "line": 638,
       "tag": "Input",
-      "label": "Input at line 604",
+      "label": "Input at line 638",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3809,9 +3855,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 608,
+      "line": 642,
       "tag": "Input",
-      "label": "Input at line 608",
+      "label": "Input at line 642",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3820,7 +3866,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 658,
+      "line": 692,
       "tag": "Button",
       "label": "Create your first invoice",
       "handler": "inline",
@@ -3831,7 +3877,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 765,
+      "line": 804,
       "tag": "DropdownMenuItem",
       "label": "Money history",
       "handler": "inline",
@@ -3842,7 +3888,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 773,
+      "line": 812,
       "tag": "DropdownMenuItem",
       "label": "Copy pay link",
       "handler": "inline",
@@ -3858,7 +3904,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 782,
+      "line": 821,
       "tag": "DropdownMenuItem",
       "label": "Cancel pay link",
       "handler": "inline",
@@ -3869,7 +3915,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 794,
+      "line": 833,
       "tag": "DropdownMenuItem",
       "label": "Record payment",
       "handler": "inline",
@@ -3880,7 +3926,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 805,
+      "line": 844,
       "tag": "DropdownMenuItem",
       "label": "Send via Email",
       "handler": "inline",
@@ -3891,7 +3937,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 813,
+      "line": 852,
       "tag": "DropdownMenuItem",
       "label": "Issue this invoice",
       "handler": "inline",
@@ -3902,7 +3948,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 822,
+      "line": 861,
       "tag": "DropdownMenuItem",
       "label": "Discard draft",
       "handler": "inline",
@@ -3913,7 +3959,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 834,
+      "line": 873,
       "tag": "DropdownMenuItem",
       "label": "Void invoice",
       "handler": "inline",
@@ -3924,7 +3970,18 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 847,
+      "line": 886,
+      "tag": "DropdownMenuItem",
+      "label": "Credit note",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 900,
       "tag": "DropdownMenuItem",
       "label": "Move to another customer",
       "handler": "inline",
@@ -3935,7 +3992,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 861,
+      "line": 914,
       "tag": "DropdownMenuItem",
       "label": "Print invoice",
       "handler": "inline",
@@ -3946,9 +4003,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 873,
+      "line": 926,
       "tag": "DropdownMenuItem",
-      "label": "DropdownMenuItem at line 873",
+      "label": "DropdownMenuItem at line 926",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3957,7 +4014,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 883,
+      "line": 936,
       "tag": "DropdownMenuItem",
       "label": "Send on WhatsApp",
       "handler": "inline",
@@ -3968,9 +4025,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 941,
+      "line": 994,
       "tag": "form",
-      "label": "form at line 941",
+      "label": "form at line 994",
       "handler": "inline",
       "endpoints": [
         {
@@ -3984,9 +4041,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 949,
+      "line": 1002,
       "tag": "Input",
-      "label": "Input at line 949",
+      "label": "Input at line 1002",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3995,7 +4052,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 965,
+      "line": 1018,
       "tag": "Button",
       "label": "Cancel",
       "handler": "closePaymentDialog",
@@ -4006,9 +4063,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 989,
+      "line": 1042,
       "tag": "form",
-      "label": "form at line 989",
+      "label": "form at line 1042",
       "handler": "inline",
       "endpoints": [
         {
@@ -4022,51 +4079,51 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1007,
-      "tag": "Input",
-      "label": "Input at line 1007",
-      "handler": "inline",
-      "endpoints": [],
-      "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
-      "calls": []
-    },
-    {
-      "file": "src/pages/Finance.tsx",
-      "line": 1018,
-      "tag": "Input",
-      "label": "Input at line 1018",
-      "handler": "inline",
-      "endpoints": [],
-      "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
-      "calls": []
-    },
-    {
-      "file": "src/pages/Finance.tsx",
-      "line": 1029,
-      "tag": "Input",
-      "label": "Input at line 1029",
-      "handler": "inline",
-      "endpoints": [],
-      "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
-      "calls": []
-    },
-    {
-      "file": "src/pages/Finance.tsx",
-      "line": 1045,
-      "tag": "Input",
-      "label": "Input at line 1045",
-      "handler": "inline",
-      "endpoints": [],
-      "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
-      "calls": []
-    },
-    {
-      "file": "src/pages/Finance.tsx",
       "line": 1060,
+      "tag": "Input",
+      "label": "Input at line 1060",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1071,
+      "tag": "Input",
+      "label": "Input at line 1071",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1082,
+      "tag": "Input",
+      "label": "Input at line 1082",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1098,
+      "tag": "Input",
+      "label": "Input at line 1098",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Finance.tsx",
+      "line": 1113,
       "tag": "Button",
       "label": "Cancel",
       "handler": "closeIssueDialog",
@@ -4077,7 +4134,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1095,
+      "line": 1148,
       "tag": "Button",
       "label": "Keep the draft",
       "handler": "closeDiscardDialog",
@@ -4088,9 +4145,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1098,
+      "line": 1151,
       "tag": "Button",
-      "label": "Button at line 1098",
+      "label": "Button at line 1151",
       "handler": "inline",
       "endpoints": [
         {
@@ -4104,7 +4161,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1137,
+      "line": 1190,
       "tag": "Button",
       "label": "Keep the link",
       "handler": "inline",
@@ -4115,7 +4172,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1147,
+      "line": 1200,
       "tag": "Button",
       "label": "confirmRevokePayLink",
       "handler": "confirmRevokePayLink",
@@ -4131,9 +4188,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1164,
+      "line": 1217,
       "tag": "form",
-      "label": "form at line 1164",
+      "label": "form at line 1217",
       "handler": "inline",
       "endpoints": [
         {
@@ -4147,9 +4204,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1172,
+      "line": 1225,
       "tag": "Input",
-      "label": "Input at line 1172",
+      "label": "Input at line 1225",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4158,7 +4215,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1190,
+      "line": 1243,
       "tag": "Button",
       "label": "Cancel",
       "handler": "closeVoidDialog",
@@ -4169,9 +4226,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1211,
+      "line": 1264,
       "tag": "form",
-      "label": "form at line 1211",
+      "label": "form at line 1264",
       "handler": "inline",
       "endpoints": [
         {
@@ -4185,7 +4242,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1232,
+      "line": 1285,
       "tag": "button",
       "label": "Change",
       "handler": "inline",
@@ -4196,9 +4253,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1242,
+      "line": 1295,
       "tag": "Input",
-      "label": "Input at line 1242",
+      "label": "Input at line 1295",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4207,9 +4264,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1255,
+      "line": 1308,
       "tag": "button",
-      "label": "button at line 1255",
+      "label": "button at line 1308",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4218,7 +4275,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1283,
+      "line": 1336,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -4229,9 +4286,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1299,
+      "line": 1352,
       "tag": "form",
-      "label": "form at line 1299",
+      "label": "form at line 1352",
       "handler": "inline",
       "endpoints": [
         {
@@ -4245,9 +4302,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1310,
+      "line": 1363,
       "tag": "Input",
-      "label": "Input at line 1310",
+      "label": "Input at line 1363",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4256,7 +4313,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1335,
+      "line": 1388,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -4267,9 +4324,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1368,
+      "line": 1440,
       "tag": "form",
-      "label": "form at line 1368",
+      "label": "form at line 1440",
       "handler": "inline",
       "endpoints": [
         {
@@ -4288,9 +4345,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1395,
+      "line": 1467,
       "tag": "Input",
-      "label": "Input at line 1395",
+      "label": "Input at line 1467",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4299,9 +4356,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1405,
+      "line": 1477,
       "tag": "Input",
-      "label": "Input at line 1405",
+      "label": "Input at line 1477",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4310,9 +4367,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1415,
+      "line": 1487,
       "tag": "Input",
-      "label": "Input at line 1415",
+      "label": "Input at line 1487",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4321,7 +4378,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1433,
+      "line": 1505,
       "tag": "Button",
       "label": "Cancel",
       "handler": "closeDocumentDialog",
@@ -4332,9 +4389,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1458,
+      "line": 1530,
       "tag": "form",
-      "label": "form at line 1458",
+      "label": "form at line 1530",
       "handler": "inline",
       "endpoints": [
         {
@@ -4348,9 +4405,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1467,
+      "line": 1539,
       "tag": "Input",
-      "label": "Input at line 1467",
+      "label": "Input at line 1539",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4359,9 +4416,9 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1491,
+      "line": 1563,
       "tag": "Input",
-      "label": "Input at line 1491",
+      "label": "Input at line 1563",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4370,7 +4427,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 1506,
+      "line": 1578,
       "tag": "Button",
       "label": "Cancel",
       "handler": "closeSendDialog",

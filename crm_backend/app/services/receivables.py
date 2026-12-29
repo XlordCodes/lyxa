@@ -28,6 +28,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.crm import Contact
+from app.services.money import credits_by_invoice
 from app.models.finance import Invoice, Payment
 
 #: Statuses that mean the document was issued and money is still expected. One
@@ -68,9 +69,17 @@ def outstanding_by_invoice(db: Session, tenant_id: int) -> List[Tuple[Invoice, D
         )
         .all()
     )
+    # What credit notes have taken off these invoices. Without it a credited
+    # invoice sits on the board at its full total, which is money the customer
+    # no longer owes.
+    credited = credits_by_invoice(db, tenant_id)
     owed: List[Tuple[Invoice, Decimal]] = []
     for invoice, paid_amount in rows:
-        remaining = Decimal(str(invoice.total_amount or 0)) - Decimal(str(paid_amount or 0))
+        remaining = (
+            Decimal(str(invoice.total_amount or 0))
+            - Decimal(str(paid_amount or 0))
+            - credited.get(invoice.id, Decimal("0"))
+        )
         if remaining <= 0:
             continue
         owed.append((invoice, remaining))

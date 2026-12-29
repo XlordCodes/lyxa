@@ -13,6 +13,7 @@ from datetime import datetime
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator
 from app.core.money import sum_lines
+from app.services.money import invoice_outstanding
 
 # --- SHARED BASES ---
 
@@ -129,6 +130,29 @@ class PaymentResponse(PaymentBase):
 
     model_config = ConfigDict(from_attributes=True)
 
+class CreditNoteOut(BaseModel):
+    """A credit note as a screen reads it: what it took off, and why."""
+
+    id: int
+    invoice_id: int
+    number: str
+    amount: Decimal
+    #: The invoice's currency, copied when the note was written. A credit note is
+    #: part of the document it credits, not of today's workspace setting.
+    currency: str
+    reason: str
+    created_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CreditNoteIn(BaseModel):
+    """What somebody asks for when they take money off an invoice."""
+
+    amount: Decimal = Field(gt=0, description="How much to take off, in the invoice's currency")
+    reason: str = Field(min_length=1, max_length=200)
+
+
 class InvoiceResponse(BaseModel):
     """
     Full Invoice representation including calculated totals and nested items.
@@ -204,6 +228,7 @@ class InvoiceResponse(BaseModel):
     # Nested relations
     items: List[InvoiceItemResponse] = []
     payments: List[PaymentResponse] = []
+    credit_notes: List[CreditNoteOut] = []
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -220,9 +245,24 @@ class InvoiceResponse(BaseModel):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
+    def amount_credited(self) -> Decimal:
+        """What credit notes have taken off the invoice."""
+        total = Decimal("0")
+        for note in self.credit_notes:
+            total += Decimal(str(note.amount))
+        return total
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
     def balance(self) -> Decimal:
-        """What is still owed: the total minus what has been paid."""
-        return Decimal(str(self.total_amount)) - self.amount_paid
+        """What is still owed: the total, less what was paid, less what was credited.
+
+        This used to subtract only the payments, so a credit note would have been
+        a document that changed nothing anybody could see. The arithmetic itself
+        lives in app/services/money.py so the payment check and this answer
+        cannot drift apart.
+        """
+        return invoice_outstanding(self)
 
 class InvoiceSummaryResponse(BaseModel):
     """

@@ -949,7 +949,7 @@ Two failed attempts before it worked, both my driver rather than the page: the d
 this file keeps recording - a check that reports a missing control has to be sure it looked for the right
 name first.
 
-## A deal knows its own currency - IN PROGRESS
+## A deal knows its own currency - MERGED as `5bb84b7`
 
 **The finding.** A quote has carried its own currency since it was built; a deal never did. A deal's amount was
 printed, summed and forecast in whatever the workspace's currency happened to be that day, and the rule for
@@ -974,3 +974,46 @@ table prints two codes on one page, the cards refuse to add them, and still add 
 **Proved red before trusted green.** Writing a deal with no currency of its own failed two of the four backend
 tests; printing one code for every row and summing anyway failed two of the three frontend tests. Restored,
 both green.
+
+## A credit note takes money off an invoice - IN PROGRESS
+
+**The finding.** There was no credit note anywhere in the product. The only ways to change what a customer
+owes were to void the whole invoice, which erases the charge, or to record a payment, which reduces the
+balance by saying money arrived. Neither can say "400 less, because the customer returned one of them". The
+test file for invoice reconciliation says so in its own words ("the nearest thing to a credit note is a
+cancelled invoice"). And the rule for what is still owed - total minus payments - was written out five times:
+the response model, the payment check, the receivables board, the dunning sweep, the follow-up queue, the
+assistant's unpaid total and the sales summary. A credit note had nowhere to land in any of them.
+
+**The fix.** `credit_notes` is a table (migration `0097`), a row per document: number, amount, the invoice's
+currency, a reason, who wrote it, and a forced row-level-security policy like every other tenant table. The
+invoice keeps its total - it is a document the customer holds - and `CreditNote` only changes what is owed.
+`invoice_outstanding()` in `app/services/money.py` is now the one answer to that question, and every reader
+above calls it or its SQL twin (`credits_by_invoice`, `credited_expression`) instead of doing its own
+arithmetic.
+
+**What it refuses, and why each refusal is the honest one.** A draft, because a draft is edited rather than
+credited and there is no charge to take anything off. A voided invoice, because voiding already took the whole
+charge off. An amount above what is left, because a credit larger than the debt is a refund and refunds are
+not in this build. The ledger gets the mirror of what issuing wrote: credit receivable, debit revenue and
+tax payable in the proportions the invoice was priced in, so the tax summary does not go on saying the
+workspace collected tax it has since given back.
+
+**On screen.** A "Credit note" item on the invoice row opens a dialog that says what is still owed and asks
+for an amount and a reason. The dialog does not decide whether an amount is too large; the server does, and the
+dialog shows the sentence it wrote. A credited invoice shows its balance with "400.00 credited" beside it, so
+the number is explained rather than just smaller.
+
+**The tests.** `tests/integration/test_a_credit_note_takes_money_off.py` (6) - the credit takes exactly its
+amount off, every reader counts it (board and sales summary, not only the invoice), an amount above what is
+left is refused and exactly what is left is allowed, a payment cannot exceed what the credit left, the note is
+in the invoice's currency after the workspace's changes, and a draft or a voided invoice cannot be credited.
+`crm_frontend/src/credit-note.test.tsx` (3).
+
+**Proved red.** Forgetting the credit in the balance failed 3 of the 6 backend tests; forgetting it in the
+receivables board failed the reader test on its own; making the dialog submit an empty ask and drop the
+sentence about the total staying failed 2 of the 3 frontend tests. Restored, green.
+
+**Two guards caught real things again.** The RLS schema test refused a new tenant table with no forced
+policy, and the tenant sweep refused the new route until it was given a body it could send - without that it
+answered 422 before it ever asked whose invoice this was, which would have hidden a cross-workspace read.
