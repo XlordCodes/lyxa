@@ -33,6 +33,10 @@ logger = logging.getLogger(__name__)
 
 ACTIONS = ("send_template", "create_task")
 
+
+class SequenceNotFound(Refusal):
+    """No such sequence in this workspace. Its own error so the route can answer 404."""
+
 #: The longest wait a step may have. A year is not a wait, it is a sequence
 #: nobody meant to write.
 MAX_WAIT_MINUTES = 60 * 24 * 365
@@ -133,16 +137,18 @@ class SequenceService:
     # -- reading ----------------------------------------------------------
 
     def get(self, tenant_id: int, sequence_id: int) -> Sequence:
+        """One sequence of this workspace, or a refusal that reads like a 404."""
         sequence = (
             self.db.query(Sequence)
             .filter(Sequence.id == sequence_id, Sequence.tenant_id == tenant_id)
             .first()
         )
         if sequence is None:
-            raise Refusal("No such sequence in this workspace.")
+            raise SequenceNotFound("No such sequence in this workspace.")
         return sequence
 
     def list(self, tenant_id: int) -> List[Sequence]:
+        """Every sequence this workspace has, newest first."""
         return (
             self.db.query(Sequence)
             .filter(Sequence.tenant_id == tenant_id)
@@ -151,6 +157,7 @@ class SequenceService:
         )
 
     def steps(self, sequence_id: int) -> List[SequenceStep]:
+        """A sequence's steps, in the order they run."""
         return (
             self.db.query(SequenceStep)
             .filter(SequenceStep.sequence_id == sequence_id)

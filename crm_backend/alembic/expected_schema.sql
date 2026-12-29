@@ -2555,6 +2555,114 @@ CREATE SEQUENCE public.segments_id_seq
 ALTER SEQUENCE public.segments_id_seq OWNED BY public.segments.id;
 
 --
+-- Name: sequence_runs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sequence_runs (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    sequence_id integer NOT NULL,
+    step_position integer NOT NULL,
+    subject_type character varying(20) NOT NULL,
+    subject_id integer NOT NULL,
+    due_at timestamp with time zone NOT NULL,
+    state character varying(20) DEFAULT 'pending'::character varying NOT NULL,
+    reason character varying(300),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    ran_at timestamp with time zone,
+    CONSTRAINT ck_sequence_runs_state CHECK (((state)::text = ANY ((ARRAY['pending'::character varying, 'done'::character varying, 'skipped'::character varying, 'failed'::character varying, 'stopped'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY public.sequence_runs FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: sequence_runs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.sequence_runs_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: sequence_runs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.sequence_runs_id_seq OWNED BY public.sequence_runs.id;
+
+--
+-- Name: sequence_steps; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sequence_steps (
+    id integer NOT NULL,
+    sequence_id integer NOT NULL,
+    "position" integer NOT NULL,
+    wait_minutes integer DEFAULT 0 NOT NULL,
+    action character varying(40) DEFAULT 'send_template'::character varying NOT NULL,
+    channel character varying(20),
+    template_id integer,
+    task_title character varying(200),
+    CONSTRAINT ck_sequence_steps_wait CHECK ((wait_minutes >= 0))
+);
+
+--
+-- Name: sequence_steps_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.sequence_steps_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: sequence_steps_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.sequence_steps_id_seq OWNED BY public.sequence_steps.id;
+
+--
+-- Name: sequences; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sequences (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(120) NOT NULL,
+    trigger character varying(40) NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.sequences FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: sequences_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.sequences_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: sequences_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.sequences_id_seq OWNED BY public.sequences.id;
+
+--
 -- Name: stock_transactions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3336,6 +3444,24 @@ ALTER TABLE ONLY public.saved_views ALTER COLUMN id SET DEFAULT nextval('public.
 ALTER TABLE ONLY public.segments ALTER COLUMN id SET DEFAULT nextval('public.segments_id_seq'::regclass);
 
 --
+-- Name: sequence_runs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequence_runs ALTER COLUMN id SET DEFAULT nextval('public.sequence_runs_id_seq'::regclass);
+
+--
+-- Name: sequence_steps id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequence_steps ALTER COLUMN id SET DEFAULT nextval('public.sequence_steps_id_seq'::regclass);
+
+--
+-- Name: sequences id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequences ALTER COLUMN id SET DEFAULT nextval('public.sequences_id_seq'::regclass);
+
+--
 -- Name: stock_transactions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3865,6 +3991,27 @@ ALTER TABLE ONLY public.segments
     ADD CONSTRAINT segments_pkey PRIMARY KEY (id);
 
 --
+-- Name: sequence_runs sequence_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequence_runs
+    ADD CONSTRAINT sequence_runs_pkey PRIMARY KEY (id);
+
+--
+-- Name: sequence_steps sequence_steps_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequence_steps
+    ADD CONSTRAINT sequence_steps_pkey PRIMARY KEY (id);
+
+--
+-- Name: sequences sequences_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequences
+    ADD CONSTRAINT sequences_pkey PRIMARY KEY (id);
+
+--
 -- Name: stock_transactions stock_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4087,6 +4234,27 @@ ALTER TABLE ONLY public.saved_views
 
 ALTER TABLE ONLY public.segments
     ADD CONSTRAINT uq_segments_tenant_name UNIQUE (tenant_id, name);
+
+--
+-- Name: sequence_runs uq_sequence_runs_step; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequence_runs
+    ADD CONSTRAINT uq_sequence_runs_step UNIQUE (sequence_id, subject_type, subject_id, step_position);
+
+--
+-- Name: sequence_steps uq_sequence_steps_position; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequence_steps
+    ADD CONSTRAINT uq_sequence_steps_position UNIQUE (sequence_id, "position");
+
+--
+-- Name: sequences uq_sequences_tenant_name; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequences
+    ADD CONSTRAINT uq_sequences_tenant_name UNIQUE (tenant_id, name);
 
 --
 -- Name: tag_links uq_tag_link_once; Type: CONSTRAINT; Schema: public; Owner: -
@@ -5279,6 +5447,36 @@ CREATE INDEX ix_saved_views_tenant_id ON public.saved_views USING btree (tenant_
 CREATE INDEX ix_segments_tenant_id ON public.segments USING btree (tenant_id);
 
 --
+-- Name: ix_sequence_runs_due_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_sequence_runs_due_at ON public.sequence_runs USING btree (due_at);
+
+--
+-- Name: ix_sequence_runs_sequence_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_sequence_runs_sequence_id ON public.sequence_runs USING btree (sequence_id);
+
+--
+-- Name: ix_sequence_runs_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_sequence_runs_tenant_id ON public.sequence_runs USING btree (tenant_id);
+
+--
+-- Name: ix_sequence_steps_sequence_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_sequence_steps_sequence_id ON public.sequence_steps USING btree (sequence_id);
+
+--
+-- Name: ix_sequences_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_sequences_tenant_id ON public.sequences USING btree (tenant_id);
+
+--
 -- Name: ix_stock_transactions_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6135,6 +6333,34 @@ ALTER TABLE ONLY public.segments
     ADD CONSTRAINT segments_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
+-- Name: sequence_runs sequence_runs_sequence_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequence_runs
+    ADD CONSTRAINT sequence_runs_sequence_id_fkey FOREIGN KEY (sequence_id) REFERENCES public.sequences(id) ON DELETE CASCADE;
+
+--
+-- Name: sequence_steps sequence_steps_sequence_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequence_steps
+    ADD CONSTRAINT sequence_steps_sequence_id_fkey FOREIGN KEY (sequence_id) REFERENCES public.sequences(id) ON DELETE CASCADE;
+
+--
+-- Name: sequence_steps sequence_steps_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequence_steps
+    ADD CONSTRAINT sequence_steps_template_id_fkey FOREIGN KEY (template_id) REFERENCES public.whatsapp_templates(id) ON DELETE SET NULL;
+
+--
+-- Name: sequences sequences_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sequences
+    ADD CONSTRAINT sequences_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
 -- Name: stock_transactions stock_transactions_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6632,6 +6858,18 @@ ALTER TABLE public.saved_views ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.segments ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: sequence_runs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.sequence_runs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: sequences; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.sequences ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: stock_transactions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -7042,6 +7280,18 @@ CREATE POLICY tenant_isolation ON public.saved_views USING (((NULLIF(current_set
 --
 
 CREATE POLICY tenant_isolation ON public.segments USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: sequence_runs tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.sequence_runs USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: sequences tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.sequences USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: stock_transactions tenant_isolation; Type: POLICY; Schema: public; Owner: -

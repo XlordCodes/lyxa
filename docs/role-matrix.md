@@ -128,6 +128,8 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/saved-views/fields` | any authenticated role |
 | GET | `/v1/api/segments` | any authenticated role |
 | GET | `/v1/api/segments/fields` | any authenticated role |
+| GET | `/v1/api/sequences` | admin, member |
+| GET | `/v1/api/sequences/{sequence_id}/runs` | admin, member |
 | GET | `/v1/api/stages` | any authenticated role |
 | GET | `/v1/api/status/message/{msg_id}` | any authenticated role |
 | GET | `/v1/api/status/summary` | any authenticated role |
@@ -246,6 +248,9 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/saved-views` | admin, member |
 | POST | `/v1/api/segments` | admin, member |
 | POST | `/v1/api/segments/preview` | admin, member |
+| POST | `/v1/api/sequences` | admin, member |
+| POST | `/v1/api/sequences/run-due` | admin, member |
+| POST | `/v1/api/sequences/{sequence_id}/enabled` | admin, member |
 | POST | `/v1/api/stages` | admin |
 | POST | `/v1/api/tags` | admin, member |
 | POST | `/v1/api/tasks` | admin, member |
@@ -266,3 +271,4 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PUT | `/v1/api/ingest-keys/{key_id}/feed` | admin |
 | PUT | `/v1/api/leads/{lead_id}` | admin, member |
 | PUT | `/v1/api/quotes/{quote_id}` | admin, member |
+| PUT | `/v1/api/sequences/{sequence_id}/steps` | admin, member |

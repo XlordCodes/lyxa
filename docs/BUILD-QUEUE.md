@@ -1085,3 +1085,40 @@ opens a customer's page. `crm_frontend/src/portal-link.test.tsx` (3).
 **Proved red.** Printing the customer's email and phone on the page failed the page test; accepting a cancelled
 version failed the revocation test; making the cancel button ask for the link instead of revoking failed the
 frontend test. Restored, all green.
+
+## Email sequences - IN PROGRESS
+
+**The finding.** The queue's line was exact: "automations can send; there is no drip with stops and exits".
+The engine that exists (`app/models/automation.py`, `app/services/automations.py`) is one step - a trigger, a
+wait, one action - and its trigger vocabulary is two events. Nothing cancels a pending run, so "follow up three
+times unless they answer" could not be written down anywhere in the product. A customer who replied on Monday
+got the Thursday follow-up anyway, and nothing on the row said why.
+
+**The fix.** Three tables (migration `0100`): the sequence, its ordered steps (position, wait, action, channel,
+template), and one run per subject per step, unique on all four so a trigger firing twice cannot send the same
+message twice. Steps are replaced wholesale rather than edited one at a time, because a sequence's meaning is
+its order.
+
+**The exits are the point.** Before every step the run asks whether the customer has replied on their number
+since the run began, whether they have paid an invoice, and whether the sequence is still switched on. A run
+that stops gets the state "stopped" and the reason in words - "The customer replied, so the sequence stopped."
+Consent is asked at send time, every time, exactly as the automations do, because a customer can withdraw
+between step one and step two. Nothing sends until somebody switches the sequence on.
+
+**On screen.** A sequences card beside the automations in Settings: the steps in order with their waits, a
+switch to turn it on, an editor that adds steps (a task or a template send, with the channel and template
+picked), and a runs list that prints the reason each row ended - which is where "it kept sending after they
+answered" would show up if it ever did.
+
+**The tests.** `tests/integration/test_a_sequence_has_steps_and_exits.py` (5) - both steps send with the wait
+between them, a reply stops step two with the reason on the row, a payment stops it, a sequence that is off
+sends nothing, and one with no steps cannot be switched on. `crm_frontend/src/sequences-card.test.tsx` (3).
+
+**Proved red.** Removing the exits failed the reply and payment tests; never queueing the next step failed the
+two-step test; dropping the reason from the run list failed the frontend test.
+
+**Guards that caught real things.** The tenant sweep refused the new routes until the fixture had a sequence of
+the owner's to refuse and a body for each write; the schema guard caught two id indexes the migration made and
+the models did not declare; the docstring guard caught three public methods that arrived bare; and the sweep
+also caught the routes answering 400 instead of 404 for another workspace's sequence, which is now its own
+error type.

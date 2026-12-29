@@ -26,7 +26,7 @@ from app.schemas.sequences import (
     SequenceStepOut,
     SequenceStepsIn,
 )
-from app.services.sequences import SequenceService
+from app.services.sequences import SequenceNotFound, SequenceService
 
 router = APIRouter()
 
@@ -94,6 +94,8 @@ def set_sequence_steps(
             sequence_id,
             [step.model_dump() for step in payload.steps],
         )
+    except SequenceNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     return _out(service, sequence)
@@ -110,6 +112,8 @@ def set_sequence_enabled(
     service = SequenceService(db)
     try:
         sequence = service.enable(current_user.tenant_id, sequence_id, enabled=payload.enabled)
+    except SequenceNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     return _out(service, sequence)
@@ -125,7 +129,7 @@ def list_sequence_runs(
     service = SequenceService(db)
     try:
         service.get(current_user.tenant_id, sequence_id)
-    except ValueError as exc:
+    except SequenceNotFound as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     return (
         db.query(SequenceRun)

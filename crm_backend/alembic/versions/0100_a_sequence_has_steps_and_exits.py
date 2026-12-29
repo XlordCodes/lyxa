@@ -59,7 +59,6 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.UniqueConstraint("tenant_id", "name", name="uq_sequences_tenant_name"),
     )
-    op.create_index("ix_sequences_id", "sequences", ["id"])
     op.create_index("ix_sequences_tenant_id", "sequences", ["tenant_id"])
 
     op.create_table(
@@ -114,7 +113,6 @@ def upgrade() -> None:
             name="uq_sequence_runs_step",
         ),
     )
-    op.create_index("ix_sequence_runs_id", "sequence_runs", ["id"])
     op.create_index("ix_sequence_runs_tenant_id", "sequence_runs", ["tenant_id"])
     op.create_index("ix_sequence_runs_sequence_id", "sequence_runs", ["sequence_id"])
     op.create_index("ix_sequence_runs_due_at", "sequence_runs", ["due_at"])
@@ -128,10 +126,8 @@ def downgrade() -> None:
     op.drop_index("ix_sequence_runs_due_at", table_name="sequence_runs")
     op.drop_index("ix_sequence_runs_sequence_id", table_name="sequence_runs")
     op.drop_index("ix_sequence_runs_tenant_id", table_name="sequence_runs")
-    op.drop_index("ix_sequence_runs_id", table_name="sequence_runs")
     op.drop_table("sequence_runs")
     op.drop_index("ix_sequence_steps_sequence_id", table_name="sequence_steps")
     op.drop_table("sequence_steps")
     op.drop_index("ix_sequences_tenant_id", table_name="sequences")
-    op.drop_index("ix_sequences_id", table_name="sequences")
     op.drop_table("sequences")

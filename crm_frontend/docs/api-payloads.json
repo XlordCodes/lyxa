@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 231,
-    "literal": 53,
+    "calls": 237,
+    "literal": 57,
     "incomplete": 4,
     "non_literal": 39,
-    "with_body": 96
+    "with_body": 100
   },
   "calls": [
     {
@@ -474,6 +474,61 @@
       "method": "POST",
       "path": "/auth/users/invite/{inviteid}/resend",
       "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 94,
+      "method": "GET",
+      "path": "/sequences",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 100,
+      "method": "GET",
+      "path": "/sequences/{openRuns}/runs",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 105,
+      "method": "POST",
+      "path": "/sequences",
+      "kind": "literal",
+      "keys": [
+        "name",
+        "trigger"
+      ]
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 113,
+      "method": "PUT",
+      "path": "/sequences/{createddataid}/steps",
+      "kind": "literal",
+      "keys": [
+        "steps"
+      ]
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 126,
+      "method": "POST",
+      "path": "/sequences/{sequenceid}/enabled",
+      "kind": "literal",
+      "keys": [
+        "enabled"
+      ]
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 131,
+      "method": "POST",
+      "path": "/sequences/run-due",
+      "kind": "literal",
       "keys": []
     },
     {

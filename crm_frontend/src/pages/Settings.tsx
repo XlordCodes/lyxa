@@ -39,6 +39,7 @@ import { PaymentsCard } from '@/components/settings/PaymentsCard'
 import { IngestKeys } from '@/components/settings/IngestKeys'
 import { LeadCaptureCard } from '@/components/settings/LeadCaptureCard'
 import { AutomationsCard } from '@/components/settings/AutomationsCard'
+import { SequencesCard } from '@/components/settings/SequencesCard'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -897,6 +898,9 @@ export default function Settings() {
          <TabsContent value="rules">
            <RoleGuard allowedRoles={['admin', 'member']}>
              <AutomationsCard />
+             {/* Sequences sit beside the rules: one step is a rule, several with
+                 an exit is a sequence. */}
+             <SequencesCard />
            </RoleGuard>
          </TabsContent>
 

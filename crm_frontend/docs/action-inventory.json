@@ -2328,6 +2328,158 @@
       "reason": null
     },
     {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 178,
+      "tag": "Button",
+      "label": "Button at line 178",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/sequences/{param}/enabled",
+          "route": "/v1/api/sequences/{sequence_id}/enabled"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 186,
+      "tag": "Button",
+      "label": "Runs",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 227,
+      "tag": "Input",
+      "label": "Input at line 227",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 238,
+      "tag": "Input",
+      "label": "Input at line 238",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 248,
+      "tag": "select",
+      "label": "select at line 248",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 264,
+      "tag": "Input",
+      "label": "Input at line 264",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 275,
+      "tag": "select",
+      "label": "select at line 275",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 290,
+      "tag": "select",
+      "label": "select at line 290",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 311,
+      "tag": "Button",
+      "label": "Add a step",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 316,
+      "tag": "Button",
+      "label": "Remove the last step",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 326,
+      "tag": "Button",
+      "label": "Button at line 326",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/sequences",
+          "route": "/v1/api/sequences"
+        },
+        {
+          "verb": "PUT",
+          "path": "/sequences/{param}/steps",
+          "route": "/v1/api/sequences/{sequence_id}/steps"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/SequencesCard.tsx",
+      "line": 334,
+      "tag": "Button",
+      "label": "Run what is due",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/sequences/run-due",
+          "route": "/v1/api/sequences/run-due"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
       "file": "src/components/settings/SignedInDevices.tsx",
       "line": 92,
       "tag": "Button",
@@ -6042,9 +6194,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 362,
+      "line": 363,
       "tag": "form",
-      "label": "form at line 362",
+      "label": "form at line 363",
       "handler": null,
       "endpoints": [
         {
@@ -6058,9 +6210,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 410,
+      "line": 411,
       "tag": "form",
-      "label": "form at line 410",
+      "label": "form at line 411",
       "handler": null,
       "endpoints": [
         {
@@ -6074,9 +6226,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 482,
+      "line": 483,
       "tag": "Button",
-      "label": "Button at line 482",
+      "label": "Button at line 483",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -6085,7 +6237,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 488,
+      "line": 489,
       "tag": "Button",
       "label": "Done",
       "handler": "inline",
@@ -6096,9 +6248,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 497,
+      "line": 498,
       "tag": "form",
-      "label": "form at line 497",
+      "label": "form at line 498",
       "handler": null,
       "endpoints": [
         {
@@ -6112,7 +6264,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 560,
+      "line": 561,
       "tag": "Button",
       "label": "Withdraw",
       "handler": "inline",
@@ -6128,9 +6280,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 658,
+      "line": 659,
       "tag": "Button",
-      "label": "Button at line 658",
+      "label": "Button at line 659",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -6139,7 +6291,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 713,
+      "line": 714,
       "tag": "Button",
       "label": "Remove",
       "handler": "inline",
@@ -6150,7 +6302,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 748,
+      "line": 749,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -6161,7 +6313,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 754,
+      "line": 755,
       "tag": "Button",
       "label": "Remove User",
       "handler": "inline",
@@ -6177,9 +6329,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 791,
+      "line": 792,
       "tag": "form",
-      "label": "form at line 791",
+      "label": "form at line 792",
       "handler": null,
       "endpoints": [
         {
@@ -6193,9 +6345,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 915,
+      "line": 919,
       "tag": "form",
-      "label": "form at line 915",
+      "label": "form at line 919",
       "handler": null,
       "endpoints": [
         {
