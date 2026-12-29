@@ -227,20 +227,20 @@ if (stacked > 0) {
   // deal 3", "Tasks for deal 3", "Delete deal 3". The dialog it opens is checked
   // separately, because the two are allowed to differ - the delete control says
   // "Delete deal", the dialog asks "Delete this deal?".
-  for (const [control, expected] of [
-    ['Notes and files', /Notes and files/],
-    ['Tasks', /Tasks/],
-    ['Delete deal', /Delete this deal\?/],
+  for (const [control, label, expected] of [
+    ['Notes and files', /^Notes and files for deal \d+$/, /Notes and files/],
+    ['Tasks', /^Tasks for deal \d+$/, /Tasks/],
+    ['Delete deal', /^Delete deal \d+$/, /Delete this deal\?/],
   ]) {
-    const box = await page.evaluate((wanted) => {
-      const hit = [...document.querySelectorAll('ul.md\\:hidden > li button')].find((button) => {
-        const name = button.getAttribute('aria-label') || '';
-        return name === `${wanted} for deal ${name.replace(/\D+/g, '')}` || name.startsWith(`${wanted} deal `);
-      });
-      if (!hit || hit.getClientRects().length === 0) return null;
+    const box = await page.evaluate((source) => {
+      const wanted = new RegExp(source);
+      const hit = [...document.querySelectorAll('ul.md\\:hidden > li button')].find(
+        (button) => wanted.test(button.getAttribute('aria-label') || '') && button.getClientRects().length > 0,
+      );
+      if (!hit) return null;
       const rect = hit.getBoundingClientRect();
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-    }, control);
+    }, label.source);
     if (!box) {
       problems.push(`a stacked row has no "${control}" control`);
       continue;
