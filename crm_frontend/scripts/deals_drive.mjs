@@ -213,6 +213,54 @@ if (!(await press(page, 'button', /^List$/))) {
   }
 }
 
+// The stacked rows below md carry the same three controls as a table row, and
+// they were the part nobody had pressed. Each opens a dialog; each is opened and
+// backed out of here, so the board the next run looks at is unchanged.
+const stacked = await page.evaluate(() =>
+  [...document.querySelectorAll('ul.md\\:hidden > li')].filter(
+    (item) => item.getClientRects().length > 0,
+  ).length,
+);
+if (stacked > 0) {
+  const opened = [];
+  for (const [label, expected] of [
+    ['Notes and files', /Notes and files/],
+    ['Tasks', /Tasks/],
+    ['Delete', /Delete this deal\?/],
+  ]) {
+    const box = await page.evaluate((wanted) => {
+      const hit = [...document.querySelectorAll('ul.md\\:hidden > li button')].find((button) =>
+        new RegExp(`^${wanted} for deal \\d+$`).test(button.getAttribute('aria-label') || ''),
+      );
+      if (!hit || hit.getClientRects().length === 0) return null;
+      const rect = hit.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }, label);
+    if (!box) {
+      problems.push(`a stacked row has no "${label}" control`);
+      continue;
+    }
+    await page.mouse.click(box.x, box.y);
+    await sleep(700);
+    const dialog = await page.evaluate(() => {
+      const node = document.querySelector('[role="dialog"]');
+      return node ? node.innerText : '';
+    });
+    if (!expected.test(dialog)) {
+      problems.push(`"${label}" on a stacked row opened the wrong dialog: ${dialog.slice(0, 120)}`);
+    } else {
+      opened.push(label);
+      await shot(page, `05-stacked-${label.toLowerCase().replace(/ /g, '-')}`);
+    }
+    // Back out: the delete dialog would remove a deal every later run needs.
+    await page.keyboard.press('Escape');
+    await sleep(500);
+  }
+  if (opened.length !== 3) {
+    problems.push(`only ${opened.length} of the stacked row's three controls opened their dialog`);
+  }
+}
+
 await browser.close();
 if (problems.length) {
   console.error('\nPROBLEMS');
