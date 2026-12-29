@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 228,
-    "literal": 52,
+    "calls": 229,
+    "literal": 53,
     "incomplete": 4,
     "non_literal": 38,
-    "with_body": 94
+    "with_body": 95
   },
   "calls": [
     {
@@ -863,6 +863,17 @@
       "path": "/inventory/products",
       "kind": "non-literal",
       "keys": []
+    },
+    {
+      "file": "src/hooks/useCreditInvoice.ts",
+      "line": 26,
+      "method": "POST",
+      "path": "/finance/invoices/{datainvoice_id}/credit-notes",
+      "kind": "literal",
+      "keys": [
+        "amount",
+        "reason"
+      ]
     },
     {
       "file": "src/hooks/useCustomFields.ts",
@@ -1913,7 +1924,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 376,
+      "line": 385,
       "method": "POST",
       "path": "/finance/invoices/{pendingInvoiceid}/send-email",
       "kind": "literal",
