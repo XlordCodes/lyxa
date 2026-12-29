@@ -96,7 +96,7 @@ file could not follow.
 | src/components/finance/RecurringCard.tsx | input at line 405 | inline | — | local-ui |
 | src/components/finance/RecurringCard.tsx | Cancel | onDone | — | local-ui |
 | src/components/finance/SalesTargetCard.tsx | Button at line 105 | inline | — | local-ui |
-| src/components/finance/SalesTargetCard.tsx | Input at line 157 | inline | — | local-ui |
+| src/components/finance/SalesTargetCard.tsx | Input at line 156 | inline | — | local-ui |
 | src/components/finance/SalesTargetCard.tsx | Cancel | inline | — | local-ui |
 | src/components/finance/SalesTargetCard.tsx | submit | submit | POST /v1/api/sales/targets | acts |
 | src/components/inbox/MessageMedia.tsx | save | save | GET /v1/api/chat/media/{media_id} | acts |

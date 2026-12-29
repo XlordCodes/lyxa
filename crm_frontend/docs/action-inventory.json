@@ -1097,9 +1097,9 @@
     },
     {
       "file": "src/components/finance/SalesTargetCard.tsx",
-      "line": 157,
+      "line": 156,
       "tag": "Input",
-      "label": "Input at line 157",
+      "label": "Input at line 156",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -1108,7 +1108,7 @@
     },
     {
       "file": "src/components/finance/SalesTargetCard.tsx",
-      "line": 172,
+      "line": 171,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -1119,7 +1119,7 @@
     },
     {
       "file": "src/components/finance/SalesTargetCard.tsx",
-      "line": 175,
+      "line": 174,
       "tag": "Button",
       "label": "submit",
       "handler": "submit",
