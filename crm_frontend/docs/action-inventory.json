@@ -305,7 +305,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 86,
+      "line": 87,
       "tag": "Button",
       "label": "Ask about this contact",
       "handler": "inline",
@@ -318,7 +318,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 105,
+      "line": 106,
       "tag": "button",
       "label": "Close",
       "handler": "onClose",
@@ -329,7 +329,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 278,
+      "line": 282,
       "tag": "Button",
       "label": "Erase messages",
       "handler": "inline",
@@ -340,7 +340,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 318,
+      "line": 322,
       "tag": "Button",
       "label": "Keep the messages",
       "handler": "inline",
@@ -351,7 +351,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 321,
+      "line": 325,
       "tag": "Button",
       "label": "erase",
       "handler": "erase",
@@ -367,7 +367,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 362,
+      "line": 366,
       "tag": "Button",
       "label": "Delete customer",
       "handler": "inline",
@@ -378,7 +378,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 396,
+      "line": 400,
       "tag": "Button",
       "label": "Keep the customer",
       "handler": "inline",
@@ -389,7 +389,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 399,
+      "line": 403,
       "tag": "Button",
       "label": "remove",
       "handler": "remove",
@@ -594,6 +594,28 @@
       "line": 335,
       "tag": "li",
       "label": "li at line 335",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/PortalLinkButton.tsx",
+      "line": 53,
+      "tag": "Button",
+      "label": "Copy portal link",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/PortalLinkButton.tsx",
+      "line": 63,
+      "tag": "Button",
+      "label": "Cancel old link",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",

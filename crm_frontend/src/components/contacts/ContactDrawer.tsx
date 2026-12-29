@@ -28,6 +28,7 @@ import { ContactDocuments } from './ContactDocuments'
 import { RecordTags } from '@/components/tags/RecordTags'
 import { ContactCompanies } from '@/components/contacts/ContactCompanies'
 import { RecordTasks } from '@/components/tasks/RecordTasks'
+import { PortalLinkButton } from '@/components/contacts/PortalLinkButton'
 
 /*
   One contact, opened from a URL (?contact=<id>) or from a row.
@@ -151,6 +152,9 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                         {contact && <ContactDocuments contactId={contact.id} />}
                         {contact && <RecordTags entity="contact" recordId={contact.id} />}
                         {contact && <ConsentPanel contactId={contact.id} />}
+                        {/* The customer's own page: a link to send them, since
+                            the page itself is served outside this app. */}
+                        {contact && <PortalLinkButton contactId={contact.id} />}
                         {contact && (
                             <div className="mt-6 border-t border-line pt-4">
                                 <RecordTasks record="contact" recordId={contact.id} />

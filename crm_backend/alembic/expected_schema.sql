@@ -672,7 +672,8 @@ CREATE TABLE public.contacts (
     whatsapp_state character varying(16),
     whatsapp_checked_at timestamp with time zone,
     deleted_at timestamp with time zone,
-    merged_into_id integer
+    merged_into_id integer,
+    portal_version integer DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY public.contacts FORCE ROW LEVEL SECURITY;

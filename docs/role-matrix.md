@@ -72,6 +72,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/contacts/{contact_id}/attachments` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/companies` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/consent` | admin, member |
+| GET | `/v1/api/contacts/{contact_id}/portal-link` | admin, member |
 | GET | `/v1/api/contacts/{contact_id}/tags` | any authenticated role |
 | GET | `/v1/api/custom-fields` | any authenticated role |
 | GET | `/v1/api/deals/` | any authenticated role |
@@ -188,6 +189,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/contacts/merge` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/attachments` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |
+| POST | `/v1/api/contacts/{contact_id}/portal-link/revoke` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/tags` | admin, member |
 | POST | `/v1/api/custom-fields` | admin, member |
 | POST | `/v1/api/deals/` | admin, member |

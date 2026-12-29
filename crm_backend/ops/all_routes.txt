@@ -79,6 +79,7 @@ GET /v1/api/contacts/{contact_id}
 GET /v1/api/contacts/{contact_id}/attachments
 GET /v1/api/contacts/{contact_id}/companies
 GET /v1/api/contacts/{contact_id}/consent
+GET /v1/api/contacts/{contact_id}/portal-link
 GET /v1/api/contacts/{contact_id}/tags
 GET /v1/api/custom-fields
 GET /v1/api/deals/
@@ -125,6 +126,7 @@ GET /v1/api/messages/{message_id}
 GET /v1/api/modules
 GET /v1/api/notifications
 GET /v1/api/pay/{token}
+GET /v1/api/portal/{token}
 GET /v1/api/price-book
 GET /v1/api/quotes
 GET /v1/api/quotes/{quote_id}
@@ -213,6 +215,7 @@ POST /v1/api/contacts/bulk-tag
 POST /v1/api/contacts/merge
 POST /v1/api/contacts/{contact_id}/attachments
 POST /v1/api/contacts/{contact_id}/consent
+POST /v1/api/contacts/{contact_id}/portal-link/revoke
 POST /v1/api/contacts/{contact_id}/tags
 POST /v1/api/custom-fields
 POST /v1/api/deals/

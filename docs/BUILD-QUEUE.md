@@ -1052,3 +1052,36 @@ names it.
 
 **A guard caught the new routes again.** The tenant sweep refused `DELETE /sales/targets/{target_id}` until the
 fixture had a target of the owner's to refuse, which is exactly the silent narrowing it exists to prevent.
+
+## The customer's own page - IN PROGRESS
+
+**The finding.** The queue has carried this since the first sweep: "a pay link exists; the customer's history and
+documents do not". A customer could open one invoice and pay it, and could see nothing else - not what else they
+had been billed, not what they had already paid, not what a credit note had taken off. Every one of those
+answers existed in the workspace and none of them existed for the person they were about.
+
+**The fix, and what protects it.** A portal link is a signed token naming a workspace, a customer and a version,
+with its own key derived separately from the pay-link key and the unsubscribe key, so no one of those tokens can
+be used as another. Nothing is stored but the version: cancelling a link increments it, and every link already
+in somebody's inbox then names an old version and is refused with 410 - "the business cancelled this link",
+which is a different sentence from "this link is broken" and points at a different next step.
+
+The page itself is served by the API as HTML, like the pay page, because the person opening it is the customer
+and has no session. What it shows is decided by their invoices, not by the token: number, status, total, and
+what is still owed - from the one resolver, so a credit note shows up as a smaller balance without the portal
+knowing what a credit note is. What it does NOT show is anything about the person reading it: no email, no
+phone, no address. A portal link travels through mailboxes and forwarding, so a page that printed them would
+leak them the first time somebody forwarded it.
+
+**Reachable from a screen.** A "Copy portal link" and a "Cancel old link" button on the contact drawer, which
+ask the API for the link and put it on the clipboard, and show it on the page when the browser refuses the
+clipboard. A link nobody can find is a feature that only exists in the API.
+
+**The tests.** `tests/integration/test_the_customer_portal.py` (5) - the page shows what is owed after a payment
+and a credit, another workspace's page shows nothing, a cancelled link is 410 and the new one works, a token not
+signed here is refused and a pay-link token is not accepted as a portal token, and a member's login is not what
+opens a customer's page. `crm_frontend/src/portal-link.test.tsx` (3).
+
+**Proved red.** Printing the customer's email and phone on the page failed the page test; accepting a cancelled
+version failed the revocation test; making the cancel button ask for the link instead of revoking failed the
+frontend test. Restored, all green.

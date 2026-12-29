@@ -51,7 +51,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 58,
+      "line": 59,
       "method": "GET",
       "path": "/contacts/{contactId}",
       "kind": "none",
@@ -59,7 +59,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 227,
+      "line": 231,
       "method": "DELETE",
       "path": "/privacy/customers/{contactid}",
       "kind": "none",
@@ -67,7 +67,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 342,
+      "line": 346,
       "method": "DELETE",
       "path": "/contacts/{contactid}",
       "kind": "none",

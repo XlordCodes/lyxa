@@ -50,6 +50,10 @@ class Contact(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, index=True, nullable=False) # Security boundary
+    #: Which version of this customer's portal link is the live one. The link is
+    #: a signed token, not a row, so cancelling it is this number going up: every
+    #: link already in somebody's inbox then names an old version and is refused.
+    portal_version = Column(Integer, nullable=False, default=0, server_default="0")
     
     name = Column(String, nullable=False)
     

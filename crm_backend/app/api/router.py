@@ -34,6 +34,7 @@ from app.api.sessions import router as sessions_router
 from app.api.billing import router as billing_router
 from app.api.messages import router as messages_router
 from app.api.deals import router as deals_router
+from app.api.portal import router as portal_router
 from app.api.sales_targets import router as sales_targets_router
 from app.api.deal_stages import router as deal_stages_router
 
@@ -126,6 +127,11 @@ api_router.include_router(
     leads_router, prefix="/leads", tags=["Leads"], dependencies=[Depends(require_module("leads"))]
 )
 api_router.include_router(legal_router, prefix="/legal", tags=["Legal"])
+# The portal: two member routes that hand out and cancel a link, and one public
+# page the customer opens. The page is public by design - the token is the
+# credential - so it is included without a module or login dependency, the way
+# the pay page is.
+api_router.include_router(portal_router, tags=["Customer portal"])
 api_router.include_router(
     deals_router, prefix="/deals", tags=["Deals"], dependencies=[Depends(require_module("deals"))]
 )

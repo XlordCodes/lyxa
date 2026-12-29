@@ -43,6 +43,10 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("GET", "/v1/api/exports/jobs/{job_id}/download"): "file download",
     ("GET", "/v1/api/unsubscribe/{token}"): "HTML page for a customer",
     ("GET", "/v1/api/pay/{token}"): "HTML page for a customer paying an invoice",
+    # The customer's portal page: server-rendered HTML for somebody who is not a
+    # user of the product, with no session and no JSON. Nothing here can leak a
+    # column because nothing here is a schema.
+    ("GET", "/v1/api/portal/{token}"): "HTML page for the customer, not JSON",
     ("POST", "/v1/api/pay/{token}/start"): "HTML page that opens the provider's checkout",
     ("POST", "/v1/api/pay/{token}/webhook"): "provider ack, always 200 unless the signature fails",
     ("POST", "/v1/api/unsubscribe/{token}"): "HTML page or a provider's one-click ack",
