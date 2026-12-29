@@ -545,8 +545,21 @@ one-name-one-tag test.
 
 Eight tests; the sweep's fixtures grew a tag and two bodies. Suite 2547 to 2555.
 
-Still to come in this item: the screen - a chip on the contact and the deal, and a filter on
-the contacts list.
+**The screen, and the filter the labels are for** (second slice, same branch). A chip on the
+contact drawer and on the deal, with a box to add one that suggests the labels the workspace
+already uses, so the second person to tag something picks the word the first one picked. The
+contacts list gets a select beside its search that narrows the list to one label - on the
+server, for the same reason the search is: filtering the loaded page answers "the matches
+among the first 25", which reads as "the matches". The total follows the filter, because a
+total of 40 beside a list of 3 is the header that makes somebody distrust the screen.
+
+Three frontend tests and two backend ones: the chips, adding, removing, the filtered list, and
+a stranger's label id filtering nothing rather than everything. Proved red by posting the add
+to the workspace's labels instead of the record's. The action inventory caught the first draft
+of the component: a path assembled from a variable has nothing for it to read, so the paths are
+literal now.
+
+That finishes this item.
 
 ## The fourteen nice-to-haves, in the order I would put them - proposed, not decided
 
