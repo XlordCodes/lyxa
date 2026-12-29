@@ -223,21 +223,26 @@ const stacked = await page.evaluate(() =>
 );
 if (stacked > 0) {
   const opened = [];
-  for (const [label, expected] of [
+  // The control's own aria-label is the name it goes by: "Notes and files for
+  // deal 3", "Tasks for deal 3", "Delete deal 3". The dialog it opens is checked
+  // separately, because the two are allowed to differ - the delete control says
+  // "Delete deal", the dialog asks "Delete this deal?".
+  for (const [control, expected] of [
     ['Notes and files', /Notes and files/],
     ['Tasks', /Tasks/],
-    ['Delete', /Delete this deal\?/],
+    ['Delete deal', /Delete this deal\?/],
   ]) {
     const box = await page.evaluate((wanted) => {
-      const hit = [...document.querySelectorAll('ul.md\\:hidden > li button')].find((button) =>
-        new RegExp(`^${wanted} for deal \\d+$`).test(button.getAttribute('aria-label') || ''),
-      );
+      const hit = [...document.querySelectorAll('ul.md\\:hidden > li button')].find((button) => {
+        const name = button.getAttribute('aria-label') || '';
+        return name === `${wanted} for deal ${name.replace(/\D+/g, '')}` || name.startsWith(`${wanted} deal `);
+      });
       if (!hit || hit.getClientRects().length === 0) return null;
       const rect = hit.getBoundingClientRect();
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-    }, label);
+    }, control);
     if (!box) {
-      problems.push(`a stacked row has no "${label}" control`);
+      problems.push(`a stacked row has no "${control}" control`);
       continue;
     }
     await page.mouse.click(box.x, box.y);
@@ -247,10 +252,10 @@ if (stacked > 0) {
       return node ? node.innerText : '';
     });
     if (!expected.test(dialog)) {
-      problems.push(`"${label}" on a stacked row opened the wrong dialog: ${dialog.slice(0, 120)}`);
+      problems.push(`"${control}" on a stacked row opened the wrong dialog: ${dialog.slice(0, 120)}`);
     } else {
-      opened.push(label);
-      await shot(page, `05-stacked-${label.toLowerCase().replace(/ /g, '-')}`);
+      opened.push(control);
+      await shot(page, `05-stacked-${control.toLowerCase().replace(/ /g, '-')}`);
     }
     // Back out: the delete dialog would remove a deal every later run needs.
     await page.keyboard.press('Escape');
