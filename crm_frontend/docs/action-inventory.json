@@ -1769,10 +1769,10 @@
         {
           "verb": "POST",
           "path": "/reports",
-          "route": null
+          "route": "/v1/api/reports"
         }
       ],
-      "verdict": "missing-endpoint",
+      "verdict": "acts",
       "reason": null
     },
     {
@@ -1785,10 +1785,10 @@
         {
           "verb": "POST",
           "path": "/reports/{param}/run",
-          "route": null
+          "route": "/v1/api/reports/{report_id}/run"
         }
       ],
-      "verdict": "missing-endpoint",
+      "verdict": "acts",
       "reason": null
     },
     {
@@ -6592,40 +6592,5 @@
       "reason": null
     }
   ],
-  "problems": [
-    {
-      "file": "src/components/reports/ReportBuilderCard.tsx",
-      "line": 193,
-      "tag": "Button",
-      "label": "Button at line 193",
-      "handler": "inline",
-      "endpoints": [
-        {
-          "verb": "POST",
-          "path": "/reports",
-          "route": null
-        }
-      ],
-      "verdict": "missing-endpoint",
-      "reason": null,
-      "problem": "no route serves POST /reports"
-    },
-    {
-      "file": "src/components/reports/ReportBuilderCard.tsx",
-      "line": 225,
-      "tag": "Button",
-      "label": "Run",
-      "handler": "inline",
-      "endpoints": [
-        {
-          "verb": "POST",
-          "path": "/reports/{param}/run",
-          "route": null
-        }
-      ],
-      "verdict": "missing-endpoint",
-      "reason": null,
-      "problem": "no route serves POST /reports/{param}/run"
-    }
-  ]
+  "problems": []
 }
