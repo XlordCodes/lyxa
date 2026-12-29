@@ -36,6 +36,14 @@ interface ContactsTableProps {
      */
     sorting?: SortingState;
     onSortingChange?: OnChangeFn<SortingState>;
+    /**
+     * The workspace's labels, and the one the list is narrowed to. Passed down
+     * only by the page that owns the query: a table showing a fixed set of rows
+     * has nothing to filter on the server.
+     */
+    tags?: { id: number; name: string; count: number }[];
+    tagId?: number | null;
+    onTagChange?: (tagId: number | null) => void;
 }
 
 /*
@@ -88,6 +96,9 @@ export function ContactsTable({
     onSearchChange,
     sorting: controlledSorting,
     onSortingChange,
+    tags = [],
+    tagId = null,
+    onTagChange,
 }: ContactsTableProps) {
     const [localSorting, setLocalSorting] = useState<SortingState>([]);
     const serverSorted = onSortingChange !== undefined;
@@ -172,14 +183,36 @@ export function ContactsTable({
         <div className="flex w-full flex-col">
             {/* Table controls */}
             <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
-                <div className="relative w-[272px]">
-                    <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" strokeWidth={1.5} />
-                    <Input
-                        placeholder="Search contacts"
-                        value={globalFilter}
-                        onChange={(e) => setGlobalFilter(e.target.value)}
-                        className="h-8 pl-8"
-                    />
+                <div className="flex items-center gap-2">
+                    <div className="relative w-[272px]">
+                        <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" strokeWidth={1.5} />
+                        <Input
+                            placeholder="Search contacts"
+                            value={globalFilter}
+                            onChange={(e) => setGlobalFilter(e.target.value)}
+                            className="h-8 pl-8"
+                        />
+                    </div>
+                    {onTagChange ? (
+                        <div>
+                            <label htmlFor="contact-tag-filter" className="sr-only">
+                                Only contacts with this tag
+                            </label>
+                            <select
+                                id="contact-tag-filter"
+                                className="h-8 rounded-sm border border-line bg-panel px-2 text-[13px] text-ink"
+                                value={tagId ?? ''}
+                                onChange={(e) => onTagChange(e.target.value ? Number(e.target.value) : null)}
+                            >
+                                <option value="">Every tag</option>
+                                {tags.map((tag) => (
+                                    <option key={tag.id} value={tag.id}>
+                                        {tag.name} ({tag.count})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    ) : null}
                 </div>
             </div>
 

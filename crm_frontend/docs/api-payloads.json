@@ -1,6 +1,6 @@
 {
   "summary": {
-    "calls": 223,
+    "calls": 225,
     "literal": 49,
     "incomplete": 4,
     "non_literal": 38,
@@ -51,7 +51,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 57,
+      "line": 58,
       "method": "GET",
       "path": "/contacts/{contactId}",
       "kind": "none",
@@ -59,7 +59,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 225,
+      "line": 227,
       "method": "DELETE",
       "path": "/privacy/customers/{contactid}",
       "kind": "none",
@@ -67,7 +67,7 @@
     },
     {
       "file": "src/components/contacts/ContactDrawer.tsx",
-      "line": 340,
+      "line": 342,
       "method": "DELETE",
       "path": "/contacts/{contactid}",
       "kind": "none",
@@ -445,6 +445,14 @@
       "keys": []
     },
     {
+      "file": "src/components/tags/RecordTags.tsx",
+      "line": 50,
+      "method": "GET",
+      "path": "/tags",
+      "kind": "none",
+      "keys": []
+    },
+    {
       "file": "src/contexts/AuthContext.tsx",
       "line": 43,
       "method": "GET",
@@ -770,9 +778,9 @@
     },
     {
       "file": "src/hooks/useContacts.ts",
-      "line": 34,
+      "line": 39,
       "method": "GET",
-      "path": "/contacts?skip={skip}&limit={pageSize}{query}{order}",
+      "path": "/contacts?skip={skip}&limit={pageSize}{query}{order}{tag}",
       "kind": "none",
       "keys": []
     },
@@ -1624,6 +1632,14 @@
       "keys": []
     },
     {
+      "file": "src/hooks/useTags.ts",
+      "line": 20,
+      "method": "GET",
+      "path": "/tags",
+      "kind": "none",
+      "keys": []
+    },
+    {
       "file": "src/hooks/useTasks.ts",
       "line": 42,
       "method": "GET",
@@ -1813,7 +1829,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 131,
+      "line": 132,
       "method": "PATCH",
       "path": "/deals/{id}",
       "kind": "literal",
@@ -1823,7 +1839,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 165,
+      "line": 166,
       "method": "DELETE",
       "path": "/deals/{id}",
       "kind": "none",
@@ -1831,7 +1847,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 182,
+      "line": 183,
       "method": "POST",
       "path": "/deals/{id}/close",
       "kind": "incomplete",
@@ -1841,7 +1857,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 201,
+      "line": 202,
       "method": "POST",
       "path": "/deals/{id}/reopen",
       "kind": "literal",
@@ -1849,7 +1865,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 224,
+      "line": 225,
       "method": "POST",
       "path": "/deals/",
       "kind": "non-literal",

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '@/components/contacts/ContactDrawer';
 import { useContacts, type ContactSort } from '@/hooks/useContacts';
+import { useWorkspaceTags } from '@/hooks/useTags';
 import type { SortingState } from '@tanstack/react-table';
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
@@ -61,7 +62,18 @@ export function Contacts() {
         id: (sorting[0]?.id ?? 'created_at') as ContactSort['id'],
         desc: sorting[0]?.desc ?? true,
     };
-    const { data, isLoading, isError, error, isFetching, refetch } = useContacts(page, pageSize, debouncedSearch, sort);
+    // The label the list is narrowed to, if any. Part of the server query for the
+    // same reason the search is: filtering the loaded page answers a different
+    // question than the one the header asks.
+    const [tagId, setTagId] = useState<number | null>(null);
+    const { data: workspaceTags = [] } = useWorkspaceTags();
+    const { data, isLoading, isError, error, isFetching, refetch } = useContacts(
+        page,
+        pageSize,
+        debouncedSearch,
+        sort,
+        tagId,
+    );
     const createContact = useCreateContact();
 
     const contacts = data?.items ?? [];
@@ -226,6 +238,12 @@ export function Contacts() {
                         onSearchChange={(value) => {
                             setSearch(value);
                             // A new search starts at the first page of its own results.
+                            setPage(1);
+                        }}
+                        tags={workspaceTags}
+                        tagId={tagId}
+                        onTagChange={(next) => {
+                            setTagId(next);
                             setPage(1);
                         }}
                         sorting={sorting}

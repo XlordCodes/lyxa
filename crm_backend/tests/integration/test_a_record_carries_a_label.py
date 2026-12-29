@@ -240,3 +240,42 @@ async def test_taking_a_label_off_one_record_leaves_the_others(
     assert (await client.get(f"/v1/api/contacts/{one.id}/tags", headers=auth_headers)).json() == []
     remaining = await client.get(f"/v1/api/contacts/{two.id}/tags", headers=auth_headers)
     assert [tag["name"] for tag in remaining.json()] == ["regular"]
+
+
+async def test_the_contacts_list_can_be_asked_for_one_label(
+    client: AsyncClient, auth_headers, db_session, workspace, test_user
+):
+    """
+    The filter the labels are for: show me the ones I tagged, not the whole list.
+
+    The count has to follow the filter too - a total of 40 beside a list of 3 is
+    the kind of header that makes somebody distrust the screen.
+    """
+    tagged = _contact(db_session, workspace.id, test_user.id, "Tagged")
+    _contact(db_session, workspace.id, test_user.id, "Not tagged")
+    created = await client.post(
+        f"/v1/api/contacts/{tagged.id}/tags", json={"name": "trade fair"}, headers=auth_headers
+    )
+    tag_id = created.json()["id"]
+
+    filtered = await client.get(f"/v1/api/contacts?tag_id={tag_id}", headers=auth_headers)
+    everything = await client.get("/v1/api/contacts", headers=auth_headers)
+
+    assert filtered.status_code == 200, filtered.text
+    assert [row["name"] for row in filtered.json()] == ["Tagged"]
+    assert filtered.headers["x-total-count"] == "1", filtered.headers
+    assert len(everything.json()) >= 2
+    assert everything.headers["x-total-count"] != "1"
+
+
+async def test_a_label_from_another_workspace_filters_nothing(
+    client: AsyncClient, auth_headers, db_session, workspace, test_user
+):
+    """A stranger's label id is a list of nobody, not a list of everybody."""
+    _contact(db_session, workspace.id, test_user.id, "Asha")
+
+    res = await client.get("/v1/api/contacts?tag_id=99999999", headers=auth_headers)
+
+    assert res.status_code == 200, res.text
+    assert res.json() == []
+    assert res.headers["x-total-count"] == "0"

@@ -141,7 +141,9 @@ class ContactService:
             Contact.custom_fields["company"].as_string().ilike(pattern),
         )
 
-    async def count_contacts(self, tenant_id: int, q: Optional[str] = None) -> int:
+    async def count_contacts(
+        self, tenant_id: int, q: Optional[str] = None, tag_id: Optional[int] = None
+    ) -> int:
         """Number of contacts in the workspace, for the list's total."""
         query = self.db.query(func.count(Contact.id)).filter(
             Contact.tenant_id == tenant_id, Contact.deleted_at.is_(None)
@@ -149,7 +151,28 @@ class ContactService:
         search = self._search_filter(q)
         if search is not None:
             query = query.filter(search)
+        if tag_id is not None:
+            query = query.filter(self._tag_filter(tenant_id, tag_id))
         return query.scalar() or 0
+
+    def _tag_filter(self, tenant_id: int, tag_id: int):
+        """
+        Only the contacts carrying one label.
+
+        A subquery rather than a join: a contact carrying the label once is one
+        row, and a join would let the same contact arrive twice if a second link
+        ever existed. A label from another workspace matches nothing, which is the
+        same answer as a label nobody uses.
+        """
+        from app.models.tag import TagLink
+
+        return Contact.id.in_(
+            self.db.query(TagLink.record_id).filter(
+                TagLink.tenant_id == tenant_id,
+                TagLink.entity == "contact",
+                TagLink.tag_id == tag_id,
+            )
+        )
 
     # The columns a client may sort on. An allowlist, not a string handed to
     # getattr: a sort parameter that reaches the database unvetted is an
@@ -169,6 +192,7 @@ class ContactService:
         q: Optional[str] = None,
         sort: str = "created_at",
         order: str = "desc",
+        tag_id: Optional[int] = None,
     ) -> List[ContactOut]:
         """
         Fetches the workspace's contacts with Read-Through Caching.
@@ -180,7 +204,10 @@ class ContactService:
         """
         column = self.SORTABLE.get((sort or "").lower(), Contact.created_at)
         descending = (order or "desc").lower() != "asc"
-        cache_key = f"contacts:{tenant_id}:{skip}:{limit}:{q or ''}:{sort}:{order}"
+        # The tag is part of the key: a cached page of "everyone" served to a
+        # request for "everyone labelled Chennai" is the wrong list under the
+        # right name.
+        cache_key = f"contacts:{tenant_id}:{skip}:{limit}:{q or ''}:{sort}:{order}:{tag_id or ''}"
         
         # 1. Try Cache
         cached_data = await get_cache(cache_key)
@@ -202,6 +229,8 @@ class ContactService:
         search = self._search_filter(q)
         if search is not None:
             contacts_query = contacts_query.filter(search)
+        if tag_id is not None:
+            contacts_query = contacts_query.filter(self._tag_filter(tenant_id, tag_id))
         contacts = (
             contacts_query
             # id breaks ties so a page boundary cannot show one row twice and

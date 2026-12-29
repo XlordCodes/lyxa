@@ -25,6 +25,7 @@ import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency'
 import { ConsentPanel } from '@/components/contacts/ConsentPanel'
 import { ContactCustomFields } from './ContactCustomFields'
 import { ContactDocuments } from './ContactDocuments'
+import { RecordTags } from '@/components/tags/RecordTags'
 import { ContactCompanies } from '@/components/contacts/ContactCompanies'
 import { RecordTasks } from '@/components/tasks/RecordTasks'
 
@@ -148,6 +149,7 @@ export function ContactDrawer({ contactId, onClose }: ContactDrawerProps) {
                             />
                         )}
                         {contact && <ContactDocuments contactId={contact.id} />}
+                        {contact && <RecordTags entity="contact" recordId={contact.id} />}
                         {contact && <ConsentPanel contactId={contact.id} />}
                         {contact && (
                             <div className="mt-6 border-t border-line pt-4">

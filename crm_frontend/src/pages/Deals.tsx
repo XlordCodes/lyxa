@@ -14,6 +14,7 @@ import { formatMoneyFromCents } from '@/lib/money';
 import { formatDate } from '@/lib/dates';
 import { RecordTasks } from '@/components/tasks/RecordTasks';
 import { DealNotesAndFiles } from '@/components/deals/DealNotesAndFiles';
+import { RecordTags } from '@/components/tags/RecordTags';
 import { ListState } from '@/components/ui/list-state';
 import { Card, CardContent } from '@/components/ui/card';
 import { LayoutGrid, List, Trash2, ListChecks, Paperclip } from 'lucide-react';
@@ -633,6 +634,7 @@ export default function Deals() {
                         </DialogDescription>
                     </DialogHeader>
                     {notesDeal ? <DealNotesAndFiles dealId={notesDeal.id} /> : null}
+                    {notesDeal ? <RecordTags entity="deal" recordId={notesDeal.id} /> : null}
                     <DialogFooter className="gap-2">
                         <Button variant="ghost" onClick={() => setNotesDeal(null)} className="h-9">
                             Close

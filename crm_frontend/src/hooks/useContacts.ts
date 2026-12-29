@@ -18,6 +18,7 @@ export function useContacts(
     pageSize = DEFAULT_PAGE_SIZE,
     search = '',
     sort: ContactSort = { id: 'created_at', desc: true },
+    tagId: number | null = null,
 ) {
     const skip = (page - 1) * pageSize;
     // The search goes to the server. Filtering the rows already in the browser
@@ -28,10 +29,16 @@ export function useContacts(
     // The sort goes to the server too. Sorting the loaded page answered a
     // workspace question with a page answer.
     const order = `&sort=${sort.id}&order=${sort.desc ? 'desc' : 'asc'}`;
+    // A label narrows the list on the server for the same reason the search does:
+    // filtering the loaded page answers "the matches among the first 25", which
+    // reads as "the matches".
+    const tag = tagId ? `&tag_id=${tagId}` : '';
     return useQuery({
-        queryKey: ['contacts', page, pageSize, q, sort.id, sort.desc],
+        queryKey: ['contacts', page, pageSize, q, sort.id, sort.desc, tagId ?? null],
         queryFn: async (): Promise<PagedContacts> => {
-            const response = await api.get<ContactOut[]>(`/contacts?skip=${skip}&limit=${pageSize}${query}${order}`);
+            const response = await api.get<ContactOut[]>(
+                `/contacts?skip=${skip}&limit=${pageSize}${query}${order}${tag}`,
+            );
             const items = response.data || [];
             return { items, total: readTotal(response.headers, items.length) };
         },

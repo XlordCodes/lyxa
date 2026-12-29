@@ -83,6 +83,7 @@ async def get_contacts(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     q: str | None = Query(None, description="Search name, email, phone or company"),
+    tag_id: int | None = Query(None, description="Only contacts carrying this label"),
     sort: str = Query("created_at", description="name, email, phone or created_at"),
     order: str = Query("desc", description="asc or desc"),
     current_user: User = Depends(require_viewer()),
@@ -98,7 +99,10 @@ async def get_contacts(
     # The sort is a workspace question, not a page question. Sorting the rows
     # already loaded answers "the first 25 names, in order", which reads as
     # "the first 25 contacts by name" and is a different list.
-    set_total(response, await service.count_contacts(tenant_id=current_user.tenant_id, q=q))
+    set_total(
+        response,
+        await service.count_contacts(tenant_id=current_user.tenant_id, q=q, tag_id=tag_id),
+    )
     return await service.list_contacts(
         tenant_id=current_user.tenant_id,
         skip=skip,
@@ -106,6 +110,7 @@ async def get_contacts(
         q=q,
         sort=sort,
         order=order,
+        tag_id=tag_id,
     )
 
 class DuplicateSideOut(BaseModel):
