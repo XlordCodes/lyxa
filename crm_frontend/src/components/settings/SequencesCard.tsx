@@ -128,7 +128,7 @@ export function SequencesCard() {
   })
 
   const runNow = useMutation({
-    mutationFn: async () => (await api.post('/sequences/run-due', {})).data,
+    mutationFn: async () => (await api.post('/sequences/run-due')).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sequences'] })
       queryClient.invalidateQueries({ queryKey: ['sequence-runs'] })

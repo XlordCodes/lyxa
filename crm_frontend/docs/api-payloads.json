@@ -1,10 +1,10 @@
 {
   "summary": {
     "calls": 237,
-    "literal": 57,
+    "literal": 56,
     "incomplete": 4,
     "non_literal": 39,
-    "with_body": 100
+    "with_body": 99
   },
   "calls": [
     {
@@ -528,7 +528,7 @@
       "line": 131,
       "method": "POST",
       "path": "/sequences/run-due",
-      "kind": "literal",
+      "kind": "none",
       "keys": []
     },
     {
