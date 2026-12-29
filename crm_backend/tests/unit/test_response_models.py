@@ -53,6 +53,12 @@ ALLOWED_WITHOUT_SCHEMA = {
     ("DELETE", "/v1/api/quotes/{quote_id}"): "204, no body; the draft quote is gone",
     ("DELETE", "/v1/api/saved-views/{view_id}"): "204, no body; the view is gone and the records it pointed at are untouched",
     ("DELETE", "/v1/api/automations/{automation_id}"): "204, no body; the rule is gone and the runs it already made stay",
+    # A label off a record, and a label out of the workspace: 204 and nothing to
+    # type. Taking a label off does not touch the record, and removing the label
+    # from the workspace does not touch the records that carried it.
+    ("DELETE", "/v1/api/contacts/{contact_id}/tags/{tag_id}"): "204, no body; the record stays and loses one label",
+    ("DELETE", "/v1/api/deals/{deal_id}/tags/{tag_id}"): "204, no body; the deal stays and loses one label",
+    ("DELETE", "/v1/api/tags/{tag_id}"): "204, no body; the label goes and the records that carried it stay",
     ("DELETE", "/v1/api/deals/{deal_id}"): "one-line ack",
     ("DELETE", "/v1/api/messages/{message_id}"): "one-line ack",
     ("DELETE", "/v1/api/privacy/customers/{contact_id}"): "one-line ack",
