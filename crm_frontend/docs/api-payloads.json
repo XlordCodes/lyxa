@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 229,
+    "calls": 231,
     "literal": 53,
     "incomplete": 4,
-    "non_literal": 38,
-    "with_body": 95
+    "non_literal": 39,
+    "with_body": 96
   },
   "calls": [
     {
@@ -1559,6 +1559,22 @@
       "keys": []
     },
     {
+      "file": "src/hooks/useSalesTargets.ts",
+      "line": 37,
+      "method": "GET",
+      "path": "/sales/targets/progress",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useSalesTargets.ts",
+      "line": 48,
+      "method": "POST",
+      "path": "/sales/targets",
+      "kind": "non-literal",
+      "keys": []
+    },
+    {
       "file": "src/hooks/useSavedReplies.ts",
       "line": 15,
       "method": "GET",
@@ -1872,7 +1888,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 132,
+      "line": 133,
       "method": "PATCH",
       "path": "/deals/{id}",
       "kind": "literal",
@@ -1882,7 +1898,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 166,
+      "line": 167,
       "method": "DELETE",
       "path": "/deals/{id}",
       "kind": "none",
@@ -1890,7 +1906,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 183,
+      "line": 184,
       "method": "POST",
       "path": "/deals/{id}/close",
       "kind": "incomplete",
@@ -1900,7 +1916,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 202,
+      "line": 203,
       "method": "POST",
       "path": "/deals/{id}/reopen",
       "kind": "literal",
@@ -1908,7 +1924,7 @@
     },
     {
       "file": "src/pages/Deals.tsx",
-      "line": 225,
+      "line": 226,
       "method": "POST",
       "path": "/deals/",
       "kind": "non-literal",

@@ -928,6 +928,7 @@ CREATE TABLE public.deals (
     lost_reason character varying(200),
     stage_id integer NOT NULL,
     currency character varying(3) DEFAULT 'INR'::character varying NOT NULL,
+    closed_at timestamp with time zone,
     CONSTRAINT ck_deals_has_an_owner CHECK (((lead_id IS NOT NULL) OR (contact_id IS NOT NULL))),
     CONSTRAINT ck_deals_probability_is_a_percentage CHECK (((probability IS NULL) OR ((probability >= 0) AND (probability <= 100))))
 );
@@ -2413,6 +2414,42 @@ CREATE SEQUENCE public.roles_id_seq
 ALTER SEQUENCE public.roles_id_seq OWNED BY public.roles.id;
 
 --
+-- Name: sales_targets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sales_targets (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    owner_id integer,
+    period_start date NOT NULL,
+    period_end date NOT NULL,
+    amount_cents bigint NOT NULL,
+    currency character varying(3) NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+ALTER TABLE ONLY public.sales_targets FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: sales_targets_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.sales_targets_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: sales_targets_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.sales_targets_id_seq OWNED BY public.sales_targets.id;
+
+--
 -- Name: saved_replies; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3274,6 +3311,12 @@ ALTER TABLE ONLY public.reply_suggestions ALTER COLUMN id SET DEFAULT nextval('p
 ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_id_seq'::regclass);
 
 --
+-- Name: sales_targets id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sales_targets ALTER COLUMN id SET DEFAULT nextval('public.sales_targets_id_seq'::regclass);
+
+--
 -- Name: saved_replies id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3793,6 +3836,13 @@ ALTER TABLE ONLY public.roles
     ADD CONSTRAINT roles_pkey PRIMARY KEY (id);
 
 --
+-- Name: sales_targets sales_targets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sales_targets
+    ADD CONSTRAINT sales_targets_pkey PRIMARY KEY (id);
+
+--
 -- Name: saved_replies saved_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4015,6 +4065,13 @@ ALTER TABLE ONLY public.record_attachments
 
 ALTER TABLE ONLY public.roles
     ADD CONSTRAINT uq_role_tenant_name UNIQUE (tenant_id, name);
+
+--
+-- Name: sales_targets uq_sales_targets_period; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sales_targets
+    ADD CONSTRAINT uq_sales_targets_period UNIQUE (tenant_id, owner_id, period_start, currency);
 
 --
 -- Name: saved_views uq_saved_views_tenant_entity_name; Type: CONSTRAINT; Schema: public; Owner: -
@@ -4535,6 +4592,12 @@ CREATE INDEX ix_deal_stages_tenant_id ON public.deal_stages USING btree (tenant_
 --
 
 CREATE INDEX ix_deal_stages_tenant_position ON public.deal_stages USING btree (tenant_id, "position");
+
+--
+-- Name: ix_deals_closed_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_deals_closed_at ON public.deals USING btree (closed_at);
 
 --
 -- Name: ix_deals_id; Type: INDEX; Schema: public; Owner: -
@@ -5177,6 +5240,24 @@ CREATE INDEX ix_roles_id ON public.roles USING btree (id);
 --
 
 CREATE INDEX ix_roles_tenant_id ON public.roles USING btree (tenant_id);
+
+--
+-- Name: ix_sales_targets_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_sales_targets_id ON public.sales_targets USING btree (id);
+
+--
+-- Name: ix_sales_targets_owner_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_sales_targets_owner_id ON public.sales_targets USING btree (owner_id);
+
+--
+-- Name: ix_sales_targets_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_sales_targets_tenant_id ON public.sales_targets USING btree (tenant_id);
 
 --
 -- Name: ix_saved_replies_tenant_id; Type: INDEX; Schema: public; Owner: -
@@ -6526,6 +6607,12 @@ ALTER TABLE public.reply_suggestions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: sales_targets; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.sales_targets ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: saved_replies; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6930,6 +7017,12 @@ CREATE POLICY tenant_isolation ON public.reply_suggestions USING (((NULLIF(curre
 --
 
 CREATE POLICY tenant_isolation ON public.roles USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: sales_targets tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.sales_targets USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: saved_replies tenant_isolation; Type: POLICY; Schema: public; Owner: -

@@ -266,6 +266,12 @@ class Deal(Base):
     #: deals; it may only be converted once, and migration 0065 enforces that
     #: with a partial unique index on this flag rather than on lead_id.
     converted_from_lead = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    #: When the deal closed, won or lost. The row said whether it was finished
+    #: but not when, so nothing could count what was won inside a quarter - the
+    #: only record of the moment was an audit row. NULL on a deal that has never
+    #: closed, and on one that closed before this column existed and whose trail
+    #: has no close row to backfill from.
+    closed_at = Column(DateTime(timezone=True), nullable=True, index=True)
 
     # Which column of the workspace's own board this deal is in. The stages are
     # rows (DealStage) rather than a fixed set, because every business names its
@@ -338,6 +344,38 @@ class Deal(Base):
     # Relationships
     lead = relationship("Lead", back_populates="deals")
     seller = relationship("app.models.auth.User", foreign_keys=[seller_id])
+
+
+class SalesTarget(Base):
+    """
+    What a workspace or one person is trying to sell in a period.
+
+    The product had a weighted forecast and nothing to compare it to. A target is
+    a period, an amount and a currency; owner_id NULL means the whole workspace,
+    a person's id means theirs.
+
+    The currency is on the row for the same reason it is on a deal: a number
+    without a unit is not a target. Amounts are stored in cents, like every other
+    amount in the pipeline, so a comparison with a deal's value_cents is the same
+    arithmetic on both sides.
+    """
+
+    __tablename__ = "sales_targets"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "owner_id", "period_start", "currency", name="uq_sales_targets_period"
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, index=True, nullable=False)
+    owner_id = Column(Integer, nullable=True, index=True)
+    period_start = Column(Date, nullable=False)
+    period_end = Column(Date, nullable=False)
+    amount_cents = Column(BigInteger, nullable=False)
+    currency = Column(String(3), nullable=False, default="INR", server_default="INR")
+    created_by = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class DealStage(Base):

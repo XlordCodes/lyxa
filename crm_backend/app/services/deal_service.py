@@ -7,6 +7,8 @@ Handles business logic for Deal management.
 Wraps the DealRepo to provide a proper service layer for the API router.
 """
 
+from datetime import datetime, timezone
+
 from app.core.errors import Refusal
 
 from app.services import deal_identity
@@ -295,6 +297,9 @@ class DealService:
 
         before = {"stage": current.name}
         updated = self.repo.update(deal, stage_id=target.id)
+        # A reopened deal has not closed, so it carries no closing moment. Left
+        # set, it would keep counting towards the period it was briefly won in.
+        updated.closed_at = None
         self._audit(tenant_id, updated, actor_id, "reopen", before, {"stage": target.name})
         self.db.commit()
         return self._with_lead_names([updated])[0]
@@ -386,10 +391,20 @@ class DealService:
             reason = (lost_reason or "").strip()
             if not reason:
                 raise Refusal("Say why the deal was lost - one line is enough.")
-            updated = self.repo.update(deal, stage_id=target.id, lost_reason=reason)
+            updated = self.repo.update(
+                deal,
+                stage_id=target.id,
+                lost_reason=reason,
+                # When it closed, on the row. Without this the only record of the
+                # moment was an audit row, so nothing could count what was won
+                # inside a quarter - which is the number a target is measured in.
+                closed_at=datetime.now(timezone.utc),
+            )
             changes_extra["lost_reason"] = {"old": None, "new": reason}
         else:
-            updated = self.repo.update(deal, stage_id=target.id)
+            updated = self.repo.update(
+                deal, stage_id=target.id, closed_at=datetime.now(timezone.utc)
+            )
         self._audit(
             tenant_id,
             updated,

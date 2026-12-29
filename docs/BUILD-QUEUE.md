@@ -1017,3 +1017,38 @@ sentence about the total staying failed 2 of the 3 frontend tests. Restored, gre
 **Two guards caught real things again.** The RLS schema test refused a new tenant table with no forced
 policy, and the tenant sweep refused the new route until it was given a body it could send - without that it
 answered 422 before it ever asked whose invoice this was, which would have hidden a cross-workspace read.
+
+## Sales targets against actuals - IN PROGRESS
+
+**The finding, and it is two findings.** The queue has said for weeks that "the weighted forecast exists; a
+target to compare it to does not". Reading the code for it turned up the reason a target could not have been
+honest even if the table had existed: **a deal recorded that it was won but not when.** `Deal` had
+`created_at`, `expected_close_date` and a stage, and nothing else; the only record of the moment a deal closed
+was an `audit_logs` row with `action = 'close'`. So "what did we sell in Q3" had no column to ask.
+
+**The fix.** Two parts, because the second is worthless without the first.
+
+1. `deals.closed_at` (migration `0098`), set when a deal closes won or lost, cleared when it is reopened, and
+   backfilled from the audit trail where the trail has a close row. A deal that closed and was reopened and
+   closed again gets the latest close. A deal with no close row keeps NULL rather than being guessed into a
+   period.
+2. `sales_targets`: a period, an amount in cents, a currency, and optionally one person. Setting the same
+   period twice replaces the target, because two targets for one period is a question with two answers.
+
+The comparison is `GET /v1/api/sales/targets/progress`: what was won inside the period, per currency, with the
+percentage and the gap computed on the server so a screen and a report cannot disagree. A won deal counts in
+the period it CLOSED in, not the one it was created in and not the one it was expected to close in. And a won
+deal with no closing date counts in no period - it is reported as `won_deals_without_a_date` rather than hidden
+or filed somewhere convenient, because "we hit the number" is a different sentence when rows are missing.
+
+**On screen.** A sales-target card at the top of the deals screen: the target, what has been won, the percent,
+the gap, and the sentence about undated won deals when there are any. It does not compute the percentage and it
+does not decide whether an amount is valid; the server answers both.
+
+**The tests.** `tests/integration/test_a_target_is_measured_against_what_closed.py` (6) and
+`crm_frontend/src/sales-target.test.tsx` (3). Proved red: removing the closing moment from the close path (and
+the clear from the reopen path) failed 3 of the 6 backend tests; hiding the undated count failed the one that
+names it.
+
+**A guard caught the new routes again.** The tenant sweep refused `DELETE /sales/targets/{target_id}` until the
+fixture had a target of the owner's to refuse, which is exactly the silent narrowing it exists to prevent.

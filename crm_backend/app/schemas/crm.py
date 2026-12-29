@@ -290,6 +290,11 @@ class LeadOut(BaseModel):
     contact_id: Optional[int] = None
     contact_name: Optional[str] = None
     expected_close_date: Optional[date] = None
+    #: When it actually closed, won or lost. Null while it is open, and on a deal
+    #: that closed before this was recorded and whose trail had no close row.
+    #: A target counts what closed inside its period, so this is the date that
+    #: answers "did we hit the number".
+    closed_at: Optional[datetime] = None
     #: The stored number. A screen that shows a forecast shows this, not a guess
     #: from the stage: one number for one deal.
     probability: Optional[int] = None

@@ -161,6 +161,8 @@ RESOURCE_FOR_PARAM = {
     "product_id": "product_id",
     "lead_id": "lead_id",
     "deal_id": "deal_id",
+    # A target is a row of its own, so the delete route needs one of A's.
+    "target_id": "sales_target_id",
     "job_id": "job_id",
     "user_id": "user_id",
     "convo_id": "conversation_id",
@@ -725,6 +727,7 @@ def sweep(db_session, make_workspace_user, headers_for):
         "product_id": product.id,
         "lead_id": lead.id,
         "deal_id": deal.id,
+        "sales_target_id": _sweep_target(db_session, a.tenant.id, a.user.id),
         "conversation_id": conversation.id,
         "chat_message_id": chat_message.id,
         "job_id": job.id,
@@ -950,6 +953,27 @@ def _sweep_notification(db, tenant_id: int, user_id: int) -> int:
     db.add(row)
     db.commit()
     db.refresh(row)
+    return row.id
+
+
+def _sweep_target(db_session, tenant_id: int, user_id: int) -> int:
+    """A sales target in the owner's workspace, so the delete route has one to refuse."""
+    from datetime import date
+
+    from app.models.crm import SalesTarget
+
+    row = SalesTarget(
+        tenant_id=tenant_id,
+        owner_id=None,
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 3, 31),
+        amount_cents=100000,
+        currency="INR",
+        created_by=user_id,
+    )
+    db_session.add(row)
+    db_session.commit()
+    db_session.refresh(row)
     return row.id
 
 
