@@ -135,9 +135,9 @@ export function SalesTargetCard() {
           </p>
           {target.won_deals_without_a_date > 0 ? (
             <p className="mt-1 text-micro text-ink-3" role="status">
-              {target.won_deals_without_a_date} won deal
-              {target.won_deals_without_a_date === 1 ? ' has' : 's have'} no closing date, so{' '}
-              {target.won_deals_without_a_date === 1 ? 'it counts' : 'they count'} in no period.
+              {target.won_deals_without_a_date === 1
+                ? '1 won deal has no closing date, so it counts in no period.'
+                : `${target.won_deals_without_a_date} won deals have no closing date, so they count in no period.`}
             </p>
           ) : null}
         </div>
@@ -148,8 +148,7 @@ export function SalesTargetCard() {
           <DialogHeader>
             <DialogTitle>Sales target</DialogTitle>
             <DialogDescription>
-              What this workspace is trying to sell from {period.start} to {period.end}. Setting it
-              again replaces it - two targets for one period would be two answers.
+              What you are trying to sell from {period.start} to {period.end}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-4">
