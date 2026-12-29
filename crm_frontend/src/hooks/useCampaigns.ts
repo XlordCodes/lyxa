@@ -87,6 +87,11 @@ export interface CampaignDetail extends CampaignSummary {
   not_sent_total: number;
 }
 
+export interface ResendHeldResult {
+  requeued: number;
+  campaign: CampaignDetail;
+}
+
 export function campaignErrorMessage(error: unknown): string {
   return errorMessage(error) || 'Unexpected error';
 }
@@ -173,6 +178,37 @@ export function useCreateCampaign() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+    },
+  });
+}
+
+/**
+ * Send again the messages the per-minute limit stopped.
+ *
+ * The rows, their numbers and what they would say are already written, so this
+ * is one call about one campaign rather than a campaign built a second time.
+ * The day's allowance is taken again by the server, and a day with no room comes
+ * back as the same sentence the send screen shows.
+ */
+export function useResendHeld() {
+  const queryClient = useQueryClient();
+  return useMutation<ResendHeldResult, Error, number>({
+    mutationFn: async (campaignId) => {
+      const response = await api.post<ResendHeldResult>(
+        `/campaigns/${campaignId}/resend-held`,
+      );
+      return response.data;
+    },
+    onSuccess: (result) => {
+      const n = result.requeued;
+      toast.success(`${n} ${n === 1 ? 'message' : 'messages'} queued again`);
+    },
+    onSettled: (_data, _error, campaignId) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
+      // The second attempt takes part of the day again, so the bar on this
+      // screen has to read the counter rather than the number it drew before.
+      queryClient.invalidateQueries({ queryKey: ['send-allowance'] });
     },
   });
 }

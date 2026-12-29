@@ -419,6 +419,12 @@ class BulkService:
         )
         spent_elsewhere = None if day_used is None else day_used - owed
         sent_this_run = 0
+        # Rows this run skipped, which were reserved at creation like every other
+        # row that was going to be attempted. They never reach the provider, so
+        # their part of the day is given back at the end with the rest of what
+        # never left - without this count the workspace loses that part of the
+        # day to a consent that was withdrawn between building and sending.
+        skipped_this_run = 0
 
         from app.services.consent_service import ConsentService
 
@@ -483,6 +489,7 @@ class BulkService:
                 if not allowed.get(contact.id if contact else None, False):
                     m.status = "skipped"
                     m.last_error = "no marketing consent for this customer"
+                    skipped_this_run += 1
                     logger.info(f"Job {job_id}: skipped {m.to_number}, no marketing consent")
                     continue
 
@@ -498,6 +505,7 @@ class BulkService:
                     if not rendered.ok:
                         m.status = "skipped"
                         m.last_error = f"no value for {{{rendered.missing}}} and no fallback"
+                        skipped_this_run += 1
                         logger.info(f"Job {job_id}: skipped {m.to_number}, missing {rendered.missing}")
                         continue
                     message_components = rendered.values
@@ -594,7 +602,7 @@ class BulkService:
         # never left was counted anyway, so it is given back now: the day's
         # allowance should reflect messages that went out, not messages that
         # were attempted.
-        never_left = unsent + failed + held
+        never_left = unsent + failed + held + skipped_this_run
         if never_left and not already_finished:
             send_quota.release(job.tenant_id, never_left)
         if (failed or unsent or held) and not sent:

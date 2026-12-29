@@ -10,6 +10,49 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The day's allowance on the campaigns screen, and a held row that can go again - branch `a-campaigns-pay-the-day`
+
+Two things, one rule: the day's allowance belongs to whoever will send, and a message
+the per-minute limit stopped can be sent without rebuilding the campaign.
+
+**The campaigns screen was the door the cap was not watching.** `SEND_DAILY_QUOTA` exists
+because a number that suddenly sends far more than usual is the one asset here that cannot
+be recovered by trying again. The old bulk route reserved the allowance before it wrote
+anything; `CampaignService.create` - the only way a person builds a campaign now - wrote
+its rows straight to the table. A thousand-message day could queue ten thousand from that
+screen. The other half is the release: a run gives back the part of the day its unsent
+messages held, and it did so whether or not anything had been reserved, so a campaign built
+here made the day's count drift *down* every time it held or failed a row - the number the
+cap is enforced against.
+
+Fixed: the campaign reserves the messages it will attempt (not the rows it writes - a
+recipient skipped for consent never reaches the provider), before the write, and gives the
+reservation back if the write fails. A run gives back what never left, now including a row
+skipped during the run: it was reserved at creation and never sent, so its part of the day
+comes back with the rest.
+
+**A held row could only be re-sent by rebuilding the campaign**, which messages everybody
+else a second time. `POST /v1/api/campaigns/{id}/resend-held` puts the held rows back in
+the queue, and the campaign report offers it next to the count. Three rules, each the answer
+to a way this goes wrong:
+
+- **It does not touch a skipped row.** Skipped is "no marketing consent" or a
+  personalisation with a hole in it. A second press is not consent, so only rows whose state
+  is `held` move.
+- **It does not take the day for granted.** The stopped messages were given back when the
+  campaign finished, so they are reserved again before a row moves; a day with no room
+  refuses with the sentence every other door uses and every row stays as it was.
+- **It does not leave a row queued with nothing to run it.** A broker that will not take
+  the job puts each row back to `held` with the reason it carried, returns the allowance,
+  and answers 503 saying nothing was re-sent.
+
+Four backend tests and three frontend ones, each proved red by mutation rather than by
+being new: dropping the reservation fails the refused-campaign and the reserves-only-what-
+it-attempts tests; dropping `skipped_this_run` fails the skip-during-the-run test; widening
+the re-queue filter to skipped and failed fails the consent test; deleting the undo fails
+the broker-down test; removing the screen's "still sending" guard, or posting to a route
+that is not the campaign's, fails its own test. Backend suite 2524 to 2535.
+
 ## Not now: the free route for Gmail customers
 
 Not next, and not started. Syed ruled out Google's review and its annual lab assessment, so Gmail cannot be
@@ -483,7 +526,8 @@ built since, which is why the old number should not be quoted as current.
 | The per-process test databases are never dropped | Fixed in this commit | Same class as the orphaned gate databases, and a faster leak: one full migrated schema per pytest process, `<base>_r<pid>_<unix-ts>`. The same sweep now covers them with the same rule and the same floor - no state directory, so age is the only question, and the age is in the name. Six on this box were already past the floor when it was written |
 | The frontend/backend contract seam: nothing compares what the frontend sends with what the backend accepts | Fixed in this commit, with a known limit | Routes are covered by the inventory script and field names only against mocks on both sides, so a rename keeps both suites green and 422s in production. Preferred shape is request and response types generated from the backend's own OpenAPI schema and used by the frontend client, so a rename is a build failure. Interim shape if that is too large: take the literal payloads the frontend builds and validate each against the backend's schema for that route. Built as the interim shape, and it holds up better than expected: `crm_frontend/scripts/api-payloads.mjs` reads every `api.<verb>()` call out of the frontend's own source with the TypeScript parser and writes the method, path and object-literal keys to `docs/api-payloads.json`; a pytest validates every one of them against `app.openapi()`. 201 calls, 84 with a body: **46 literal, 4 with a spread, 34 not literal**. So 50 of 84 bodies are checked against the schema today. Proof: renaming `purpose` in the backend's `WhatsAppTemplateSendIn` turned the frontend's SendTemplateDialog payload red, naming the file and the line. The limit is the 34: a body built from a variable or from component state has no keys to compare, and those are exactly what generated types would cover - that is the case for codegen, and it is a separate decision |
 | A campaign stuck in `running` | Fixed, branch `a-campaign-says-when-it-moved` | The worker writes `last_progress_at` when it starts and after every batch it claims, so a run that dies leaves a marker behind. The reaper stops a running campaign whose marker is older than `RUNNING_FLOOR` (two hours, far past the longest real send), reading `queued_at` for rows written before the column existed. Only what never left returns to the day. Three tests: a row touched five minutes ago is left alone, a stale one is stopped with the reason and gives back exactly its pending messages, and a markerless row is judged on `queued_at`. Proved red both ways - removing the running half fails the two reap tests, removing the floor fails the leave-alone test | `running` means a worker has it, and nothing records when it last made progress, so a dead worker leaves it looking live for ever. Needs a last-progress column written as messages go out, then the same reaper shape: stop it only when nothing has moved for a floor well past the longest real send, and leave a live one alone |
-| A held campaign row cannot be re-sent by hand | Waiting, not started | From the per-contact throttle fix: a held row keeps its reason until the campaign is rebuilt. Needs a button and a route |
+| A held campaign row cannot be re-sent by hand | Fixed, this branch | From the per-contact throttle fix: a held row kept its reason until the campaign was rebuilt. Now `POST /campaigns/{id}/resend-held` and a button on the campaign report; skipped and failed rows are left alone, the day is reserved again before a row moves, and a broker that refuses puts every row back |
+| The campaigns screen never took the day's allowance | Fixed, this branch | The old bulk route reserved it; `CampaignService.create` did not, so the screen a person actually uses could queue past the cap, and the run's release then made the day's count drift down. Reserves what it will attempt, releases what never left |
 | The calendar-feed guard still lets the request reach an internal address | Open, named limitation | The peer address is checked before anything is read, so nothing internal is used - but a rebinding host can still cause a GET to an internal service. The URL allowlist stays the first line |
 | The billing screen still offers a plan change it cannot make | Already fixed before this stretch; row was stale | `PlanCard.tsx` offers a move only to plans below the current one and prints "Moving up to X needs a payment, and this business cannot take one yet" for the rest, with a comment saying why a button that asks the server for a refusal is worse than no button. Verified by reading the component against the route's 402 in `api/billing.py` |
 | `frontend/narrow-layout.test.tsx:43` fires Escape and asserts `onClose` was called | Fixed, this commit | The drawer is now held by a state of its own in the test, and the assertion is that the dialog has left the document - a mock that ignores the close fails it. Proved red by removing the state update: the old shape passed with the drawer still over the page |

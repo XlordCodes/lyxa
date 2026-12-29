@@ -23,14 +23,16 @@ Three decisions are made here rather than in a route:
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.phones import normalise_phone
 from app.models.bulk import BulkJob, BulkMessage
+from app.services import send_quota
 from app.models.crm import Contact
 from app.models.whatsapp_template import WhatsAppTemplate
 from app.services.personalisation import (
@@ -340,10 +342,36 @@ class CampaignService:
                 )
             )
 
-        if rows:
-            self.db.bulk_save_objects(rows)
+        # The day's allowance, for the messages that will actually be handed to
+        # the provider. This screen had no allowance at all: a workspace with a
+        # thousand-message day could queue ten thousand here, while the same
+        # send through the old bulk route was refused. The number is the rows
+        # that will be attempted, not the rows that were written - a recipient
+        # who is skipped for consent never reaches the provider and must not
+        # spend part of the day.
+        #
+        # Reserved before the write and given back if the write fails, so a
+        # campaign that could not be saved costs nothing.
+        reserved = 0
+        if channel == "whatsapp":
+            will_send = sum(1 for row in rows if row.status == "pending")
+            if will_send:
+                try:
+                    send_quota.reserve(tenant_id, will_send)
+                except Exception:
+                    self.db.rollback()
+                    raise
+                reserved = will_send
 
-        self.db.commit()
+        try:
+            if rows:
+                self.db.bulk_save_objects(rows)
+            self.db.commit()
+        except SQLAlchemyError:
+            self.db.rollback()
+            if reserved:
+                send_quota.release(tenant_id, reserved)
+            raise
         self.db.refresh(job)
 
         logger.info(
@@ -351,6 +379,119 @@ class CampaignService:
             name, job.id, tenant_id, plan.eligible, plan.matched,
         )
         return job
+
+    #: The states in which a worker has this campaign, or is about to. A row
+    #: cannot be put back into a queue something else is already draining: the
+    #: worker would claim it in the same pass it is finishing, and the person who
+    #: pressed the button would have no idea which run sent what.
+    SENDING = ("queued", "scheduled", "running")
+
+    def resend_held(self, tenant_id: int, job_id: int) -> int:
+        """
+        Put the messages a per-minute limit stopped back in the queue.
+
+        The limit that holds a row is the per-contact one: ten messages to the
+        same phone in a minute, which a campaign can reach when somebody is in a
+        list twice or when the list is small. Waiting is the answer, not a new
+        campaign - the rows, their numbers and what they would say are all
+        already written, and rebuilding the campaign to send them again is how a
+        person ends up messaging everybody twice.
+
+        Three things it will not do, each the answer to a way this goes wrong:
+
+        - **It does not touch a skipped row.** Skipped means no marketing consent
+          or a personalisation with a hole in it. Sending those is the one thing
+          this product must not do on a second press, so the route only ever
+          moves rows whose state is "held".
+        - **It does not take the day's allowance for granted.** The campaign gave
+          its unspent part back when it stopped, so the messages being re-queued
+          are reserved again here, before a row moves. A day with no room refuses
+          with the same sentence every other door uses, and every row stays as it
+          was.
+        - **It does not leave a row queued with nothing to run it.** If the broker
+          will not take the job, each row goes back to held with the reason it
+          carried, the allowance goes back, and the caller is told nothing was
+          re-sent.
+
+        Returns how many messages were put back.
+        """
+        job = (
+            self.db.query(BulkJob)
+            .filter(BulkJob.id == job_id, BulkJob.tenant_id == tenant_id)
+            .first()
+        )
+        if job is None:
+            raise CampaignNotFound("Campaign not found")
+
+        if job.status in self.SENDING:
+            raise CampaignError(
+                "This campaign is still sending, so nothing was sent again.",
+                409,
+            )
+
+        held = (
+            self.db.query(BulkMessage)
+            .filter(BulkMessage.job_id == job.id, BulkMessage.status == "held")
+            .order_by(BulkMessage.id)
+            .all()
+        )
+        if not held:
+            raise CampaignError(
+                "No message on this campaign was stopped by the limit, so there is "
+                "nothing to send again.",
+                400,
+            )
+
+        # Before a row moves, so a refusal leaves the campaign exactly as it was.
+        if job.channel == "whatsapp":
+            send_quota.reserve(tenant_id, len(held))
+
+        reasons = {row.id: row.last_error for row in held}
+        previous_status = job.status
+        previous_queued_at = job.queued_at
+        for row in held:
+            row.status = "pending"
+            # The reason belonged to the row being held. Left in place it would
+            # read on a queued row as a refusal that is no longer true.
+            row.last_error = None
+        job.status = "queued"
+        job.queued_at = datetime.now(timezone.utc)
+        self.db.commit()
+
+        try:
+            if job.channel == "email":
+                from app.tasks.email_tasks import process_bulk_email_job
+
+                process_bulk_email_job.delay(job.id)
+            else:
+                from app.tasks.whatsapp_tasks import process_bulk_whatsapp_job
+
+                process_bulk_whatsapp_job.delay(job.id)
+        except Exception as exc:  # noqa: BLE001 - any publish failure is the same failure
+            logger.error(
+                "campaign %s could not be queued again: %s", job.id, exc, exc_info=True
+            )
+            self.db.rollback()
+            job = self.db.get(BulkJob, job_id)
+            for row in self.db.query(BulkMessage).filter(BulkMessage.id.in_(reasons)).all():
+                row.status = "held"
+                row.last_error = reasons[row.id]
+            job.status = previous_status
+            job.queued_at = previous_queued_at
+            self.db.commit()
+            if job.channel == "whatsapp":
+                send_quota.release(tenant_id, len(reasons))
+            raise CampaignError(
+                "The queue could not be reached, so nothing was sent again. "
+                "Try again in a moment.",
+                503,
+            )
+
+        logger.info(
+            "Campaign %s (job %s): %s held messages put back in the queue",
+            job.name, job.id, len(held),
+        )
+        return len(held)
 
     # --- reading -----------------------------------------------------------
 

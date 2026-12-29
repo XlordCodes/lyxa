@@ -163,6 +163,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/billing/plan` | admin |
 | POST | `/v1/api/bulk/jobs` | admin, member |
 | POST | `/v1/api/campaigns` | admin, member |
+| POST | `/v1/api/campaigns/{campaign_id}/resend-held` | admin, member |
 | POST | `/v1/api/capture/form/disable` | admin, member |
 | POST | `/v1/api/capture/form/enable` | admin, member |
 | POST | `/v1/api/capture/form/rotate` | admin, member |

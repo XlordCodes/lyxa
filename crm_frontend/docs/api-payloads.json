@@ -1,6 +1,6 @@
 {
   "summary": {
-    "calls": 222,
+    "calls": 223,
     "literal": 49,
     "incomplete": 4,
     "non_literal": 38,
@@ -608,7 +608,7 @@
     },
     {
       "file": "src/hooks/useCampaigns.ts",
-      "line": 98,
+      "line": 103,
       "method": "GET",
       "path": "/segments/fields",
       "kind": "none",
@@ -616,7 +616,7 @@
     },
     {
       "file": "src/hooks/useCampaigns.ts",
-      "line": 111,
+      "line": 116,
       "method": "GET",
       "path": "/segments",
       "kind": "none",
@@ -624,7 +624,7 @@
     },
     {
       "file": "src/hooks/useCampaigns.ts",
-      "line": 121,
+      "line": 126,
       "method": "POST",
       "path": "/segments",
       "kind": "non-literal",
@@ -632,7 +632,7 @@
     },
     {
       "file": "src/hooks/useCampaigns.ts",
-      "line": 144,
+      "line": 149,
       "method": "POST",
       "path": "/segments/preview",
       "kind": "non-literal",
@@ -640,7 +640,7 @@
     },
     {
       "file": "src/hooks/useCampaigns.ts",
-      "line": 167,
+      "line": 172,
       "method": "POST",
       "path": "/campaigns",
       "kind": "non-literal",
@@ -648,7 +648,15 @@
     },
     {
       "file": "src/hooks/useCampaigns.ts",
-      "line": 184,
+      "line": 197,
+      "method": "POST",
+      "path": "/campaigns/{campaignId}/resend-held",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/hooks/useCampaigns.ts",
+      "line": 220,
       "method": "GET",
       "path": "/campaigns",
       "kind": "none",
@@ -656,7 +664,7 @@
     },
     {
       "file": "src/hooks/useCampaigns.ts",
-      "line": 196,
+      "line": 232,
       "method": "GET",
       "path": "/campaigns/{id}",
       "kind": "none",

@@ -25,6 +25,7 @@ import {
   useCreateCampaign,
   useCreateSegment,
   usePreviewSegment,
+  useResendHeld,
   useSegmentFields,
   useSegments,
 } from '@/hooks/useCampaigns';
@@ -619,8 +620,13 @@ export function Campaigns() {
   );
 }
 
-function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
+export function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
   const total = totalOf(campaign.counts);
+  const resend = useResendHeld();
+  const held = countOf(campaign.counts, 'held');
+  // A campaign a worker has, or is about to have. The server refuses a second
+  // attempt on one of these, so the screen does not offer it.
+  const stillSending = ['queued', 'scheduled', 'running'].includes(campaign.status);
   const rows = [
     ['Sent', countOf(campaign.counts, 'sent'), 'positive'],
     ['Queued', countOf(campaign.counts, 'pending'), 'attention'],
@@ -654,6 +660,33 @@ function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
       <p className="mt-2 text-[12px] text-ink-3">
         {total} recipients in total, counted from the send, not the plan.
       </p>
+
+      {held > 0 ? (
+        <div className="mt-4 rounded-md border border-line p-3">
+          <p className="text-[12px] text-ink-2">
+            {held === 1
+              ? 'One message was stopped by the per-minute limit.'
+              : `${held} messages were stopped by the per-minute limit.`}
+          </p>
+          {stillSending ? (
+            <p className="mt-1 text-[12px] text-ink-3">
+              They can go out once this campaign has finished.
+            </p>
+          ) : (
+            <Button
+              className="mt-2"
+              size="sm"
+              onClick={() => resend.mutate(campaign.id)}
+              disabled={resend.isPending}
+            >
+              {resend.isPending ? 'Sending…' : 'Send them again'}
+            </Button>
+          )}
+          {resend.isError ? (
+            <p className="mt-2 text-[12px] text-risk">{campaignErrorMessage(resend.error)}</p>
+          ) : null}
+        </div>
+      ) : null}
 
       {campaign.reasons.length ? (
         <div className="mt-4 rounded-md border border-line p-3">

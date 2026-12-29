@@ -128,6 +128,13 @@ class CampaignDetailOut(CampaignSummaryOut):
     not_sent_total: int
 
 
+class ResendHeldOut(BaseModel):
+    """What a second attempt at the stopped messages did, and the campaign after it."""
+
+    requeued: int
+    campaign: CampaignDetailOut
+
+
 class SegmentPreviewIn(BaseModel):
     definition: Optional[Dict[str, Any]] = None
     segment_id: Optional[int] = None
@@ -362,6 +369,30 @@ def create_campaign(
             )
 
     return service.detail(current_user.tenant_id, job.id)
+
+
+@router.post("/campaigns/{campaign_id}/resend-held", response_model=ResendHeldOut)
+def resend_held(
+    campaign_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_member()),
+):
+    """
+    Send the messages a per-minute limit stopped, on the campaign they belong to.
+
+    A member action: it puts messages on people's phones, which is the same thing
+    building a campaign does.
+    """
+    service = CampaignService(db)
+    try:
+        requeued = service.resend_held(current_user.tenant_id, campaign_id)
+    except (CampaignError, SegmentError, PersonalisationError) as exc:
+        raise _error(exc)
+
+    return ResendHeldOut(
+        requeued=requeued,
+        campaign=service.detail(current_user.tenant_id, campaign_id),
+    )
 
 
 @router.get("/campaigns/{campaign_id}", response_model=CampaignDetailOut)
