@@ -25,6 +25,7 @@ DELETE /v1/api/messages/{message_id}
 DELETE /v1/api/price-book/{item_id}
 DELETE /v1/api/privacy/customers/{contact_id}
 DELETE /v1/api/quotes/{quote_id}
+DELETE /v1/api/reports/{report_id}
 DELETE /v1/api/sales/targets/{target_id}
 DELETE /v1/api/saved-replies/{saved_reply_id}
 DELETE /v1/api/saved-views/{view_id}
@@ -130,6 +131,9 @@ GET /v1/api/portal/{token}
 GET /v1/api/price-book
 GET /v1/api/quotes
 GET /v1/api/quotes/{quote_id}
+GET /v1/api/reports
+GET /v1/api/reports/datasets
+GET /v1/api/reports/{report_id}/export
 GET /v1/api/roles/
 GET /v1/api/sales/targets
 GET /v1/api/sales/targets/progress
@@ -271,6 +275,8 @@ POST /v1/api/quotes
 POST /v1/api/quotes/{quote_id}/contact
 POST /v1/api/quotes/{quote_id}/convert
 POST /v1/api/quotes/{quote_id}/revise
+POST /v1/api/reports
+POST /v1/api/reports/{report_id}/run
 POST /v1/api/roles/
 POST /v1/api/roles/users/{user_id}/assign
 POST /v1/api/sales/targets
