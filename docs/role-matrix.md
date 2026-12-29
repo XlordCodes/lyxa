@@ -13,9 +13,11 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/companies/{company_id}/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}` | admin, member |
 | DELETE | `/v1/api/contacts/{contact_id}/attachments/{file_id}` | admin, member |
+| DELETE | `/v1/api/contacts/{contact_id}/tags/{tag_id}` | admin, member |
 | DELETE | `/v1/api/custom-fields/{definition_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}` | admin, member |
 | DELETE | `/v1/api/deals/{deal_id}/attachments/{file_id}` | admin, member |
+| DELETE | `/v1/api/deals/{deal_id}/tags/{tag_id}` | admin, member |
 | DELETE | `/v1/api/finance/invoices/{invoice_id}` | admin, member |
 | DELETE | `/v1/api/finance/payments-provider` | admin, member |
 | DELETE | `/v1/api/finance/recurring-invoices/{schedule_id}` | admin, member |
@@ -29,6 +31,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | DELETE | `/v1/api/saved-views/{view_id}` | admin, member |
 | DELETE | `/v1/api/segments/{segment_id}` | admin, member |
 | DELETE | `/v1/api/stages/{stage_id}` | admin |
+| DELETE | `/v1/api/tags/{tag_id}` | admin, member |
 | GET | `/v1/api/activities` | any authenticated role |
 | GET | `/v1/api/analytics/avg-response` | any authenticated role |
 | GET | `/v1/api/analytics/dashboard/kpis` | any authenticated role |
@@ -68,12 +71,14 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/contacts/{contact_id}/attachments` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/companies` | any authenticated role |
 | GET | `/v1/api/contacts/{contact_id}/consent` | admin, member |
+| GET | `/v1/api/contacts/{contact_id}/tags` | any authenticated role |
 | GET | `/v1/api/custom-fields` | any authenticated role |
 | GET | `/v1/api/deals/` | any authenticated role |
 | GET | `/v1/api/deals/export` | admin, member |
 | GET | `/v1/api/deals/{deal_id}/attachments` | any authenticated role |
 | GET | `/v1/api/deals/{deal_id}/attachments/{file_id}` | any authenticated role |
 | GET | `/v1/api/deals/{deal_id}/notes` | any authenticated role |
+| GET | `/v1/api/deals/{deal_id}/tags` | any authenticated role |
 | GET | `/v1/api/email/queue/{job_id}` | admin, member |
 | GET | `/v1/api/evidence/leads/{lead_id}/pages` | any authenticated role |
 | GET | `/v1/api/evidence/who-opened` | any authenticated role |
@@ -122,6 +127,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/stages` | any authenticated role |
 | GET | `/v1/api/status/message/{msg_id}` | any authenticated role |
 | GET | `/v1/api/status/summary` | any authenticated role |
+| GET | `/v1/api/tags` | any authenticated role |
 | GET | `/v1/api/tasks` | any authenticated role |
 | GET | `/v1/api/tasks/{task_id}` | any authenticated role |
 | GET | `/v1/api/tenants/{tenant_id}` | admin |
@@ -176,12 +182,14 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/contacts/merge` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/attachments` | admin, member |
 | POST | `/v1/api/contacts/{contact_id}/consent` | admin, member |
+| POST | `/v1/api/contacts/{contact_id}/tags` | admin, member |
 | POST | `/v1/api/custom-fields` | admin, member |
 | POST | `/v1/api/deals/` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/attachments` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/close` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/notes` | admin, member |
 | POST | `/v1/api/deals/{deal_id}/reopen` | admin, member |
+| POST | `/v1/api/deals/{deal_id}/tags` | admin, member |
 | POST | `/v1/api/email/send-email` | admin, member |
 | POST | `/v1/api/exports/jobs` | admin, member |
 | POST | `/v1/api/files` | admin, member |
@@ -229,6 +237,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/segments` | admin, member |
 | POST | `/v1/api/segments/preview` | admin, member |
 | POST | `/v1/api/stages` | admin |
+| POST | `/v1/api/tags` | admin, member |
 | POST | `/v1/api/tasks` | admin, member |
 | POST | `/v1/api/tasks/{task_id}/cancel` | admin, member |
 | POST | `/v1/api/tasks/{task_id}/complete` | admin, member |

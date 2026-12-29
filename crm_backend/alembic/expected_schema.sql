@@ -2550,6 +2550,72 @@ CREATE SEQUENCE public.stored_files_id_seq
 ALTER SEQUENCE public.stored_files_id_seq OWNED BY public.stored_files.id;
 
 --
+-- Name: tag_links; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tag_links (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    tag_id integer NOT NULL,
+    entity character varying(16) NOT NULL,
+    record_id integer NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.tag_links FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: tag_links_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tag_links_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: tag_links_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tag_links_id_seq OWNED BY public.tag_links.id;
+
+--
+-- Name: tags; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tags (
+    id integer NOT NULL,
+    tenant_id integer NOT NULL,
+    name character varying(48) NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.tags FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: tags_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tags_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: tags_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tags_id_seq OWNED BY public.tags.id;
+
+--
 -- Name: tasks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3195,6 +3261,18 @@ ALTER TABLE ONLY public.stock_transactions ALTER COLUMN id SET DEFAULT nextval('
 ALTER TABLE ONLY public.stored_files ALTER COLUMN id SET DEFAULT nextval('public.stored_files_id_seq'::regclass);
 
 --
+-- Name: tag_links id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_links ALTER COLUMN id SET DEFAULT nextval('public.tag_links_id_seq'::regclass);
+
+--
+-- Name: tags id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tags ALTER COLUMN id SET DEFAULT nextval('public.tags_id_seq'::regclass);
+
+--
 -- Name: tasks id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3707,6 +3785,20 @@ ALTER TABLE ONLY public.stored_files
     ADD CONSTRAINT stored_files_stored_name_key UNIQUE (stored_name);
 
 --
+-- Name: tag_links tag_links_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_links
+    ADD CONSTRAINT tag_links_pkey PRIMARY KEY (id);
+
+--
+-- Name: tags tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tags
+    ADD CONSTRAINT tags_pkey PRIMARY KEY (id);
+
+--
 -- Name: tasks tasks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3887,6 +3979,13 @@ ALTER TABLE ONLY public.saved_views
 
 ALTER TABLE ONLY public.segments
     ADD CONSTRAINT uq_segments_tenant_name UNIQUE (tenant_id, name);
+
+--
+-- Name: tag_links uq_tag_link_once; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_links
+    ADD CONSTRAINT uq_tag_link_once UNIQUE (tenant_id, tag_id, entity, record_id);
 
 --
 -- Name: whatsapp_templates uq_whatsapp_templates_name_language; Type: CONSTRAINT; Schema: public; Owner: -
@@ -5048,6 +5147,30 @@ CREATE INDEX ix_stock_transactions_tenant_id ON public.stock_transactions USING 
 CREATE INDEX ix_stored_files_tenant_id ON public.stored_files USING btree (tenant_id);
 
 --
+-- Name: ix_tag_links_record; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tag_links_record ON public.tag_links USING btree (tenant_id, entity, record_id);
+
+--
+-- Name: ix_tag_links_tag_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tag_links_tag_id ON public.tag_links USING btree (tag_id);
+
+--
+-- Name: ix_tag_links_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tag_links_tenant_id ON public.tag_links USING btree (tenant_id);
+
+--
+-- Name: ix_tags_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_tags_tenant_id ON public.tags USING btree (tenant_id);
+
+--
 -- Name: ix_tasks_contact; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5190,6 +5313,12 @@ CREATE UNIQUE INDEX uq_price_book_items_tenant_sku ON public.price_book_items US
 --
 
 CREATE UNIQUE INDEX uq_quotes_tenant_number ON public.quotes USING btree (tenant_id, number) WHERE (number IS NOT NULL);
+
+--
+-- Name: uq_tags_tenant_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_tags_tenant_name ON public.tags USING btree (tenant_id, lower((name)::text));
 
 --
 -- Name: invoice_history trg_invoice_history_append_only; Type: TRIGGER; Schema: public; Owner: -
@@ -5857,6 +5986,41 @@ ALTER TABLE ONLY public.stored_files
     ADD CONSTRAINT stored_files_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
+-- Name: tag_links tag_links_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_links
+    ADD CONSTRAINT tag_links_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: tag_links tag_links_tag_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_links
+    ADD CONSTRAINT tag_links_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tags(id) ON DELETE CASCADE;
+
+--
+-- Name: tag_links tag_links_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tag_links
+    ADD CONSTRAINT tag_links_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+--
+-- Name: tags tags_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tags
+    ADD CONSTRAINT tags_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: tags tags_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tags
+    ADD CONSTRAINT tags_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+--
 -- Name: tasks tasks_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6305,6 +6469,18 @@ ALTER TABLE public.stock_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stored_files ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: tag_links; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tag_links ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tags; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tags ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: tasks; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6691,6 +6867,18 @@ CREATE POLICY tenant_isolation ON public.stock_transactions USING (((NULLIF(curr
 --
 
 CREATE POLICY tenant_isolation ON public.stored_files USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: tag_links tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.tag_links USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
+
+--
+-- Name: tags tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.tags USING (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer))) WITH CHECK (((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text) OR (tenant_id = (NULLIF(NULLIF(current_setting('app.current_tenant'::text, true), ''::text), 'bypass'::text))::integer)));
 
 --
 -- Name: tasks tenant_isolation; Type: POLICY; Schema: public; Owner: -

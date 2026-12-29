@@ -11,9 +11,11 @@ DELETE /v1/api/companies/{company_id}/attachments/{file_id}
 DELETE /v1/api/companies/{company_id}/contacts/{contact_id}
 DELETE /v1/api/contacts/{contact_id}
 DELETE /v1/api/contacts/{contact_id}/attachments/{file_id}
+DELETE /v1/api/contacts/{contact_id}/tags/{tag_id}
 DELETE /v1/api/custom-fields/{definition_id}
 DELETE /v1/api/deals/{deal_id}
 DELETE /v1/api/deals/{deal_id}/attachments/{file_id}
+DELETE /v1/api/deals/{deal_id}/tags/{tag_id}
 DELETE /v1/api/finance/invoices/{invoice_id}
 DELETE /v1/api/finance/payments-provider
 DELETE /v1/api/finance/recurring-invoices/{schedule_id}
@@ -27,6 +29,7 @@ DELETE /v1/api/saved-replies/{saved_reply_id}
 DELETE /v1/api/saved-views/{view_id}
 DELETE /v1/api/segments/{segment_id}
 DELETE /v1/api/stages/{stage_id}
+DELETE /v1/api/tags/{tag_id}
 GET /
 GET /docs
 GET /docs/oauth2-redirect
@@ -75,12 +78,14 @@ GET /v1/api/contacts/{contact_id}
 GET /v1/api/contacts/{contact_id}/attachments
 GET /v1/api/contacts/{contact_id}/companies
 GET /v1/api/contacts/{contact_id}/consent
+GET /v1/api/contacts/{contact_id}/tags
 GET /v1/api/custom-fields
 GET /v1/api/deals/
 GET /v1/api/deals/export
 GET /v1/api/deals/{deal_id}/attachments
 GET /v1/api/deals/{deal_id}/attachments/{file_id}
 GET /v1/api/deals/{deal_id}/notes
+GET /v1/api/deals/{deal_id}/tags
 GET /v1/api/email/queue/{job_id}
 GET /v1/api/evidence/leads/{lead_id}/pages
 GET /v1/api/evidence/who-opened
@@ -131,6 +136,7 @@ GET /v1/api/segments/fields
 GET /v1/api/stages
 GET /v1/api/status/message/{msg_id}
 GET /v1/api/status/summary
+GET /v1/api/tags
 GET /v1/api/tasks
 GET /v1/api/tasks/{task_id}
 GET /v1/api/tenants/{tenant_id}
@@ -201,12 +207,14 @@ POST /v1/api/contacts
 POST /v1/api/contacts/merge
 POST /v1/api/contacts/{contact_id}/attachments
 POST /v1/api/contacts/{contact_id}/consent
+POST /v1/api/contacts/{contact_id}/tags
 POST /v1/api/custom-fields
 POST /v1/api/deals/
 POST /v1/api/deals/{deal_id}/attachments
 POST /v1/api/deals/{deal_id}/close
 POST /v1/api/deals/{deal_id}/notes
 POST /v1/api/deals/{deal_id}/reopen
+POST /v1/api/deals/{deal_id}/tags
 POST /v1/api/email/send-email
 POST /v1/api/exports/jobs
 POST /v1/api/files
@@ -258,6 +266,7 @@ POST /v1/api/saved-views
 POST /v1/api/segments
 POST /v1/api/segments/preview
 POST /v1/api/stages
+POST /v1/api/tags
 POST /v1/api/tasks
 POST /v1/api/tasks/{task_id}/cancel
 POST /v1/api/tasks/{task_id}/complete
