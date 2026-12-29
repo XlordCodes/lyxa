@@ -692,3 +692,29 @@ not the check: the smoke run should look like a deployment, with a real mounted 
 borrowing the development flag. Proposed change, not yet made: drop `FILE_STORAGE_ALLOW_UNMOUNTED` from
 `/tmp/ci.env`, set `FILE_STORAGE_DIR=/data`, and run the container with `-v "$PWD/.ci-files:/data"` so the
 startup check passes for the reason it exists.
+
+## Hosted CI is green on main again - run `52412764787`
+
+Every push to main had been failing the CI workflow while the local gate was green. Three separate causes,
+none of them the product, all found from the run logs:
+
+1. **A test read the shape of one box's DATABASE_URL** (`afa732a`). `test_the_ssl_setting_decides_the_connection`
+   built its contradictory URL by appending `&sslmode=...`, which is a query string only when the URL already
+   has one. The local gate's URL carries `?host=/tmp`; GitHub's has no query, so the append became part of the
+   database name. Proved red by running the file against a URL with no query string, and confirmed in
+   GitHub's environment on run `52399338384` (Backend tests -> success, Run pytest -> success).
+2. **The workflow turned off a guard to make a production image start** (`76a95ec`). The container step set
+   `FILE_STORAGE_ALLOW_UNMOUNTED=true`, which `file_store.startup_problem` refuses on a production
+   deployment on purpose. The step now gives the container a real mounted `/data`.
+3. **The container had to start as root** (`3177864`). The mount arrives owned by root and the entrypoint
+   chowns it then drops to appuser, which it can only do when the process starts as root. `--user 0` on the
+   `docker run` is the thing that does it. `RAILWAY_RUN_UID=0` was tried first and does nothing: the
+   entrypoint never reads it, it only checks the uid it actually has.
+
+Evidence: CI run **`52412764787`** on `3177864` completed **success** - Frontend build, Backend tests and PDF
+in the deploy image all green - with the PDF job's `Start the container and serve one request`,
+`Refuse to start on a role that can bypass row level security` and `Report what it cost` steps each
+conclusion `success`. Those last three had not executed in weeks, so the security check among them was
+silently not running; it runs again and it passes.
+
+Nothing was muted or deleted to make the emails stop.
