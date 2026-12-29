@@ -96,6 +96,7 @@ def set_target(
 
 
 def list_targets(db: Session, tenant_id: int, *, owner_id: Optional[int] = None) -> List[SalesTarget]:
+    """This workspace's targets, newest period first, optionally for one person."""
     query = db.query(SalesTarget).filter(SalesTarget.tenant_id == tenant_id)
     if owner_id is not None:
         query = query.filter(SalesTarget.owner_id == owner_id)
@@ -103,6 +104,7 @@ def list_targets(db: Session, tenant_id: int, *, owner_id: Optional[int] = None)
 
 
 def delete_target(db: Session, tenant_id: int, target_id: int) -> None:
+    """Remove a target. Another workspace's id is refused like one that never existed."""
     target = (
         db.query(SalesTarget)
         .filter(SalesTarget.id == target_id, SalesTarget.tenant_id == tenant_id)

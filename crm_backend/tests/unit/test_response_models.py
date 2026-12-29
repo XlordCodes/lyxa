@@ -19,6 +19,9 @@ from tests.route_table import app_routes
 # (method, path) -> why this route has no response model.
 ALLOWED_WITHOUT_SCHEMA = {
     ("POST", "/v1/api/auth/logout"): "204 with no body; there is nothing to type",
+    # Deleting a sales target: 204 with no body, because the row it described is
+    # gone. Nothing about the deleted target is returned, so nothing can leak.
+    ("DELETE", "/v1/api/sales/targets/{target_id}"): "204, no body; the target is gone",
     ("GET", "/"): "root banner, one string",
     ("GET", "/metrics"): "prometheus text, not JSON",
     ("GET", "/ops/health"): "infrastructure probe",

@@ -81,6 +81,7 @@ def delete_target(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_member()),
 ):
+    """Remove a target the workspace set. It answers 204: there is nothing to return."""
     try:
         sales_targets.delete_target(db, current_user.tenant_id, target_id)
     except Refusal as exc:

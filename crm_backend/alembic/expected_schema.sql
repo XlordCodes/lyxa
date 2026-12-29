@@ -2424,7 +2424,7 @@ CREATE TABLE public.sales_targets (
     period_start date NOT NULL,
     period_end date NOT NULL,
     amount_cents bigint NOT NULL,
-    currency character varying(3) NOT NULL,
+    currency character varying(3) DEFAULT 'INR'::character varying NOT NULL,
     created_by integer,
     created_at timestamp with time zone DEFAULT now()
 );
