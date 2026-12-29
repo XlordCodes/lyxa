@@ -520,13 +520,40 @@ built since, which is why the old number should not be quoted as current.
 
 ## Open
 
+## A CI job proves what it declares - branch `a-ci-proves-what-it-declares`
+
+The finding, from this week: the PDF job's refusal-to-start check sat behind a build
+step, so for weeks the badge was red for a reason that had nothing to do with the check
+it exists for, and a green badge would have said nothing about whether the later steps
+ran at all. A job reports the steps that ran. It says nothing about the ones that did
+not, and the ways a step stops running are all quiet: it is deleted in a refactor, its
+`if:` stops matching, or an earlier step fails and it is never reached.
+
+Two halves, and the second is the one that can fail:
+
+- **`crm_backend/ops/ci-steps.json` declares each job's steps in order.** Every step in
+  the workflow carries that id, and each job's last step runs
+  `ops/ci_steps.py check --job <job> --steps '${{ toJSON(steps) }}'` with
+  `if: always()`, so a step that is missing, renamed, moved, added without saying so, or
+  skipped fails the job by name - including a job that stopped early, which otherwise
+  goes red for its own reason and hides the rest.
+- **The workflow also runs weekly, on the clock.** A workflow that only runs on a push
+  stops proving anything when pushes stop: an image that is no longer pullable, a secret
+  that expired, a service that changed under it. Weekly rather than daily, because this
+  is a heartbeat and a daily run of a twenty-minute job is noise nobody reads.
+
+Eight tests, proved red by mutation: removing a step's id from the workflow fails the
+order test; making the check report nothing fails all four of its own tests; dropping the
+schedule fails its test. The runtime half is proved in the only place it can be - the CI
+run on the merge, where the check step has to run and pass in GitHub's own environment.
+
 ## The open table is clear - what is left is the CI guard
 
 Every row in Open is now either fixed with the proof beside it or was stale when it was
 checked against the code. The next piece of work is the one Syed approved on 29 Dec: a
 scheduled weekly run of the CI workflow on main, and a check that the workflow's declared
 step list is what actually runs, so a job cannot quietly stop exercising its later steps.
-Not started yet; it gets its own entry when it lands.
+Built on branch `a-ci-proves-what-it-declares`; see the entry above.
 
 
 | Item | State | Why, or what is next |

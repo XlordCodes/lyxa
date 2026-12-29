@@ -25,6 +25,14 @@ on:
       - "docs/**"
       - "LICENSE"
 
+  # A weekly run, on the clock rather than on a push. The failure this catches is
+  # a workflow that stops proving anything without anybody noticing: an image that
+  # is no longer pullable, a step that now wants a secret nobody refreshed, a
+  # service that changed under it. No push means no run, so the badge stays green
+  # by not running. Monday morning is when somebody can act on a red one.
+  schedule:
+    - cron: "0 3 * * 1"
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -104,9 +112,11 @@ jobs:
 
     steps:
       - name: Checkout
+        id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python 3.11
+        id: python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
@@ -114,12 +124,14 @@ jobs:
           cache-dependency-path: crm_backend/requirements.txt
 
       - name: Install the PostgreSQL client tools
+        id: pg-client
         # The schema tests dump the database with pg_dump and now fail rather
         # than skip when it is missing. The runner image happens to ship it;
         # installing it here means the guard does not depend on that.
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
 
       - name: System libraries the PDF renderer needs
+        id: system-libs
         # The same packages the deploy image carries. Without them the renderer
         # test fails here rather than in production, which is the point.
         run: |
@@ -128,11 +140,13 @@ jobs:
             libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 libffi8 fonts-dejavu-core
 
       - name: Install dependencies
+        id: deps
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Set up Node for the action inventory
+        id: node
         # tests/unit/test_the_inventory_runs_in_the_gate.py runs
         # scripts/action-inventory.mjs, which imports typescript from the
         # frontend's node_modules. Without this the three inventory guards fail
@@ -146,13 +160,16 @@ jobs:
           cache-dependency-path: crm_frontend/package-lock.json
 
       - name: Install the frontend packages the inventory reads
+        id: frontend-packages
         run: npm ci
         working-directory: crm_frontend
 
       - name: Build the schema from the migrations
+        id: schema
         run: alembic upgrade head
 
       - name: Create the application role the API connects as
+        id: app-role
         # The suite connects as postgres, a superuser, so row level security is
         # bypassed for every test in it. This creates the role the API actually
         # uses, so tests/integration/test_rls_against_the_app_role.py can ask the
@@ -168,9 +185,18 @@ jobs:
         run: bash ops/init-app-role.sh
 
       - name: Run pytest
+        id: pytest
         env:
           RLS_APP_DATABASE_URL: postgresql://crm_app:crm_app_ci_password@localhost:5432/crm_test
         run: pytest -v
+
+      - name: Every declared step ran
+        # Last on purpose, and `always()`: a job that stopped at its second
+        # step has to say so rather than just going red for its own reason.
+        # The ids above are the declaration in crm_backend/ops/ci-steps.json.
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: python3 crm_backend/ops/ci_steps.py check --job backend --steps '${{ toJSON(steps) }}'
 
   frontend:
     name: Frontend build
@@ -182,9 +208,11 @@ jobs:
 
     steps:
       - name: Checkout
+        id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node 22
+        id: node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
@@ -192,24 +220,36 @@ jobs:
           cache-dependency-path: crm_frontend/package-lock.json
 
       - name: Install dependencies
+        id: deps
         run: npm ci
 
       - name: Lint
+        id: lint
         run: npm run lint
 
       # The accessibility check, so a label that stops being tied to its field
       # or a button that loses its name fails the build instead of reaching a
       # person. Runs before the build because it is the faster signal.
       - name: Accessibility check
+        id: a11y
         run: npm test
 
       - name: Type-check and build
+        id: build
         run: npm run build
 
   # The renderer needs system libraries that a slim image does not carry, and a
   # missing one fails at run time rather than at build time. So this builds the
   # image the app actually deploys in, renders an invoice inside it, and prints
   # what it cost. A local `pip install` proves the library, not the image.
+
+      - name: Every declared step ran
+        # Last on purpose, and `always()`: a job that stopped at its second
+        # step has to say so rather than just going red for its own reason.
+        # The ids above are the declaration in crm_backend/ops/ci-steps.json.
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: python3 crm_backend/ops/ci_steps.py check --job frontend --steps '${{ toJSON(steps) }}'
   pdf:
     name: PDF in the deploy image
     runs-on: ubuntu-latest
@@ -244,6 +284,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        id: checkout
 
       - name: Build the backend image
         id: build
@@ -254,6 +295,7 @@ jobs:
           echo "size=$(docker image inspect lyxa-backend:ci --format '{{.Size}}' | numfmt --to=iec)" >> "$GITHUB_OUTPUT"
 
       - name: Render an invoice inside that image
+        id: render
         # The script is in the image because the Dockerfile copies the backend
         # into /code. No mount: this is the image's own copy of the code.
         # --entrypoint python on purpose: this job tests the renderer, not the
@@ -261,6 +303,7 @@ jobs:
         run: docker run --rm --entrypoint python lyxa-backend:ci scripts/render_sample_invoice.py
 
       - name: Create the application role the API connects as
+        id: app-role
         # The API must not connect as the postgres superuser: Postgres lets a
         # superuser past every row level security policy, so the tenant policies
         # would be decorative. This is the same script a deployment runs.
@@ -279,6 +322,7 @@ jobs:
           bash crm_backend/ops/init-app-role.sh
 
       - name: Start the container and serve one request
+        id: serve
         # The row this proves: a plain build of the repository starts and serves
         # a request. Nothing here is the deploy path - it is `docker build` on
         # the repository and then `docker run` with the image's own entrypoint,
@@ -344,6 +388,7 @@ jobs:
           exit 1
 
       - name: Refuse to start on a role that can bypass row level security
+        id: refuse-rls-bypass
         # The other half of the check: the same image, the same entrypoint, the
         # superuser's connection string. It must exit non-zero and say which role
         # it found, or the refusal is a comment rather than a guard.
@@ -372,6 +417,7 @@ jobs:
           echo "the refusal fired on a superuser connection"
 
       - name: Report what it cost
+        id: cost
         run: |
           echo "image size: ${{ steps.build.outputs.size }}"
           echo "build seconds: ${{ steps.build.outputs.seconds }}"
@@ -383,3 +429,11 @@ jobs:
             echo "| image size | ${{ steps.build.outputs.size }} |"
             echo "| build time | ${{ steps.build.outputs.seconds }}s |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Every declared step ran
+        # Last on purpose, and `always()`: a job that stopped at its second
+        # step has to say so rather than just going red for its own reason.
+        # The ids above are the declaration in crm_backend/ops/ci-steps.json.
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: python3 crm_backend/ops/ci_steps.py check --job pdf --steps '${{ toJSON(steps) }}'

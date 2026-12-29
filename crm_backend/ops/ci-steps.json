@@ -1,0 +1,6 @@
+{
+  "_comment": "The steps each CI job is meant to run, in order. The workflow gives every step this id, and each job's last step compares what actually ran with this list - so a step that is dropped, renamed or silently skipped fails the job instead of leaving a green badge that proves less than it did last week. tests/unit/test_the_workflow_runs_what_it_declares.py holds the workflow to this file.",
+  "backend": ["checkout", "python", "pg-client", "system-libs", "deps", "node", "frontend-packages", "schema", "app-role", "pytest"],
+  "frontend": ["checkout", "node", "deps", "lint", "a11y", "build"],
+  "pdf": ["checkout", "build", "render", "app-role", "serve", "refuse-rls-bypass", "cost"]
+}
