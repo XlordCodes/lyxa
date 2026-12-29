@@ -1127,10 +1127,10 @@
         {
           "verb": "POST",
           "path": "/sales/targets",
-          "route": null
+          "route": "/v1/api/sales/targets"
         }
       ],
-      "verdict": "missing-endpoint",
+      "verdict": "acts",
       "reason": null
     },
     {
@@ -6342,23 +6342,5 @@
       "reason": null
     }
   ],
-  "problems": [
-    {
-      "file": "src/components/finance/SalesTargetCard.tsx",
-      "line": 175,
-      "tag": "Button",
-      "label": "submit",
-      "handler": "submit",
-      "endpoints": [
-        {
-          "verb": "POST",
-          "path": "/sales/targets",
-          "route": null
-        }
-      ],
-      "verdict": "missing-endpoint",
-      "reason": null,
-      "problem": "no route serves POST /sales/targets"
-    }
-  ]
+  "problems": []
 }
