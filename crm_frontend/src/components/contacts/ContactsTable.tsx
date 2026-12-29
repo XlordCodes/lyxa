@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Table,
     TableBody,
@@ -44,6 +45,12 @@ interface ContactsTableProps {
     tags?: { id: number; name: string; count: number }[];
     tagId?: number | null;
     onTagChange?: (tagId: number | null) => void;
+    /**
+     * Row selection, when the page owns a bulk action. The table draws the boxes
+     * and reports the ids; what happens to them is the page's business.
+     */
+    selectedIds?: number[];
+    onSelectedChange?: (ids: number[]) => void;
 }
 
 /*
@@ -99,6 +106,8 @@ export function ContactsTable({
     tags = [],
     tagId = null,
     onTagChange,
+    selectedIds,
+    onSelectedChange,
 }: ContactsTableProps) {
     const [localSorting, setLocalSorting] = useState<SortingState>([]);
     const serverSorted = onSortingChange !== undefined;
@@ -179,6 +188,24 @@ export function ContactsTable({
     const hasRows = table.getRowModel().rows.length > 0;
     const isFiltered = globalFilter.trim().length > 0;
 
+    // Selection, when the page asked for it. The boxes are the table's; what
+    // happens to the ids is the page's.
+    const selectable = onSelectedChange !== undefined;
+    const selected = new Set(selectedIds ?? []);
+    const pageIds = table.getRowModel().rows.map((row) => (row.original as ContactOut).id);
+    const allOnPage = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+    const toggle = (id: number) => {
+        if (!onSelectedChange) return;
+        const next = new Set(selected);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        onSelectedChange([...next]);
+    };
+    const toggleAll = () => {
+        if (!onSelectedChange) return;
+        onSelectedChange(allOnPage ? [] : [...new Set([...selected, ...pageIds])]);
+    };
+
     return (
         <div className="flex w-full flex-col">
             {/* Table controls */}
@@ -222,6 +249,16 @@ export function ContactsTable({
                 <TableHeader>
                     {table.getHeaderGroups().map((headerGroup) => (
                         <TableRow key={headerGroup.id} className="hover:bg-transparent">
+                            {selectable ? (
+                                <TableHead className="w-8 px-3.5">
+                                    <Checkbox
+                                        className="tap-24"
+                                        aria-label="Select every contact on this page"
+                                        checked={allOnPage}
+                                        onCheckedChange={toggleAll}
+                                    />
+                                </TableHead>
+                            ) : null}
                             {headerGroup.headers.map((header) => (
                                 <TableHead
                                     key={header.id}
@@ -244,6 +281,16 @@ export function ContactsTable({
                                 onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                                 className={onRowClick ? 'cursor-pointer' : undefined}
                             >
+                                {selectable ? (
+                                    <TableCell className="w-8 px-3.5">
+                                        <Checkbox
+                                            className="tap-24"
+                                            aria-label={`Select ${row.original.name}`}
+                                            checked={selected.has(row.original.id)}
+                                            onCheckedChange={() => toggle(row.original.id)}
+                                        />
+                                    </TableCell>
+                                ) : null}
                                 {row.getVisibleCells().map((cell) => (
                                     <TableCell key={cell.id} className="px-3.5">
                                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -253,7 +300,7 @@ export function ContactsTable({
                         ))
                     ) : (
                         <TableRow className="hover:bg-transparent">
-                            <TableCell colSpan={columns.length} className="h-auto p-0">
+                            <TableCell colSpan={columns.length + (selectable ? 1 : 0)} className="h-auto p-0">
                                 {isFiltered ? (
                                     <EmptyState
                                         title={`Nothing matches “${globalFilter}”`}
@@ -290,6 +337,16 @@ export function ContactsTable({
                                 onClick={onRowClick ? () => onRowClick(contact) : undefined}
                                 className={`px-3.5 py-3 ${onRowClick ? 'cursor-pointer' : ''}`}
                             >
+                                {selectable ? (
+                                    <div className="mb-1">
+                                        <Checkbox
+                                            className="tap-24"
+                                            aria-label={`Select ${contact.name}`}
+                                            checked={selected.has(contact.id)}
+                                            onCheckedChange={() => toggle(contact.id)}
+                                        />
+                                    </div>
+                                ) : null}
                                 <div className="flex items-baseline justify-between gap-2">
                                     <span className="text-body font-medium text-ink">{contact.name}</span>
                                     <span className="text-micro text-ink-3">

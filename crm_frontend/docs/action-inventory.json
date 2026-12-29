@@ -441,8 +441,89 @@
       ]
     },
     {
+      "file": "src/components/contacts/ContactsBulkBar.tsx",
+      "line": 123,
+      "tag": "Button",
+      "label": "Assign to me",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/contacts/bulk-assign",
+          "route": "/v1/api/contacts/bulk-assign"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/contacts/ContactsBulkBar.tsx",
+      "line": 126,
+      "tag": "Button",
+      "label": "Add a tag",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactsBulkBar.tsx",
+      "line": 129,
+      "tag": "Button",
+      "label": "Delete",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/contacts/bulk-delete",
+          "route": "/v1/api/contacts/bulk-delete"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/contacts/ContactsBulkBar.tsx",
+      "line": 132,
+      "tag": "Button",
+      "label": "Clear",
+      "handler": "onDone",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactsBulkBar.tsx",
+      "line": 146,
+      "tag": "Input",
+      "label": "Input at line 146",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/components/contacts/ContactsBulkBar.tsx",
+      "line": 167,
+      "tag": "Button",
+      "label": "Add the tag",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/contacts/bulk-tag",
+          "route": "/v1/api/contacts/bulk-tag"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
       "file": "src/components/contacts/ContactsTable.tsx",
-      "line": 119,
+      "line": 128,
       "tag": "button",
       "label": "Name",
       "handler": "inline",
@@ -453,7 +534,7 @@
     },
     {
       "file": "src/components/contacts/ContactsTable.tsx",
-      "line": 149,
+      "line": 158,
       "tag": "button",
       "label": "Created",
       "handler": "inline",
@@ -464,9 +545,9 @@
     },
     {
       "file": "src/components/contacts/ContactsTable.tsx",
-      "line": 189,
+      "line": 216,
       "tag": "Input",
-      "label": "Input at line 189",
+      "label": "Input at line 216",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -475,9 +556,9 @@
     },
     {
       "file": "src/components/contacts/ContactsTable.tsx",
-      "line": 201,
+      "line": 228,
       "tag": "select",
-      "label": "select at line 201",
+      "label": "select at line 228",
       "handler": "inline",
       "endpoints": [],
       "verdict": "passed-in",
@@ -488,9 +569,9 @@
     },
     {
       "file": "src/components/contacts/ContactsTable.tsx",
-      "line": 242,
+      "line": 279,
       "tag": "TableRow",
-      "label": "TableRow at line 242",
+      "label": "TableRow at line 279",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -499,7 +580,7 @@
     },
     {
       "file": "src/components/contacts/ContactsTable.tsx",
-      "line": 262,
+      "line": 309,
       "tag": "button",
       "label": "Clear search",
       "handler": "inline",
@@ -510,9 +591,9 @@
     },
     {
       "file": "src/components/contacts/ContactsTable.tsx",
-      "line": 288,
+      "line": 335,
       "tag": "li",
-      "label": "li at line 288",
+      "label": "li at line 335",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3009,9 +3090,9 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 144,
+      "line": 151,
       "tag": "Input",
-      "label": "Input at line 144",
+      "label": "Input at line 151",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3020,9 +3101,9 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 154,
+      "line": 161,
       "tag": "Input",
-      "label": "Input at line 154",
+      "label": "Input at line 161",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3031,9 +3112,9 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 165,
+      "line": 172,
       "tag": "Input",
-      "label": "Input at line 165",
+      "label": "Input at line 172",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3042,7 +3123,7 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 175,
+      "line": 182,
       "tag": "Button",
       "label": "handleSubmit",
       "handler": "handleSubmit",
@@ -3058,7 +3139,7 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 224,
+      "line": 231,
       "tag": "Button",
       "label": "Back to first page",
       "handler": "inline",
@@ -3069,7 +3150,7 @@
     },
     {
       "file": "src/pages/Contacts.tsx",
-      "line": 228,
+      "line": 235,
       "tag": "Button",
       "label": "Add your first contact",
       "handler": "inline",

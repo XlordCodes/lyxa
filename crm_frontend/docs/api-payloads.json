@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 225,
-    "literal": 49,
+    "calls": 228,
+    "literal": 52,
     "incomplete": 4,
     "non_literal": 38,
-    "with_body": 91
+    "with_body": 94
   },
   "calls": [
     {
@@ -72,6 +72,38 @@
       "path": "/contacts/{contactid}",
       "kind": "none",
       "keys": []
+    },
+    {
+      "file": "src/components/contacts/ContactsBulkBar.tsx",
+      "line": 59,
+      "method": "POST",
+      "path": "/contacts/bulk-assign",
+      "kind": "literal",
+      "keys": [
+        "contact_ids",
+        "owner_id"
+      ]
+    },
+    {
+      "file": "src/components/contacts/ContactsBulkBar.tsx",
+      "line": 78,
+      "method": "POST",
+      "path": "/contacts/bulk-tag",
+      "kind": "literal",
+      "keys": [
+        "contact_ids",
+        "name"
+      ]
+    },
+    {
+      "file": "src/components/contacts/ContactsBulkBar.tsx",
+      "line": 99,
+      "method": "POST",
+      "path": "/contacts/bulk-delete",
+      "kind": "literal",
+      "keys": [
+        "contact_ids"
+      ]
     },
     {
       "file": "src/components/dashboard/CommandChat.tsx",

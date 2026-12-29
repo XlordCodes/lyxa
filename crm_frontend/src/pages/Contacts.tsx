@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '@/components/contacts/ContactDrawer';
 import { useContacts, type ContactSort } from '@/hooks/useContacts';
 import { useWorkspaceTags } from '@/hooks/useTags';
+import { ContactsBulkBar } from '@/components/contacts/ContactsBulkBar';
+import { useAuth } from '@/hooks/useAuth';
 import type { SortingState } from '@tanstack/react-table';
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 import { ListState } from '@/components/ui/list-state';
@@ -66,6 +68,11 @@ export function Contacts() {
     // same reason the search is: filtering the loaded page answers a different
     // question than the one the header asks.
     const [tagId, setTagId] = useState<number | null>(null);
+    // Which rows the person has ticked. Cleared when the list changes underneath
+    // them, because a selection of ids that are no longer on the page is a bar
+    // that acts on rows nobody can see.
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const { user } = useAuth();
     const { data: workspaceTags = [] } = useWorkspaceTags();
     const { data, isLoading, isError, error, isFetching, refetch } = useContacts(
         page,
@@ -231,8 +238,17 @@ export function Contacts() {
                         )
                     }
                 >
+                    {selectedIds.length > 0 ? (
+                        <ContactsBulkBar
+                            contactIds={selectedIds}
+                            userId={user?.id ?? 0}
+                            onDone={() => setSelectedIds([])}
+                        />
+                    ) : null}
                     <ContactsTable
                         contacts={contacts}
+                        selectedIds={selectedIds}
+                        onSelectedChange={setSelectedIds}
                         onRowClick={(contact) => openContact(contact.id)}
                         search={search}
                         onSearchChange={(value) => {

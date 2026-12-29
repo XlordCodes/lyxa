@@ -546,7 +546,20 @@ Seven tests, proved red by removing the blockers check (the refusal test then de
 customer who has deals). The tenant sweep took the three routes with an empty selection, so
 it reaches the handler and changes nothing.
 
-Still to come in this item: the selection UI on the contacts table - checkboxes and a bar.
+**The selection, on the table** (second slice, same branch). A checkbox on every row and in the
+header, on the table and in the stacked list below md, so a phone is not the screen where a
+selection is impossible. When anything is ticked a bar appears above the list: how many are
+selected, and three actions - assign to me, add a tag, delete. The delete asks for the password
+the same way the single delete does, because one request that removes a list is the shape a
+stolen session would use, and the server's own refusal (which names the customers whose deals
+or schedules block it) is shown as it comes.
+
+Assign is "assign to me" on purpose: there is no team object yet, and the person picker belongs
+with teams and territories, which are parked. Four frontend tests, proved red by dropping the
+password header from the bulk delete. The target-size guard caught the checkboxes at 16px, so
+each carries the 24px tap area the rest of the product uses.
+
+That finishes this item.
 
 ## Tags on contacts and deals - branch `a-label-on-a-record`
 
