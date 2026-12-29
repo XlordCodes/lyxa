@@ -718,3 +718,15 @@ conclusion `success`. Those last three had not executed in weeks, so the securit
 silently not running; it runs again and it passes.
 
 Nothing was muted or deleted to make the emails stop.
+
+## The stacked deal row's controls, pressed - MERGED as `0882206`
+
+The deals driver opened the close dialog and nothing else. The stacked rows below md carry notes, tasks and
+delete, and none of them had been pressed by anything but a person. The driver now opens each with a real
+click, checks the dialog's own words (the notes dialog names the deal and its value, delete asks "Delete this
+deal?"), and dismisses each rather than confirming - the delete would remove a deal every later run needs.
+
+Two failed attempts before it worked, both my driver rather than the page: the delete control's aria-label is
+"Delete deal 3" and I matched it against a pattern built from "Delete for deal". The lesson is the same one
+this file keeps recording - a check that reports a missing control has to be sure it looked for the right
+name first.
