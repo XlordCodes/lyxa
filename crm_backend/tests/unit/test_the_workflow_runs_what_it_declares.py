@@ -173,6 +173,23 @@ def test_the_check_fails_on_a_step_the_declaration_does_not_have():
     assert "not in the declaration" in result.stderr
 
 
+def test_a_service_container_is_not_a_step():
+    """
+    The first real run found this and failed on it, which is why it is a test.
+
+    A job with services has them in its steps context under a hashed id. They are
+    the database and the cache, not steps, and treating one as an undeclared step
+    turns a green job red for a reason nobody would find by reading the workflow.
+    """
+    job = "pdf"
+    steps = {name: {"outcome": "success"} for name in declared()[job]}
+    steps["8e0e589e9c4f4857be331168fecc80ff"] = {"outcome": "success"}
+
+    result = check(job, steps)
+
+    assert result.returncode == 0, result.stderr
+
+
 def test_the_check_fails_on_a_job_that_is_not_declared():
     """A new job with no declaration is not silently exempt."""
     result = check("nightly", {"checkout": {"outcome": "success"}})

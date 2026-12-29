@@ -31,9 +31,18 @@ and this file together.
 import argparse
 import json
 import os
+import re
 import sys
 
 DECLARATION = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ci-steps.json")
+
+#: Service containers show up in a job's steps context under a hashed id of their
+#: own - a database, a cache. They are not steps: they are what the job needs to
+#: start, and they are success whenever the job started at all. The first run of
+#: this check in GitHub found one and failed the PDF job for it, which is the
+#: right way to be wrong: the check refused to pass on something it did not
+#: understand, and the fix is to say what that thing is.
+CONTAINER_ID = re.compile(r"^[0-9a-f]{32}$")
 
 
 def load(path: str = DECLARATION) -> dict:
@@ -60,6 +69,8 @@ def check(job: str, steps: dict, declaration: dict) -> list:
         if name not in steps:
             problems.append(f"{job}: the declared step '{name}' is not in the job")
     for name in actual:
+        if CONTAINER_ID.match(name):
+            continue
         if name not in declared:
             problems.append(
                 f"{job}: the step '{name}' ran but is not in the declaration - add it to ci-steps.json"

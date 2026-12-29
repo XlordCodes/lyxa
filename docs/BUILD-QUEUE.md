@@ -520,6 +520,23 @@ built since, which is why the old number should not be quoted as current.
 
 ## Open
 
+## A service container is not a step - branch `a-ci-steps-knows-a-container`
+
+The first real run of the step check failed the PDF job, and it was right to. Every one of
+the seven declared steps ran and passed; the check also found a step it did not know:
+`8e0e589e9c4f4857be331168fecc80ff`. That is a service container - the postgres the job
+needs - which GitHub reports in a job's steps context under a hashed id of its own. The
+frontend job, which has no services, passed cleanly.
+
+So the check refused to pass on something it did not understand, which is the right way to
+be wrong: a check that waves through what it cannot name is the check this work exists to
+replace. The fix is to say what that entry is, and a test now feeds the script the exact
+context the PDF job produced.
+
+Proved by the run itself: `52438060322`, PDF job `162213952269`, step 10 "Every declared
+step ran" failure, with the seven real steps above it green. Recorded because the next
+person to see a red PDF job should know it was this and not the renderer.
+
 ## A CI job proves what it declares - branch `a-ci-proves-what-it-declares`
 
 The finding, from this week: the PDF job's refusal-to-start check sat behind a build
