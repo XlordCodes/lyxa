@@ -138,6 +138,8 @@ GET /v1/api/saved-views
 GET /v1/api/saved-views/fields
 GET /v1/api/segments
 GET /v1/api/segments/fields
+GET /v1/api/sequences
+GET /v1/api/sequences/{sequence_id}/runs
 GET /v1/api/stages
 GET /v1/api/status/message/{msg_id}
 GET /v1/api/status/summary
@@ -276,6 +278,9 @@ POST /v1/api/saved-replies
 POST /v1/api/saved-views
 POST /v1/api/segments
 POST /v1/api/segments/preview
+POST /v1/api/sequences
+POST /v1/api/sequences/run-due
+POST /v1/api/sequences/{sequence_id}/enabled
 POST /v1/api/stages
 POST /v1/api/tags
 POST /v1/api/tasks
@@ -298,3 +303,4 @@ PUT /v1/api/finance/payments-provider
 PUT /v1/api/ingest-keys/{key_id}/feed
 PUT /v1/api/leads/{lead_id}
 PUT /v1/api/quotes/{quote_id}
+PUT /v1/api/sequences/{sequence_id}/steps
