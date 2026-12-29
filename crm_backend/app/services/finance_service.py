@@ -13,7 +13,7 @@ Responsible for:
 from app.core.errors import Refusal
 import logging
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from typing import List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -26,7 +26,7 @@ from app.models.finance import CreditNote, Invoice
 from app.models.tenant import Tenant
 from app.services.audit_service import AuditService
 from app.services.money import invoice_outstanding, new_document_currency
-from app.core.money import sum_lines
+from app.core.money import money, sum_lines
 
 logger = logging.getLogger(__name__)
 
@@ -393,7 +393,9 @@ class FinanceService:
         subtotal = Decimal(str(invoice.subtotal)) if invoice.subtotal is not None else None
         revenue_share = note.amount
         if subtotal is not None and total > 0:
-            revenue_share = (note.amount * subtotal / total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            # Rounded by the shared rule, not by a copy of it: the amount that
+            # lands in the ledger is an amount like any other.
+            revenue_share = money(note.amount * subtotal / total)
             if revenue_share > note.amount:
                 revenue_share = note.amount
         tax_share = note.amount - revenue_share

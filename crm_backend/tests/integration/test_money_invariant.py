@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.models.crm import Contact
-from app.models.finance import Invoice, LedgerEntry, Payment
+from app.models.finance import CreditNote, Invoice, LedgerEntry, Payment
 
 from tests.integration.money_fixtures import issue_invoice_for_payment
 
@@ -62,6 +62,10 @@ MONEY_MUTATIONS = {
     # ledger entry. Covered by
     # test_a_recurring_run_issues_an_invoice_whose_books_balance below.
     ("POST", "/v1/api/finance/recurring-invoices/{schedule_id}/run-now"),
+    # A credit note takes money off what the customer owes and writes the mirror
+    # of the invoice's ledger entries. Covered by
+    # test_a_credit_note_keeps_the_books_balanced below.
+    ("POST", "/v1/api/finance/invoices/{invoice_id}/credit-notes"),
 }
 
 #: Finance mutations that cannot move money, each with the reason it is here.
@@ -168,6 +172,10 @@ def assert_books_balance(db: Session, invoice_id: int) -> None:
     # tax_total of ours and the two are the same number.
     tax_total = Decimal(str(invoice.tax_total or 0))
     payments_total = sum((Decimal(str(p.amount)) for p in invoice.payments), ZERO)
+    # Credit notes take money off the invoice without touching its total, so an
+    # invoice is settled when what was paid and what was credited together cover
+    # it - not when the payments alone do.
+    credited_total = sum((Decimal(str(n.amount)) for n in invoice.credit_notes), ZERO)
 
     assert total == items_total + tax_total, (
         f"Invoice {invoice_id}: total {total} does not equal its line items "
@@ -176,14 +184,19 @@ def assert_books_balance(db: Session, invoice_id: int) -> None:
     assert payments_total <= total, (
         f"Invoice {invoice_id}: {payments_total} paid against a total of {total}"
     )
+    assert payments_total + credited_total <= total, (
+        f"Invoice {invoice_id}: {payments_total} paid and {credited_total} credited "
+        f"against a total of {total}"
+    )
 
+    settled = payments_total + credited_total
     if invoice.status == "paid":
-        assert payments_total == total and total > ZERO, (
-            f"Invoice {invoice_id}: status paid but {payments_total} of {total} is paid"
+        assert settled == total and total > ZERO, (
+            f"Invoice {invoice_id}: status paid but {settled} of {total} is paid or credited"
         )
     elif invoice.status == "partial":
-        assert ZERO < payments_total < total, (
-            f"Invoice {invoice_id}: status partial but {payments_total} of {total} is paid"
+        assert ZERO < settled < total, (
+            f"Invoice {invoice_id}: status partial but {settled} of {total} is paid or credited"
         )
     elif invoice.status in ("draft", "sent", "overdue", "issued"):
         assert payments_total == ZERO, (
@@ -548,6 +561,93 @@ async def test_a_converted_quote_issues_an_invoice_whose_books_balance(
     invoice = db_session.get(Invoice, invoice_id)
     db_session.refresh(invoice)
     assert Decimal(str(invoice.total_amount)) == Decimal(quote["total_amount"])
+    assert_books_balance(db_session, invoice_id)
+
+
+async def test_a_credit_note_keeps_the_books_balanced(
+    client: AsyncClient, auth_headers: dict, test_user, db_session: Session
+):
+    """
+    A credit note is a money mutation: it takes an amount off what is owed and
+    writes the mirror of the invoice's ledger entries. So it gets the same
+    treatment as the other three - the invoice's own invariant is asserted after
+    it, the credit is checked against the amount, and the invoice can still be
+    settled afterwards.
+
+    The ledger check is the interesting one: an invoice debits receivable and
+    credits revenue and tax payable, and a credit note that only touched the
+    receivable would leave the tax summary saying the workspace collected tax it
+    has since given back.
+    """
+    contact = _contact(db_session, test_user.tenant_id, test_user.id)
+    _make_it_a_gst_workspace(db_session, test_user.tenant_id, contact)
+    invoice_id = await _issue_invoice(client, auth_headers, contact.id, random.Random(7))
+    assert_books_balance(db_session, invoice_id)
+
+    db_session.expire_all()
+    invoice = db_session.get(Invoice, invoice_id)
+    total = Decimal(str(invoice.total_amount))
+    amount = (total / 4).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    credited = await client.post(
+        f"/v1/api/finance/invoices/{invoice_id}/credit-notes",
+        json={"amount": f"{amount:.2f}", "reason": "Part of the order returned"},
+        headers=auth_headers,
+    )
+    assert credited.status_code == 200, credited.text
+    assert Decimal(str(credited.json()["amount_credited"])) == amount
+    assert Decimal(str(credited.json()["balance"])) == total - amount
+
+    # The invoice's own invariant still holds, and the credit is accounted for.
+    assert_books_balance(db_session, invoice_id)
+
+    db_session.expire_all()
+    note = db_session.query(CreditNote).filter(CreditNote.invoice_id == invoice_id).one()
+    entries = db_session.query(LedgerEntry).filter(
+        LedgerEntry.tenant_id == invoice.tenant_id,
+        LedgerEntry.reference_entity == "CreditNote",
+        LedgerEntry.reference_id == note.id,
+    ).all()
+    assert entries, "the credit note wrote no ledger entries"
+    receivable = sum(
+        (Decimal(str(e.amount)) for e in entries
+         if e.account == "receivable" and e.transaction_type == "credit"),
+        ZERO,
+    )
+    reversed_side = sum(
+        (Decimal(str(e.amount)) for e in entries
+         if e.account in ("revenue", "tax_payable") and e.transaction_type == "debit"),
+        ZERO,
+    )
+    assert receivable == amount, f"receivable credited {receivable} against a note of {amount}"
+    assert reversed_side == amount, (
+        f"revenue and tax debited {reversed_side} against a note of {amount}"
+    )
+
+    # And the split is the invoice's own: the note takes revenue and tax off in
+    # the proportions the invoice charged them. A note that reversed the whole
+    # amount against revenue alone would balance this invoice and still tell the
+    # tax summary that no tax was given back.
+    db_session.expire_all()
+    invoice = db_session.get(Invoice, invoice_id)
+    subtotal = Decimal(str(invoice.subtotal))
+    expected_revenue = (amount * subtotal / total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    revenue = sum(
+        (Decimal(str(e.amount)) for e in entries
+         if e.account == "revenue" and e.transaction_type == "debit"),
+        ZERO,
+    )
+    assert revenue == expected_revenue, (
+        f"revenue debited {revenue} against {expected_revenue}: the note did not reverse the "
+        f"invoice's own revenue and tax split ({subtotal} of {total})"
+    )
+
+    # And what is left can still be paid, reaching a paid invoice whose books
+    # balance: a credit is not a hole in the invoice.
+    paid = await _pay(client, auth_headers, invoice_id, total - amount)
+    assert paid.status_code == 200, paid.text
+    assert paid.json()["status"] == "paid", paid.text
+    assert Decimal(str(paid.json()["balance"])) == ZERO
     assert_books_balance(db_session, invoice_id)
 
 
