@@ -39,8 +39,17 @@ class PlatformAccessLog(Base):
     the action was listing every workspace), what they did, and when. Append-only
     by habit - nothing here is updated or deleted by the console.
 
-    Not tenant-scoped and not RLS-protected, like the owner table: it is the
-    console's own record, and a workspace must not be able to read or write it.
+    The workspace column is ``subject_tenant_id`` rather than ``tenant_id``, and
+    that is not a naming quirk. In this codebase ``tenant_id`` means "this row is
+    that workspace's data", and the row level security machinery treats every
+    table carrying it as data that has to be isolated per workspace. This row
+    belongs to no workspace; it is the console's record *about* one. Naming it
+    ``tenant_id`` would have demanded a tenant_isolation policy here, and that
+    policy would have made the row readable by the very workspace it names.
+
+    What protects it instead is ``console_only``: a policy that admits only the
+    session declaring the cross-tenant bypass, which is the console's own
+    connection. A workspace request reads no rows here and writes none.
     """
 
     __tablename__ = "platform_access_log"
@@ -48,7 +57,9 @@ class PlatformAccessLog(Base):
     id = Column(Integer, primary_key=True)
     owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     #: The workspace that was opened, or NULL for an action that spans them all.
-    tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="SET NULL"), nullable=True)
+    subject_tenant_id = Column(
+        Integer, ForeignKey("tenants.id", ondelete="SET NULL"), nullable=True
+    )
     #: What the owner did: "list", "support_view", "suspend", "reinstate".
     action = Column(String(32), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

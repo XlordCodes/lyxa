@@ -85,19 +85,46 @@ async def test_an_owner_sees_every_workspace_with_its_plan_and_usage(
         assert "last_activity" in row
 
 
-async def test_the_list_is_written_down(client, db_session, make_workspace_user, headers_for):
-    owner = make_workspace_user(role="admin")
-    _owner(db_session, owner)
+async def test_the_list_is_written_down(app_role_client, headers_for):
+    """
+    The row exists after the answer, in the database, not only in a transaction.
 
-    await client.get(LIST, headers=headers_for(owner))
+    The record is written on the console's own connection - the only one the
+    console_only policy admits - so the owner has to be committed before the
+    request, exactly as in production.
+    """
+    from app.core.roles import seed_workspace_roles
 
+    client, seed = app_role_client
+    tenant = models.Tenant(name=f"Written Down {uuid.uuid4().hex[:4]}")
+    seed.add(tenant)
+    seed.commit()
+    seed.refresh(tenant)
+    roles = seed_workspace_roles(seed, tenant.id)
+    owner = models.User(
+        email=f"console_{uuid.uuid4().hex[:8]}@example.com",
+        hashed_password="x",
+        name="Console Owner",
+        tenant_id=tenant.id,
+        role_id=roles["admin"].id,
+    )
+    seed.add(owner)
+    seed.commit()
+    seed.refresh(owner)
+    seed.add(models.PlatformOwner(user_id=owner.id, note="written down"))
+    seed.commit()
+
+    res = await client.get(LIST, headers=headers_for(owner))
+    assert res.status_code == 200, res.text
+
+    seed.expire_all()
     rows = (
-        db_session.query(models.PlatformAccessLog)
+        seed.query(models.PlatformAccessLog)
         .filter(models.PlatformAccessLog.owner_id == owner.id)
         .all()
     )
     assert [row.action for row in rows] == ["list"]
-    assert rows[0].tenant_id is None, "listing is not one workspace"
+    assert rows[0].subject_tenant_id is None, "listing is not one workspace"
 
 
 async def test_a_refused_list_writes_nothing_down(client, db_session, make_workspace_user, headers_for):

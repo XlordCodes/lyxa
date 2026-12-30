@@ -15,18 +15,27 @@ printed.
 Slice 2 of the console Syed approved: the list of businesses with plan, seats and last activity, and
 the console's own record of an owner having looked.
 
-**Two sessions on purpose.** The rows come from `get_owner_db` - the console's connection, the only
-one allowed to read across businesses. The record of the reading is written on the app's connection,
-because it names a business rather than reading one, and because the record has to be written by the
-same path every request takes rather than only by requests holding the privileged pool. That split
-also fixed a test-only trap: the console's connection cannot see a row another connection has not
-committed, which is exactly the property that makes it a separate connection.
+**One session for both.** The rows and the record of reading them both come from `get_owner_db` -
+the console's connection, the only one allowed to read across businesses - and they commit together,
+so the list that was shown and the list that was written down cannot come apart. That connection
+cannot see a row another connection has not committed, which is why the tests that assert the list
+seed committed rows rather than relying on the test transaction.
 
 **What a row carries** is what the product already knows, so the console cannot drift from the
 product: the plan from the same catalogue the billing screen reads, the seats from the same count
 that refuses an invitation, and last activity from the newest row in that business's own audit
 trail. `platform_access_log` (migration `0104`) is append-only by habit: owner, business, action,
-when; `tenant_id` is null for the list, because listing is not one business.
+when.
+
+**What the gate caught, and what changed because of it.** The first gate run on `2c507d5` was red,
+19 tests, in four places, all of them the same mistake seen from different sides: the access log
+carried a nullable column called `tenant_id`, so the row level security guards read it as a
+workspace's own table - demanding a tenant policy it must not have and a NOT NULL tenant it cannot
+have, because listing is not one business. The column is now `subject_tenant_id` (this row is not a
+business's data, it is the console's record *about* one), the table carries a `console_only` policy
+that admits only the bypass session, and the expected schema was refreshed from the migration. The
+other two: the app-role conversion list had the file in the wrong dict, and the page's own test used
+the old product name in its fixture, which the copy guard reads like any other text a person sees.
 
 **Proved red first:** the four backend tests in `tests/integration/test_the_console_lists_workspaces.py`
 - a normal session refused, an owner seeing every business with plan and usage, the list written

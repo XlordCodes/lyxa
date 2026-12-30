@@ -54,20 +54,17 @@ def whoami(current_user: models.User = Depends(require_owner)):
 @router.get("/workspaces", response_model=List[WorkspaceOut])
 def list_workspaces(
     owner_db: Session = Depends(database.get_owner_db),
-    db: Session = Depends(database.get_db),
     current_user: models.User = Depends(require_owner),
 ):
     """
     Every workspace: its plan, what it is using, and when it last did anything.
 
-    Two sessions, on purpose. The rows come from the console's own connection,
-    which is the only one allowed to read across workspaces. The record of the
-    reading is written on the app's connection, because it names a workspace
-    rather than reading one - and because the console's record must be written by
-    the same path every request takes, not only by requests that happen to hold
-    the privileged pool.
+    One session for both the rows and the record of reading them. The console's
+    connection is the only one the ``console_only`` policy admits to the access
+    log, and committing once means the list that was shown and the list that was
+    written down cannot come apart.
     """
     rows = platform_console.list_workspaces(owner_db)
-    platform_console.record_access(db, current_user.id, action="list")
-    db.commit()
+    platform_console.record_access(owner_db, current_user.id, action="list")
+    owner_db.commit()
     return [WorkspaceOut(**row) for row in rows]

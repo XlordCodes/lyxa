@@ -154,6 +154,13 @@ CONVERTED = {
         "own CASES / NOT_MEASURED / WRITE_PATHS tables are what it claims and does "
         "not claim, and they are unchanged by the conversion"
     ),
+    "test_the_console_lists_workspaces.py": (
+        "the list is served as the app role and must carry the owner's own "
+        "workspace, with its plan and its seat count, before it carries the "
+        "second one; the same route on a normal session is refused with 403, and "
+        "the access log it writes is readable only through the console's bypass "
+        "connection - a workspace request reads zero rows there"
+    ),
 }
 
 #: Files whose tests call a service directly instead of going through the API.

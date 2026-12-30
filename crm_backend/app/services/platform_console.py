@@ -32,10 +32,12 @@ def record_access(
     db: Session,
     owner_id: int,
     action: str,
-    tenant_id: Optional[int] = None,
+    subject_tenant_id: Optional[int] = None,
 ) -> models.PlatformAccessLog:
     """Write down that an owner looked. Committed with whatever it was looking at."""
-    row = models.PlatformAccessLog(owner_id=owner_id, tenant_id=tenant_id, action=action)
+    row = models.PlatformAccessLog(
+        owner_id=owner_id, subject_tenant_id=subject_tenant_id, action=action
+    )
     db.add(row)
     db.flush()
     return row

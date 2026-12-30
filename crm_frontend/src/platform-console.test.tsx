@@ -32,7 +32,7 @@ describe('the platform console', () => {
       data: [
         {
           id: 7,
-          name: 'Northstar Traders',
+          name: 'Harbour Traders',
           plan: 'growth',
           plan_name: 'Growth',
           seats_people: 3,
@@ -46,7 +46,7 @@ describe('the platform console', () => {
 
     renderPage()
 
-    expect(await screen.findByText('Northstar Traders')).toBeTruthy()
+    expect(await screen.findByText('Harbour Traders')).toBeTruthy()
     expect(screen.getByText('Growth')).toBeTruthy()
     expect(screen.getByText(/3 of 10/)).toBeTruthy()
     expect(screen.getByText(/1 invited/)).toBeTruthy()

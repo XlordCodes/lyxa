@@ -2130,7 +2130,7 @@ ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
 CREATE TABLE public.platform_access_log (
     id integer NOT NULL,
     owner_id integer NOT NULL,
-    tenant_id integer,
+    subject_tenant_id integer,
     action character varying(32) NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -6427,11 +6427,11 @@ ALTER TABLE ONLY public.platform_access_log
     ADD CONSTRAINT platform_access_log_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
--- Name: platform_access_log platform_access_log_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: platform_access_log platform_access_log_subject_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.platform_access_log
-    ADD CONSTRAINT platform_access_log_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE SET NULL;
+    ADD CONSTRAINT platform_access_log_subject_tenant_id_fkey FOREIGN KEY (subject_tenant_id) REFERENCES public.tenants(id) ON DELETE SET NULL;
 
 --
 -- Name: platform_owners platform_owners_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -6759,6 +6759,12 @@ ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.consent_events ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: platform_access_log console_only; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY console_only ON public.platform_access_log USING ((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text)) WITH CHECK ((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text));
+
+--
 -- Name: contact_companies; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6997,6 +7003,12 @@ ALTER TABLE public.password_resets ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: platform_access_log; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.platform_access_log ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: price_book_items; Type: ROW SECURITY; Schema: public; Owner: -
