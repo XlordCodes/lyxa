@@ -812,6 +812,20 @@ def login_for_access_token(
     # then it has to: an unproven address is where a password reset goes.
     from app.services import email_verification
 
+    # A closed workspace is refused at the door, not after the password. The
+    # console is where it gets reopened, so the console's own resolver skips this
+    # check - see app/authentication/deps.py - but sign-in does not.
+    suspended_at = (
+        db.query(models.Tenant.suspended_at)
+        .filter(models.Tenant.id == user.tenant_id)
+        .scalar()
+    )
+    if suspended_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This workspace is suspended. Ask the people who run the platform to reopen it.",
+        )
+
     refusal = email_verification.sign_in_refused(user)
     if refusal:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refusal)

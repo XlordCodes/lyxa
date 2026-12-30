@@ -26,6 +26,9 @@ ME = "/v1/api/auth/users/me"
 CONSOLE_ME = "/v1/api/platform/me"
 
 
+PASSWORD = "a-passphrase-the-test-knows"
+
+
 async def _workspace(seed, name, owner=False):
     """A committed workspace with an admin in it, and the admin's owner row."""
     from app.core.roles import seed_workspace_roles
@@ -35,9 +38,11 @@ async def _workspace(seed, name, owner=False):
     seed.commit()
     seed.refresh(tenant)
     roles = seed_workspace_roles(seed, tenant.id)
+    from app.authentication import hashing
+
     user = models.User(
         email=f"suspend_{uuid.uuid4().hex[:8]}@example.com",
-        hashed_password="x",
+        hashed_password=hashing.hash_password(PASSWORD),
         name=f"{name} Admin",
         tenant_id=tenant.id,
         role_id=roles["admin"].id,
@@ -156,3 +161,28 @@ async def test_a_refused_suspend_writes_nothing_down(
         .count()
         == 0
     )
+
+
+async def test_signing_in_is_refused_while_the_workspace_is_closed(
+    app_role_client, headers_for
+):
+    """
+    The refusal belongs at the door, not after the password.
+
+    Without this the person types their password, is told they are signed in, and
+    then every page they open says the workspace is suspended - which reads like
+    a broken deployment rather than a closed account.
+    """
+    client, seed = app_role_client
+    target, target_admin = await _workspace(seed, "Target")
+    _mine, owner = await _workspace(seed, "Mine", owner=True)
+
+    await client.post(SUSPEND.format(target.id), headers=headers_for(owner), json={})
+
+    res = await client.post(
+        "/v1/api/auth/token",
+        data={"username": target_admin.email, "password": PASSWORD},
+    )
+
+    assert res.status_code == 403, res.text
+    assert "suspended" in res.json()["detail"].lower()
