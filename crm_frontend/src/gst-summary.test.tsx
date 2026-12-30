@@ -54,6 +54,18 @@ describe('the GST summary', () => {
     expect(screen.getByText('2 invoices')).toBeTruthy()
   })
 
+  it('does not take the invoice table down when the body is not a summary', async () => {
+    // The card sits above the invoice table. An answer it did not expect - a
+    // list where a summary was asked for - must leave the page standing rather
+    // than throwing on a missing field and blanking everything below it.
+    vi.spyOn(api, 'get').mockResolvedValue({ data: [{ id: 1 }] } as never)
+
+    renderCard()
+
+    expect(await screen.findByRole('heading', { name: 'GST summary' })).toBeTruthy()
+    expect(screen.queryByText('18%')).toBeNull()
+  })
+
   it('says a period held no invoices instead of showing zeros', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: { ...summary, invoice_count: 0, taxable_value: '0', cgst: '0', sgst: '0', igst: '0', tax_total: '0', by_rate: [] },

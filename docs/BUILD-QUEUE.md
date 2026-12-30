@@ -35,6 +35,14 @@ the button, sends the answer with the form, and asks for a fresh question after 
 because the one on screen is spent. The button stays disabled until there is a question and an
 answer.
 
+Hosted CI then caught something the gate could not, and it was mine from the screens branch: the
+GST card sat above the invoice table and read `summary.by_rate` without checking it was there, so a
+body it did not expect - a list where a summary was asked for - threw and blanked the whole Finance
+page, taking four invoice-action tests with it. The card now treats anything that is not a summary
+as nothing to show, and the stages card and the activity feed got the same guard, because they read
+lists the same way. A test holds it: a body that is not a summary leaves the heading standing and
+the table below untouched.
+
 The route-permission guard caught the new endpoint on the first gate: every route has to declare
 a role, and this one is public for the same reason register is - the person has no session yet. It
 is on `PUBLIC_ROUTES` with that reason written next to it, and it hands out a question and keeps

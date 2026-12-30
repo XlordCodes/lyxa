@@ -55,7 +55,7 @@ export function PipelineStagesCard() {
     onSuccess: () => refresh(),
   })
 
-  const rows = stages ?? []
+  const rows = Array.isArray(stages) ? stages : []
 
   return (
     <section className="rounded-md border border-line bg-panel" aria-label="Pipeline stages">

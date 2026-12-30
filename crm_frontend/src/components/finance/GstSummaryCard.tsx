@@ -77,7 +77,11 @@ export function GstSummaryCard() {
       ).data,
   })
 
-  const summary = query.data
+  // The card sits above the invoice table, so a body it did not expect must not
+  // take the page with it. Anything that is not a summary reads as nothing to
+  // show; the table below is unaffected.
+  const summary = query.data && Array.isArray(query.data.by_rate) ? query.data : null
+  const rates = summary?.by_rate ?? []
   const nothing = Boolean(summary && summary.invoice_count === 0)
 
   return (
@@ -155,7 +159,7 @@ export function GstSummaryCard() {
                 </tr>
               </thead>
               <tbody>
-                {summary.by_rate.map((row) => (
+                {rates.map((row) => (
                   <tr key={row.tax_rate_bp} className="border-b border-line last:border-b-0">
                     <td className="px-4 py-2.5 text-label text-ink">{rate(row.tax_rate_bp)}</td>
                     <td className="px-4 py-2.5 font-mono text-label text-ink-2">{formatIndianAmount(String(row.taxable_value))}</td>

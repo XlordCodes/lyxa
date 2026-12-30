@@ -217,7 +217,7 @@ function ChangesTab() {
  */
 function ActivityTab() {
   const feed = useAuditFeed(50);
-  const items = feed.data ?? [];
+  const items = Array.isArray(feed.data) ? feed.data : [];
 
   return (
     <div>
