@@ -33,7 +33,9 @@ the thing being protected and there is no account yet to inconvenience.
 **The screen.** The register form asks for a challenge when it opens, shows the question above
 the button, sends the answer with the form, and asks for a fresh question after a refusal,
 because the one on screen is spent. The button stays disabled until there is a question and an
-answer.
+answer. A body that is not a challenge - no id, no question - is treated as no challenge, which
+the accessibility check caught: an empty question left the field with an empty label, and axe
+called it critical.
 
 Hosted CI then caught something the gate could not, and it was mine from the screens branch: the
 GST card sat above the invoice table and read `summary.by_rate` without checking it was there, so a

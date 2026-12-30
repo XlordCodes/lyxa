@@ -56,7 +56,14 @@ export default function Register() {
     const askForChallenge = useCallback(async () => {
         try {
             const { data } = await api.get<Challenge>('/auth/captcha');
-            setChallenge({ id: data.id, question: data.question });
+            // A body without a question is not a challenge: setting one anyway
+            // would leave the field with an empty label and the form sending an
+            // id that means nothing.
+            if (typeof data?.id === 'string' && typeof data?.question === 'string') {
+                setChallenge({ id: data.id, question: data.question });
+            } else {
+                setChallenge(null);
+            }
             setCaptchaAnswer('');
         } catch {
             // A question that cannot be fetched is not a reason to hide the form:
