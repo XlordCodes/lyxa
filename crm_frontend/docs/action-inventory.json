@@ -5808,9 +5808,9 @@
     },
     {
       "file": "src/pages/PlatformSupport.tsx",
-      "line": 100,
+      "line": 98,
       "tag": "textarea",
-      "label": "textarea at line 100",
+      "label": "textarea at line 98",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5819,7 +5819,7 @@
     },
     {
       "file": "src/pages/PlatformSupport.tsx",
-      "line": 107,
+      "line": 105,
       "tag": "button",
       "label": "Open the view",
       "handler": "inline",
@@ -5835,7 +5835,7 @@
     },
     {
       "file": "src/pages/PlatformSupport.tsx",
-      "line": 180,
+      "line": 178,
       "tag": "button",
       "label": "Close the view",
       "handler": "inline",
