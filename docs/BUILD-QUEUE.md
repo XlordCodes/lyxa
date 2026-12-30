@@ -1,5 +1,37 @@
 # Build queue
 
+## Support is a window, not an ability - slice 4 of the platform console, branch `support-is-a-window`
+
+The console's last approved slice, and the only one that reads a customer's actual data. Main set four
+constraints before this was built, and the shape follows them rather than working around them.
+
+**Read only.** Nothing in the console writes, sends or deletes anything in a workspace. There is no
+route that acts as the workspace, and the support page has no control that changes anything - looking is
+the whole of the power. Anything a customer needs fixed is a separate power with its own decision.
+
+**A reason, typed, before the window opens.** `platform_support_sessions` (migration `0106`) keeps who,
+which workspace, why, when it opened and when it shuts. The reason is required by the service, not just
+the form, and the access-log row (`support_view`) is written in the same transaction.
+
+**A window, not a key.** The server sets an expiry - thirty minutes - and a view whose window has run
+out answers 403 with the same refusal as one that never existed, so a forgotten tab stops being a key.
+The owner can shut it early; the row stays.
+
+**Unreachable from a customer session.** Both routes depend on `require_owner`, so a normal session gets
+403, and the tests prove it the way slice 1 proved the door: the customer session tries to open a window
+and no row is written.
+
+**The view itself** is the workspace as its own people would recognise it: name, plan, currency, whether
+it is closed and why, last activity, its people with their roles, and counts of what it holds. Every
+query names the workspace explicitly, because the console's connection ignores the tenant policy - that
+filter is the difference between one customer's numbers and the deployment's.
+
+**Proved red first**, three ways: without the tenant filter on the people query, another workspace's
+admin appears in this one's view; without the access record, the "written down" assertion fails; without
+the expiry check, the test that a run-out window answers nothing fails. Six backend tests and two
+frontend tests; the page lives at `/platform/businesses/:id`, linked from each business in the list.
+
+
 ## A workspace can be closed, and opened again - slice 3 of the platform console, branch `a-workspace-can-be-closed`
 
 The console's first action on a customer. Suspending changes nothing about the workspace's data - every

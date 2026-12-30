@@ -13,7 +13,7 @@ from app.database import Base
 # 2. Auth & Core
 from .tenant import Tenant
 from .auth import User, Role, SignupChallenge
-from .platform import PlatformAccessLog, PlatformOwner
+from .platform import PlatformAccessLog, PlatformOwner, PlatformSupportSession
 
 # 3. Audit & Activity (Pod B Module 3)
 from .audit import AuditLog, ActivityFeed

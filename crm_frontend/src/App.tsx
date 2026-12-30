@@ -41,7 +41,8 @@ import { SessionExpiredGate } from "@/components/auth/SessionExpiredGate"
 import { ConfirmPasswordDialog } from "@/components/auth/ConfirmPasswordDialog"
 import { Toaster } from "@/components/ui/sonner"
 import { ADMINS } from '@/lib/roles';
-import { PlatformConsole } from '@/pages/PlatformConsole';
+import { PlatformConsole } from '@/pages/PlatformConsole'
+import { PlatformSupport } from '@/pages/PlatformSupport';
 
 function App() {
   return (
@@ -101,6 +102,7 @@ function App() {
                     it is the server's answer: the route refuses anyone without the
                     console flag, and the page shows that refusal as it is. */}
                 <Route path="platform" element={<PlatformConsole />} />
+                <Route path="platform/businesses/:id" element={<PlatformSupport />} />
                 {/* An unknown address inside the shell, so a typo lands on a
                     page that says so instead of a blank white screen. */}
                 <Route path="*" element={<NotFound />} />

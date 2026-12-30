@@ -5786,7 +5786,7 @@
     },
     {
       "file": "src/pages/PlatformConsole.tsx",
-      "line": 111,
+      "line": 114,
       "tag": "button",
       "label": "Reopen",
       "handler": "inline",
@@ -5797,7 +5797,7 @@
     },
     {
       "file": "src/pages/PlatformConsole.tsx",
-      "line": 121,
+      "line": 124,
       "tag": "button",
       "label": "Close this business",
       "handler": "inline",
@@ -5805,6 +5805,49 @@
       "verdict": "local-ui",
       "reason": "changes only what is on the screen",
       "calls": []
+    },
+    {
+      "file": "src/pages/PlatformSupport.tsx",
+      "line": 100,
+      "tag": "textarea",
+      "label": "textarea at line 100",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/PlatformSupport.tsx",
+      "line": 107,
+      "tag": "button",
+      "label": "Open the view",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/platform/workspaces/{param}/support",
+          "route": "/v1/api/platform/workspaces/{tenant_id}/support"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/pages/PlatformSupport.tsx",
+      "line": 180,
+      "tag": "button",
+      "label": "Close the view",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "POST",
+          "path": "/platform/workspaces/{param}/support/{param}/close",
+          "route": "/v1/api/platform/workspaces/{tenant_id}/support/{session_id}/close"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
     },
     {
       "file": "src/pages/PriceBook.tsx",

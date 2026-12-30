@@ -48,6 +48,52 @@ class WorkspaceStateOut(BaseModel):
     suspended_reason: Optional[str] = None
 
 
+class SupportOpenIn(BaseModel):
+    """Why this workspace is being opened. Required: a reason nobody typed is none."""
+
+    reason: str = Field(min_length=3, max_length=200)
+
+
+class SupportSessionOut(BaseModel):
+    """The window that was opened: which session, and when it shuts."""
+
+    session_id: int
+    reason: str
+    expires_at: datetime
+
+
+class SupportPersonOut(BaseModel):
+    id: int
+    name: Optional[str] = None
+    email: str
+    role: Optional[str] = None
+
+
+class SupportCountsOut(BaseModel):
+    contacts: int
+    companies: int
+    deals: int
+    invoices: int
+    products: int
+    tasks: int
+
+
+class SupportViewOut(BaseModel):
+    """One workspace as its own people would recognise it. Read only."""
+
+    id: int
+    name: str
+    plan: str
+    plan_name: str
+    currency: str
+    created_at: Optional[datetime] = None
+    suspended_at: Optional[datetime] = None
+    suspended_reason: Optional[str] = None
+    last_activity: Optional[datetime] = None
+    people: List[SupportPersonOut]
+    counts: SupportCountsOut
+
+
 class WorkspaceOut(BaseModel):
     id: int
     name: str
@@ -138,3 +184,77 @@ def reinstate_workspace(
         )
     owner_db.commit()
     return _state(tenant)
+
+
+def _no_workspace() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="There is no workspace with that id.",
+    )
+
+
+def _window_closed() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="This support view is closed. Open it again to look at the business.",
+    )
+
+
+@router.post("/workspaces/{tenant_id}/support", response_model=SupportSessionOut)
+def open_support_view(
+    tenant_id: int,
+    body: SupportOpenIn,
+    owner_db: Session = Depends(database.get_owner_db),
+    current_user: models.User = Depends(require_owner),
+):
+    """
+    Open a window on one workspace, for a stated reason, for half an hour.
+
+    Support is the one place the console reads a customer's actual data, so it is
+    a session with an end rather than an ability that stays switched on. There is
+    no route here that writes, sends or deletes anything in the workspace: looking
+    is the whole of the power.
+    """
+    try:
+        session = platform_console.open_support(owner_db, current_user.id, tenant_id, body.reason)
+    except platform_console.NoSuchWorkspace:
+        raise _no_workspace()
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A support view needs a reason.",
+        )
+    owner_db.commit()
+    return SupportSessionOut(
+        session_id=session.id, reason=session.reason, expires_at=session.expires_at
+    )
+
+
+@router.get("/workspaces/{tenant_id}/support/{session_id}", response_model=SupportViewOut)
+def read_support_view(
+    tenant_id: int,
+    session_id: int,
+    owner_db: Session = Depends(database.get_owner_db),
+    current_user: models.User = Depends(require_owner),
+):
+    """The workspace, while the window is open. Every refusal looks the same."""
+    try:
+        platform_console.require_open_support(owner_db, session_id, current_user.id, tenant_id)
+        view = platform_console.support_view(owner_db, tenant_id)
+    except platform_console.NoSuchWorkspace:
+        raise _no_workspace()
+    except platform_console.SupportClosed:
+        raise _window_closed()
+    return SupportViewOut(**view)
+
+
+@router.post("/workspaces/{tenant_id}/support/{session_id}/close", status_code=status.HTTP_204_NO_CONTENT)
+def close_support_view(
+    tenant_id: int,
+    session_id: int,
+    owner_db: Session = Depends(database.get_owner_db),
+    current_user: models.User = Depends(require_owner),
+):
+    """Shut the window early. The row stays; only the ability ends."""
+    platform_console.close_support(owner_db, session_id, current_user.id)
+    owner_db.commit()

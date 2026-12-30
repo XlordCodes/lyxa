@@ -11,6 +11,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import api from '@/lib/api'
 import { formatDateTime } from '@/lib/dates'
@@ -88,7 +89,9 @@ export function PlatformConsole() {
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-line last:border-b-0">
                   <td className="px-4 py-2.5 text-label text-ink">
-                    {row.name}
+                    <Link to={`/platform/businesses/${row.id}`} className="hover:underline">
+                      {row.name}
+                    </Link>
                     <span className="text-ink-4"> #{row.id}</span>
                   </td>
                   <td className="px-4 py-2.5 text-label text-ink-2">{row.plan_name}</td>

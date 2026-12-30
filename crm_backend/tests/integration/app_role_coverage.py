@@ -160,6 +160,12 @@ CONVERTED = {
         "and the same request is 200 again after the reinstatement - so the file "
         "measures the door closing and opening, not an empty database"
     ),
+    "test_a_support_view_is_a_window.py": (
+        "the window is opened as the app role and must show the workspace's own "
+        "admin and its own contacts, while another workspace's admin is required "
+        "to be absent from the same answer - so the file measures one workspace's "
+        "rows, not an empty database"
+    ),
     "test_the_console_lists_workspaces.py": (
         "the list is served as the app role and must carry the owner's own "
         "workspace, with its plan and its seat count, before it carries the "

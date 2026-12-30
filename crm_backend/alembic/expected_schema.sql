@@ -2183,6 +2183,38 @@ CREATE SEQUENCE public.platform_owners_id_seq
 ALTER SEQUENCE public.platform_owners_id_seq OWNED BY public.platform_owners.id;
 
 --
+-- Name: platform_support_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_support_sessions (
+    id integer NOT NULL,
+    owner_id integer NOT NULL,
+    subject_tenant_id integer NOT NULL,
+    reason character varying(200) NOT NULL,
+    opened_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    closed_at timestamp with time zone
+);
+
+--
+-- Name: platform_support_sessions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.platform_support_sessions_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: platform_support_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.platform_support_sessions_id_seq OWNED BY public.platform_support_sessions.id;
+
+--
 -- Name: price_book_items; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3493,6 +3525,12 @@ ALTER TABLE ONLY public.platform_access_log ALTER COLUMN id SET DEFAULT nextval(
 ALTER TABLE ONLY public.platform_owners ALTER COLUMN id SET DEFAULT nextval('public.platform_owners_id_seq'::regclass);
 
 --
+-- Name: platform_support_sessions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_support_sessions ALTER COLUMN id SET DEFAULT nextval('public.platform_support_sessions_id_seq'::regclass);
+
+--
 -- Name: price_book_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4053,6 +4091,13 @@ ALTER TABLE ONLY public.platform_owners
 
 ALTER TABLE ONLY public.platform_owners
     ADD CONSTRAINT platform_owners_user_id_key UNIQUE (user_id);
+
+--
+-- Name: platform_support_sessions platform_support_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_support_sessions
+    ADD CONSTRAINT platform_support_sessions_pkey PRIMARY KEY (id);
 
 --
 -- Name: price_book_items price_book_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -5490,6 +5535,12 @@ CREATE INDEX ix_payments_tenant_id ON public.payments USING btree (tenant_id);
 CREATE INDEX ix_platform_access_log_owner_created ON public.platform_access_log USING btree (owner_id, created_at);
 
 --
+-- Name: ix_platform_support_sessions_owner_tenant; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_platform_support_sessions_owner_tenant ON public.platform_support_sessions USING btree (owner_id, subject_tenant_id);
+
+--
 -- Name: ix_price_book_items_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6443,6 +6494,20 @@ ALTER TABLE ONLY public.platform_owners
     ADD CONSTRAINT platform_owners_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
+-- Name: platform_support_sessions platform_support_sessions_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_support_sessions
+    ADD CONSTRAINT platform_support_sessions_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: platform_support_sessions platform_support_sessions_subject_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_support_sessions
+    ADD CONSTRAINT platform_support_sessions_subject_tenant_id_fkey FOREIGN KEY (subject_tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+--
 -- Name: price_book_items price_book_items_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6767,6 +6832,12 @@ ALTER TABLE public.consent_events ENABLE ROW LEVEL SECURITY;
 CREATE POLICY console_only ON public.platform_access_log USING ((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text)) WITH CHECK ((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text));
 
 --
+-- Name: platform_support_sessions console_only; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY console_only ON public.platform_support_sessions USING ((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text)) WITH CHECK ((NULLIF(current_setting('app.current_tenant'::text, true), ''::text) = 'bypass'::text));
+
+--
 -- Name: contact_companies; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -7011,6 +7082,12 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.platform_access_log ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: platform_support_sessions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.platform_support_sessions ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: price_book_items; Type: ROW SECURITY; Schema: public; Owner: -

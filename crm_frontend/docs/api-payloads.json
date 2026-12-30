@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 247,
-    "literal": 59,
+    "calls": 250,
+    "literal": 60,
     "incomplete": 4,
     "non_literal": 39,
-    "with_body": 102
+    "with_body": 103
   },
   "calls": [
     {
@@ -2115,9 +2115,35 @@
     },
     {
       "file": "src/pages/PlatformConsole.tsx",
-      "line": 37,
+      "line": 38,
       "method": "GET",
       "path": "/platform/workspaces",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/pages/PlatformSupport.tsx",
+      "line": 53,
+      "method": "POST",
+      "path": "/platform/workspaces/{tenantId}/support",
+      "kind": "literal",
+      "keys": [
+        "reason"
+      ]
+    },
+    {
+      "file": "src/pages/PlatformSupport.tsx",
+      "line": 64,
+      "method": "GET",
+      "path": "/platform/workspaces/{tenantId}/support/{window_session_id}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/pages/PlatformSupport.tsx",
+      "line": 74,
+      "method": "POST",
+      "path": "/platform/workspaces/{tenantId}/support/{window_session_id}/close",
       "kind": "none",
       "keys": []
     },

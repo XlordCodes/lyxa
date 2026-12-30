@@ -67,3 +67,40 @@ class PlatformAccessLog(Base):
     __table_args__ = (
         Index("ix_platform_access_log_owner_created", "owner_id", "created_at"),
     )
+
+
+class PlatformSupportSession(Base):
+    """
+    One owner looking at one workspace, for a little while, for a stated reason.
+
+    Support is the one part of the console that reads a customer's actual data, so
+    it is not a permission that stays switched on: the owner types why they are
+    opening it, the server sets an expiry, and the row keeps both. A view that is
+    still open when the window ends answers nothing - the tab being forgotten is
+    the case this exists for.
+
+    Read only by construction: nothing in the console writes through this session,
+    and there is no route that acts as the workspace. Same shape as the access log
+    for the same reason - ``subject_tenant_id`` and ``console_only``, because the
+    row is the console's record about a workspace, not a workspace's data.
+    """
+
+    __tablename__ = "platform_support_sessions"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    #: The workspace being looked at. Named for what it is, not for whose data it is.
+    subject_tenant_id = Column(
+        Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    #: Why the owner opened it. Required, because a reason nobody had to think
+    #: about is not a reason.
+    reason = Column(String(200), nullable=False)
+    opened_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    #: When the window shuts on its own. Set by the server, never by the caller.
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    closed_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("ix_platform_support_sessions_owner_tenant", "owner_id", "subject_tenant_id"),
+    )

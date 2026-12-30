@@ -130,6 +130,7 @@ GET /v1/api/notifications
 GET /v1/api/pay/{token}
 GET /v1/api/platform/me
 GET /v1/api/platform/workspaces
+GET /v1/api/platform/workspaces/{tenant_id}/support/{session_id}
 GET /v1/api/portal/{token}
 GET /v1/api/price-book
 GET /v1/api/quotes
@@ -275,6 +276,8 @@ POST /v1/api/notifications/{notification_id}/read
 POST /v1/api/pay/{token}/start
 POST /v1/api/pay/{token}/webhook
 POST /v1/api/platform/workspaces/{tenant_id}/reinstate
+POST /v1/api/platform/workspaces/{tenant_id}/support
+POST /v1/api/platform/workspaces/{tenant_id}/support/{session_id}/close
 POST /v1/api/platform/workspaces/{tenant_id}/suspend
 POST /v1/api/price-book
 POST /v1/api/quotes
