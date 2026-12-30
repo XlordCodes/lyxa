@@ -2115,7 +2115,7 @@
     },
     {
       "file": "src/pages/PlatformConsole.tsx",
-      "line": 32,
+      "line": 37,
       "method": "GET",
       "path": "/platform/workspaces",
       "kind": "none",
