@@ -1,10 +1,10 @@
 {
   "summary": {
-    "calls": 241,
-    "literal": 57,
+    "calls": 245,
+    "literal": 59,
     "incomplete": 4,
     "non_literal": 39,
-    "with_body": 100
+    "with_body": 102
   },
   "calls": [
     {
@@ -197,6 +197,14 @@
       "line": 102,
       "method": "GET",
       "path": "/exports/jobs/{jobid}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/finance/GstSummaryCard.tsx",
+      "line": 74,
+      "method": "GET",
+      "path": "/finance/gst/summary",
       "kind": "none",
       "keys": []
     },
@@ -511,6 +519,34 @@
       "line": 38,
       "method": "POST",
       "path": "/auth/users/invite/{inviteid}/resend",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/components/settings/PipelineStagesCard.tsx",
+      "line": 36,
+      "method": "POST",
+      "path": "/stages",
+      "kind": "literal",
+      "keys": [
+        "name"
+      ]
+    },
+    {
+      "file": "src/components/settings/PipelineStagesCard.tsx",
+      "line": 45,
+      "method": "PATCH",
+      "path": "/stages/{id}",
+      "kind": "literal",
+      "keys": [
+        "name"
+      ]
+    },
+    {
+      "file": "src/components/settings/PipelineStagesCard.tsx",
+      "line": 54,
+      "method": "DELETE",
+      "path": "/stages/{id}",
       "kind": "none",
       "keys": []
     },
@@ -2033,7 +2069,7 @@
     },
     {
       "file": "src/pages/Finance.tsx",
-      "line": 386,
+      "line": 387,
       "method": "POST",
       "path": "/finance/invoices/{pendingInvoiceid}/send-email",
       "kind": "literal",

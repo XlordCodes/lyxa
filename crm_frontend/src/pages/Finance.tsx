@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label"
 import { Plus, X, MoreHorizontal, Mail, Wallet, FileText, Send, History, Ban, Link2, Link2Off, FileCheck, FileMinus, Trash2, Users } from "lucide-react"
 import { RoleGuard } from "@/components/auth/RoleGuard"
 import { ReceivablesBoard } from "@/components/finance/ReceivablesBoard"
+import { GstSummaryCard } from "@/components/finance/GstSummaryCard"
 import { DunningCard } from "@/components/finance/DunningCard"
 import { RecurringCard } from "@/components/finance/RecurringCard"
 import { useInvoicePayLink, usePaymentsProvider, useRevokePayLink } from '@/hooks/usePaymentsProvider'
@@ -706,6 +707,7 @@ export function Finance() {
                     }
                 >
                 <div className="mb-6">
+                    <GstSummaryCard />
                     <ReceivablesBoard />
                 </div>
                 {/* Eight columns do not fit a 1280 screen without squeezing the

@@ -10,6 +10,41 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Three screens that had routes and no screen - branch `three-screens-with-no-door`
+
+The capability pass kept saying the same thing in different words: the API could do it and
+nobody could see it. Three cases, each a finished feature with no door:
+
+**The board's stages.** `GET /v1/api/stages` answers any role and `POST`, `PATCH` and `DELETE`
+answer an admin, and there was no screen for any of it - a workspace that wanted "Awaiting PO"
+between proposal and won had no way to add it, and a workspace that renamed a stage had no way to
+see the name it chose except on the board itself. `src/components/settings/PipelineStagesCard.tsx`
+now sits in Settings' Business tab: the list for everybody, and add, rename and remove only for an
+admin, because that is what the routes answer. A member sees the board and no buttons.
+
+**Output tax.** `GET /v1/api/finance/gst/summary` sums the invoice lines by rate and by
+CGST/SGST against IGST - what a return is filled from - and nothing called it, so the figures were
+reachable only by hand-writing a query. `src/components/finance/GstSummaryCard.tsx` is on the
+Finance page above the receivables board: a period (this month, last month), the totals, the split
+by rate, and a plain sentence when the period holds no invoices rather than a table of zeros that
+reads like tax that came to nothing. It adds nothing up itself; every figure is the server's.
+
+**Captured activity.** `GET /v1/api/audit/activity` is `require_viewer` - the reader's own events
+plus the high-signal ones from colleagues - and it was the reason the whole audit page was
+admin-only: the page only knew how to show the log, which is `require_admin`. The page now has two
+tabs, Changes (the log, an admin's) and Activity (the feed, everybody's), and the Audit trail row in
+the sidebar opens to every role with it. The screen offers exactly what the routes answer.
+
+Verified red first, and red by mutation rather than by being new: each screen's test was run against
+a deliberately broken version and failed for the reason it exists - the GST card with its empty
+period branch removed showed a table of zeros, the stages card with its role check forced open gave
+a member the Add and Rename buttons, and the audit page with its log check forced open gave a member
+the Changes tab. Two tests per screen in `src/gst-summary.test.tsx`, `src/pipeline-stages.test.tsx`
+and `src/audit-activity.test.tsx`, plus the audit-trail case in `src/nav-roles.test.tsx` flipped to
+"every role reaches the page". Frontend suite 11 of these green, and lint clean, which cost a
+round: the GST card read the transport's own error words instead of the server's sentence and the
+guard caught it.
+
 ## The menu was gated on a role that does not exist - branch `a-menu-that-knows-the-roles`
 
 The sidebar wrapped Finance, Reports, Quotes, Inventory, Campaigns, Templates and the audit

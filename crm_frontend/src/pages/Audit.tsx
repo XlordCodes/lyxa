@@ -16,6 +16,10 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useAuditLogs } from '@/hooks/useAuditLogs';
+import { useAuditFeed } from '@/hooks/useAuditFeed';
+import { useAuth } from '@/hooks/useAuth';
+import { ADMINS, roleAllows } from '@/lib/roles';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { AuditValue } from '@/types/audit';
 import { ListState } from '@/components/ui/list-state';
 import { Button } from '@/components/ui/button';
@@ -69,7 +73,7 @@ function actionWord(action: string): string {
   return words[action] ?? action;
 }
 
-export function Audit() {
+function ChangesTab() {
   const [entity, setEntity] = useState<string>('all');
   const [limit, setLimit] = useState(PAGE);
   const query = useAuditLogs({ entity: entity === 'all' ? undefined : entity, limit });
@@ -97,14 +101,8 @@ export function Audit() {
         : 'ready';
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-8">
-      <div className="mb-8 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Audit trail</h1>
-          <p className="text-[13px] font-medium tracking-tight text-ink-3">
-            Every change here, what it was, who made it and when
-          </p>
-        </div>
+    <div>
+      <div className="mb-4 flex justify-end">
         <div className="w-52">
           <Select
             value={entity}
@@ -205,6 +203,85 @@ export function Audit() {
         <ShieldCheck className="size-3.5" strokeWidth={1.5} />
         Rows are append-only, so nothing here can be edited
       </p>
+    </div>
+  );
+}
+
+/**
+ * What the workspace captured, for the person reading it.
+ *
+ * `/audit/activity` is `require_viewer` and answers every role: the feed is the
+ * user's own events plus the high-signal ones from their colleagues. It had no
+ * screen at all, which is why the audit trail was admin-only for everybody - the
+ * page only knew how to show the log.
+ */
+function ActivityTab() {
+  const feed = useAuditFeed(50);
+  const items = feed.data ?? [];
+
+  return (
+    <div>
+      <ListState
+        status={feed.isLoading ? 'loading' : feed.isError ? 'error' : items.length === 0 ? 'empty' : 'ready'}
+        rows={6}
+        noun="activity"
+        emptyTitle="Nothing captured yet"
+        emptyBody="A forwarded email, a calendar event, a pasted note or a call transcript lands here."
+        error={feed.error}
+        onRetry={() => feed.refetch()}
+        retrying={feed.isFetching}
+      >
+        <ol className="divide-y divide-line rounded-md border border-line bg-panel">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5">
+              <span className="text-micro uppercase tracking-wide text-ink-4">{item.category}</span>
+              <span className="text-label text-ink">{item.message}</span>
+              <span className="ml-auto text-micro text-ink-4">
+                {item.user?.email ?? 'Lyxa'} · {formatDateTime(item.created_at)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </ListState>
+    </div>
+  );
+}
+
+/**
+ * The workspace's own record: what changed, and what was captured.
+ *
+ * Two feeds with two permissions. The log is `require_admin` and the activity is
+ * `require_viewer`, so an admin gets both tabs and everybody else gets the
+ * activity one - the screen offers exactly what the routes answer, which is the
+ * rule this page was built on.
+ */
+export function Audit() {
+  const { user } = useAuth();
+  const readsTheLog = roleAllows(user?.role_name, ADMINS);
+
+  return (
+    <div className="mx-auto w-full max-w-7xl p-8">
+      <div className="mb-8">
+        <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Audit trail</h1>
+        <p className="text-[13px] font-medium tracking-tight text-ink-3">
+          Every change here, what it was, who made it and when - and what the workspace captured
+        </p>
+      </div>
+
+      <Tabs defaultValue={readsTheLog ? 'changes' : 'activity'}>
+        <TabsList>
+          {readsTheLog ? <TabsTrigger value="changes">Changes</TabsTrigger> : null}
+          <TabsTrigger value="activity">Activity</TabsTrigger>
+        </TabsList>
+        {readsTheLog ? (
+          <TabsContent value="changes">
+            <ChangesTab />
+          </TabsContent>
+        ) : null}
+        <TabsContent value="activity">
+          <ActivityTab />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

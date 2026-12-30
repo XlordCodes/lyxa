@@ -47,6 +47,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { asText } from '@/lib/text';
 import { WRITERS } from '@/lib/roles';
+import { PipelineStagesCard } from '@/components/settings/PipelineStagesCard';
 
 const workspaceSchema = z.object({
   currency: z
@@ -781,6 +782,12 @@ export default function Settings() {
          </TabsContent>
 
          <TabsContent value="workspace">
+           {/* The board is the workspace's, not an admin's: the list reads for
+               every role, and the card itself offers the controls only to an
+               admin, which is what the stage routes answer. */}
+           <div className="mb-6">
+             <PipelineStagesCard />
+           </div>
            <RoleGuard allowedRoles={['admin']}>
              <BusinessIdentityCard />
              <Card>

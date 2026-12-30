@@ -88,11 +88,14 @@ describe('the sidebar against the role matrix', () => {
     }
   })
 
-  it('keeps the audit trail to an admin, which is what the log route answers', () => {
+  it('offers the audit trail to everyone now that the activity feed has a screen', () => {
+    // The page carries two feeds: the log, which the API keeps to an admin, and
+    // the activity feed, which any role may read. The row is the page, so every
+    // role gets the row and the page hides the tab.
     renderSidebar('member')
-    expect(link('Audit trail')).toBeNull()
+    expect(screen.getAllByRole('link', { name: 'Audit trail' }).length).toBeGreaterThan(0)
 
-    renderSidebar('admin')
+    renderSidebar('viewer')
     expect(screen.getAllByRole('link', { name: 'Audit trail' }).length).toBeGreaterThan(0)
   })
 

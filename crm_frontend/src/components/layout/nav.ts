@@ -10,8 +10,8 @@
  * Each row carries the roles the API lets read that screen, and the module it
  * belongs to when it has one. Nothing here invents a restriction: a row's roles
  * come from the route behind it, and every read route in the product answers
- * `require_viewer`, so every row is open to any role except the audit trail,
- * whose log is `require_admin`.
+ * `require_viewer`, so every row is open to any role; the audit trail's log tab
+ * is the one thing an admin keeps to themselves, and the page hides it.
  */
 
 import type { LucideIcon } from 'lucide-react'
@@ -36,7 +36,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import { ADMINS, EVERYONE, roleAllows, type Role } from '@/lib/roles'
+import { EVERYONE, roleAllows, type Role } from '@/lib/roles'
 
 /** A module a row belongs to. A workspace without it does not get the row. */
 export type NavModule = 'inbox' | 'deals' | 'leads' | 'finance' | 'inventory' | 'campaigns'
@@ -95,9 +95,10 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Account',
     aria: 'Account',
     rows: [
-      // The audit log is require_admin; the activity feed beside it is
-      // require_viewer and gets its own screen next.
-      { to: '/audit', label: 'Audit trail', icon: History, roles: ADMINS },
+      // The page carries two feeds: the log, which is require_admin, and the
+      // activity feed, which is require_viewer. Everybody reaches the page; the
+      // log tab is the admin's.
+      { to: '/audit', label: 'Audit trail', icon: History, roles: EVERYONE },
       { to: '/settings', label: 'Settings', icon: SettingsIcon, roles: EVERYONE },
     ],
   },
