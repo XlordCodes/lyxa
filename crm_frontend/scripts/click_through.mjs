@@ -60,6 +60,10 @@ const SCREENS = [
   { path: '/import', name: 'Import', marker: /import|csv|upload/i },
   { path: '/settings', name: 'Settings', marker: /settings|profile/i },
   { path: '/audit', name: 'Audit', marker: /audit|action|entity/i },
+  // A customer's session lands here and must see the refusal, not a console. That
+  // is the screen: the console's own view needs the owner flag, which the harness
+  // does not have and must not be able to fake.
+  { path: '/platform', name: 'Platform console', marker: /platform console|does not have access/i },
 ];
 
 //: Routes that are deliberately not screens in this list: the signed-out pages,
