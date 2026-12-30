@@ -2699,6 +2699,18 @@ CREATE SEQUENCE public.sequences_id_seq
 ALTER SEQUENCE public.sequences_id_seq OWNED BY public.sequences.id;
 
 --
+-- Name: signup_challenges; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.signup_challenges (
+    id character varying(64) NOT NULL,
+    answer_hash character varying(64) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    used_at timestamp with time zone
+);
+
+--
 -- Name: stock_transactions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4059,6 +4071,13 @@ ALTER TABLE ONLY public.sequence_steps
 
 ALTER TABLE ONLY public.sequences
     ADD CONSTRAINT sequences_pkey PRIMARY KEY (id);
+
+--
+-- Name: signup_challenges signup_challenges_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.signup_challenges
+    ADD CONSTRAINT signup_challenges_pkey PRIMARY KEY (id);
 
 --
 -- Name: stock_transactions stock_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -5537,6 +5556,12 @@ CREATE INDEX ix_sequence_steps_sequence_id ON public.sequence_steps USING btree 
 --
 
 CREATE INDEX ix_sequences_tenant_id ON public.sequences USING btree (tenant_id);
+
+--
+-- Name: ix_signup_challenges_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_signup_challenges_expires_at ON public.signup_challenges USING btree (expires_at);
 
 --
 -- Name: ix_stock_transactions_id; Type: INDEX; Schema: public; Owner: -

@@ -119,5 +119,7 @@ class SignupChallenge(Base):
     #: sha256 of the id and the answer together, so the row alone does not give it away.
     answer_hash = Column(String(64), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    expires_at = Column(DateTime(timezone=True), nullable=False)
+    # Indexed because the sweeper reads by expiry: an unused challenge past its
+    # window is worth nothing and should be cheap to find.
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
     used_at = Column(DateTime(timezone=True), nullable=True)
