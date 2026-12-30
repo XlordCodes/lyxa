@@ -26,6 +26,10 @@ PUBLIC_ROUTES = {
     ("GET", "/ops/ready"),
     ("GET", "/ops/limits"),
     ("POST", "/v1/api/auth/register"),
+    # The challenge that signup answers. It is public for the same reason
+    # register is: the person has no session yet. It hands out a question and
+    # keeps the answer, so it reveals nothing and grants nothing.
+    ("GET", "/v1/api/auth/captcha"),
     # The signup screen has to show which version of the terms it is asking
     # someone to accept before that person has an account, so this one is
     # public by design. It returns two version strings and nothing else.

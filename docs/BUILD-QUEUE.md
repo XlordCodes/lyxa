@@ -35,6 +35,11 @@ the button, sends the answer with the form, and asks for a fresh question after 
 because the one on screen is spent. The button stays disabled until there is a question and an
 answer.
 
+The route-permission guard caught the new endpoint on the first gate: every route has to declare
+a role, and this one is public for the same reason register is - the person has no session yet. It
+is on `PUBLIC_ROUTES` with that reason written next to it, and it hands out a question and keeps
+the answer, so it reveals nothing and grants nothing.
+
 Six backend tests in `tests/integration/test_signup_asks_a_human.py` and two frontend in
 `src/signup-captcha.test.tsx`, all proved red first: with the route's verification bypassed the
 wrong-answer, one-attempt and unknown-challenge tests fail; with the page sending an empty
