@@ -10,6 +10,36 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The console lists the businesses, and writes down every look - slice 2, branch `the-console-lists`
+
+Slice 2 of the console Syed approved: the list of businesses with plan, seats and last activity, and
+the console's own record of an owner having looked.
+
+**Two sessions on purpose.** The rows come from `get_owner_db` - the console's connection, the only
+one allowed to read across businesses. The record of the reading is written on the app's connection,
+because it names a business rather than reading one, and because the record has to be written by the
+same path every request takes rather than only by requests holding the privileged pool. That split
+also fixed a test-only trap: the console's connection cannot see a row another connection has not
+committed, which is exactly the property that makes it a separate connection.
+
+**What a row carries** is what the product already knows, so the console cannot drift from the
+product: the plan from the same catalogue the billing screen reads, the seats from the same count
+that refuses an invitation, and last activity from the newest row in that business's own audit
+trail. `platform_access_log` (migration `0104`) is append-only by habit: owner, business, action,
+when; `tenant_id` is null for the list, because listing is not one business.
+
+**Proved red first:** the four backend tests in `tests/integration/test_the_console_lists_workspaces.py`
+- a normal session refused, an owner seeing every business with plan and usage, the list written
+down, and a refused list writing nothing - with the access-record write removed, the "written down"
+test fails; with the door swapped for plain authentication, the refusals fail. Two frontend tests in
+`src/platform-console.test.tsx`: the page lists what the route answered, and says plainly when the
+account is refused instead of showing an empty list that reads like a deployment with no customers.
+The page lives at `/platform`, its own path behind the same login, and the copy guard made it say
+"business" rather than "workspace" - the product's own voice rule.
+
+Next: suspend (slice 3), then the support view that shows a business as its own people see it
+(slice 4), which is where the access record gains its second action.
+
 ## The console's own door - slice 1 of the platform console, branch `the-consoles-own-door`
 
 Syed approved the console on 30 Dec. The shape he approved, and the shape built: same app,

@@ -2124,6 +2124,36 @@ CREATE SEQUENCE public.payments_id_seq
 ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
 
 --
+-- Name: platform_access_log; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_access_log (
+    id integer NOT NULL,
+    owner_id integer NOT NULL,
+    tenant_id integer,
+    action character varying(32) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
+-- Name: platform_access_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.platform_access_log_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: platform_access_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.platform_access_log_id_seq OWNED BY public.platform_access_log.id;
+
+--
 -- Name: platform_owners; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3449,6 +3479,12 @@ ALTER TABLE ONLY public.password_resets ALTER COLUMN id SET DEFAULT nextval('pub
 ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.payments_id_seq'::regclass);
 
 --
+-- Name: platform_access_log id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_access_log ALTER COLUMN id SET DEFAULT nextval('public.platform_access_log_id_seq'::regclass);
+
+--
 -- Name: platform_owners id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3994,6 +4030,13 @@ ALTER TABLE ONLY public.password_resets
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
+--
+-- Name: platform_access_log platform_access_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_access_log
+    ADD CONSTRAINT platform_access_log_pkey PRIMARY KEY (id);
 
 --
 -- Name: platform_owners platform_owners_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -5439,6 +5482,12 @@ CREATE INDEX ix_payments_invoice_id ON public.payments USING btree (invoice_id);
 CREATE INDEX ix_payments_tenant_id ON public.payments USING btree (tenant_id);
 
 --
+-- Name: ix_platform_access_log_owner_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_platform_access_log_owner_created ON public.platform_access_log USING btree (owner_id, created_at);
+
+--
 -- Name: ix_price_book_items_tenant_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6369,6 +6418,20 @@ ALTER TABLE ONLY public.password_resets
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
+
+--
+-- Name: platform_access_log platform_access_log_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_access_log
+    ADD CONSTRAINT platform_access_log_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: platform_access_log platform_access_log_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_access_log
+    ADD CONSTRAINT platform_access_log_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE SET NULL;
 
 --
 -- Name: platform_owners platform_owners_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

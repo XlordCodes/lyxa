@@ -41,6 +41,7 @@ import { SessionExpiredGate } from "@/components/auth/SessionExpiredGate"
 import { ConfirmPasswordDialog } from "@/components/auth/ConfirmPasswordDialog"
 import { Toaster } from "@/components/ui/sonner"
 import { ADMINS } from '@/lib/roles';
+import { PlatformConsole } from '@/pages/PlatformConsole';
 
 function App() {
   return (
@@ -96,6 +97,10 @@ function App() {
                 <Route path="templates" element={<ModuleRoute module="campaigns"><Templates /></ModuleRoute>} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="audit" element={<RoleRoute allowedRoles={ADMINS}><Audit /></RoleRoute>} />
+                {/* The console is its own page behind the same login. Who may see
+                    it is the server's answer: the route refuses anyone without the
+                    console flag, and the page shows that refusal as it is. */}
+                <Route path="platform" element={<PlatformConsole />} />
                 {/* An unknown address inside the shell, so a typo lands on a
                     page that says so instead of a blank white screen. */}
                 <Route path="*" element={<NotFound />} />

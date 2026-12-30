@@ -1,6 +1,6 @@
 {
   "summary": {
-    "calls": 246,
+    "calls": 247,
     "literal": 59,
     "incomplete": 4,
     "non_literal": 39,
@@ -2110,6 +2110,14 @@
       "line": 50,
       "method": "GET",
       "path": "/leads/{focusId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/pages/PlatformConsole.tsx",
+      "line": 32,
+      "method": "GET",
+      "path": "/platform/workspaces",
       "kind": "none",
       "keys": []
     },
