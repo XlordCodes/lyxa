@@ -6256,10 +6256,10 @@
         {
           "verb": "GET",
           "path": "/auth/captcha",
-          "route": null
+          "route": "/v1/api/auth/captcha"
         }
       ],
-      "verdict": "missing-endpoint",
+      "verdict": "acts",
       "reason": null
     },
     {
@@ -6316,10 +6316,10 @@
         {
           "verb": "GET",
           "path": "/auth/captcha",
-          "route": null
+          "route": "/v1/api/auth/captcha"
         }
       ],
-      "verdict": "missing-endpoint",
+      "verdict": "acts",
       "reason": null
     },
     {
@@ -6684,40 +6684,5 @@
       "reason": null
     }
   ],
-  "problems": [
-    {
-      "file": "src/pages/Register.tsx",
-      "line": 129,
-      "tag": "form",
-      "label": "form at line 129",
-      "handler": null,
-      "endpoints": [
-        {
-          "verb": "GET",
-          "path": "/auth/captcha",
-          "route": null
-        }
-      ],
-      "verdict": "missing-endpoint",
-      "reason": null,
-      "problem": "no route serves GET /auth/captcha"
-    },
-    {
-      "file": "src/pages/Register.tsx",
-      "line": 247,
-      "tag": "button",
-      "label": "Try again",
-      "handler": "inline",
-      "endpoints": [
-        {
-          "verb": "GET",
-          "path": "/auth/captcha",
-          "route": null
-        }
-      ],
-      "verdict": "missing-endpoint",
-      "reason": null,
-      "problem": "no route serves GET /auth/captcha"
-    }
-  ]
+  "problems": []
 }
