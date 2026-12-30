@@ -1753,10 +1753,10 @@
         {
           "verb": "GET",
           "path": "/reports/{param}/rows",
-          "route": null
+          "route": "/v1/api/reports/{report_id}/rows"
         }
       ],
-      "verdict": "missing-endpoint",
+      "verdict": "acts",
       "reason": null
     },
     {
@@ -6560,23 +6560,5 @@
       "reason": null
     }
   ],
-  "problems": [
-    {
-      "file": "src/components/reports/ReportBuilderCard.tsx",
-      "line": 225,
-      "tag": "Button",
-      "label": "Run",
-      "handler": "inline",
-      "endpoints": [
-        {
-          "verb": "GET",
-          "path": "/reports/{param}/rows",
-          "route": null
-        }
-      ],
-      "verdict": "missing-endpoint",
-      "reason": null,
-      "problem": "no route serves GET /reports/{param}/rows"
-    }
-  ]
+  "problems": []
 }
