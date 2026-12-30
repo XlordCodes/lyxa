@@ -2124,6 +2124,35 @@ CREATE SEQUENCE public.payments_id_seq
 ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
 
 --
+-- Name: platform_owners; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.platform_owners (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    note character varying(200),
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
+-- Name: platform_owners_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.platform_owners_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: platform_owners_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.platform_owners_id_seq OWNED BY public.platform_owners.id;
+
+--
 -- Name: price_book_items; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3420,6 +3449,12 @@ ALTER TABLE ONLY public.password_resets ALTER COLUMN id SET DEFAULT nextval('pub
 ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.payments_id_seq'::regclass);
 
 --
+-- Name: platform_owners id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_owners ALTER COLUMN id SET DEFAULT nextval('public.platform_owners_id_seq'::regclass);
+
+--
 -- Name: price_book_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3959,6 +3994,20 @@ ALTER TABLE ONLY public.password_resets
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
+--
+-- Name: platform_owners platform_owners_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_owners
+    ADD CONSTRAINT platform_owners_pkey PRIMARY KEY (id);
+
+--
+-- Name: platform_owners platform_owners_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_owners
+    ADD CONSTRAINT platform_owners_user_id_key UNIQUE (user_id);
 
 --
 -- Name: price_book_items price_book_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -6320,6 +6369,13 @@ ALTER TABLE ONLY public.password_resets
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.invoices(id);
+
+--
+-- Name: platform_owners platform_owners_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.platform_owners
+    ADD CONSTRAINT platform_owners_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
 -- Name: price_book_items price_book_items_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

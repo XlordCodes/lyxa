@@ -35,6 +35,7 @@ from app.api.billing import router as billing_router
 from app.api.messages import router as messages_router
 from app.api.deals import router as deals_router
 from app.api.reports import router as reports_router
+from app.api.platform import router as platform_router
 from app.api.sequences import router as sequences_router
 from app.api.portal import router as portal_router
 from app.api.sales_targets import router as sales_targets_router
@@ -138,6 +139,7 @@ api_router.include_router(
     sequences_router, tags=["Sequences"], dependencies=[Depends(require_module("deals"))]
 )
 api_router.include_router(reports_router, tags=["Reports"])
+api_router.include_router(platform_router, prefix="/platform", tags=["Platform"])
 api_router.include_router(
     deals_router, prefix="/deals", tags=["Deals"], dependencies=[Depends(require_module("deals"))]
 )

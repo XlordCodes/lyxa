@@ -10,6 +10,43 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The console's own door - slice 1 of the platform console, branch `the-consoles-own-door`
+
+Syed approved the console on 30 Dec. The shape he approved, and the shape built: same app,
+same login, the console at its own address path (`/v1/api/platform`), the owner flag a row in
+its own table, and the cross-workspace reads on their own connection. This slice is the door
+and nothing behind it.
+
+**The flag is not a role.** A role lives inside one workspace and is granted by that
+workspace's admin, so a role-based flag would let any customer's admin read every other
+customer. `platform_owners` names a user, has no tenant column and no RLS policy (the same as
+`tenants` itself), and no route creates a row - an operator with database access writes one,
+which is the point. `app/core/owners.py` asks that table and never looks at `role_name`; the
+test that a workspace role *called* owner is refused is the one that would catch a regression
+here.
+
+**Its own connection.** `owner_engine` is a separate pool, built from `OWNER_DATABASE_URL`
+when a deployment sets one and from the same database otherwise, and `OwnerSessionLocal` is
+the only session that opens a transaction with `app.current_tenant = 'bypass'`. The app's
+`SessionLocal` cannot inherit that: it is a separate factory with its own listener, so a
+normal request has no path to the bypass. `get_owner_db()` yields those sessions, and only the
+console routes depend on it.
+
+**The door is proved, not assumed.** Six tests in
+`tests/integration/test_the_console_has_its_own_door.py`: no session is 401; an admin, a
+member and a viewer are 403; a workspace role named owner is 403; an owner row gets 200; and
+the console's session is bound to its own engine and opens with the bypass while a session
+from the app's factory does not. Red proof: swapping `require_owner` for plain authentication
+fails the three refusal tests and both route-permission guards.
+
+**The matrix covers it.** `require_owner` is registered in the route-permission test's role
+dependencies, so a console route added without it fails that guard, and the generated
+`docs/role-matrix.md` lists the console route with its door.
+
+Next slices, in order: the workspace list with plan, usage and last activity; suspend; and the
+support view that shows a workspace as its own people see it - with every workspace an owner
+opens written down, because reading a customer's data has to be answerable afterwards.
+
 ## Signup had nothing in front of it - branch `signup-asks-a-human`
 
 `POST /v1/api/auth/register` makes a workspace from nothing and needs no session to reach it,

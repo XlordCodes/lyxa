@@ -52,6 +52,41 @@ engine = create_engine(
 # Create a configured "Session" class
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# The console's own engine. Separate on purpose: the owner routes read across
+# workspaces, and giving them their own pool means the app's normal session can
+# never be the one that did it. A deployment that points OWNER_DATABASE_URL at a
+# different role gets a genuinely separate identity; one that does not still gets
+# a separate pool and a separate session, which is what keeps the two paths from
+# sharing a transaction.
+owner_engine = create_engine(
+    settings.OWNER_DATABASE_URL or DATABASE_URL,
+    echo=False,
+    future=True,
+    connect_args=ssl_connect_args(),
+    pool_size=2,
+    max_overflow=2,
+    pool_timeout=30,
+    pool_recycle=1800,
+    pool_pre_ping=True,
+)
+
+OwnerSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=owner_engine)
+
+
+def _set_owner_context(session, transaction, connection) -> None:
+    """
+    The console's session runs with the tenant policy switched off, by name.
+
+    It is a separate listener on a separate session factory, not a flag the app's
+    session can set: the bypass belongs to this connection and nothing else. The
+    policies read ``app.current_tenant = 'bypass'`` as "every tenant", which is
+    exactly what the console needs and exactly what a request must never get.
+    """
+    _write_tenant_setting(connection, TENANT_BYPASS)
+
+
+event.listen(OwnerSessionLocal, "after_begin", _set_owner_context)
+
 # Create a Base class for our models to inherit from
 Base = declarative_base()
 
@@ -148,6 +183,23 @@ def worker_session() -> Session:
     session = SessionLocal()
     session.info[CROSS_TENANT_SESSION] = True
     return session
+
+
+def get_owner_db():
+    """
+    The console's session: cross-tenant by construction, on its own engine.
+
+    Only the owner routes depend on this. The session is marked cross-tenant so
+    the RLS policies let it read every workspace, and it is bound to
+    ``owner_engine`` rather than the app's engine, so no normal request can end up
+    holding it. Closing it returns the connection to its own pool.
+    """
+    session = OwnerSessionLocal()
+    session.info[CROSS_TENANT_SESSION] = True
+    try:
+        yield session
+    finally:
+        session.close()
 
 
 def get_db():

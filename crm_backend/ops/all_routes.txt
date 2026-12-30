@@ -128,6 +128,7 @@ GET /v1/api/messages/{message_id}
 GET /v1/api/modules
 GET /v1/api/notifications
 GET /v1/api/pay/{token}
+GET /v1/api/platform/me
 GET /v1/api/portal/{token}
 GET /v1/api/price-book
 GET /v1/api/quotes

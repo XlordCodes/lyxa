@@ -96,7 +96,11 @@ PUBLIC_ROUTES = {
     ("POST", "/v1/api/unsubscribe/{token}"),
 }
 
-ROLE_DEPENDENCIES = ("RoleChecker",)
+# The dependencies that are a role check. ``require_owner`` is one: it is not a
+# workspace role, but it is the door on the console routes, and a route behind it
+# is protected in the way this file means. A route with no entry here and no role
+# check is the failure this list exists to catch.
+ROLE_DEPENDENCIES = ("RoleChecker", "require_owner")
 
 
 def _dependency_names(route: APIRoute) -> set[str]:
@@ -155,7 +159,11 @@ def test_no_route_falls_back_to_bare_authentication():
     offenders = []
     for method, path, route in _authenticated_routes():
         names = _dependency_names(route)
-        if "get_current_user" in names and not any("RoleChecker" in n for n in names):
+        # The console routes authenticate the caller and then ask the owner table;
+        # that is an authorization check, so require_owner counts here too.
+        if "get_current_user" in names and not any(
+            role in n for n in names for role in ROLE_DEPENDENCIES
+        ):
             offenders.append((method, path))
 
     assert not offenders, (

@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # --- Database Configuration ---
     # Primary database connection string (PostgreSQL)
     DATABASE_URL: str
+    #: The console's own connection. Owner routes read through this and the app's
+    #: normal session never does; leaving it unset means the console reuses the
+    #: database under a separate engine, which is the smallest honest default.
+    OWNER_DATABASE_URL: Optional[str] = None
     DB_POOL_SIZE: int = 20
     DB_MAX_OVERFLOW: int = 10
 
