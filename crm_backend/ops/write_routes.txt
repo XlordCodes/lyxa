@@ -146,6 +146,8 @@ POST /v1/api/notifications/read-all
 POST /v1/api/notifications/{notification_id}/read
 POST /v1/api/pay/{token}/start
 POST /v1/api/pay/{token}/webhook
+POST /v1/api/platform/workspaces/{tenant_id}/reinstate
+POST /v1/api/platform/workspaces/{tenant_id}/suspend
 POST /v1/api/price-book
 POST /v1/api/quotes
 POST /v1/api/quotes/{quote_id}/contact
