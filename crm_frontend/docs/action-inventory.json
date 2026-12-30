@@ -6248,9 +6248,9 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 129,
+      "line": 136,
       "tag": "form",
-      "label": "form at line 129",
+      "label": "form at line 136",
       "handler": null,
       "endpoints": [
         {
@@ -6264,9 +6264,9 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 136,
+      "line": 143,
       "tag": "Input",
-      "label": "Input at line 136",
+      "label": "Input at line 143",
       "handler": null,
       "endpoints": [],
       "verdict": "local-ui",
@@ -6275,9 +6275,9 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 160,
+      "line": 167,
       "tag": "Input",
-      "label": "Input at line 160",
+      "label": "Input at line 167",
       "handler": null,
       "endpoints": [],
       "verdict": "local-ui",
@@ -6286,9 +6286,9 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 184,
+      "line": 191,
       "tag": "Input",
-      "label": "Input at line 184",
+      "label": "Input at line 191",
       "handler": null,
       "endpoints": [],
       "verdict": "local-ui",
@@ -6297,9 +6297,9 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 235,
+      "line": 242,
       "tag": "Input",
-      "label": "Input at line 235",
+      "label": "Input at line 242",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -6308,7 +6308,7 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 247,
+      "line": 254,
       "tag": "button",
       "label": "Try again",
       "handler": "inline",

@@ -506,11 +506,11 @@ file could not follow.
 | src/pages/Quotes.tsx | Cancel | onCancel | — | local-ui |
 | src/pages/Quotes.tsx | New quote | inline | — | local-ui |
 | src/pages/Quotes.tsx | submit | submit | POST /v1/api/quotes | acts |
-| src/pages/Register.tsx | form at line 129 | — | GET /v1/api/auth/captcha | acts |
-| src/pages/Register.tsx | Input at line 136 | — | — | local-ui |
-| src/pages/Register.tsx | Input at line 160 | — | — | local-ui |
-| src/pages/Register.tsx | Input at line 184 | — | — | local-ui |
-| src/pages/Register.tsx | Input at line 235 | inline | — | local-ui |
+| src/pages/Register.tsx | form at line 136 | — | GET /v1/api/auth/captcha | acts |
+| src/pages/Register.tsx | Input at line 143 | — | — | local-ui |
+| src/pages/Register.tsx | Input at line 167 | — | — | local-ui |
+| src/pages/Register.tsx | Input at line 191 | — | — | local-ui |
+| src/pages/Register.tsx | Input at line 242 | inline | — | local-ui |
 | src/pages/Register.tsx | Try again | inline | GET /v1/api/auth/captcha | acts |
 | src/pages/ResetPassword.tsx | submit | submit | POST /v1/api/auth/password-reset/confirm | acts |
 | src/pages/ResetPassword.tsx | Input at line 86 | inline | — | local-ui |
