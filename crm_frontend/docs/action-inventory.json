@@ -5785,6 +5785,28 @@
       "calls": []
     },
     {
+      "file": "src/pages/PlatformConsole.tsx",
+      "line": 111,
+      "tag": "button",
+      "label": "Reopen",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/PlatformConsole.tsx",
+      "line": 121,
+      "tag": "button",
+      "label": "Close this business",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
       "file": "src/pages/PriceBook.tsx",
       "line": 85,
       "tag": "Input",
