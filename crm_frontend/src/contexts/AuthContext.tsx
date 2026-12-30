@@ -89,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: string,
         password: string,
         accepted: { terms: string; privacy: string },
+        captcha: { id: string; answer: string },
     ) => {
         // The versions the person actually saw. The server refuses a signup
         // whose versions are not the ones it publishes, so sending what the page
@@ -99,6 +100,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             password,
             accepted_terms_version: accepted.terms,
             accepted_privacy_version: accepted.privacy,
+            // The challenge the page showed and the answer typed into it. The
+            // server refuses a signup without one, so it travels with the form.
+            captcha_id: captcha.id,
+            captcha_answer: captcha.answer,
         });
 
         const { access_token } = await loginUser(email, password);

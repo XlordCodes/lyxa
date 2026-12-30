@@ -6248,9 +6248,25 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 93,
+      "line": 129,
       "tag": "form",
-      "label": "form at line 93",
+      "label": "form at line 129",
+      "handler": null,
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/auth/captcha",
+          "route": null
+        }
+      ],
+      "verdict": "missing-endpoint",
+      "reason": null
+    },
+    {
+      "file": "src/pages/Register.tsx",
+      "line": 136,
+      "tag": "Input",
+      "label": "Input at line 136",
       "handler": null,
       "endpoints": [],
       "verdict": "local-ui",
@@ -6259,9 +6275,9 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 100,
+      "line": 160,
       "tag": "Input",
-      "label": "Input at line 100",
+      "label": "Input at line 160",
       "handler": null,
       "endpoints": [],
       "verdict": "local-ui",
@@ -6270,9 +6286,9 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 124,
+      "line": 184,
       "tag": "Input",
-      "label": "Input at line 124",
+      "label": "Input at line 184",
       "handler": null,
       "endpoints": [],
       "verdict": "local-ui",
@@ -6281,14 +6297,30 @@
     },
     {
       "file": "src/pages/Register.tsx",
-      "line": 148,
+      "line": 235,
       "tag": "Input",
-      "label": "Input at line 148",
-      "handler": null,
+      "label": "Input at line 235",
+      "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
       "reason": "changes only what is on the screen",
       "calls": []
+    },
+    {
+      "file": "src/pages/Register.tsx",
+      "line": 247,
+      "tag": "button",
+      "label": "Try again",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/auth/captcha",
+          "route": null
+        }
+      ],
+      "verdict": "missing-endpoint",
+      "reason": null
     },
     {
       "file": "src/pages/ResetPassword.tsx",
@@ -6652,5 +6684,40 @@
       "reason": null
     }
   ],
-  "problems": []
+  "problems": [
+    {
+      "file": "src/pages/Register.tsx",
+      "line": 129,
+      "tag": "form",
+      "label": "form at line 129",
+      "handler": null,
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/auth/captcha",
+          "route": null
+        }
+      ],
+      "verdict": "missing-endpoint",
+      "reason": null,
+      "problem": "no route serves GET /auth/captcha"
+    },
+    {
+      "file": "src/pages/Register.tsx",
+      "line": 247,
+      "tag": "button",
+      "label": "Try again",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "GET",
+          "path": "/auth/captcha",
+          "route": null
+        }
+      ],
+      "verdict": "missing-endpoint",
+      "reason": null,
+      "problem": "no route serves GET /auth/captcha"
+    }
+  ]
 }

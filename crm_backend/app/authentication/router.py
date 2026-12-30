@@ -38,6 +38,7 @@ from . import crud, hashing, schemas
 # re-exported here because the other routers import them from this module.
 from app.authentication.deps import RoleChecker, get_current_user  # noqa: F401
 from app.core.permissions import require_admin, require_viewer
+from app.services import captcha
 from app.services import legal
 from app.services.audit_service import AuditService
 
@@ -613,6 +614,28 @@ def revoke_invite(
 
 # --- API ENDPOINTS ---
 
+@router.get("/captcha", response_model=schemas.CaptchaOut)
+def signup_captcha():
+    """
+    A question to answer before a workspace is created.
+
+    Signup needs no session and makes a workspace from nothing, so it is the one
+    route a script can call a thousand times an hour; this is what it has to get
+    past. The answer stays on the server, and the challenge it belongs to is good
+    for one attempt.
+    """
+    try:
+        challenge = captcha.issue()
+    except captcha.CaptchaUnavailable:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Signup is not available right now. Please try again in a minute.",
+        )
+    return schemas.CaptchaOut(
+        id=challenge.id, question=challenge.question, expires_in=challenge.expires_in
+    )
+
+
 @router.post("/register", response_model=schemas.User, status_code=status.HTTP_201_CREATED)
 def register_user(request: Request, user: schemas.UserCreate, db: Session = Depends(database.get_db)):
     """
@@ -625,6 +648,22 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
     
     If any step fails, the entire transaction is rolled back.
     """
+    # The challenge is answered first, before the legal check and before any row
+    # is written: a signup that fails it must leave nothing behind, and a script
+    # should not be able to make the database do work for it.
+    try:
+        answered = captcha.verify(user.captcha_id, user.captcha_answer)
+    except captcha.CaptchaUnavailable:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Signup is not available right now. Please try again in a minute.",
+        )
+    if not answered:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That answer was not right, or the question has expired. Ask for a new one.",
+        )
+
     # The acceptance is checked before anything is created: a signup that does
     # not carry the current versions is refused, not recorded with a hole in it.
     accepted = {

@@ -1,5 +1,5 @@
 import { errorMessage } from '@/lib/pagination'
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Compass } from 'lucide-react';
 import { toast } from 'sonner';
 
+import api from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { useLegalDocuments } from '@/hooks/useLegalDocuments';
 import { Input } from '@/components/ui/input';
@@ -29,18 +30,44 @@ const registerSchema = z.object({
 
 type RegisterFormData = z.infer<typeof registerSchema>;
 
+interface Challenge {
+    id: string;
+    question: string;
+}
+
 export default function Register() {
     const [isLoading, setIsLoading] = useState(false);
     // The acceptance is part of signing up, not a notice beside it: the button
     // stays disabled until the box is ticked, and what gets sent is the version
     // the page actually showed.
     const [accepted, setAccepted] = useState(false);
+    // The challenge a signup has to get past. Fetched when the page opens and
+    // again after a refusal, because a challenge is worth one attempt: the
+    // server has already spent the one that was on screen.
+    const [challenge, setChallenge] = useState<Challenge | null>(null);
+    const [captchaAnswer, setCaptchaAnswer] = useState('');
     const { data: legalDocuments = [] } = useLegalDocuments();
     const termsVersion = legalDocuments.find((row) => row.document === 'terms')?.version ?? 'unpublished';
     const privacyVersion = legalDocuments.find((row) => row.document === 'privacy')?.version ?? 'unpublished';
     const documentsPublished = legalDocuments.some((row) => row.published);
     const { register: registerFn } = useAuth();
     const navigate = useNavigate();
+
+    const askForChallenge = useCallback(async () => {
+        try {
+            const { data } = await api.get<Challenge>('/auth/captcha');
+            setChallenge({ id: data.id, question: data.question });
+            setCaptchaAnswer('');
+        } catch {
+            // A question that cannot be fetched is not a reason to hide the form:
+            // the submit will say what went wrong.
+            setChallenge(null);
+        }
+    }, []);
+
+    useEffect(() => {
+        void askForChallenge();
+    }, [askForChallenge]);
 
     const {
         control,
@@ -60,14 +87,23 @@ export default function Register() {
         setIsLoading(true);
 
         try {
-            await registerFn(data.name, data.email, data.password, {
-                terms: termsVersion,
-                privacy: privacyVersion,
-            });
+            await registerFn(
+                data.name,
+                data.email,
+                data.password,
+                {
+                    terms: termsVersion,
+                    privacy: privacyVersion,
+                },
+                { id: challenge?.id ?? '', answer: captchaAnswer },
+            );
             toast.success('Account created, so sign in');
             navigate('/login', { replace: true });
         } catch (err: unknown) {
             toast.error(errorMessage(err) || 'Registration failed. Please try again.');
+            // The question on screen is spent either way, so a second try gets a
+            // fresh one rather than the same answer being sent twice.
+            await askForChallenge();
         } finally {
             setIsLoading(false);
         }
@@ -189,9 +225,39 @@ export default function Register() {
                             </div>
                         </div>
 
+                        {/* The question a signup has to answer. It sits last,
+                            right above the button, so the answer is typed with
+                            the form in view rather than hunted for at the top. */}
+                        <div className="space-y-2">
+                            <Label htmlFor="captcha-answer" className="text-ink-2 text-sm font-medium">
+                                {challenge ? challenge.question : 'One question to check you are a person'}
+                            </Label>
+                            <Input
+                                id="captcha-answer"
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                value={captchaAnswer}
+                                onChange={(event) => setCaptchaAnswer(event.target.value)}
+                                className="h-9"
+                            />
+                            {challenge ? null : (
+                                <p className="text-micro text-ink-3">
+                                    The question could not be fetched.{' '}
+                                    <button
+                                        type="button"
+                                        className="underline"
+                                        onClick={() => void askForChallenge()}
+                                    >
+                                        Try again
+                                    </button>
+                                </p>
+                            )}
+                        </div>
+
                         <Button
                             type="submit"
-                            disabled={isLoading || !isValid || !accepted}
+                            disabled={isLoading || !isValid || !accepted || !challenge || !captchaAnswer.trim()}
                             className="mt-2 w-full" size="lg"
                         >
                             {isLoading ? "Creating account..." : "Create account"}

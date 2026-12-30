@@ -1,6 +1,6 @@
 {
   "summary": {
-    "calls": 245,
+    "calls": 246,
     "literal": 59,
     "incomplete": 4,
     "non_literal": 39,
@@ -639,7 +639,7 @@
     },
     {
       "file": "src/contexts/AuthContext.tsx",
-      "line": 96,
+      "line": 97,
       "method": "POST",
       "path": "/auth/register",
       "kind": "literal",
@@ -648,12 +648,14 @@
         "email",
         "password",
         "accepted_terms_version",
-        "accepted_privacy_version"
+        "accepted_privacy_version",
+        "captcha_id",
+        "captcha_answer"
       ]
     },
     {
       "file": "src/contexts/AuthContext.tsx",
-      "line": 108,
+      "line": 113,
       "method": "GET",
       "path": "/auth/users/me",
       "kind": "none",
@@ -661,7 +663,7 @@
     },
     {
       "file": "src/contexts/AuthContext.tsx",
-      "line": 128,
+      "line": 133,
       "method": "POST",
       "path": "/auth/logout",
       "kind": "none",
@@ -669,7 +671,7 @@
     },
     {
       "file": "src/contexts/AuthContext.tsx",
-      "line": 147,
+      "line": 152,
       "method": "GET",
       "path": "/auth/users/me",
       "kind": "none",
@@ -2108,6 +2110,14 @@
       "line": 50,
       "method": "GET",
       "path": "/leads/{focusId}",
+      "kind": "none",
+      "keys": []
+    },
+    {
+      "file": "src/pages/Register.tsx",
+      "line": 58,
+      "method": "GET",
+      "path": "/auth/captcha",
       "kind": "none",
       "keys": []
     },

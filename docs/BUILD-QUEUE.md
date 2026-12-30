@@ -10,6 +10,40 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## Signup had nothing in front of it - branch `signup-asks-a-human`
+
+`POST /v1/api/auth/register` makes a workspace from nothing and needs no session to reach it,
+so it is the one route a script can call without limit. It had no limit, no challenge and no
+rate: a loop could create workspaces as fast as the database would take them, and every one of
+them is a row, a tenant, a role set and a legal receipt. This is the something in front of it.
+
+**The challenge.** `GET /v1/api/auth/captcha` issues a small sum, and the answer is kept on the
+server for five minutes against an unguessable id - the id carries nothing, so there is nothing
+in it to decode. `POST /register` now requires `captcha_id` and `captcha_answer` and verifies
+them **before the legal check and before any row is written**, so a refused signup leaves no user,
+no workspace and no receipt behind. A challenge is taken out of the store before it is compared,
+which makes it worth one attempt whether the answer was right, wrong or empty: a challenge that
+survived a wrong answer would be a free retry.
+
+**Unavailable means refused.** If the store cannot be reached the route answers 503 with a
+sentence, rather than letting signups through unverified. That is the opposite of the AI quota
+limiter's choice, deliberately: a cache blip should not take the assistant offline, but signup is
+the thing being protected and there is no account yet to inconvenience.
+
+**The screen.** The register form asks for a challenge when it opens, shows the question above
+the button, sends the answer with the form, and asks for a fresh question after a refusal,
+because the one on screen is spent. The button stays disabled until there is a question and an
+answer.
+
+Six backend tests in `tests/integration/test_signup_asks_a_human.py` and two frontend in
+`src/signup-captcha.test.tsx`, all proved red first: with the route's verification bypassed the
+wrong-answer, one-attempt and unknown-challenge tests fail; with the page sending an empty
+challenge the two frontend tests fail on the arguments and on the fresh question. The other
+signup tests - auth, security, legal acceptance, currency - keep passing through a client fixture
+that answers the arithmetic for them, so a test that is not about the captcha does not have to do
+it by hand; the captcha tests send their own answers, and one drives the route with no captcha at
+all through the raw transport.
+
 ## Three screens that had routes and no screen - branch `three-screens-with-no-door`
 
 The capability pass kept saying the same thing in different words: the API could do it and

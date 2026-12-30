@@ -49,6 +49,7 @@ GET /v1/api/analytics/sales-summary
 GET /v1/api/analytics/sentiment
 GET /v1/api/audit/activity
 GET /v1/api/audit/logs
+GET /v1/api/auth/captcha
 GET /v1/api/auth/mfa/status
 GET /v1/api/auth/roles
 GET /v1/api/auth/sessions

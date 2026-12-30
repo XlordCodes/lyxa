@@ -3,6 +3,7 @@ import pytest_asyncio
 import uuid
 import asyncio
 import os
+import re
 from dotenv import load_dotenv
 from unittest.mock import MagicMock
 from datetime import timedelta
@@ -411,6 +412,52 @@ def db_session(setup_test_database):
         transaction.rollback()
     connection.close()
 
+async def solve_signup_captcha(client) -> dict:
+    """
+    Ask for a signup challenge and answer it, the way the register screen does.
+
+    Signup carries a captcha now. A test that is not about the captcha should not
+    have to do arithmetic in the middle of its setup, so the client fixture below
+    answers the question for it. The real path still runs: the challenge is issued
+    by the route, stored by the service, and verified by the route. What is done
+    for the test is the sum, and only the sum - the tests in
+    tests/integration/test_signup_asks_a_human.py send their own answers, wrong
+    ones included, and one drives the route with no captcha at all.
+    """
+    challenge = (await client.get("/v1/api/auth/captcha")).json()
+    numbers = [int(part) for part in re.findall(r"\d+", challenge["question"])]
+    return {"captcha_id": challenge["id"], "captcha_answer": str(sum(numbers))}
+
+
+class _SignupSolvingClient:
+    """
+    The test client, with one habit: a signup gets its challenge answered.
+
+    Wrapping the client rather than editing two dozen tests keeps one rule in one
+    place. Fields the caller already set are left alone, so a test can send a
+    wrong answer and be refused.
+    """
+
+    SIGNUP = "/v1/api/auth/register"
+
+    def __init__(self, client):
+        self._client = client
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+    async def post(self, url, **kwargs):
+        if str(url).endswith(self.SIGNUP) and isinstance(kwargs.get("json"), dict):
+            body = dict(kwargs["json"])
+            if "captcha_id" not in body and "captcha_answer" not in body:
+                body.update(await solve_signup_captcha(self._client))
+            kwargs["json"] = body
+        return await self._client.post(url, **kwargs)
+
+    async def request(self, method, url, **kwargs):
+        return await self._client.request(method, url, **kwargs)
+
+
 @pytest_asyncio.fixture(scope="function")
 async def client(db_session):
     def override_get_db():
@@ -421,9 +468,9 @@ async def client(db_session):
     # session too, or they would talk to the real database.
     fastapi_app.dependency_overrides[get_db] = override_get_db
     fastapi_app.dependency_overrides[get_identity_db] = override_get_db
-    
+
     async with AsyncClient(transport=ASGITransport(app=fastapi_app), base_url="http://test", timeout=10.0) as ac:
-        yield ac
+        yield _SignupSolvingClient(ac)
     
     fastapi_app.dependency_overrides.clear()
 

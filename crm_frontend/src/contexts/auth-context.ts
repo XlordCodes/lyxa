@@ -33,6 +33,7 @@ interface AuthContextType {
         email: string,
         password: string,
         accepted: { terms: string; privacy: string },
+        captcha: { id: string; answer: string },
     ) => Promise<void>;
     /** Ends the session on the server as well as on screen. */
     logout: () => Promise<void>;

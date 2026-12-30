@@ -19,6 +19,14 @@ class UserBase(BaseModel):
     email: EmailStr
     name: Optional[str] = None
 
+class CaptchaOut(BaseModel):
+    """The challenge a signup carries back with its answer."""
+
+    id: str
+    question: str
+    expires_in: int
+
+
 class UserCreate(UserBase):
     """
     Payload for registering a new user.
@@ -28,6 +36,11 @@ class UserCreate(UserBase):
     assignment is deferred to a secure workspace creation/invitation flow.
     """
     password: str = Field(..., min_length=8)
+    # The signup challenge, answered. Signup is the only route that makes a
+    # workspace from nothing and needs no session, so it is the one a script can
+    # call without limit; these two fields are the proof a person is there.
+    captcha_id: str = Field(..., min_length=1, description="The id from GET /auth/captcha")
+    captcha_answer: str = Field(..., min_length=1, description="The answer to the question")
     company_name: Optional[str] = None
     # The money the workspace keeps its books in. A signup that names a
     # currency gets it; one that does not gets rupees, because this product
