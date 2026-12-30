@@ -10,6 +10,44 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The menu was gated on a role that does not exist - branch `a-menu-that-knows-the-roles`
+
+The sidebar wrapped Finance, Reports, Quotes, Inventory, Campaigns, Templates and the audit
+trail in `RoleGuard allowedRoles={['admin', 'manager']}`. This product has three roles - admin,
+member, viewer - and "manager" has never been one of them. A guard that names a role nobody
+holds is not a restriction, it is a lockout: a rep saw none of those screens, while the API
+answered every one of them, because finance, quotes, inventory, campaigns and templates read
+with `require_viewer` and write with `require_member`. The same fictional names were doing the
+same damage inside pages: `Contacts` gated "New Contact" on `['admin', 'manager', 'staff']` and
+`Finance` gated "Create Invoice" and "Record payment" on `['admin', 'manager']`, so the people
+whose job is to press those buttons could not see them.
+
+Fixed by writing the roles down once, in `src/lib/roles.ts` - `WRITERS` (admin, member),
+`ADMINS` (admin), `EVERYONE` (any role), each with the backend's `require_*` it mirrors - and
+using those sets everywhere a guard used to spell a list by hand. The sidebar's rows moved into
+`src/components/layout/nav.tsx` as one list carrying, per row, the roles the API lets read that
+screen and the module it belongs to; the desktop rail and the narrow-screen drawer now render
+that one list instead of two hand-written copies that could drift. An unknown role name, which
+an older workspace can still hold, is treated as a reader rather than as nobody, because
+`require_viewer` accepts any role.
+
+Where the API is the one that is wrong, it is left alone and named here: `GET /reports` and
+`GET /reports/datasets` depend on `require_member`, while every other read route in the product
+depends on `require_viewer`. That is why the Reports row is the one operations row a viewer does
+not get. Widening those two reads is a decision about who may read a report, not a menu fix, so
+the menu matches the API as it is.
+
+The audit trail stays admin-only, and that is the API too: `GET /audit/logs` is `require_admin`.
+`GET /audit/activity` is `require_viewer`, so when the captured-activity screen lands the row
+opens to everyone and the log tab stays an admin's.
+
+Verified red first: five tests in `src/nav-roles.test.tsx` - a member sees every operations
+screen the API opens, a viewer sees the read-only ones and not Reports, the audit trail is an
+admin's, a module the workspace lacks is not offered, and no guard anywhere names a role outside
+the three. The last one scans the source, so the next guard written from memory fails here. All
+five failed before the change and pass after; re-mutating a row back to admin-only and a page
+guard back to "manager" fails four of them, which is the red proof recorded here.
+
 ## The billing screen advertised an AI allowance no route enforced - branch `the-allowance-the-routes-count`
 
 The billing screen told a workspace on Scale it had 1,000 AI answers a day. Nothing

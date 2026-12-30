@@ -56,6 +56,7 @@ import {
     DialogFooter,
 } from "@/components/ui/dialog"
 import { ScrollableTable } from "@/components/ui/scrollable-table"
+import { WRITERS } from '@/lib/roles';
 
 export function Finance() {
     const [page, setPage] = useState(1);
@@ -528,7 +529,7 @@ export function Finance() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <ExportButton kind="invoices" filters={invoiceExportFilters()} />
-                <RoleGuard allowedRoles={['admin', 'manager']}>
+                <RoleGuard allowedRoles={WRITERS}>
                     <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
                         <SheetTrigger asChild>
                             <Button className="bg-ink hover:bg-ink/90 text-white rounded-md shadow-e1 h-9 px-4 text-[13px] font-medium tracking-tight">
@@ -829,7 +830,7 @@ export function Finance() {
                                                         Cancel pay link
                                                     </DropdownMenuItem>
                                                 ) : null}
-                                                <RoleGuard allowedRoles={['admin', 'manager']}>
+                                                <RoleGuard allowedRoles={WRITERS}>
                                                     <DropdownMenuItem
                                                         onClick={() => {
                                                             setPayingInvoice(inv)

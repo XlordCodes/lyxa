@@ -46,6 +46,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { asText } from '@/lib/text';
+import { WRITERS } from '@/lib/roles';
 
 const workspaceSchema = z.object({
   currency: z
@@ -906,7 +907,7 @@ export default function Settings() {
 
          <TabsContent value="integrations">
            <div className="mb-6">
-             <RoleGuard allowedRoles={['admin', 'manager']}>
+             <RoleGuard allowedRoles={WRITERS}>
                <PaymentsCard />
              </RoleGuard>
            </div>

@@ -40,6 +40,7 @@ import { RoleRoute } from "@/components/auth/RoleRoute"
 import { SessionExpiredGate } from "@/components/auth/SessionExpiredGate"
 import { ConfirmPasswordDialog } from "@/components/auth/ConfirmPasswordDialog"
 import { Toaster } from "@/components/ui/sonner"
+import { ADMINS } from '@/lib/roles';
 
 function App() {
   return (
@@ -94,7 +95,7 @@ function App() {
                 <Route path="campaigns" element={<ModuleRoute module="campaigns"><Campaigns /></ModuleRoute>} />
                 <Route path="templates" element={<ModuleRoute module="campaigns"><Templates /></ModuleRoute>} />
                 <Route path="settings" element={<Settings />} />
-                <Route path="audit" element={<RoleRoute allowedRoles={['admin', 'manager']}><Audit /></RoleRoute>} />
+                <Route path="audit" element={<RoleRoute allowedRoles={ADMINS}><Audit /></RoleRoute>} />
                 {/* An unknown address inside the shell, so a typo lands on a
                     page that says so instead of a blank white screen. */}
                 <Route path="*" element={<NotFound />} />

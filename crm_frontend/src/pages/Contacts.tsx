@@ -21,6 +21,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescri
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RoleGuard } from "@/components/auth/RoleGuard";
+import { WRITERS } from '@/lib/roles';
 
 export function Contacts() {
     // ?contact=<id> opens that contact, so a link to one record is shareable
@@ -133,7 +134,7 @@ export function Contacts() {
               actions={
                 <>
                     <ExportButton kind="contacts" filters={contactExportFilters(debouncedSearch)} />
-                <RoleGuard allowedRoles={['admin', 'manager', 'staff']}>
+                <RoleGuard allowedRoles={WRITERS}>
                     <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                         <SheetTrigger asChild>
                             <Button className="bg-ink text-white hover:bg-slate-800 rounded-sm shadow-none cursor-pointer">

@@ -1,5 +1,5 @@
-import { Eye, UserPlus, BarChart3, Upload, LayoutDashboard, Users, Network, DollarSign, Package, Inbox, Megaphone, LogOut, Handshake, Settings as SettingsIcon, MessageSquareText, History, CheckSquare, Building2, FileText, CopyCheck } from "lucide-react"
-import { NavLink, useNavigate } from "react-router-dom"
+import { LogOut, Settings as SettingsIcon } from "lucide-react"
+import { useNavigate } from "react-router-dom"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,8 +11,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useModuleEnabled } from "@/hooks/useModules"
 import { useAuth } from "@/hooks/useAuth"
-import { RoleGuard } from "@/components/auth/RoleGuard"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
+import { NavRows, navGroupsFor, type NavModule } from "@/components/layout/nav"
 
 /*
   Sidebar, per DESIGN.md section 6: 232px, panel-alt, hairline right.
@@ -24,6 +24,10 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
   Rows are 30px with a 6px radius. The active row is a sunken fill with ink
   text; there is no accent bar, no uppercase tracking, and avatars keep
   their colour.
+
+  What a row is gated on lives with the row, in `nav.tsx`, because it is the
+  same question in both placements and because the answer comes from the API
+  rather than from a guess made here.
 */
 
 const rowBase =
@@ -46,10 +50,6 @@ function initials(name: string) {
     .join("")
 }
 
-function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-2 pb-1.5 pt-4 text-micro font-medium text-ink-4">{children}</p>
-}
-
 export function Sidebar({
     open = false,
     onClose,
@@ -60,13 +60,17 @@ export function Sidebar({
     const { user, logout } = useAuth();
     // A module the workspace does not have is not in the sidebar at all: a
     // disabled row would be an invitation to a 404.
-    const inbox = useModuleEnabled('inbox');
-    const deals = useModuleEnabled('deals');
-    const leadsModule = useModuleEnabled('leads');
-    const finance = useModuleEnabled('finance');
-    const inventory = useModuleEnabled('inventory');
-    const campaigns = useModuleEnabled('campaigns');
+    const modules: Record<NavModule, boolean> = {
+        inbox: useModuleEnabled('inbox'),
+        deals: useModuleEnabled('deals'),
+        leads: useModuleEnabled('leads'),
+        finance: useModuleEnabled('finance'),
+        inventory: useModuleEnabled('inventory'),
+        campaigns: useModuleEnabled('campaigns'),
+    };
     const navigate = useNavigate();
+
+    const groups = navGroupsFor(user?.role_name, (module) => modules[module]);
 
     const handleLogout = async () => {
         // Awaited: the token has to be dead on the server before the screen
@@ -77,6 +81,56 @@ export function Sidebar({
 
     const displayName = user?.name || 'User';
     const displayRole = user?.role_name || 'Member';
+
+    const accountMenu = (
+        <div className="mt-auto pt-3">
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <button className="flex w-full items-center gap-2.5 rounded-sm p-2 text-left transition-colors duration-1 ease-standard hover:bg-sunken/70 focus-visible:bg-sunken/70">
+                        <span
+                            aria-hidden
+                            className="flex size-[26px] shrink-0 items-center justify-center rounded-full border border-line bg-sunken text-[10px] font-semibold tracking-[0.02em] text-ink-2"
+                        >
+                            {initials(displayName)}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-label font-medium text-ink">{displayName}</span>
+                            {/*
+                              The role, and nothing about the service. The
+                              dot that used to sit here was app health: it
+                              told every tenant user whether our machinery
+                              was up, from a probe that could not fail.
+                            */}
+                            <span className="text-micro font-normal capitalize text-ink-3">
+                                {displayRole}
+                            </span>
+                        </span>
+                    </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56 rounded-md border-line shadow-e2" align="start" side="right" sideOffset={8}>
+                    <DropdownMenuLabel className="px-2 py-1.5 text-micro font-medium text-ink-3">My account</DropdownMenuLabel>
+                    <DropdownMenuSeparator className="bg-line" />
+                    <DropdownMenuGroup>
+                        <DropdownMenuItem
+                            onClick={() => navigate('/settings')}
+                            className="mx-1 cursor-pointer rounded-sm text-label text-ink focus:bg-sunken"
+                        >
+                            <SettingsIcon className="mr-2 size-3.5 text-ink-3" strokeWidth={1.5} />
+                            Settings
+                        </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator className="bg-line" />
+                    <DropdownMenuItem
+                        onClick={handleLogout}
+                        className="mx-1 cursor-pointer rounded-sm text-label font-medium text-risk focus:bg-risk-quiet focus:text-risk"
+                    >
+                        <LogOut className="size-3.5" strokeWidth={1.5} />
+                        Log out
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    )
 
     return (
                 <>
@@ -91,182 +145,10 @@ export function Sidebar({
                     <span className="text-micro font-medium text-ink-4">CRM</span>
                 </div>
 
-                <nav aria-label="Main menu" className="flex flex-col gap-px">
-                    <NavLink to="/" className={({ isActive }) => navRowClass(isActive)}>
-                        <LayoutDashboard className="size-[15px] shrink-0 text-ink-3 group-[.bg-sunken]:text-ink" strokeWidth={1.5} />
-                        <span>Dashboard</span>
-                    </NavLink>
-                    <NavLink to="/companies" className={({ isActive }) => navRowClass(isActive)}>
-                        <Building2 className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Companies</span>
-                    </NavLink>
-                    <NavLink to="/contacts" className={({ isActive }) => navRowClass(isActive)}>
-                        <Users className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Contacts</span>
-                    </NavLink>
-                    <NavLink to="/duplicates" className={({ isActive }) => navRowClass(isActive)}>
-                        <CopyCheck className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Duplicates</span>
-                    </NavLink>
-                    <NavLink to="/mailboxes" className={({ isActive }) => navRowClass(isActive)}>
-                        <Inbox className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Mailboxes</span>
-                    </NavLink>
-                    <NavLink to="/custom-fields" className={({ isActive }) => navRowClass(isActive)}>
-                        <SettingsIcon className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Custom fields</span>
-                    </NavLink>
-                    <NavLink to="/price-book" className={({ isActive }) => navRowClass(isActive)}>
-                        <DollarSign className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Price book</span>
-                    </NavLink>
-                    {leadsModule ? (
-                        <NavLink to="/leads" className={({ isActive }) => navRowClass(isActive)}>
-                            <UserPlus className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                            <span>Leads</span>
-                        </NavLink>
-                    ) : null}
-                    {deals ? (
-                        <>
-                            <NavLink to="/pipeline" className={({ isActive }) => navRowClass(isActive)}>
-                                <Network className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Pipeline</span>
-                            </NavLink>
-                            <NavLink to="/deals" className={({ isActive }) => navRowClass(isActive)}>
-                                <Handshake className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Deals</span>
-                            </NavLink>
-                        </>
-                    ) : null}
-                    {inbox ? (
-                        <NavLink to="/inbox" className={({ isActive }) => navRowClass(isActive)}>
-                            <Inbox className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                            <span>Inbox</span>
-                        </NavLink>
-                    ) : null}
-                    <NavLink to="/import" className={({ isActive }) => navRowClass(isActive)}>
-                        <Upload className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Import</span>
-                    </NavLink>
-                    {/* Tasks are not a module: every workspace has them. */}
-                    <NavLink to="/evidence" className={({ isActive }) => navRowClass(isActive)}>
-                        <Eye className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Who's looking</span>
-                    </NavLink>
-                    <NavLink to="/tasks" className={({ isActive }) => navRowClass(isActive)}>
-                        <CheckSquare className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Tasks</span>
-                    </NavLink>
-                </nav>
+                <NavRows groups={groups} rowClass={navRowClass} />
 
-                <RoleGuard allowedRoles={['admin', 'manager']}>
-                    <GroupLabel>Operations</GroupLabel>
-                    <nav aria-label="Operations" className="flex flex-col gap-px">
-                        {finance ? (
-                            <NavLink to="/finance" className={({ isActive }) => navRowClass(isActive)}>
-                                <DollarSign className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Finance</span>
-                            </NavLink>
-                        ) : null}
-                        {finance ? (
-                            <NavLink to="/reports" className={({ isActive }) => navRowClass(isActive)}>
-                                <BarChart3 className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Reports</span>
-                            </NavLink>
-                        ) : null}
-                        {finance ? (
-                            <NavLink to="/quotes" className={({ isActive }) => navRowClass(isActive)}>
-                                <FileText className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Quotes</span>
-                            </NavLink>
-                        ) : null}
-                        {inventory ? (
-                            <NavLink to="/inventory" className={({ isActive }) => navRowClass(isActive)}>
-                                <Package className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Inventory</span>
-                            </NavLink>
-                        ) : null}
-                        {campaigns ? (
-                            <>
-                                <NavLink to="/campaigns" className={({ isActive }) => navRowClass(isActive)}>
-                                    <Megaphone className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                    <span>Campaigns</span>
-                                </NavLink>
-                                <NavLink to="/templates" className={({ isActive }) => navRowClass(isActive)}>
-                                    <MessageSquareText className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                    <span>Templates</span>
-                                </NavLink>
-                            </>
-                        ) : null}
-                    </nav>
-                </RoleGuard>
+                {accountMenu}
 
-                <GroupLabel>Account</GroupLabel>
-                <nav aria-label="Account" className="flex flex-col gap-px">
-                    {/* Who changed what is the owner's evidence, so it sits with the
-                        workspace's own records, not in operator tooling. */}
-                    <RoleGuard allowedRoles={['admin', 'manager']}>
-                        <NavLink to="/audit" className={({ isActive }) => navRowClass(isActive)}>
-                            <History className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                            <span>Audit trail</span>
-                        </NavLink>
-                    </RoleGuard>
-                    <NavLink to="/settings" className={({ isActive }) => navRowClass(isActive)}>
-                        <SettingsIcon className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Settings</span>
-                    </NavLink>
-                </nav>
-
-                {/* Operator tooling: a utility row, not a peer of the product's own pages. */}
-
-                <div className="mt-auto pt-3">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <button className="flex w-full items-center gap-2.5 rounded-sm p-2 text-left transition-colors duration-1 ease-standard hover:bg-sunken/70 focus-visible:bg-sunken/70">
-                                <span
-                                    aria-hidden
-                                    className="flex size-[26px] shrink-0 items-center justify-center rounded-full border border-line bg-sunken text-[10px] font-semibold tracking-[0.02em] text-ink-2"
-                                >
-                                    {initials(displayName)}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-label font-medium text-ink">{displayName}</span>
-                                    {/*
-                                      The role, and nothing about the service. The
-                                      dot that used to sit here was app health: it
-                                      told every tenant user whether our machinery
-                                      was up, from a probe that could not fail.
-                                    */}
-                                    <span className="text-micro font-normal capitalize text-ink-3">
-                                        {displayRole}
-                                    </span>
-                                </span>
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent className="w-56 rounded-md border-line shadow-e2" align="start" side="right" sideOffset={8}>
-                            <DropdownMenuLabel className="px-2 py-1.5 text-micro font-medium text-ink-3">My account</DropdownMenuLabel>
-                            <DropdownMenuSeparator className="bg-line" />
-                            <DropdownMenuGroup>
-                                <DropdownMenuItem
-                                    onClick={() => navigate('/settings')}
-                                    className="mx-1 cursor-pointer rounded-sm text-label text-ink focus:bg-sunken"
-                                >
-                                    <SettingsIcon className="mr-2 size-3.5 text-ink-3" strokeWidth={1.5} />
-                                    Settings
-                                </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator className="bg-line" />
-                            <DropdownMenuItem
-                                onClick={handleLogout}
-                                className="mx-1 cursor-pointer rounded-sm text-label font-medium text-risk focus:bg-risk-quiet focus:text-risk"
-                            >
-                                <LogOut className="size-3.5" strokeWidth={1.5} />
-                                Log out
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-        
             </aside>
 
             {/* The drawer. Same rows, same order, so nothing is only on the wide
@@ -285,169 +167,13 @@ export function Sidebar({
                     <span className="text-micro font-medium text-ink-4">CRM</span>
                 </div>
 
-                <nav aria-label="Main menu" className="flex flex-col gap-px">
-                    <NavLink to="/" className={({ isActive }) => navRowClass(isActive)}>
-                        <LayoutDashboard className="size-[15px] shrink-0 text-ink-3 group-[.bg-sunken]:text-ink" strokeWidth={1.5} />
-                        <span>Dashboard</span>
-                    </NavLink>
-                    <NavLink to="/companies" className={({ isActive }) => navRowClass(isActive)}>
-                        <Building2 className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Companies</span>
-                    </NavLink>
-                    <NavLink to="/contacts" className={({ isActive }) => navRowClass(isActive)}>
-                        <Users className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Contacts</span>
-                    </NavLink>
-                    {leadsModule ? (
-                        <NavLink to="/leads" className={({ isActive }) => navRowClass(isActive)}>
-                            <UserPlus className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                            <span>Leads</span>
-                        </NavLink>
-                    ) : null}
-                    {deals ? (
-                        <>
-                            <NavLink to="/pipeline" className={({ isActive }) => navRowClass(isActive)}>
-                                <Network className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Pipeline</span>
-                            </NavLink>
-                            <NavLink to="/deals" className={({ isActive }) => navRowClass(isActive)}>
-                                <Handshake className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Deals</span>
-                            </NavLink>
-                        </>
-                    ) : null}
-                    {inbox ? (
-                        <NavLink to="/inbox" className={({ isActive }) => navRowClass(isActive)}>
-                            <Inbox className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                            <span>Inbox</span>
-                        </NavLink>
-                    ) : null}
-                    <NavLink to="/import" className={({ isActive }) => navRowClass(isActive)}>
-                        <Upload className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Import</span>
-                    </NavLink>
-                    {/* Tasks are not a module: every workspace has them. */}
-                    <NavLink to="/evidence" className={({ isActive }) => navRowClass(isActive)}>
-                        <Eye className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Who's looking</span>
-                    </NavLink>
-                    <NavLink to="/tasks" className={({ isActive }) => navRowClass(isActive)}>
-                        <CheckSquare className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Tasks</span>
-                    </NavLink>
-                </nav>
+                <NavRows groups={groups} rowClass={navRowClass} />
 
-                <RoleGuard allowedRoles={['admin', 'manager']}>
-                    <GroupLabel>Operations</GroupLabel>
-                    <nav aria-label="Operations" className="flex flex-col gap-px">
-                        {finance ? (
-                            <NavLink to="/finance" className={({ isActive }) => navRowClass(isActive)}>
-                                <DollarSign className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Finance</span>
-                            </NavLink>
-                        ) : null}
-                        {finance ? (
-                            <NavLink to="/reports" className={({ isActive }) => navRowClass(isActive)}>
-                                <BarChart3 className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Reports</span>
-                            </NavLink>
-                        ) : null}
-                        {finance ? (
-                            <NavLink to="/quotes" className={({ isActive }) => navRowClass(isActive)}>
-                                <FileText className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Quotes</span>
-                            </NavLink>
-                        ) : null}
-                        {inventory ? (
-                            <NavLink to="/inventory" className={({ isActive }) => navRowClass(isActive)}>
-                                <Package className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                <span>Inventory</span>
-                            </NavLink>
-                        ) : null}
-                        {campaigns ? (
-                            <>
-                                <NavLink to="/campaigns" className={({ isActive }) => navRowClass(isActive)}>
-                                    <Megaphone className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                    <span>Campaigns</span>
-                                </NavLink>
-                                <NavLink to="/templates" className={({ isActive }) => navRowClass(isActive)}>
-                                    <MessageSquareText className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                                    <span>Templates</span>
-                                </NavLink>
-                            </>
-                        ) : null}
-                    </nav>
-                </RoleGuard>
+                {accountMenu}
 
-                <GroupLabel>Account</GroupLabel>
-                <nav aria-label="Account" className="flex flex-col gap-px">
-                    {/* Who changed what is the owner's evidence, so it sits with the
-                        workspace's own records, not in operator tooling. */}
-                    <RoleGuard allowedRoles={['admin', 'manager']}>
-                        <NavLink to="/audit" className={({ isActive }) => navRowClass(isActive)}>
-                            <History className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                            <span>Audit trail</span>
-                        </NavLink>
-                    </RoleGuard>
-                    <NavLink to="/settings" className={({ isActive }) => navRowClass(isActive)}>
-                        <SettingsIcon className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                        <span>Settings</span>
-                    </NavLink>
-                </nav>
-
-                {/* Operator tooling: a utility row, not a peer of the product's own pages. */}
-
-                <div className="mt-auto pt-3">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <button className="flex w-full items-center gap-2.5 rounded-sm p-2 text-left transition-colors duration-1 ease-standard hover:bg-sunken/70 focus-visible:bg-sunken/70">
-                                <span
-                                    aria-hidden
-                                    className="flex size-[26px] shrink-0 items-center justify-center rounded-full border border-line bg-sunken text-[10px] font-semibold tracking-[0.02em] text-ink-2"
-                                >
-                                    {initials(displayName)}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-label font-medium text-ink">{displayName}</span>
-                                    {/*
-                                      The role, and nothing about the service. The
-                                      dot that used to sit here was app health: it
-                                      told every tenant user whether our machinery
-                                      was up, from a probe that could not fail.
-                                    */}
-                                    <span className="text-micro font-normal capitalize text-ink-3">
-                                        {displayRole}
-                                    </span>
-                                </span>
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent className="w-56 rounded-md border-line shadow-e2" align="start" side="right" sideOffset={8}>
-                            <DropdownMenuLabel className="px-2 py-1.5 text-micro font-medium text-ink-3">My account</DropdownMenuLabel>
-                            <DropdownMenuSeparator className="bg-line" />
-                            <DropdownMenuGroup>
-                                <DropdownMenuItem
-                                    onClick={() => navigate('/settings')}
-                                    className="mx-1 cursor-pointer rounded-sm text-label text-ink focus:bg-sunken"
-                                >
-                                    <SettingsIcon className="mr-2 size-3.5 text-ink-3" strokeWidth={1.5} />
-                                    Settings
-                                </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator className="bg-line" />
-                            <DropdownMenuItem
-                                onClick={handleLogout}
-                                className="mx-1 cursor-pointer rounded-sm text-label font-medium text-risk focus:bg-risk-quiet focus:text-risk"
-                            >
-                                <LogOut className="size-3.5" strokeWidth={1.5} />
-                                Log out
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-        
                     </div>
                 </SheetContent>
             </Sheet>
-        </>
+                </>
     )
 }
