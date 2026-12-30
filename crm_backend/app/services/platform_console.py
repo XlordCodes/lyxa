@@ -80,6 +80,8 @@ def list_workspaces(db: Session) -> List[dict]:
                 "seats_included": plan.seats_included,
                 "created_at": tenant.created_at,
                 "last_activity": _last_activity(db, tenant.id),
+                "suspended_at": tenant.suspended_at,
+                "suspended_reason": tenant.suspended_reason,
             }
         )
     return rows

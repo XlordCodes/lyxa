@@ -58,6 +58,8 @@ class WorkspaceOut(BaseModel):
     seats_included: int
     created_at: Optional[datetime] = None
     last_activity: Optional[datetime] = None
+    suspended_at: Optional[datetime] = None
+    suspended_reason: Optional[str] = None
 
 
 @router.get("/me", response_model=OwnerOut)

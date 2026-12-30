@@ -8,8 +8,9 @@
  * this owner looked. Nothing here decides who may see it - a normal session gets
  * 403 from the route and this page says so plainly rather than pretending.
  */
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 
 import api from '@/lib/api'
 import { formatDateTime } from '@/lib/dates'
@@ -24,13 +25,31 @@ interface ConsoleWorkspace {
   seats_included: number
   created_at: string | null
   last_activity: string | null
+  suspended_at: string | null
+  suspended_reason: string | null
 }
 
 export function PlatformConsole() {
+  const queryClient = useQueryClient()
+  const [busyId, setBusyId] = useState<number | null>(null)
   const query = useQuery({
     queryKey: ['platform', 'workspaces'],
     queryFn: async () => (await api.get<ConsoleWorkspace[]>('/platform/workspaces')).data,
     retry: false,
+  })
+
+  // One action, two directions, and the list is reread afterwards: what this
+  // page shows has to be what the server now says, not what the click hoped.
+  const change = useMutation({
+    mutationFn: async ({ row, reopen }: { row: ConsoleWorkspace; reopen: boolean }) => {
+      setBusyId(row.id)
+      const path = `/platform/workspaces/${row.id}/${reopen ? 'reinstate' : 'suspend'}`
+      return reopen ? api.post(path) : api.post(path, { reason: null })
+    },
+    onSettled: async () => {
+      setBusyId(null)
+      await queryClient.invalidateQueries({ queryKey: ['platform', 'workspaces'] })
+    },
   })
 
   const rows = Array.isArray(query.data) ? query.data : []
@@ -62,6 +81,7 @@ export function PlatformConsole() {
                 <th scope="col" className="px-4 py-2 text-micro font-medium text-ink-3">Plan</th>
                 <th scope="col" className="px-4 py-2 text-micro font-medium text-ink-3">Seats</th>
                 <th scope="col" className="px-4 py-2 text-micro font-medium text-ink-3">Last activity</th>
+                <th scope="col" className="px-4 py-2 text-micro font-medium text-ink-3">State</th>
               </tr>
             </thead>
             <tbody>
@@ -78,6 +98,35 @@ export function PlatformConsole() {
                   </td>
                   <td className="px-4 py-2.5 text-label text-ink-3">
                     {row.last_activity ? formatDateTime(row.last_activity) : 'nothing yet'}
+                  </td>
+                  <td className="px-4 py-2.5 text-label">
+                    {row.suspended_at ? (
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-panel-alt px-1.5 py-0.5 text-micro font-medium text-ink-2">
+                          Closed {formatDateTime(row.suspended_at)}
+                        </span>
+                        {row.suspended_reason ? (
+                          <span className="text-micro text-ink-4">{row.suspended_reason}</span>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="min-h-6 rounded border border-line px-2 text-micro font-medium text-ink-2 hover:bg-panel-alt"
+                          disabled={busyId === row.id}
+                          onClick={() => change.mutate({ row, reopen: true })}
+                        >
+                          Reopen
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="min-h-6 rounded border border-line px-2 text-micro font-medium text-ink-2 hover:bg-panel-alt"
+                        disabled={busyId === row.id}
+                        onClick={() => change.mutate({ row, reopen: false })}
+                      >
+                        Close this business
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
