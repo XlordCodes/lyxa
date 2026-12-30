@@ -615,7 +615,7 @@ def revoke_invite(
 # --- API ENDPOINTS ---
 
 @router.get("/captcha", response_model=schemas.CaptchaOut)
-def signup_captcha():
+def signup_captcha(db: Session = Depends(database.get_db)):
     """
     A question to answer before a workspace is created.
 
@@ -624,13 +624,7 @@ def signup_captcha():
     past. The answer stays on the server, and the challenge it belongs to is good
     for one attempt.
     """
-    try:
-        challenge = captcha.issue()
-    except captcha.CaptchaUnavailable:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Signup is not available right now. Please try again in a minute.",
-        )
+    challenge = captcha.issue(db)
     return schemas.CaptchaOut(
         id=challenge.id, question=challenge.question, expires_in=challenge.expires_in
     )
@@ -651,14 +645,7 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
     # The challenge is answered first, before the legal check and before any row
     # is written: a signup that fails it must leave nothing behind, and a script
     # should not be able to make the database do work for it.
-    try:
-        answered = captcha.verify(user.captcha_id, user.captcha_answer)
-    except captcha.CaptchaUnavailable:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Signup is not available right now. Please try again in a minute.",
-        )
-    if not answered:
+    if not captcha.verify(db, user.captcha_id, user.captcha_answer):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="That answer was not right, or the question has expired. Ask for a new one.",

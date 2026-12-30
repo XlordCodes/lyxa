@@ -6309,7 +6309,7 @@
     {
       "file": "src/pages/Register.tsx",
       "line": 254,
-      "tag": "button",
+      "tag": "Button",
       "label": "Try again",
       "handler": "inline",
       "endpoints": [

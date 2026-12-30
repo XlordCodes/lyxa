@@ -251,13 +251,14 @@ export default function Register() {
                             {challenge ? null : (
                                 <p className="text-micro text-ink-3">
                                     The question could not be fetched.{' '}
-                                    <button
+                                    <Button
                                         type="button"
-                                        className="underline"
+                                        variant="outline"
+                                        className="h-6 px-2 text-micro"
                                         onClick={() => void askForChallenge()}
                                     >
                                         Try again
-                                    </button>
+                                    </Button>
                                 </p>
                             )}
                         </div>

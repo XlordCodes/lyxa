@@ -14,6 +14,7 @@ costs a new question every time.
 """
 
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -109,33 +110,24 @@ async def test_an_unknown_challenge_is_refused(client, db_session):
     assert _workspaces(db_session) == before
 
 
-async def test_a_store_that_cannot_be_reached_refuses_rather_than_allows(
-    client, db_session, monkeypatch
-):
+async def test_an_expired_challenge_is_refused(client, db_session):
     """
-    The opposite choice to the AI quota, on purpose.
+    Five minutes is the window, and the database is the clock.
 
-    A cache blip must not take the assistant offline, so that limiter allows. Here
-    the thing being protected is the route itself, so an unverifiable signup is
-    refused with a sentence a person can act on, and still nothing is written.
+    A challenge that has run out is worth nothing: the row is still there, and the
+    update that would claim it matches nothing, so the answer is refused whether
+    or not it is right.
     """
+    challenge = (await client.get("/v1/api/auth/captcha")).json()
+    numbers = [int(part) for part in challenge["question"].replace("?", " ").split() if part.isdigit()]
 
-    class Broken:
-        def set(self, *args, **kwargs):
-            raise RuntimeError("redis is down")
+    row = db_session.get(models.SignupChallenge, challenge["id"])
+    assert row is not None, "the challenge was not stored"
+    row.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    db_session.commit()
 
-        def get(self, *args, **kwargs):
-            raise RuntimeError("redis is down")
-
-        def delete(self, *args, **kwargs):
-            raise RuntimeError("redis is down")
-
-    monkeypatch.setattr(captcha, "_sync_client", Broken())
-    body = _payload(captcha_id="anything", captcha_answer="4")
-    before = _workspaces(db_session)
-
+    body = _payload(captcha_id=challenge["id"], captcha_answer=str(sum(numbers)))
     res = await client.post(SIGNUP, json=body)
 
-    assert res.status_code == 503, res.text
+    assert res.status_code == 400, res.text
     assert _users_with(db_session, body["email"]) == 0
-    assert _workspaces(db_session) == before

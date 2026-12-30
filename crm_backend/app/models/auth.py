@@ -96,3 +96,28 @@ class User(Base):
     # delete the row behind the database's back - which is what
     # "all, delete-orphan" did: removing a member took their customers with them.
     contacts = relationship("app.models.crm.Contact", back_populates="owner")
+
+class SignupChallenge(Base):
+    """
+    One signup challenge: a question a person answered, and whether it is spent.
+
+    Kept in the database rather than the cache on purpose. Signup is the route
+    that makes a workspace from nothing, so it has to work whenever the database
+    does - and the deployment that runs this app does not always have a cache
+    (the hosted harness does not, and it is not the only one). A challenge in the
+    cache meant signup answered 503 wherever the cache was missing.
+
+    Single use is enforced by the database: ``used_at`` is set by the same UPDATE
+    that reads the answer back, so two requests carrying one challenge cannot
+    both find it unused.
+    """
+
+    __tablename__ = "signup_challenges"
+
+    #: The id handed to the caller. Random, so it names nothing and guesses nothing.
+    id = Column(String(64), primary_key=True)
+    #: sha256 of the id and the answer together, so the row alone does not give it away.
+    answer_hash = Column(String(64), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)

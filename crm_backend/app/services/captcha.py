@@ -1,49 +1,46 @@
 # app/services/captcha.py
 """
-The challenge a person answers before a workspace is created.
+The question a person answers before a workspace is created.
 
-Signup is the one route that makes a new workspace from nothing and needs no
-session to reach it, so it is the one route a script can call a thousand times an
-hour. There was nothing in front of it at all. This is the something: the server
-issues a small sum, keeps the answer for five minutes, and a signup that does not
-carry that answer is refused before a single row is written.
+Signup is the only route that makes a workspace from nothing and needs no session
+to reach it, so it is the one route a script can call without limit. There was
+nothing in front of it at all. This is the something: the server issues a small
+sum, keeps the answer for five minutes, and a signup that does not carry that
+answer is refused before a single row is written.
 
 Three deliberate choices:
 
-- **The answer is never in the token.** The challenge is an id the server looks
-  up, not a signed blob that carries its own answer, so a caller cannot decode
-  anything. The id is unguessable and single-use.
-- **Single use, even when wrong.** The stored answer is taken out of the store
-  before it is compared, so a wrong guess burns the challenge. A challenge that
-  survives a wrong answer is a free retry for whoever is guessing.
-- **Unavailable means refused, not allowed.** If the store cannot be reached the
-  route answers 503 rather than letting signups through unverified. The AI quota
-  limiter chooses the other way because a cache blip should not take the
-  assistant offline; signup is the opposite case - the thing being protected is
-  the whole point of the route, and there is no account yet to inconvenience.
+- **The answer is never in the token.** The challenge is a row the server looks
+  up, not a signed blob carrying its own answer, so a caller cannot decode
+  anything. The id is random, and only a hash of the answer is stored.
+- **Single use, even when wrong.** The row is marked used by the same UPDATE that
+  reads the answer back, so a wrong guess burns the challenge and two requests
+  carrying one challenge cannot both find it unused.
+- **The database, not the cache.** Signup has to work whenever the database does.
+  A cache-backed challenge answered 503 wherever the cache was missing - the
+  hosted harness is one such place - which is a worse failure than the abuse it
+  guards against. (The AI quota limiter chooses the other way for the same
+  reason: a cache blip should not take the assistant offline.)
 """
 
+import hashlib
 import hmac
 import logging
 import secrets
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from app.core.cache import redis_kwargs
+from sqlalchemy import update
+from sqlalchemy.orm import Session
+
+from app.models.auth import SignupChallenge
 
 logger = logging.getLogger(__name__)
 
 #: How long a challenge stays answerable. Long enough to type a password, short
-#: enough that a harvested challenge is not worth anything later.
+#: enough that a harvested challenge is worth nothing later.
 CHALLENGE_TTL_SECONDS = 300
-
-KEY_PREFIX = "signup:captcha"
-
-_sync_client = None
-
-
-class CaptchaUnavailable(Exception):
-    """The challenge store could not be reached, so nothing can be verified."""
 
 
 @dataclass(frozen=True)
@@ -53,30 +50,27 @@ class Challenge:
     expires_in: int
 
 
-def _client():
-    """The sync Redis client, made on first use the way the counters make theirs."""
-    global _sync_client
-    if _sync_client is None:
-        import redis as sync_redis
-
-        _sync_client = sync_redis.Redis(**redis_kwargs(), decode_responses=True)
-    return _sync_client
+def _digest(challenge_id: str, answer: str) -> str:
+    """The answer as stored: a hash of the id and the answer, so the row gives nothing away."""
+    return hashlib.sha256(f"{challenge_id}:{str(answer).strip()}".encode()).hexdigest()
 
 
-def _key(challenge_id: str) -> str:
-    return f"{KEY_PREFIX}:{challenge_id}"
-
-
-def issue() -> Challenge:
-    """A new challenge, stored with its answer."""
+def issue(db: Session) -> Challenge:
+    """A new challenge, stored with the hash of its answer."""
     left = secrets.randbelow(8) + 2
     right = secrets.randbelow(8) + 2
     challenge_id = secrets.token_urlsafe(18)
-    try:
-        _client().set(_key(challenge_id), str(left + right), ex=CHALLENGE_TTL_SECONDS)
-    except Exception as exc:  # a store that cannot be reached cannot verify
-        logger.error(f"Captcha store unavailable: {exc}")
-        raise CaptchaUnavailable("the challenge store could not be reached") from exc
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=CHALLENGE_TTL_SECONDS)
+
+    db.add(
+        SignupChallenge(
+            id=challenge_id,
+            answer_hash=_digest(challenge_id, str(left + right)),
+            expires_at=expires_at,
+        )
+    )
+    db.commit()
+
     return Challenge(
         id=challenge_id,
         question=f"What is {left} + {right}?",
@@ -84,22 +78,30 @@ def issue() -> Challenge:
     )
 
 
-def verify(challenge_id: Optional[str], answer: Optional[str]) -> bool:
+def verify(db: Session, challenge_id: Optional[str], answer: Optional[str]) -> bool:
     """
     Whether this answer is the one the server issued, taking the challenge with it.
 
-    Every path that gets here removes the key, so one challenge is one attempt
-    whether the answer was right, wrong, or empty.
+    One UPDATE does both jobs: it marks the row used and hands back the stored
+    hash, but only for a row that is unused and still in date. A wrong answer, an
+    expired one and a second try with the same id all leave the row spent.
     """
     if not challenge_id or not answer:
         return False
-    try:
-        client = _client()
-        stored = client.get(_key(challenge_id))
-        client.delete(_key(challenge_id))
-    except Exception as exc:
-        logger.error(f"Captcha store unavailable: {exc}")
-        raise CaptchaUnavailable("the challenge store could not be reached") from exc
-    if stored is None:
+
+    now = datetime.now(timezone.utc)
+    claimed = db.execute(
+        update(SignupChallenge)
+        .where(
+            SignupChallenge.id == challenge_id,
+            SignupChallenge.used_at.is_(None),
+            SignupChallenge.expires_at > now,
+        )
+        .values(used_at=now)
+        .returning(SignupChallenge.answer_hash)
+    ).first()
+    db.commit()
+
+    if claimed is None:
         return False
-    return hmac.compare_digest(str(stored).strip(), str(answer).strip())
+    return hmac.compare_digest(claimed[0], _digest(challenge_id, answer))

@@ -25,10 +25,13 @@ no workspace and no receipt behind. A challenge is taken out of the store before
 which makes it worth one attempt whether the answer was right, wrong or empty: a challenge that
 survived a wrong answer would be a free retry.
 
-**Unavailable means refused.** If the store cannot be reached the route answers 503 with a
-sentence, rather than letting signups through unverified. That is the opposite of the AI quota
-limiter's choice, deliberately: a cache blip should not take the assistant offline, but signup is
-the thing being protected and there is no account yet to inconvenience.
+**The database, not the cache.** The first cut kept challenges in Redis and answered 503 when the
+cache was missing - and hosted CI showed what that costs: the harness job runs without a cache, so
+signup was simply unavailable there, which is a worse failure than the abuse it guards against. The
+challenge is a row in `signup_challenges` now (migration `0102`), so signup works whenever the
+database does. Single use is the database's job: the same UPDATE that reads the answer back marks
+the row used, and it only matches a row that is unused and still in date, so a wrong answer, an
+expired one and a second try all leave the challenge spent.
 
 **The screen.** The register form asks for a challenge when it opens, shows the question above
 the button, sends the answer with the form, and asks for a fresh question after a refusal,
@@ -50,7 +53,8 @@ a role, and this one is public for the same reason register is - the person has 
 is on `PUBLIC_ROUTES` with that reason written next to it, and it hands out a question and keeps
 the answer, so it reveals nothing and grants nothing.
 
-Six backend tests in `tests/integration/test_signup_asks_a_human.py` and two frontend in
+Six backend tests in `tests/integration/test_signup_asks_a_human.py` - including an expired
+challenge, which fails when the expiry clause is dropped from that UPDATE - and two frontend in
 `src/signup-captcha.test.tsx`, all proved red first: with the route's verification bypassed the
 wrong-answer, one-attempt and unknown-challenge tests fail; with the page sending an empty
 challenge the two frontend tests fail on the arguments and on the fresh question. The other
