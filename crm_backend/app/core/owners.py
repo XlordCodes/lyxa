@@ -9,16 +9,20 @@ nothing about the caller's role_name is consulted - a workspace whose admin name
 a role "owner" still gets refused.
 
 It refuses rather than authenticates: the session has to be real first
-(``get_current_user``), and then the row decides. A caller with no session gets
-401 from the authentication dependency; a caller with a session but no row gets
-403.
+(``get_current_console_user``), and then the row decides. A caller with no session
+gets 401 from the authentication dependency; a caller with a session but no row
+gets 403.
+
+It asks the console's resolver rather than ``get_current_user`` on purpose: that
+one refuses a suspended workspace, and an owner whose own workspace is suspended
+has to be able to reach the console - it is where a workspace gets reopened.
 """
 
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app import database, models
-from app.authentication.deps import get_current_user
+from app.authentication.deps import get_current_console_user
 
 
 def is_owner(db: Session, user_id: int) -> bool:
@@ -33,7 +37,7 @@ def is_owner(db: Session, user_id: int) -> bool:
 
 def require_owner(
     db: Session = Depends(database.get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(get_current_console_user),
 ) -> models.User:
     """The caller, if they hold the console flag; otherwise 403."""
     if not is_owner(db, current_user.id):

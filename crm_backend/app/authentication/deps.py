@@ -29,7 +29,7 @@ from app.core.context import set_tenant_id, set_user_id
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/v1/api/auth/token")
 
 
-async def get_current_user(
+async def _resolve_session_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(database.get_db),
 ) -> models.User:
@@ -116,6 +116,52 @@ async def get_current_user(
     await run_in_threadpool(database.apply_tenant_context, db)
 
     return user
+
+
+def _suspended_at(db: Session, tenant_id: int):
+    """When the caller's workspace was closed, or None while it is open."""
+    return (
+        db.query(models.Tenant.suspended_at)
+        .filter(models.Tenant.id == tenant_id)
+        .scalar()
+    )
+
+
+async def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(database.get_db),
+) -> models.User:
+    """
+    The caller of an ordinary route: a real session in a workspace that is open.
+
+    A suspended workspace is refused here, which is what makes suspension mean
+    something: every route in the product depends on this one, so there is no
+    second door to remember to close. The console does not go through it - see
+    ``get_current_console_user`` - because closing a workspace must not close the
+    console of the person who has to reopen it.
+    """
+    user = await _resolve_session_user(token=token, db=db)
+    if await run_in_threadpool(_suspended_at, db, user.tenant_id) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This workspace is suspended. Ask the people who run the platform to reopen it.",
+        )
+    return user
+
+
+async def get_current_console_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(database.get_db),
+) -> models.User:
+    """
+    The console's caller: a real session, and no workspace check.
+
+    Only ``require_owner`` depends on this, and the flag in ``platform_owners``
+    is the whole of what it adds. An owner whose own workspace was suspended can
+    still reach the console, which is the point: the console is where a suspended
+    workspace gets reopened.
+    """
+    return await _resolve_session_user(token=token, db=db)
 
 
 class RoleChecker:

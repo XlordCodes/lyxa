@@ -154,6 +154,12 @@ CONVERTED = {
         "own CASES / NOT_MEASURED / WRITE_PATHS tables are what it claims and does "
         "not claim, and they are unchanged by the conversion"
     ),
+    "test_a_suspended_workspace_is_closed.py": (
+        "the workspace's own admin reads their own profile and is answered 200 "
+        "before the suspension is required to refuse the same request with 403, "
+        "and the same request is 200 again after the reinstatement - so the file "
+        "measures the door closing and opening, not an empty database"
+    ),
     "test_the_console_lists_workspaces.py": (
         "the list is served as the app role and must carry the owner's own "
         "workspace, with its plan and its seat count, before it carries the "

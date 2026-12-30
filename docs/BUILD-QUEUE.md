@@ -1,5 +1,34 @@
 # Build queue
 
+## A workspace can be closed, and opened again - slice 3 of the platform console, branch `a-workspace-can-be-closed`
+
+The console's first action on a customer. Suspending changes nothing about the workspace's data - every
+row stays - and closes the door: nobody inside it can use the product until it is reinstated. Two
+nullable columns on `tenants` (migration `0105`), `suspended_at` and `suspended_reason`, rather than a
+status column, because "suspended" is a fact with a time and a reason and a status invites a third value
+nobody has defined.
+
+**Where the door closes.** In `get_current_user`, which every ordinary route depends on, so there is no
+second door to remember to close. The console does not go through it: `require_owner` now asks
+`get_current_console_user`, which resolves the session and skips the workspace check. An owner whose own
+workspace was suspended still reaches the console, because the console is where a workspace gets
+reopened - closing the console's door would be the worst bug this slice could ship.
+
+**Reinstate is in the same slice** although Syed's list names only suspend. A console whose one
+irreversible action is closing a customer's account is a console nobody should be given; both routes
+write their access-log row (`suspend`, `reinstate`) in the same transaction as the change.
+
+**Proved red first**, in `tests/integration/test_a_suspended_workspace_is_closed.py`: with the workspace
+check removed from `get_current_user`, the test that requires a suspended workspace's own admin to be
+refused fails; with `require_owner` pointed back at `get_current_user`, the test that requires the owner
+to reach the console from their own suspended workspace fails. Five tests: a normal session refused, the
+door closing and the record written, the owner still reaching the console, a 404 for a workspace that
+does not exist, and a refused suspend writing nothing.
+
+Next in this slice: the console page's own control for it (a suspend/reinstate action per business, with
+the reason), then the gate and harness.
+
+
 The state of the build, kept here so it does not depend on any one stretch remembering it.
 
 Three rules. This file is updated in the same commit as the work it describes, never in a follow-up,

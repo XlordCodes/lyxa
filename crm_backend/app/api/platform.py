@@ -16,8 +16,8 @@ cannot ship without it.
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import database, models
@@ -31,6 +31,21 @@ class OwnerOut(BaseModel):
     id: int
     email: str
     name: str | None = None
+
+
+class SuspensionIn(BaseModel):
+    """Why this workspace is being closed. Optional, and kept if given."""
+
+    reason: Optional[str] = Field(default=None, max_length=200)
+
+
+class WorkspaceStateOut(BaseModel):
+    """A workspace and whether it is open. What suspend and reinstate answer."""
+
+    id: int
+    name: str
+    suspended_at: Optional[datetime] = None
+    suspended_reason: Optional[str] = None
 
 
 class WorkspaceOut(BaseModel):
@@ -68,3 +83,56 @@ def list_workspaces(
     platform_console.record_access(owner_db, current_user.id, action="list")
     owner_db.commit()
     return [WorkspaceOut(**row) for row in rows]
+
+
+def _state(tenant: models.Tenant) -> WorkspaceStateOut:
+    return WorkspaceStateOut(
+        id=tenant.id,
+        name=tenant.name,
+        suspended_at=tenant.suspended_at,
+        suspended_reason=tenant.suspended_reason,
+    )
+
+
+@router.post("/workspaces/{tenant_id}/suspend", response_model=WorkspaceStateOut)
+def suspend_workspace(
+    tenant_id: int,
+    body: Optional[SuspensionIn] = None,
+    owner_db: Session = Depends(database.get_owner_db),
+    current_user: models.User = Depends(require_owner),
+):
+    """
+    Close a workspace to its own people. Its data is untouched.
+
+    The access record and the suspension commit together, so a workspace cannot
+    end up closed with nobody named for having closed it.
+    """
+    try:
+        tenant = platform_console.suspend(
+            owner_db, current_user.id, tenant_id, reason=(body.reason if body else None)
+        )
+    except platform_console.NoSuchWorkspace:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="There is no workspace with that id.",
+        )
+    owner_db.commit()
+    return _state(tenant)
+
+
+@router.post("/workspaces/{tenant_id}/reinstate", response_model=WorkspaceStateOut)
+def reinstate_workspace(
+    tenant_id: int,
+    owner_db: Session = Depends(database.get_owner_db),
+    current_user: models.User = Depends(require_owner),
+):
+    """Open a workspace again, and write that down too."""
+    try:
+        tenant = platform_console.reinstate(owner_db, current_user.id, tenant_id)
+    except platform_console.NoSuchWorkspace:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="There is no workspace with that id.",
+        )
+    owner_db.commit()
+    return _state(tenant)

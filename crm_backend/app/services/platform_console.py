@@ -18,7 +18,7 @@ catalogue, its seats from the same count the billing screen refuses invitations
 on, and its last activity from the newest row in its own trail.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from sqlalchemy import func
@@ -83,3 +83,50 @@ def list_workspaces(db: Session) -> List[dict]:
             }
         )
     return rows
+
+
+class NoSuchWorkspace(LookupError):
+    """The console was asked about a workspace that does not exist."""
+
+
+def _workspace(db: Session, tenant_id: int) -> models.Tenant:
+    tenant = db.query(models.Tenant).filter(models.Tenant.id == tenant_id).first()
+    if tenant is None:
+        raise NoSuchWorkspace(tenant_id)
+    return tenant
+
+
+def suspend(
+    db: Session,
+    owner_id: int,
+    tenant_id: int,
+    reason: Optional[str] = None,
+) -> models.Tenant:
+    """
+    Close a workspace to its own people, and write down who did it.
+
+    The rows stay. What ends is the workspace's ability to be used: every request
+    from inside it is refused until it is reinstated. The reason is kept because
+    "why was my account closed?" is the first question anybody asks, and an answer
+    that lives only in somebody's memory is not an answer.
+    """
+    tenant = _workspace(db, tenant_id)
+    tenant.suspended_at = datetime.now(timezone.utc)
+    tenant.suspended_reason = (reason or "").strip() or None
+    record_access(db, owner_id, action="suspend", subject_tenant_id=tenant.id)
+    db.flush()
+    return tenant
+
+
+def reinstate(db: Session, owner_id: int, tenant_id: int) -> models.Tenant:
+    """
+    Open a workspace again. Suspension has to be undoable: a console whose only
+    irreversible action is closing a customer's account is a console nobody
+    should be given.
+    """
+    tenant = _workspace(db, tenant_id)
+    tenant.suspended_at = None
+    tenant.suspended_reason = None
+    record_access(db, owner_id, action="reinstate", subject_tenant_id=tenant.id)
+    db.flush()
+    return tenant

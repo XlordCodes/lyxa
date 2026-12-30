@@ -55,6 +55,21 @@ class Tenant(Base):
     #: the starter plan, which is what they were effectively getting anyway.
     plan = Column(String(20), nullable=False, server_default="starter")
 
+    #: When this workspace was suspended, and why. Null means it is open.
+    #:
+    #: Suspension is the console's action, not a workspace's own setting: it is
+    #: written only by the owner routes, and it is what ``get_current_user``
+    #: reads to refuse every request from the people inside it. Nothing about the
+    #: workspace's rows changes - a suspended workspace is closed, not emptied -
+    #: so reinstating it is clearing these two columns and nothing else.
+    suspended_at = Column(DateTime(timezone=True), nullable=True)
+    suspended_reason = Column(String(200), nullable=True)
+
+    @property
+    def is_suspended(self) -> bool:
+        """Whether this workspace is closed. Null is open, and is every default."""
+        return self.suspended_at is not None
+
     #: Whether the daily sweep may chase this workspace's unpaid invoices.
     #: Off until somebody turns it on: a deployment must not start emailing a
     #: workspace's customers because a feature shipped.
