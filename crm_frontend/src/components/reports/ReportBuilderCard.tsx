@@ -93,7 +93,7 @@ export function ReportBuilderCard() {
 
   const run = useMutation({
     mutationFn: async (reportId: number) =>
-      (await api.post<RunResult>(`/reports/${reportId}/run`)).data,
+      (await api.get<RunResult>(`/reports/${reportId}/rows`)).data,
     onSuccess: (data) => {
       setResult(data)
       setError(null)

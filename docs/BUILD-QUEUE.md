@@ -32,11 +32,13 @@ an older workspace can still hold, is treated as a reader rather than as nobody,
 `require_viewer` accepts any role.
 
 One place the API was the one that was wrong, and it was fixed there rather than papered over:
-`GET /reports`, `GET /reports/datasets`, `POST /reports/{id}/run` and `GET /reports/{id}/export`
-all depended on `require_member`, while every other read route in the product depends on
-`require_viewer`. A report over invoices shows nothing a viewer cannot already open one invoice at
-a time, so those four now answer `require_viewer` - running and downloading a report are reads,
-and only saving and deleting it are not. The Reports row is open to every role with them. That was
+`GET /reports`, `GET /reports/datasets` and `GET /reports/{id}/export` all depended on
+`require_member`, while every other read route in the product depends on `require_viewer`. A report
+over invoices shows nothing a viewer cannot already open one invoice at a time, so those three now
+answer `require_viewer` - reading and downloading a report are reads, and only saving and deleting
+it are not. Running a report was `POST /reports/{id}/run`, and the role matrix reads a POST as a
+change, which it was right to do: a read had been dressed as a write. It is `GET
+/reports/{id}/rows` now, so a viewer runs and downloads the same report the matrix lets them read. The Reports row is open to every role with them. That was
 a decision rather than a menu fix, so it was asked for and taken before the row moved.
 
 The audit trail stays admin-only, and that is the API too: `GET /audit/logs` is `require_admin`.

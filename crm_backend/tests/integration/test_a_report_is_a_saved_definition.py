@@ -88,7 +88,7 @@ async def test_a_report_runs_over_this_workspace_and_nothing_else(
     )
     assert created.status_code == 201, created.text
 
-    run = await client.post(f"/v1/api/reports/{created.json()['id']}/run", headers=headers)
+    run = await client.get(f"/v1/api/reports/{created.json()['id']}/rows", headers=headers)
     assert run.status_code == 200, run.text
     values = [row[0] for row in run.json()["rows"]]
     assert values == [250000], f"a report with no filters answered with {values}"
@@ -114,7 +114,7 @@ async def test_a_grouped_report_sums_the_currency_column(
         headers=headers,
     )
     assert created.status_code == 201, created.text
-    run = await client.post(f"/v1/api/reports/{created.json()['id']}/run", headers=headers)
+    run = await client.get(f"/v1/api/reports/{created.json()['id']}/rows", headers=headers)
     assert run.status_code == 200, run.text
     body = run.json()
     assert body["header"] == ["seller_id", "sum_value_cents", "count"]
@@ -191,7 +191,7 @@ async def test_a_saved_report_is_validated_again_when_it_runs(
     stored.columns = ["value_cents", "secret_column"]
     db_session.commit()
 
-    run = await client.post(f"/v1/api/reports/{report_id}/run", headers=headers)
+    run = await client.get(f"/v1/api/reports/{report_id}/rows", headers=headers)
     assert run.status_code == 400, run.text
     assert "secret_column" in run.text
 
@@ -211,10 +211,10 @@ async def test_another_workspace_cannot_run_or_delete_a_report(
     stranger = make_workspace_user()
     their_headers = headers_for(stranger)
     # 404, not 400: another workspace's id must look like one that never existed.
-    assert (await client.post(f"/v1/api/reports/{report_id}/run", headers=their_headers)).status_code == 404
+    assert (await client.get(f"/v1/api/reports/{report_id}/rows", headers=their_headers)).status_code == 404
     assert (await client.delete(f"/v1/api/reports/{report_id}", headers=their_headers)).status_code == 404
     # And the owner's report is still there.
-    assert (await client.post(f"/v1/api/reports/{report_id}/run", headers=headers)).status_code == 200
+    assert (await client.get(f"/v1/api/reports/{report_id}/rows", headers=headers)).status_code == 200
 
 
 async def test_the_export_is_a_csv_with_the_same_header(
@@ -267,7 +267,7 @@ async def test_a_viewer_may_read_a_report_and_may_not_write_one(
     listed = await client.get("/v1/api/reports", headers=seen)
     assert listed.status_code == 200, listed.text
     assert [entry["id"] for entry in listed.json()] == [report_id]
-    assert (await client.post(f"/v1/api/reports/{report_id}/run", headers=seen)).status_code == 200
+    assert (await client.get(f"/v1/api/reports/{report_id}/rows", headers=seen)).status_code == 200
     assert (await client.get(f"/v1/api/reports/{report_id}/export", headers=seen)).status_code == 200
 
     # And the two writes are still a member's.

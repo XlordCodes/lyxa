@@ -354,8 +354,8 @@
     {
       "file": "src/components/reports/ReportBuilderCard.tsx",
       "line": 96,
-      "method": "POST",
-      "path": "/reports/{reportId}/run",
+      "method": "GET",
+      "path": "/reports/{reportId}/rows",
       "kind": "none",
       "keys": []
     },

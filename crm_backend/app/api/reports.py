@@ -104,7 +104,7 @@ def delete_report(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
-@router.post("/reports/{report_id}/run", response_model=ReportRunOut)
+@router.get("/reports/{report_id}/rows", response_model=ReportRunOut)
 def run_report(
     report_id: int,
     db: Session = Depends(get_db),
@@ -113,8 +113,10 @@ def run_report(
     """
     The report's rows.
 
-    The definition is validated again here, so a report saved before a column
-    was removed is refused with that column's name rather than failing halfway.
+    A GET, because running a saved report reads and writes nothing: the role
+    matrix treats a POST as a change, and a viewer may read. The definition is
+    validated again here, so a report saved before a column was removed is
+    refused with that column's name rather than failing halfway.
     """
     service = ReportService(db)
     try:

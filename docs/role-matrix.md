@@ -124,6 +124,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | GET | `/v1/api/reports` | any authenticated role |
 | GET | `/v1/api/reports/datasets` | any authenticated role |
 | GET | `/v1/api/reports/{report_id}/export` | any authenticated role |
+| GET | `/v1/api/reports/{report_id}/rows` | any authenticated role |
 | GET | `/v1/api/roles/` | admin |
 | GET | `/v1/api/sales/targets` | admin, member |
 | GET | `/v1/api/sales/targets/progress` | admin, member |
@@ -246,7 +247,6 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | POST | `/v1/api/quotes/{quote_id}/convert` | admin, member |
 | POST | `/v1/api/quotes/{quote_id}/revise` | admin, member |
 | POST | `/v1/api/reports` | admin, member |
-| POST | `/v1/api/reports/{report_id}/run` | any authenticated role |
 | POST | `/v1/api/roles/` | admin |
 | POST | `/v1/api/roles/users/{user_id}/assign` | admin |
 | POST | `/v1/api/sales/targets` | admin, member |

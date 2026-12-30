@@ -77,17 +77,20 @@ describe('the report builder', () => {
   })
 
   it('runs a saved report and shows its rows', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    // Running a report is a read: the rows come from a GET, so a viewer can run
+    // the same report the matrix lets them read.
+    const get = vi.spyOn(api, 'get')
+    get.mockImplementation(async (url: string) => {
       if (url === '/reports/datasets') return { data: datasets } as never
       if (url === '/reports')
         return {
           data: [{ id: 9, name: 'Deals by seller', dataset: 'deals', columns: ['value_cents'], group_by: [] }],
         } as never
+      if (url === '/reports/9/rows') {
+        return { data: { header: ['value_cents'], rows: [['123400']], truncated: false } } as never
+      }
       return { data: [] } as never
     })
-    vi.spyOn(api, 'post').mockResolvedValue({
-      data: { header: ['value_cents'], rows: [['123400']], truncated: false },
-    } as never)
 
     renderCard()
 
@@ -95,5 +98,6 @@ describe('the report builder', () => {
 
     await waitFor(() => expect(screen.getByText('123400')).toBeTruthy())
     expect(screen.getByText('value_cents')).toBeTruthy()
+    expect(get.mock.calls.map((call) => call[0])).toContain('/reports/9/rows')
   })
 })
