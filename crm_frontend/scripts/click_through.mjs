@@ -63,7 +63,16 @@ const SCREENS = [
   // A customer's session lands here and must see the refusal, not a console. That
   // is the screen: the console's own view needs the owner flag, which the harness
   // does not have and must not be able to fake.
-  { path: '/platform', name: 'Platform console', marker: /platform console|does not have access/i },
+  //: The console answers a customer's request with 403 by design, and the page
+  //: turns that answer into the refusal. The browser logs the 403 itself, so this
+  //: is the one screen allowed to have it in the console log - named here rather
+  //: than loosened in the handler, so no other screen inherits the allowance.
+  {
+    path: '/platform',
+    name: 'Platform console',
+    marker: /platform console|does not have access/i,
+    allowedConsole: /403 \(Forbidden\)/,
+  },
 ];
 
 //: Routes that are deliberately not screens in this list: the signed-out pages,
@@ -120,6 +129,9 @@ page.on('console', (message) => {
   const text = message.text();
   // React's dev warnings and the favicon are not screen failures.
   if (/Download the React DevTools|favicon|ResizeObserver loop/i.test(text)) return;
+  // A screen may name one error it expects; nothing else gets a pass.
+  const allowed = SCREENS.find((screen) => screen.name === currentScreen)?.allowedConsole;
+  if (allowed && allowed.test(text)) return;
   failures.push(`${currentScreen}: console error: ${text.slice(0, 300)}`);
 });
 page.on('pageerror', (error) => {

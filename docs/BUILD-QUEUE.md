@@ -37,6 +37,14 @@ that admits only the bypass session, and the expected schema was refreshed from 
 other two: the app-role conversion list had the file in the wrong dict, and the page's own test used
 the old product name in its fixture, which the copy guard reads like any other text a person sees.
 
+**What the harness caught.** Two things the gate cannot see. The screens phase reads every route
+`App.tsx` declares and fails on one with no screen behind it, and `/platform` was a route with no
+screen - it has one now, and the right one: a customer's session must land on the console's refusal,
+because the owner's view needs the flag the harness does not have and must not be able to fake. The
+second is the browser's own 403 in the console log for that request, which the walker counts as a
+failure: the console answers a customer with 403 by design, so that one screen names the error it
+expects in the screen table, rather than the handler being loosened for every screen.
+
 **Proved red first:** the four backend tests in `tests/integration/test_the_console_lists_workspaces.py`
 - a normal session refused, an owner seeing every business with plan and usage, the list written
 down, and a refused list writing nothing - with the access-record write removed, the "written down"
