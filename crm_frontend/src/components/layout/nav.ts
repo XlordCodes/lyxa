@@ -1,4 +1,4 @@
-// src/components/layout/nav.tsx
+// src/components/layout/nav.ts
 /**
  * The sidebar's rows, written once.
  *
@@ -9,9 +9,9 @@
  *
  * Each row carries the roles the API lets read that screen, and the module it
  * belongs to when it has one. Nothing here invents a restriction: a row's roles
- * come from the route behind it. `Reports` is admin and member because
- * `app/api/reports.py` answers only `require_member`; every other operations row
- * is open to any role because its routes read with `require_viewer`.
+ * come from the route behind it, and every read route in the product answers
+ * `require_viewer`, so every row is open to any role except the audit trail,
+ * whose log is `require_admin`.
  */
 
 import type { LucideIcon } from 'lucide-react'
@@ -36,9 +36,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
-
-import { ADMINS, EVERYONE, WRITERS, roleAllows, type Role } from '@/lib/roles'
+import { ADMINS, EVERYONE, roleAllows, type Role } from '@/lib/roles'
 
 /** A module a row belongs to. A workspace without it does not get the row. */
 export type NavModule = 'inbox' | 'deals' | 'leads' | 'finance' | 'inventory' | 'campaigns'
@@ -86,7 +84,7 @@ export const NAV_GROUPS: NavGroup[] = [
     rows: [
       { to: '/finance', label: 'Finance', icon: DollarSign, roles: EVERYONE, module: 'finance' },
       // Reads on the report routes are require_member, unlike every other read.
-      { to: '/reports', label: 'Reports', icon: BarChart3, roles: WRITERS, module: 'finance' },
+      { to: '/reports', label: 'Reports', icon: BarChart3, roles: EVERYONE, module: 'finance' },
       { to: '/quotes', label: 'Quotes', icon: FileText, roles: EVERYONE, module: 'finance' },
       { to: '/inventory', label: 'Inventory', icon: Package, roles: EVERYONE, module: 'inventory' },
       { to: '/campaigns', label: 'Campaigns', icon: Megaphone, roles: EVERYONE, module: 'campaigns' },
@@ -121,36 +119,3 @@ export function navGroupsFor(
   })).filter((group) => group.rows.length > 0)
 }
 
-export function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-2 pb-1.5 pt-4 text-micro font-medium text-ink-4">{children}</p>
-}
-
-/** The groups, as rows. One renderer for the rail and for the drawer. */
-export function NavRows({
-  groups,
-  rowClass,
-}: {
-  groups: NavGroup[]
-  rowClass: (isActive: boolean) => string
-}) {
-  return (
-    <>
-      {groups.map((group) => (
-        <div key={group.aria}>
-          {group.label ? <GroupLabel>{group.label}</GroupLabel> : null}
-          <nav aria-label={group.aria} className="flex flex-col gap-px">
-            {group.rows.map((row) => {
-              const Icon = row.icon
-              return (
-                <NavLink key={row.to} to={row.to} className={({ isActive }) => rowClass(isActive)}>
-                  <Icon className="size-[15px] shrink-0 text-ink-3" strokeWidth={1.5} />
-                  <span>{row.label}</span>
-                </NavLink>
-              )
-            })}
-          </nav>
-        </div>
-      ))}
-    </>
-  )
-}

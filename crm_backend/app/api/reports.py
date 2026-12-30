@@ -13,7 +13,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.permissions import require_member
+from app.core.permissions import require_member, require_viewer
 from app.database import get_db
 from app.models.auth import User
 from app.reports import datasets as registry
@@ -42,7 +42,7 @@ def _out(report) -> ReportOut:
 
 
 @router.get("/reports/datasets", response_model=List[DatasetOut])
-def list_datasets(current_user: User = Depends(require_member())):
+def list_datasets(current_user: User = Depends(require_viewer())):
     """Every dataset a report may be built over, with the columns each one offers."""
     return [
         DatasetOut(
@@ -60,7 +60,7 @@ def list_datasets(current_user: User = Depends(require_member())):
 @router.get("/reports", response_model=List[ReportOut])
 def list_reports(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_member()),
+    current_user: User = Depends(require_viewer()),
 ):
     """Every report this workspace has saved, newest first."""
     return [_out(report) for report in ReportService(db).list(current_user.tenant_id)]
@@ -108,7 +108,7 @@ def delete_report(
 def run_report(
     report_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_member()),
+    current_user: User = Depends(require_viewer()),
 ):
     """
     The report's rows.
@@ -131,7 +131,7 @@ def run_report(
 def export_report(
     report_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_member()),
+    current_user: User = Depends(require_viewer()),
 ):
     """The report as a CSV file."""
     service = ReportService(db)

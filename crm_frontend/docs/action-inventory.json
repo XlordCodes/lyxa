@@ -1283,7 +1283,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 114,
+      "line": 115,
       "tag": "DropdownMenuItem",
       "label": "Settings",
       "handler": "inline",
@@ -1296,7 +1296,7 @@
     },
     {
       "file": "src/components/layout/Sidebar.tsx",
-      "line": 123,
+      "line": 124,
       "tag": "DropdownMenuItem",
       "label": "Log out",
       "handler": "handleLogout",

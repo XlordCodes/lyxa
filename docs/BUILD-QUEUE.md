@@ -31,22 +31,27 @@ that one list instead of two hand-written copies that could drift. An unknown ro
 an older workspace can still hold, is treated as a reader rather than as nobody, because
 `require_viewer` accepts any role.
 
-Where the API is the one that is wrong, it is left alone and named here: `GET /reports` and
-`GET /reports/datasets` depend on `require_member`, while every other read route in the product
-depends on `require_viewer`. That is why the Reports row is the one operations row a viewer does
-not get. Widening those two reads is a decision about who may read a report, not a menu fix, so
-the menu matches the API as it is.
+One place the API was the one that was wrong, and it was fixed there rather than papered over:
+`GET /reports`, `GET /reports/datasets`, `POST /reports/{id}/run` and `GET /reports/{id}/export`
+all depended on `require_member`, while every other read route in the product depends on
+`require_viewer`. A report over invoices shows nothing a viewer cannot already open one invoice at
+a time, so those four now answer `require_viewer` - running and downloading a report are reads,
+and only saving and deleting it are not. The Reports row is open to every role with them. That was
+a decision rather than a menu fix, so it was asked for and taken before the row moved.
 
 The audit trail stays admin-only, and that is the API too: `GET /audit/logs` is `require_admin`.
 `GET /audit/activity` is `require_viewer`, so when the captured-activity screen lands the row
 opens to everyone and the log tab stays an admin's.
 
 Verified red first: five tests in `src/nav-roles.test.tsx` - a member sees every operations
-screen the API opens, a viewer sees the read-only ones and not Reports, the audit trail is an
-admin's, a module the workspace lacks is not offered, and no guard anywhere names a role outside
-the three. The last one scans the source, so the next guard written from memory fails here. All
+screen the API opens, a viewer sees all of them too now that the report reads answer
+`require_viewer`, the audit trail is an admin's, a module the workspace lacks is not offered, and
+no guard anywhere names a role outside the three. The last one scans the source, so the next guard written from memory fails here. All
 five failed before the change and pass after; re-mutating a row back to admin-only and a page
-guard back to "manager" fails four of them, which is the red proof recorded here.
+guard back to "manager" fails four of them, which is the red proof recorded here. The backend side
+is one more test in `tests/integration/test_a_report_is_a_saved_definition.py`: a viewer reads a
+report - list, run, export - and is refused a save and a delete. It failed with 403 against the
+old guard and passes now.
 
 ## The billing screen advertised an AI allowance no route enforced - branch `the-allowance-the-routes-count`
 

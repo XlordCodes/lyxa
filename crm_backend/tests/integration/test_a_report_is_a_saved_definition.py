@@ -237,3 +237,44 @@ async def test_the_export_is_a_csv_with_the_same_header(
     lines = exported.text.strip().splitlines()
     assert lines[0] == "value_cents"
     assert int(lines[1]) == 123400
+
+
+async def test_a_viewer_may_read_a_report_and_may_not_write_one(
+    client, db_session, make_workspace_user, headers_for
+):
+    """
+    A report is a read. Every other read route in the product answers
+    `require_viewer`, and a report over invoices shows nothing a viewer cannot
+    already open one invoice at a time - so the reads follow that rule and the
+    writes stay with `require_member`. Building, running and downloading are all
+    reads; only saving and deleting are not.
+    """
+    admin = make_workspace_user()
+    viewer = make_workspace_user(role="viewer", tenant_id=admin.tenant_id)
+    contact = _contact(db_session, admin)
+    _deal(db_session, admin, contact, 432100)
+
+    created = await client.post(
+        "/v1/api/reports",
+        json={"name": "Readable", "dataset": "deals", "columns": ["value_cents"]},
+        headers=headers_for(admin),
+    )
+    assert created.status_code == 201, created.text
+    report_id = created.json()["id"]
+
+    seen = headers_for(viewer)
+    assert (await client.get("/v1/api/reports/datasets", headers=seen)).status_code == 200
+    listed = await client.get("/v1/api/reports", headers=seen)
+    assert listed.status_code == 200, listed.text
+    assert [entry["id"] for entry in listed.json()] == [report_id]
+    assert (await client.post(f"/v1/api/reports/{report_id}/run", headers=seen)).status_code == 200
+    assert (await client.get(f"/v1/api/reports/{report_id}/export", headers=seen)).status_code == 200
+
+    # And the two writes are still a member's.
+    made = await client.post(
+        "/v1/api/reports",
+        json={"name": "Not yours to save", "dataset": "deals", "columns": ["value_cents"]},
+        headers=seen,
+    )
+    assert made.status_code == 403, made.text
+    assert (await client.delete(f"/v1/api/reports/{report_id}", headers=seen)).status_code == 403

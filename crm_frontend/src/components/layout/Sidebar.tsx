@@ -12,7 +12,8 @@ import {
 import { useModuleEnabled } from "@/hooks/useModules"
 import { useAuth } from "@/hooks/useAuth"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { NavRows, navGroupsFor, type NavModule } from "@/components/layout/nav"
+import { navGroupsFor, type NavModule } from "@/components/layout/nav"
+import { NavRows } from "@/components/layout/nav-rows"
 
 /*
   Sidebar, per DESIGN.md section 6: 232px, panel-alt, hairline right.
@@ -25,7 +26,7 @@ import { NavRows, navGroupsFor, type NavModule } from "@/components/layout/nav"
   text; there is no accent bar, no uppercase tracking, and avatars keep
   their colour.
 
-  What a row is gated on lives with the row, in `nav.tsx`, because it is the
+  What a row is gated on lives with the row, in `nav.ts`, because it is the
   same question in both placements and because the answer comes from the API
   rather than from a guess made here.
 */

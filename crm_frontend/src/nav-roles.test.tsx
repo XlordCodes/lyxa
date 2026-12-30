@@ -80,15 +80,12 @@ describe('the sidebar against the role matrix', () => {
     }
   })
 
-  it('offers a viewer the read-only screens and not the member-only one', () => {
-    // Reports reads are require_member on the API, so the row stays away from a
-    // viewer; every other operations screen reads with require_viewer.
+  it('offers a viewer every operations screen, because every read is require_viewer', () => {
     renderSidebar('viewer')
 
-    for (const label of ['Finance', 'Quotes', 'Inventory', 'Campaigns', 'Templates']) {
+    for (const label of ['Finance', 'Reports', 'Quotes', 'Inventory', 'Campaigns', 'Templates']) {
       expect(link(label), label).toBeTruthy()
     }
-    expect(link('Reports')).toBeNull()
   })
 
   it('keeps the audit trail to an admin, which is what the log route answers', () => {
