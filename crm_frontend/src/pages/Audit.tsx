@@ -264,7 +264,7 @@ export function Audit() {
       <div className="mb-8">
         <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Audit trail</h1>
         <p className="text-[13px] font-medium tracking-tight text-ink-3">
-          Every change here, what it was, who made it and when - and what the workspace captured
+          Every change here, what it was, who made it and when - and what was captured
         </p>
       </div>
 
