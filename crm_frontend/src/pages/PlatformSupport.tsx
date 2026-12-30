@@ -84,8 +84,7 @@ export function PlatformSupport() {
 
       <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Support view</h1>
       <p className="mb-6 text-[13px] font-medium tracking-tight text-ink-3">
-        You are looking at one business as its own people see it. Reading only - nothing here
-        changes anything for them.
+        One business as its own people see it, reading only.
       </p>
 
       {!window_ ? (
@@ -94,8 +93,7 @@ export function PlatformSupport() {
             Why are you opening this?
           </label>
           <p className="mb-2 text-micro text-ink-4">
-            The reason is written down with the look, and the window closes by itself in thirty
-            minutes.
+            The reason is written down, and the window closes in thirty minutes.
           </p>
           <textarea
             id="reason"
@@ -114,13 +112,13 @@ export function PlatformSupport() {
           </button>
           {open.isError ? (
             <p className="mt-2 text-micro text-ink-2">
-              That did not open. The business may not exist, or your account may not have access.
+              That did not open, so the business may not exist or your account may not have access.
             </p>
           ) : null}
         </div>
       ) : view.isError ? (
         <p className="rounded-md border border-line bg-panel px-4 py-3 text-label text-ink-2">
-          This support view is closed. Open it again to look at the business.
+          This support view is closed, open it again to look at the business.
         </p>
       ) : view.isLoading || !view.data ? (
         <p className="text-label text-ink-3">Reading the business…</p>
