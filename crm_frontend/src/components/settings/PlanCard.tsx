@@ -17,6 +17,10 @@ import { errorMessage } from '@/lib/pagination'
 
   Pricing is deliberately absent: the numbers are not set, and a "price not set"
   row would be a promise of a feature rather than a fact about this workspace.
+
+  The AI allowance is the deployment's, not the plan's: it comes from the same
+  function the AI routes count against, so the number here is the number a
+  refusal would name. It used to be the plan's own figure, which no route read.
 */
 
 export function PlanCard() {
@@ -95,7 +99,9 @@ export function PlanCard() {
             </div>
             <div>
               <dt className="text-ink-4">AI answers a day</dt>
-              <dd className="text-ink">{data?.plan.ai_calls_per_day}</dd>
+              <dd className="text-ink">
+                {data?.ai_calls_per_day ? data.ai_calls_per_day : 'No limit'}
+              </dd>
             </div>
           </dl>
 

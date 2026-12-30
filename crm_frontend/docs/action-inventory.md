@@ -195,7 +195,7 @@ file could not follow.
 | src/components/settings/PaymentsCard.tsx | Button at line 214 | inline | — | local-ui |
 | src/components/settings/PaymentsCard.tsx | Disconnect | inline | DELETE /v1/api/finance/payments-provider | acts |
 | src/components/settings/PendingInvites.tsx | Resend | inline | POST /v1/api/auth/users/invite/{invite_id}/resend | acts |
-| src/components/settings/PlanCard.tsx | Button at line 120 | inline | POST /v1/api/billing/plan | acts |
+| src/components/settings/PlanCard.tsx | Button at line 126 | inline | POST /v1/api/billing/plan | acts |
 | src/components/settings/SequencesCard.tsx | Button at line 178 | inline | POST /v1/api/sequences/{sequence_id}/enabled | acts |
 | src/components/settings/SequencesCard.tsx | Runs | inline | — | local-ui |
 | src/components/settings/SequencesCard.tsx | Input at line 227 | inline | — | local-ui |

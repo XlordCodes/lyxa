@@ -7,6 +7,11 @@ payment provider. What it does is make the workspace's plan a fact the product
 can act on - the seat check on invitations reads the same catalogue - and give
 the billing screen one honest answer: this plan, this many people of this many
 allowed, here is what the next one includes.
+
+The AI allowance is reported from ``app.services.ai_quota.daily_limit()``, the
+function the limiter itself calls, so the screen cannot show a number the routes
+do not enforce. It is one limit for the whole deployment today; when plans carry
+their own ceilings the limiter reads the plan and this number follows it.
 """
 
 from typing import List, Optional
@@ -17,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app import database, models
 from app.core.permissions import require_admin, require_viewer
-from app.services import plans
+from app.services import ai_quota, plans
 
 router = APIRouter(tags=["Billing"])
 
@@ -27,7 +32,6 @@ class PlanOut(BaseModel):
     name: str
     price_per_seat_inr: Optional[int] = None
     seats_included: int
-    ai_calls_per_day: int
     blurb: str
     features: List[str] = []
     current: bool = False
@@ -42,6 +46,9 @@ class BillingOut(BaseModel):
     seats_pending: int
     seats_included: int
     seats_left: int
+    #: The AI answers this workspace may ask for in a day, as the routes count
+    #: them. 0 means the deployment sets no limit.
+    ai_calls_per_day: int
     plans: List[PlanOut]
     #: False until the prices are set. The screen says so rather than showing a
     #: number nobody agreed to.
@@ -58,7 +65,6 @@ def _plan_out(plan: plans.Plan, current_id: str) -> PlanOut:
         name=plan.name,
         price_per_seat_inr=plan.price_per_seat_inr,
         seats_included=plan.seats_included,
-        ai_calls_per_day=plan.ai_calls_per_day,
         blurb=plan.blurb,
         features=list(plan.features),
         current=plan.id == current_id,
@@ -76,6 +82,7 @@ def _billing(db: Session, tenant: models.Tenant) -> BillingOut:
         seats_pending=pending,
         seats_included=plan.seats_included,
         seats_left=max(plan.seats_included - used, 0),
+        ai_calls_per_day=ai_quota.daily_limit(),
         plans=[_plan_out(entry, plan.id) for entry in plans.catalogue()],
         prices_set=all(entry.price_per_seat_inr is not None for entry in plans.catalogue()),
     )

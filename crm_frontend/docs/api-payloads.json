@@ -707,7 +707,7 @@
     },
     {
       "file": "src/hooks/useBilling.ts",
-      "line": 30,
+      "line": 33,
       "method": "GET",
       "path": "/billing",
       "kind": "none",
@@ -715,7 +715,7 @@
     },
     {
       "file": "src/hooks/useBilling.ts",
-      "line": 41,
+      "line": 44,
       "method": "POST",
       "path": "/billing/plan",
       "kind": "literal",

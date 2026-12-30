@@ -10,6 +10,37 @@ nothing still gets a line saying what it attempted and why it did not land.
 Newest first. "Verified" means the test that was red before the fix, or the command and the number it
 printed.
 
+## The billing screen advertised an AI allowance no route enforced - branch `the-allowance-the-routes-count`
+
+The billing screen told a workspace on Scale it had 1,000 AI answers a day. Nothing
+enforced that number. `app/services/ai_quota.py` counts one deployment setting,
+`AI_DAILY_REQUEST_QUOTA`, default 200, for every workspace whatever plan it is on, and the
+per-plan figures in `app/services/plans.py` (50 / 200 / 1,000) were read by nothing but the
+screen. So a Scale workspace was promised five times what the routes would give it, and a
+Starter workspace was told 50 while the counter would happily let it run to 200. A screen
+that names a limit the route refuses is worse than no number: the person has to discover the
+real one by being refused.
+
+Fixed by making the screen report the number the counter uses. `BillingOut.ai_calls_per_day`
+now comes from `ai_quota.daily_limit()` - the same function the AI routes call - so the two
+cannot drift, and `PlanOut` no longer carries a ceiling of its own. The plan card reads that
+one number and says "No limit" when the deployment sets 0. Scale's feature list no longer
+promises "Higher AI ceiling", which no plan could deliver.
+
+Nothing was reduced: the enforced limit is still the deployment setting at 200, exactly what
+it was before this change. The per-plan figures are recorded here for the pricing decision -
+Starter 50, Growth 200, Scale 1,000 - and when plans are real the limiter reads the plan and
+the screen keeps reporting whatever the limiter reads. One resolver, not two.
+
+Verified red first: three backend tests in
+`tests/integration/test_the_billing_screen_and_the_counter_agree.py` (the screen's number is
+the enforced one; a refusal names the number the screen showed; no plan entry carries a
+ceiling) and two frontend tests in `src/plan-card-ai-allowance.test.tsx` (the workspace number
+wins over a plan's stale one; 0 reads "No limit"). All five failed before the change - the
+backend ones with `KeyError: 'ai_calls_per_day'` and an assertion that the plan payload still
+had one, the frontend ones on the number and on "No limit" - and all five pass after. Backend
+suite 2683 to 2686.
+
 ## The day's allowance on the campaigns screen, and a held row that can go again - branch `a-campaigns-pay-the-day`
 
 Two things, one rule: the day's allowance belongs to whoever will send, and a message

@@ -2389,9 +2389,9 @@
     },
     {
       "file": "src/components/settings/PlanCard.tsx",
-      "line": 120,
+      "line": 126,
       "tag": "Button",
-      "label": "Button at line 120",
+      "label": "Button at line 126",
       "handler": "inline",
       "endpoints": [
         {

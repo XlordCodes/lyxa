@@ -11,6 +11,15 @@ The numbers below are provisional and deliberately in one dict: the pricing
 matrix is Syed's decision, not a build decision. Until he sets it, the product
 enforces seat limits honestly and says on the billing screen that the price is
 not final. Nothing here charges anybody.
+
+There is no per-plan AI ceiling here on purpose. The daily AI limit is one
+deployment setting, ``AI_DAILY_REQUEST_QUOTA``, enforced for every workspace by
+``app.services.ai_quota``; a plan that advertised 50 or 1,000 while the counter
+enforced 200 was a screen promising what a route refused. The per-plan figures
+that were sketched here (50 / 200 / 1,000) are recorded in
+``docs/BUILD-QUEUE.md`` so the pricing decision can pick them up. When plans are
+real, the limiter reads the plan and the billing screen reports what the limiter
+reads - one resolver, not two.
 """
 
 from dataclasses import dataclass, field
@@ -28,8 +37,6 @@ class Plan:
     price_per_seat_inr: Optional[int]
     #: How many people may be in the workspace, the admin included.
     seats_included: int
-    #: The daily AI call ceiling for one workspace on this plan.
-    ai_calls_per_day: int
     blurb: str
     features: List[str] = field(default_factory=list)
 
@@ -41,7 +48,6 @@ PLAN_CATALOGUE: Dict[str, Plan] = {
         name="Starter",
         price_per_seat_inr=None,
         seats_included=3,
-        ai_calls_per_day=50,
         blurb="For a small team getting its pipeline into one place.",
         features=["Contacts, companies and deals", "Invoicing and quotes", "Email and WhatsApp from the CRM"],
     ),
@@ -50,7 +56,6 @@ PLAN_CATALOGUE: Dict[str, Plan] = {
         name="Growth",
         price_per_seat_inr=None,
         seats_included=10,
-        ai_calls_per_day=200,
         blurb="For a team that runs on the CRM every day.",
         features=["Everything in Starter", "Reports and saved views", "Campaigns and follow-up queues"],
     ),
@@ -59,9 +64,8 @@ PLAN_CATALOGUE: Dict[str, Plan] = {
         name="Scale",
         price_per_seat_inr=None,
         seats_included=50,
-        ai_calls_per_day=1000,
         blurb="For a sales floor with several teams in one workspace.",
-        features=["Everything in Growth", "Audit log and role matrix", "Higher AI ceiling"],
+        features=["Everything in Growth", "Audit log and role matrix", "Every report and saved view"],
     ),
 }
 

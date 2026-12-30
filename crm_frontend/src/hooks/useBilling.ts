@@ -7,7 +7,6 @@ export interface PlanRow {
   id: string
   name: string
   seats_included: number
-  ai_calls_per_day: number
   blurb: string
   features: string[]
   current: boolean
@@ -20,6 +19,10 @@ export interface Billing {
   seats_pending: number
   seats_included: number
   seats_left: number
+  // The AI answers this workspace may ask for in a day, as the routes count
+  // them. 0 means the deployment sets no limit. It is not a plan figure: the
+  // limiter enforces one number and this is that number.
+  ai_calls_per_day: number
   plans: PlanRow[]
 }
 
