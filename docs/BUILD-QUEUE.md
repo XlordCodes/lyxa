@@ -1,5 +1,29 @@
 # Build queue
 
+## The launch config list - branch `the-launch-config-list`
+
+Not a product change: the settings a deployment has to get right, written down where a deploy will
+find them. `.env.example` documented 15 of the 64 settings the app reads; it now documents all 64, in
+the order a deployment needs them, each with its default and one line on what goes wrong when it is
+unset. `docs/launch-config.md` is the one page: what to set before the doors open, what fails loudly,
+what fails quietly, and what waits for launch.
+
+**The six that break a launch quietly**, which is why the list exists: `PUBLIC_BASE_URL` (every link
+in every email points at localhost), `RESEND_API_KEY` (every email suppressed), `DEFAULT_SENDER_EMAIL`
+(verification mail from Resend's shared test sender, which only delivers to the account owner), the
+three AI price and budget settings (every call recorded at cost 0, no ceiling), `INGEST_EMAIL_DOMAIN`
+(ingest addresses on a domain nobody routes), and the sending-domain pair (platform email refused
+until the domain is real).
+
+**The sending-domain variable is `PLATFORM_SENDING_DOMAIN`**, with `PLATFORM_SENDING_DOMAIN_VERIFIED`
+beside it. There was no rename of the variable: `09ca1d5` introduced it with the default
+`send.northstar.app`, and `addd3b9` changed only the default to `send.lyxa.app`.
+
+Read at main `99855a2`, against the earlier check at `9522a90`. New since then: `OWNER_DATABASE_URL`
+(the console's own connection) and the six `MS_GRAPH_*` settings (a mailbox sign-in needs a Microsoft
+registration; nothing at startup says so).
+
+
 ## Support is a window, not an ability - slice 4 of the platform console, branch `support-is-a-window`
 
 The console's last approved slice, and the only one that reads a customer's actual data. Main set four
