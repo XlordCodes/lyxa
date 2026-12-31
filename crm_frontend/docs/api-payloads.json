@@ -2123,7 +2123,7 @@
     },
     {
       "file": "src/pages/PlatformSupport.tsx",
-      "line": 53,
+      "line": 54,
       "method": "POST",
       "path": "/platform/workspaces/{tenantId}/support",
       "kind": "literal",
@@ -2133,17 +2133,17 @@
     },
     {
       "file": "src/pages/PlatformSupport.tsx",
-      "line": 64,
+      "line": 65,
       "method": "GET",
-      "path": "/platform/workspaces/{tenantId}/support/{window_session_id}",
+      "path": "/platform/workspaces/{tenantId}/support/{openSessionId}",
       "kind": "none",
       "keys": []
     },
     {
       "file": "src/pages/PlatformSupport.tsx",
-      "line": 74,
+      "line": 75,
       "method": "POST",
-      "path": "/platform/workspaces/{tenantId}/support/{window_session_id}/close",
+      "path": "/platform/workspaces/{tenantId}/support/{openSessionId}/close",
       "kind": "none",
       "keys": []
     },
