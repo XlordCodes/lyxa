@@ -152,7 +152,8 @@ async def test_a_window_closed_by_the_owner_answers_nothing(app_role_client, hea
     session_id = opened.json()["session_id"]
 
     closed = await client.post(CLOSE.format(target.id, session_id), headers=headers_for(owner))
-    assert closed.status_code == 204, closed.text
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["closed_at"] is not None
 
     res = await client.get(READ.format(target.id, session_id), headers=headers_for(owner))
     assert res.status_code == 403, res.text

@@ -46,6 +46,7 @@ export function PlatformSupport() {
   const tenantId = Number(id)
   const [reason, setReason] = useState('')
   const [window_, setWindow] = useState<OpenedWindow | null>(null)
+  const openSessionId = window_ ? window_.session_id : 0
 
   const open = useMutation({
     mutationFn: async () =>
@@ -58,11 +59,11 @@ export function PlatformSupport() {
   })
 
   const view = useQuery({
-    queryKey: ['platform', 'support', tenantId, window_?.session_id],
+    queryKey: ['platform', 'support', tenantId, openSessionId],
     queryFn: async () =>
       (
         await api.get<SupportView>(
-          `/platform/workspaces/${tenantId}/support/${window_?.session_id}`,
+          `/platform/workspaces/${tenantId}/support/${openSessionId}`,
         )
       ).data,
     enabled: window_ !== null,
@@ -71,7 +72,7 @@ export function PlatformSupport() {
 
   const close = useMutation({
     mutationFn: async () =>
-      api.post(`/platform/workspaces/${tenantId}/support/${window_?.session_id}/close`),
+      api.post(`/platform/workspaces/${tenantId}/support/${openSessionId}/close`),
     onSuccess: () => setWindow(null),
   })
 

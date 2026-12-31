@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import database, models
+from app.core.errors import Refusal
 from app.core.owners import require_owner
 from app.services import platform_console
 
@@ -76,6 +77,13 @@ class SupportCountsOut(BaseModel):
     invoices: int
     products: int
     tasks: int
+
+
+class SupportClosedOut(BaseModel):
+    """The window that was shut, and when."""
+
+    session_id: int
+    closed_at: Optional[datetime] = None
 
 
 class SupportViewOut(BaseModel):
@@ -219,7 +227,7 @@ def open_support_view(
         session = platform_console.open_support(owner_db, current_user.id, tenant_id, body.reason)
     except platform_console.NoSuchWorkspace:
         raise _no_workspace()
-    except ValueError:
+    except Refusal:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A support view needs a reason.",
@@ -248,7 +256,7 @@ def read_support_view(
     return SupportViewOut(**view)
 
 
-@router.post("/workspaces/{tenant_id}/support/{session_id}/close", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/workspaces/{tenant_id}/support/{session_id}/close", response_model=SupportClosedOut)
 def close_support_view(
     tenant_id: int,
     session_id: int,
@@ -256,5 +264,8 @@ def close_support_view(
     current_user: models.User = Depends(require_owner),
 ):
     """Shut the window early. The row stays; only the ability ends."""
-    platform_console.close_support(owner_db, session_id, current_user.id)
+    session = platform_console.close_support(owner_db, session_id, current_user.id)
     owner_db.commit()
+    if session is None:
+        raise _window_closed()
+    return SupportClosedOut(session_id=session.id, closed_at=session.closed_at)

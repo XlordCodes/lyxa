@@ -25,6 +25,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import models
+from app.core.errors import Refusal
 from app.services import plans
 
 
@@ -156,7 +157,7 @@ def open_support(db: Session, owner_id: int, tenant_id: int, reason: str) -> mod
     tenant = _workspace(db, tenant_id)
     stated = (reason or "").strip()
     if not stated:
-        raise ValueError("a support view needs a reason")
+        raise Refusal("A support view needs a reason.")
     session = models.PlatformSupportSession(
         owner_id=owner_id,
         subject_tenant_id=tenant.id,
@@ -196,7 +197,9 @@ def require_open_support(
     return session
 
 
-def close_support(db: Session, session_id: int, owner_id: int) -> None:
+def close_support(
+    db: Session, session_id: int, owner_id: int
+) -> Optional[models.PlatformSupportSession]:
     """Shut the window early. The row stays; only the ability ends."""
     session = (
         db.query(models.PlatformSupportSession)
@@ -204,10 +207,12 @@ def close_support(db: Session, session_id: int, owner_id: int) -> None:
         .filter(models.PlatformSupportSession.owner_id == owner_id)
         .first()
     )
-    if session is None or session.closed_at is not None:
-        return
-    session.closed_at = datetime.now(timezone.utc)
-    db.flush()
+    if session is None:
+        return None
+    if session.closed_at is None:
+        session.closed_at = datetime.now(timezone.utc)
+        db.flush()
+    return session
 
 
 def _count(db: Session, model, tenant_id: int) -> int:
