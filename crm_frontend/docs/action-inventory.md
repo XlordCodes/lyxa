@@ -472,7 +472,7 @@ file could not follow.
 | src/pages/Pipeline.tsx | Add your first lead | inline | — | local-ui |
 | src/pages/PlatformConsole.tsx | Reopen | inline | — | local-ui |
 | src/pages/PlatformConsole.tsx | Close this business | inline | — | local-ui |
-| src/pages/PlatformSupport.tsx | textarea at line 98 | inline | — | local-ui |
+| src/pages/PlatformSupport.tsx | textarea at line 99 | inline | — | local-ui |
 | src/pages/PlatformSupport.tsx | Open the view | inline | POST /v1/api/platform/workspaces/{tenant_id}/support | acts |
 | src/pages/PlatformSupport.tsx | Close the view | inline | POST /v1/api/platform/workspaces/{tenant_id}/support/{session_id}/close | acts |
 | src/pages/PriceBook.tsx | Input at line 85 | inline | — | local-ui |
