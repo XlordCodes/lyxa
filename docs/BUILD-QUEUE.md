@@ -1,5 +1,38 @@
 # Build queue
 
+## The rest of the list, decided - branch `the-rest-of-the-list`
+
+Syed's decisions on 31 Dec, recorded here so nothing gets re-proposed from memory. Five of the six are
+decisions rather than work; the first was meant to be a cut and turned out to have nothing to cut.
+
+**1. Calendar connect: cut.** There is no calendar connect in the product to comment out. The gap table
+below has always said so ("missing ... `ingest/calendar` takes events; there is no way to connect a
+calendar or offer a booking link"), and the code agrees: no OAuth client, no `GOOGLE_*` setting, no route
+that starts a calendar sign-in, no screen that offers one. What exists is the ingest key's calendar feed
+(`POST /ingest/calendar`, the URL field in `src/components/settings/IngestKeys.tsx`), which pulls events
+from an ICS URL that needs no third party and is a different feature from connecting a calendar. It is
+left alone: cutting a working ingest path on the assumption that it was what he meant would stop events
+arriving for anyone using it, silently. If he wants the feed gone as well, that is a one-line answer and
+a separate cut.
+
+**2. E-invoicing and the IRN: dropped, not deferred.** The reason matters more than the decision, because
+it is the argument that will come back. His question was whether other CRMs do it, and the answer is no:
+the accounting products do. Zoho Books is itself a GST Suvidha Provider, and ClearTax and Tally do the
+same; a CRM hands the invoice to accounting software rather than filing with the IRN itself. So this is
+not a gap in this product relative to its peers, it is the line between a CRM and a book of accounts.
+
+**3. Public API: deferred indefinitely**, until a customer asks for it.
+
+**4. Field-level permissions: deferred**, until a customer asks for it.
+
+**5. Teams and territories: on hold, not deferred.** Syed thinks it already exists, because every record
+carries an owner and can be assigned to any person. Main has asked whether he means grouping people into
+teams, a team-level view and round-robin distribution. Nothing starts until that answer comes back.
+
+**6. Mobile: a PWA is on the table**, meaning a manifest, a service worker and an installable app with no
+real offline, not a native app. Not started; it waits on a yes.
+
+
 ## The backend job's budget - branch `the-backend-budget`
 
 CI on `66002f0` came back `cancelled`, which was the backend job's own twenty-minute limit, not a
