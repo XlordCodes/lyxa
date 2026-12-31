@@ -1,5 +1,20 @@
 # Build queue
 
+## The backend job's budget - branch `the-backend-budget`
+
+CI on `66002f0` came back `cancelled`, which was the backend job's own twenty-minute limit, not a
+failure: pytest was still running when the job was terminated. The last five runs of that job took
+16m07s, 16m15s, 19m53s, 19m47s and 18m34s, so it was finishing inside twenty minutes by a minute or
+less, and one slow runner was all it took. Syed's call: raise it to thirty with the reason written
+beside it, because a gate that fails one run in three for being a minute over teaches everybody to
+ignore red.
+
+**The real fix is splitting the suite**, and it is recorded here rather than done: 2716 tests and
+growing, in one job. Backend unit, backend integration and the guard files as their own job would make
+a red run fast to read and keep each job well inside any budget. Raise the limit again only as a
+stopgap.
+
+
 ## The launch config list - branch `the-launch-config-list`
 
 Not a product change: the settings a deployment has to get right, written down where a deploy will

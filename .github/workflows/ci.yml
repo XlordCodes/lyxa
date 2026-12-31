@@ -45,7 +45,19 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Thirty, not twenty, and the reason is measured rather than cautious. The
+    # last five runs of this job took 16m07s, 16m15s, 19m53s, 19m47s and 18m34s,
+    # and the sixth was killed at 20m15s by the old limit while pytest was still
+    # running - reported as "cancelled", which reads like somebody stopped it and
+    # was in fact the budget. A gate that fails one run in three for being a
+    # minute over teaches people to ignore red, and an ignorable red is how a
+    # real failure goes unread. Thirty leaves room for a slower runner.
+    #
+    # This is not the real fix. The suite is 2716 tests and grows every slice;
+    # splitting it (backend unit, backend integration, and the guards as their
+    # own job) is what keeps a red run fast to read. Raise this again only as a
+    # stopgap, and split it when it next bites.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: crm_backend
