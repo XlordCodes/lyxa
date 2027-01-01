@@ -2097,9 +2097,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 135,
+      "line": 160,
       "tag": "Button",
-      "label": "Button at line 135",
+      "label": "Button at line 160",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2108,7 +2108,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 159,
+      "line": 184,
       "tag": "Button",
       "label": "Copy",
       "handler": "inline",
@@ -2119,7 +2119,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 181,
+      "line": 206,
       "tag": "Button",
       "label": "Copy",
       "handler": "inline",
@@ -2130,9 +2130,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 203,
+      "line": 228,
       "tag": "Button",
-      "label": "Button at line 203",
+      "label": "Button at line 228",
       "handler": "inline",
       "endpoints": [
         {
@@ -2146,9 +2146,25 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 215,
+      "line": 246,
       "tag": "Button",
-      "label": "Button at line 215",
+      "label": "Button at line 246",
+      "handler": "inline",
+      "endpoints": [
+        {
+          "verb": "PATCH",
+          "path": "/tenants/{param}",
+          "route": "/v1/api/tenants/{tenant_id}"
+        }
+      ],
+      "verdict": "acts",
+      "reason": null
+    },
+    {
+      "file": "src/components/settings/LeadCaptureCard.tsx",
+      "line": 258,
+      "tag": "Button",
+      "label": "Button at line 258",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -2157,7 +2173,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 223,
+      "line": 266,
       "tag": "Button",
       "label": "Copy the HTML",
       "handler": "inline",
@@ -2170,7 +2186,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 231,
+      "line": 274,
       "tag": "Button",
       "label": "Copy with page views",
       "handler": "inline",
@@ -2184,7 +2200,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 241,
+      "line": 284,
       "tag": "Button",
       "label": "New address",
       "handler": "inline",
@@ -2195,9 +2211,9 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 269,
+      "line": 312,
       "tag": "Button",
-      "label": "Button at line 269",
+      "label": "Button at line 312",
       "handler": "inline",
       "endpoints": [
         {
@@ -2211,7 +2227,7 @@
     },
     {
       "file": "src/components/settings/LeadCaptureCard.tsx",
-      "line": 277,
+      "line": 320,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",

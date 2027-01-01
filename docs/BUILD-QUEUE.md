@@ -27,8 +27,10 @@ the people query - does *not* fail, and that is worth recording rather than hidi
 already confines that query to the calling workspace, so the filter is defence in depth and the test
 proves the boundary end to end rather than proving that one line.
 
-**Still to do in this item:** the Settings screen's toggle. The backend and the payload are in; the screen
-that offers it is the next run's work, in this same slice.
+**The switch** is on the lead capture card in Settings, beside the revisit bell: "Give new leads to the next
+person", reading the workspace's setting and writing it back through the workspace route. Its own test
+proves the button posts `round_robin_leads: false` to `/tenants/{id}`, and proved red when the click was
+made to do nothing.
 
 
 ## The rest of the list, decided - branch `the-rest-of-the-list`

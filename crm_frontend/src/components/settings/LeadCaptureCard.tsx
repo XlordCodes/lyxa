@@ -50,7 +50,11 @@ export function LeadCaptureCard() {
     const tenant = useQuery({
         queryKey: ['tenant-revisit-bell', user?.tenant_id],
         queryFn: async () =>
-            (await api.get<{ page_revisit_alerts: boolean }>(`/tenants/${user?.tenant_id}`)).data,
+            (
+                await api.get<{ page_revisit_alerts: boolean; round_robin_leads: boolean }>(
+                    `/tenants/${user?.tenant_id}`,
+                )
+            ).data,
         enabled: Boolean(user?.tenant_id),
     })
 
@@ -74,6 +78,27 @@ export function LeadCaptureCard() {
         onError: failed,
     })
 
+
+    // Whether a new lead goes to the next person or stays with whoever entered
+    // it. Same workspace setting, same route, its own switch: a workspace with
+    // one person should not have to think about a rotation.
+    const setRoundRobin = useMutation({
+        mutationFn: async (on: boolean) =>
+            (
+                await api.patch<{ round_robin_leads: boolean }>(`/tenants/${user?.tenant_id}`, {
+                    round_robin_leads: on,
+                })
+            ).data,
+        onSuccess: (data) => {
+            toast.success(
+                data.round_robin_leads
+                    ? 'New leads go to the next person'
+                    : 'New leads stay with whoever enters them',
+            )
+            queryClient.invalidateQueries({ queryKey: ['tenant-revisit-bell'] })
+        },
+        onError: failed,
+    })
 
     const setEnabled = useMutation({
         // Two spelled-out addresses rather than one built from a ternary: the
@@ -208,6 +233,24 @@ export function LeadCaptureCard() {
                                     onClick={() => setRevisitBell.mutate(!tenant.data?.page_revisit_alerts)}
                                 >
                                     {tenant.data?.page_revisit_alerts ? 'Turn it off' : 'Turn it on'}
+                                </Button>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-sunken/40 p-3">
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-medium">Give new leads to the next person</p>
+                                    <p className="text-micro text-ink-3">
+                                        Each new lead goes to the next person in turn, so enquiries spread out.
+                                    </p>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={tenant.data?.round_robin_leads ? 'outline' : 'default'}
+                                    disabled={setRoundRobin.isPending || !tenant.data}
+                                    onClick={() => setRoundRobin.mutate(!tenant.data?.round_robin_leads)}
+                                >
+                                    {tenant.data?.round_robin_leads ? 'Turn it off' : 'Turn it on'}
                                 </Button>
                             </div>
 
