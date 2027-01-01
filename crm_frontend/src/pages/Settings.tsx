@@ -733,6 +733,29 @@ export default function Settings() {
                                    <SelectItem value="away">Away</SelectItem>
                                  </SelectContent>
                                </Select>
+                               {user?.role_name?.toLowerCase() === 'admin' ? (
+                                 <label className="mt-1 flex items-center gap-1.5 text-micro text-ink-3">
+                                   <input
+                                     type="checkbox"
+                                     className="size-3"
+                                     checked={teamUser.in_lead_pool !== false}
+                                     onChange={async (event) => {
+                                       try {
+                                         await api.patch(`/roles/users/${teamUser.id}/assignment`, {
+                                           in_lead_pool: event.target.checked,
+                                         })
+                                         toast.success(
+                                           event.target.checked ? 'In the round robin' : 'Left out of the round robin',
+                                         )
+                                         refetchUsers()
+                                       } catch (error) {
+                                         toast.error(errorMessage(error) || 'Could not change that')
+                                       }
+                                     }}
+                                   />
+                                   In rotation
+                                 </label>
+                               ) : null}
                              </TableCell>
                              <TableCell className="text-ink-3 text-sm">{formatDate(teamUser.created_at)}</TableCell>
                              <TableCell>

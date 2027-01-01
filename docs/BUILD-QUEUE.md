@@ -1688,5 +1688,5 @@ On screen: the capture card's switch is named "Assign new leads round robin", th
 owner, and each member row carries an Available/Away control they can set for themselves (an admin can set it for
 anyone). The team list exposes both states so an admin can see who is away rather than guess.
 
-Still to build: the pool checkbox on the member row (the endpoint exists, the control does not), and the settings
-screen says nothing about what the rotation does when nobody is available beyond the fallback line.
+The pool checkbox is on the member row too, for admins: "In rotation", which is the decision made once, next to the
+Available/Away control that the person sets for themselves.
