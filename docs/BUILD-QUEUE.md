@@ -1677,5 +1677,9 @@ caps, shift timing and online presence, weighted distribution, queues as a targe
 (`test_somebody_left_out_of_the_pool_is_not_dealt_leads`, `test_somebody_who_is_away_is_skipped`,
 `test_the_fallback_owner_takes_it_when_nobody_is_available`,
 `test_a_lead_is_left_unowned_when_the_fallback_is_away_too`), each proved red by removing the filter it covers.
-Still to build: the settings endpoints and screen for the switch, the pool and the fallback; the member endpoint
-for Available/Away; and the assignment activity line.
+The endpoints are in: `PATCH /v1/api/roles/users/{id}/assignment` (status is the person's own, pool membership is
+an admin's, and a viewer cannot be set Available), and the workspace's fallback owner through the existing
+`PATCH /v1/api/tenants/{id}` with the person required to be in this workspace and not a viewer. The product has no
+owner column, so "defaulted to the workspace owner" is implemented as the workspace's first admin, chosen by id,
+and named that way in the code. Still to build: the settings screen and the member list to hang the switch, the
+pool and the status on, and the assignment activity line.

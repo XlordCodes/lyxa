@@ -176,6 +176,7 @@ PATCH /v1/api/leads/{lead_id}
 PATCH /v1/api/modules/{module}
 PATCH /v1/api/price-book/{item_id}
 PATCH /v1/api/quotes/{quote_id}/status
+PATCH /v1/api/roles/users/{user_id}/assignment
 PATCH /v1/api/saved-replies/{saved_reply_id}
 PATCH /v1/api/saved-views/{view_id}
 PATCH /v1/api/stages/{stage_id}

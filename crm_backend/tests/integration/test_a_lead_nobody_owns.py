@@ -284,3 +284,48 @@ async def test_a_lead_is_left_unowned_when_the_fallback_is_away_too(app_role_cli
         .one()
     )
     assert lead.owner_id is None
+
+
+async def test_a_member_can_say_they_are_away(app_role_client, headers_for):
+    """Away is the person's own, because only they know they are on leave."""
+    client, seed = app_role_client
+    _tenant, people = await _workspace(seed, "Own Status", people=2)
+
+    res = await client.patch(
+        f"/v1/api/roles/users/{people[1].id}/assignment",
+        headers=headers_for(people[1]),
+        json={"status": "away"},
+    )
+
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "away"
+
+
+async def test_a_member_cannot_change_who_the_rule_covers(app_role_client, headers_for):
+    """The pool is an admin's decision, not something a member edits."""
+    client, seed = app_role_client
+    _tenant, people = await _workspace(seed, "Own Pool", people=2)
+
+    res = await client.patch(
+        f"/v1/api/roles/users/{people[1].id}/assignment",
+        headers=headers_for(people[1]),
+        json={"in_lead_pool": False},
+    )
+
+    assert res.status_code == 400, res.text
+    assert "admin" in res.text.lower()
+
+
+async def test_the_fallback_owner_must_be_in_this_workspace(app_role_client, headers_for):
+    """An id from another workspace is not a person this workspace can name."""
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Fallback Guard", people=2, roles=["admin", "member"])
+    _other_tenant, others = await _workspace(seed, "Somebody Else", people=1)
+
+    res = await client.patch(
+        f"/v1/api/tenants/{tenant.id}",
+        headers=headers_for(people[0]),
+        json={"lead_assignment_fallback_user_id": others[0].id},
+    )
+
+    assert res.status_code == 404, res.text

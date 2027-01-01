@@ -14,6 +14,7 @@ from app.database import get_db
 from app.models.auth import User
 from app.models.tenant import Tenant
 from app.services.sender_identity import sending_mode
+from app.core.errors import Refusal
 from app.core.permissions import require_admin
 from app.schemas.tenant import TenantCredentialsUpdate, TenantOut, TenantUpdate
 
@@ -49,6 +50,24 @@ def update_tenant_credentials(
 
     # Update only the provided fields
     update_data = payload.model_dump(exclude_unset=True)
+
+    # The fallback owner is a person in THIS workspace, and somebody who can act
+    # on a lead: naming a viewer, or an id from another workspace, would leave a
+    # lead parked with nobody able to pick it up.
+    fallback_id = update_data.get("lead_assignment_fallback_user_id")
+    if fallback_id is not None:
+        person = (
+            db.query(User)
+            .filter(User.id == fallback_id, User.tenant_id == tenant_id)
+            .first()
+        )
+        if person is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="That person is not in this workspace.",
+            )
+        if person.role is not None and person.role.name.lower() == "viewer":
+            raise Refusal("A viewer cannot be the fallback owner. Change their role first.")
     for key, value in update_data.items():
         setattr(tenant, key, value)
     
@@ -93,6 +112,24 @@ def update_tenant(
         )
 
     update_data = payload.model_dump(exclude_unset=True)
+
+    # The fallback owner is a person in THIS workspace, and somebody who can act
+    # on a lead: naming a viewer, or an id from another workspace, would leave a
+    # lead parked with nobody able to pick it up.
+    fallback_id = update_data.get("lead_assignment_fallback_user_id")
+    if fallback_id is not None:
+        person = (
+            db.query(User)
+            .filter(User.id == fallback_id, User.tenant_id == tenant_id)
+            .first()
+        )
+        if person is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="That person is not in this workspace.",
+            )
+        if person.role is not None and person.role.name.lower() == "viewer":
+            raise Refusal("A viewer cannot be the fallback owner. Change their role first.")
 
     # The identity is validated as a whole, after the patch is applied to a
     # copy of the row: a partial update that leaves half an address, or a GSTIN

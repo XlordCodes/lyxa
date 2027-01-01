@@ -62,6 +62,13 @@ class TenantUpdate(BaseModel):
         None,
         description="Whether a new lead goes to the next person in the workspace",
     )
+    lead_assignment_fallback_user_id: Optional[int] = Field(
+        None,
+        description=(
+            "Who takes a lead when nobody in the round robin is available. "
+            "Null means the workspace's first admin."
+        ),
+    )
     currency: Optional[str] = Field(
         None,
         description="ISO 4217 code, three letters, for amounts with no code of their own",
@@ -200,6 +207,10 @@ class TenantOut(TenantBase):
     )
     round_robin_leads: bool = Field(
         True, description="Whether a new lead goes to the next person in the workspace"
+    )
+    lead_assignment_fallback_user_id: Optional[int] = Field(
+        None,
+        description="Who takes a lead when nobody in the round robin is available",
     )
     message_retention_days: Optional[int] = Field(
         None,

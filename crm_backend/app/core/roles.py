@@ -18,7 +18,7 @@ from what the routes actually check. Nothing else should hardcode a role name.
 """
 
 import logging
-from typing import Dict
+from typing import Dict, Optional
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -52,6 +52,15 @@ WORKSPACE_ROLES = (
 ALL_ROLES = tuple(name for name, _ in WORKSPACE_ROLES)
 
 ROLE_DESCRIPTIONS = dict(WORKSPACE_ROLES)
+
+#: The roles that can be given work: a lead to own, a conversation to answer.
+#: A viewer reads and changes nothing, so work handed to one sits still.
+ROLES_THAT_TAKE_WORK = (ROLE_ADMIN, ROLE_MEMBER)
+
+
+def takes_work(role_name: Optional[str]) -> bool:
+    """Whether this role can be given a lead or a conversation to act on."""
+    return (role_name or "").strip().lower() in ROLES_THAT_TAKE_WORK
 
 
 def seed_workspace_roles(db: Session, tenant_id: int) -> Dict[str, Role]:

@@ -37,6 +37,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app import models
+from app.core.roles import ROLE_ADMIN
 from app.services.assignment import assignable_members
 
 #: The two words a person's assignment status can be. Away is temporary and the
@@ -89,13 +90,27 @@ def _fallback_owner(db: Session, tenant_id: int, tenant) -> Optional[int]:
     the pool means "do not deal them leads in turn", not "never give them one".
     """
     fallback_id = tenant.lead_assignment_fallback_user_id
-    if not fallback_id:
-        return None
-    person = (
-        db.query(models.User)
-        .filter(models.User.id == fallback_id, models.User.tenant_id == tenant_id)
-        .first()
-    )
+    if fallback_id:
+        person = (
+            db.query(models.User)
+            .filter(models.User.id == fallback_id, models.User.tenant_id == tenant_id)
+            .first()
+        )
+    else:
+        # No fallback has been chosen yet. The product default is the workspace's
+        # owner, and this product has no owner column: the admin who created the
+        # workspace is its first admin, so that is who is meant, and it is chosen
+        # by id so the same workspace always answers the same way.
+        person = (
+            db.query(models.User)
+            .join(models.Role, models.User.role_id == models.Role.id)
+            .filter(
+                models.User.tenant_id == tenant_id,
+                models.Role.name == ROLE_ADMIN,
+            )
+            .order_by(models.User.id)
+            .first()
+        )
     if person is None or person.assignment_status != AVAILABLE:
         return None
     return person.id

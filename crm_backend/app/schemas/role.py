@@ -7,7 +7,7 @@ Defines Pydantic data transfer objects (DTOs) for Role management.
 Ensures strict validation for role creation and assignment payloads.
 """
 
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 class RoleBase(BaseModel):
@@ -49,3 +49,22 @@ class UserRoleAssign(BaseModel):
         ..., 
         description="The exact name of the role to assign (case-insensitive)."
     )
+
+
+class AssignmentUpdate(BaseModel):
+    """
+    Where one person stands with the round robin.
+
+    Two separate questions: ``status`` is Available or Away, which the person
+    sets for themselves, and ``in_lead_pool`` is whether the rule covers them,
+    which is an admin's decision.
+    """
+    status: Optional[Literal["available", "away"]] = None
+    in_lead_pool: Optional[bool] = None
+
+
+class AssignmentOut(BaseModel):
+    """Where that person stands after the change."""
+    user_id: int
+    status: str
+    in_lead_pool: bool

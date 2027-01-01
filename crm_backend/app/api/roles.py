@@ -16,11 +16,12 @@ from app.authentication.router import get_current_user
 from app.models.auth import User
 
 # Import Domain Components
-from app.schemas.role import RoleCreate, RoleOut, UserRoleAssign
+from app.schemas.role import AssignmentOut, AssignmentUpdate, RoleCreate, RoleOut, UserRoleAssign
 from app.services.rbac_service import RBACService
 from app.core.permissions import require_admin  # Ensures only admins can access
 from app.core.reauth import CONFIRM_HEADER, require_password
-from app.core.roles import ALL_ROLES, ROLE_DESCRIPTIONS
+from app.core.errors import Refusal
+from app.core.roles import ALL_ROLES, ROLE_ADMIN, ROLE_DESCRIPTIONS, takes_work
 
 router = APIRouter()
 
@@ -145,3 +146,62 @@ def assign_role_to_user(
         
     return updated_user.role
 
+
+
+@router.patch("/users/{user_id}/assignment", response_model=AssignmentOut)
+def set_assignment(
+    user_id: int,
+    payload: AssignmentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Where one person stands with the round robin.
+
+    Two separate questions, and they belong to different people:
+
+    * **Available or Away** is the person's own, because only they know they are
+      on leave this week. An admin can set it for somebody else.
+    * **Whether the rule covers them** is an admin's, because it is a decision
+      about the workspace rather than about the week.
+
+    A viewer cannot be Available: they read a lead and change nothing, so the
+    round robin never deals them one.
+    """
+    is_admin = current_user.role is not None and current_user.role.name == ROLE_ADMIN
+    if not is_admin and user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="That person is not in this workspace.",
+        )
+
+    user = (
+        db.query(User)
+        .filter(User.id == user_id, User.tenant_id == current_user.tenant_id)
+        .first()
+    )
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="That person is not in this workspace.",
+        )
+
+    if payload.in_lead_pool is not None and not is_admin:
+        raise Refusal("Only an admin can change who the round robin covers.")
+
+    if payload.status is not None:
+        if payload.status == "available" and not takes_work(
+            user.role.name if user.role is not None else None
+        ):
+            raise Refusal("A viewer cannot be given leads. Change their role first.")
+        user.assignment_status = payload.status
+    if payload.in_lead_pool is not None:
+        user.in_lead_pool = bool(payload.in_lead_pool)
+
+    db.commit()
+    db.refresh(user)
+    return AssignmentOut(
+        user_id=user.id,
+        status=user.assignment_status,
+        in_lead_pool=user.in_lead_pool,
+    )
