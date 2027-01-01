@@ -138,6 +138,11 @@ export default function Settings() {
   const updateTenantCredentialsMutation = useUpdateTenantCredentials()
   const { data: tenant } = useTenant(user?.tenant_id || null)
   const updateTenantFallback = useUpdateTenant()
+  // Typed here because the tenant hook hands back the raw response, and reading
+  // a field off an untyped object is what the transport-words rule refuses.
+  const fallbackOwnerId =
+    (tenant as { lead_assignment_fallback_user_id?: number | null } | null | undefined)
+      ?.lead_assignment_fallback_user_id ?? null
 
   const [activeTab, setActiveTab] = useState('profile')
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false)
@@ -593,7 +598,7 @@ export default function Settings() {
                     </p>
                   </div>
                   <Select
-                    value={String(tenant?.lead_assignment_fallback_user_id ?? 'default')}
+                    value={String(fallbackOwnerId ?? 'default')}
                     onValueChange={(value) => {
                       if (!user?.tenant_id) return
                       updateTenantFallback.mutate(
@@ -611,9 +616,8 @@ export default function Settings() {
                   >
                     <SelectTrigger className="h-8 w-[220px] text-xs">
                       <span className="truncate">
-                        {tenant?.lead_assignment_fallback_user_id
-                          ? tenantUsers?.find((row) => row.id === tenant.lead_assignment_fallback_user_id)?.name ||
-                            'A teammate'
+                        {fallbackOwnerId
+                          ? tenantUsers?.find((row) => row.id === fallbackOwnerId)?.name || 'A teammate'
                           : 'The owner'}
                       </span>
                     </SelectTrigger>
