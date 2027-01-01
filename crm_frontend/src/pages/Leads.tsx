@@ -60,6 +60,10 @@ export function Leads() {
     // nobody has called them yet" is a working list, and it is the one this
     // screen could not ask for before.
     const [status, setStatus] = useState<string>('all');
+    // The other filter people ask for: "which leads has nobody picked up?" A
+    // form submission in a workspace with the rotation off lands unowned on
+    // purpose, so without this the list quietly hides work nobody has.
+    const [owner, setOwner] = useState<string>('any');
     // One layout or the other, never both: two copies of a row means a click can
     // land on the one nobody can see.
     const narrow = useIsNarrow();
@@ -70,6 +74,7 @@ export function Leads() {
     }, [search]);
 
     const statuses = status === 'all' ? undefined : [status];
+    const unowned = owner === 'unowned';
     const { data, isLoading, isError, error, refetch } = useLeads(
         page,
         pageSize,
@@ -77,6 +82,7 @@ export function Leads() {
         undefined,
         undefined,
         debounced,
+        unowned,
     );
 
     // What a saved view on this screen holds: the same two filters the server
@@ -84,6 +90,7 @@ export function Leads() {
     const currentFilters: Record<string, unknown> = {
         ...(debounced ? { q: debounced } : {}),
         ...(statuses ? { statuses } : {}),
+        ...(unowned ? { unowned } : {}),
     };
     const createLead = useCreateLead();
     const convertLead = useConvertLead();
@@ -241,6 +248,26 @@ export function Leads() {
                         </SelectContent>
                     </Select>
                 </div>
+                <div className="space-y-1.5">
+                    <label className="text-[11px] text-ink-3" htmlFor="lead-owner">
+                        Owner
+                    </label>
+                    <Select
+                        value={owner}
+                        onValueChange={(value) => {
+                            setOwner(value);
+                            setPage(1);
+                        }}
+                    >
+                        <SelectTrigger id="lead-owner" className="h-8 w-40 text-[12px]">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="any">Any owner</SelectItem>
+                            <SelectItem value="unowned">Nobody yet</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
                 <SavedViewsBar
                     entity="leads"
                     filters={currentFilters}
@@ -248,6 +275,7 @@ export function Leads() {
                         setSearch(typeof filters.q === 'string' ? filters.q : '');
                         const saved = Array.isArray(filters.statuses) ? filters.statuses : [];
                         setStatus(typeof saved[0] === 'string' ? saved[0] : 'all');
+                        setOwner(filters.unowned === true ? 'unowned' : 'any');
                         setPage(1);
                     }}
                 />
@@ -273,7 +301,10 @@ export function Leads() {
                                 <div className="truncate text-micro text-ink-3">
                                     {lead.phone ?? lead.email ?? 'No contact details'}
                                 </div>
-                                <div className="mt-0.5 text-micro capitalize text-ink-4">{lead.status}</div>
+                                <div className="mt-0.5 text-micro capitalize text-ink-4">
+                                    {lead.status}
+                                    {lead.owner_id === null ? ' · unowned' : ''}
+                                </div>
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
                                 <Button
@@ -318,7 +349,14 @@ export function Leads() {
                                 <TableCell className="font-medium text-ink">{lead.name}</TableCell>
                                 <TableCell className="text-ink-3">{lead.email ?? '—'}</TableCell>
                                 <TableCell className="text-ink-3">{lead.phone ?? '—'}</TableCell>
-                                <TableCell className="capitalize text-ink-2">{lead.status}</TableCell>
+                                <TableCell className="capitalize text-ink-2">
+                                    {lead.status}
+                                    {lead.owner_id === null ? (
+                                        <span className="ml-1.5 rounded border border-line bg-surface px-1.5 py-0.5 text-micro normal-case text-ink-3">
+                                            unowned
+                                        </span>
+                                    ) : null}
+                                </TableCell>
                                 <TableCell className="text-right">
                                     <div className="flex justify-end gap-1.5">
                                         <Button

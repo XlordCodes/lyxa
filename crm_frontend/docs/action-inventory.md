@@ -438,18 +438,18 @@ file could not follow.
 | src/pages/Inventory.tsx | Input at line 300 | inline | — | local-ui |
 | src/pages/Inventory.tsx | Input at line 311 | inline | — | local-ui |
 | src/pages/Inventory.tsx | Cancel | closeAdjust | — | local-ui |
-| src/pages/Leads.tsx | Input at line 176 | inline | — | local-ui |
-| src/pages/Leads.tsx | Input at line 185 | inline | — | local-ui |
-| src/pages/Leads.tsx | Input at line 195 | inline | — | local-ui |
+| src/pages/Leads.tsx | Input at line 183 | inline | — | local-ui |
+| src/pages/Leads.tsx | Input at line 192 | inline | — | local-ui |
+| src/pages/Leads.tsx | Input at line 202 | inline | — | local-ui |
 | src/pages/Leads.tsx | submit | submit | POST /v1/api/leads/ | acts |
 | src/pages/Leads.tsx | Search leads | inline | — | local-ui |
-| src/pages/Leads.tsx | Button at line 279 | inline | — | local-ui |
+| src/pages/Leads.tsx | Button at line 310 | inline | — | local-ui |
 | src/pages/Leads.tsx | Convert | inline | — | local-ui |
-| src/pages/Leads.tsx | Button at line 324 | inline | — | local-ui |
+| src/pages/Leads.tsx | Button at line 362 | inline | — | local-ui |
 | src/pages/Leads.tsx | Convert | inline | — | local-ui |
-| src/pages/Leads.tsx | Input at line 379 | inline | — | local-ui |
+| src/pages/Leads.tsx | Input at line 417 | inline | — | local-ui |
 | src/pages/Leads.tsx | Keep as a lead | inline | — | local-ui |
-| src/pages/Leads.tsx | Button at line 394 | inline | POST /v1/api/leads/{lead_id}/convert | acts |
+| src/pages/Leads.tsx | Button at line 432 | inline | POST /v1/api/leads/{lead_id}/convert | acts |
 | src/pages/Login.tsx | handleSecondFactor | handleSecondFactor | GET /auth/users/me | acts |
 | src/pages/Login.tsx | Input at line 112 | inline | — | local-ui |
 | src/pages/Login.tsx | Input at line 129 | inline | — | local-ui |

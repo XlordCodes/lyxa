@@ -173,6 +173,12 @@ CONVERTED = {
         "asked - so the file measures the rotation and the boundary, not an empty "
         "database"
     ),
+    "test_a_lead_nobody_owns.py": (
+        "every case is served as the app role, and the control read is inside the "
+        "last one: the caller's own workspace lists a lead it owns and a lead "
+        "nobody owns before the unowned filter is asked to narrow to the second, "
+        "so the file measures a filter over real rows rather than an empty answer"
+    ),
     "test_the_console_lists_workspaces.py": (
         "the list is served as the app role and must carry the owner's own "
         "workspace, with its plan and its seat count, before it carries the "

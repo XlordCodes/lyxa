@@ -81,6 +81,10 @@ def list_leads(
     owner_id: Optional[int] = Query(default=None),
     created_after: Optional[datetime] = Query(default=None),
     q: Optional[str] = Query(default=None, description="Search name, email or phone"),
+    unowned: bool = Query(
+        default=False,
+        description="Only leads nobody owns - what a form leaves with auto-assign off",
+    ),
     service: LeadService = Depends(get_service),
     current_user: User = Depends(require_viewer())
 ):
@@ -98,6 +102,7 @@ def list_leads(
             owner_id=owner_id,
             created_after=created_after,
             q=q,
+            unowned=unowned,
         ),
     )
     return service.list_leads(
@@ -108,6 +113,7 @@ def list_leads(
         owner_id=owner_id,
         created_after=created_after,
         q=q,
+        unowned=unowned,
     )
 
 @router.post("/bulk-import", status_code=status.HTTP_201_CREATED)

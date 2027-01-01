@@ -12,6 +12,10 @@ same data always gives the same answer.
 Admins are assignable because a small workspace often has one admin and no
 members at all. A viewer never is: a viewer cannot answer, so handing them a
 conversation would park a customer with someone who cannot reply.
+
+The same list answers "who can take a lead", so the lead rotation reads it
+rather than its own query: a workspace that stops sending work to somebody on
+leave should not have to say so twice.
 """
 
 import logging
@@ -32,7 +36,13 @@ ASSIGNABLE_ROLES = (ROLE_ADMIN, ROLE_MEMBER)
 
 
 def assignable_members(db: Session, tenant_id: int) -> List[User]:
-    """The people in this workspace a conversation may be given to, by id."""
+    """
+    The people in this workspace a conversation or a lead may be given to, by id.
+
+    The same list answers both questions on purpose: a lead and a conversation
+    are both work somebody has to act on, and the rule about who can act on it
+    should not be written twice.
+    """
     return (
         db.query(User)
         .join(Role, User.role_id == Role.id)

@@ -29,7 +29,8 @@ from app.core.phones import phone_forms
 from datetime import datetime
 
 # Import Models, Schemas, and Events
-from app.schemas.crm import LeadCreate, LeadUpdate
+from app.schemas.crm import LeadCreate
+from app.services.lead_ownership import owner_for_new_lead
 from app.models.crm import Lead, Deal
 from app.models.auth import User
 from app.events.crm_events import DealCreated
@@ -134,11 +135,7 @@ class LeadService:
         # proved real and in this workspace. The order matters: rotating first
         # would quietly replace an owner the caller named - including an invalid
         # one - and turn a refusal into a successful write to somebody else.
-        from app.services import round_robin
-
-        assigned = round_robin.next_owner(self.db, tenant_id)
-        if assigned is not None:
-            owner_id = assigned
+        owner_id = owner_for_new_lead(self.db, tenant_id, creator_id=owner_id) or owner_id
 
         # All validations passed - create the lead
         lead = self.lead_repo.create(tenant_id, owner_id, data)
@@ -234,10 +231,14 @@ class LeadService:
                 continue
             seen |= keys
             created_from.append(lead)
+            # Per row, not once for the batch: an import of five hundred
+            # enquiries is five hundred leads nobody typed in, and putting them
+            # all on the importer is the shape this slice exists to remove.
+            row_owner = owner_for_new_lead(self.db, tenant_id, creator_id=None)
             new_leads.append(
                 Lead(
                     tenant_id=tenant_id,
-                    owner_id=owner_id,
+                    owner_id=row_owner,
                     name=lead.name,
                     email=lead.email,
                     phone=lead.phone,
@@ -321,7 +322,8 @@ class LeadService:
         statuses: Optional[List[str]] = None,
         owner_id: Optional[int] = None,
         created_after: Optional[datetime] = None,
-        q: Optional[str] = None
+        q: Optional[str] = None,
+        unowned: bool = False,
     ) -> List[Lead]:
         """
         Retrieves a paginated list of leads for the tenant.
@@ -335,6 +337,7 @@ class LeadService:
             List[Lead]: A list of lead objects.
         """
         return self._with_contact_names(self.lead_repo.list_all(
+            unowned=unowned,
             tenant_id=tenant_id,
             limit=limit,
             skip=skip,
@@ -383,9 +386,11 @@ class LeadService:
         owner_id: Optional[int] = None,
         created_after: Optional[datetime] = None,
         q: Optional[str] = None,
+        unowned: bool = False,
     ) -> int:
         """Number of leads matching the same filters as ``list_leads``."""
         return self.lead_repo.count_all(
+            unowned=unowned,
             tenant_id=tenant_id,
             statuses=statuses,
             owner_id=owner_id,

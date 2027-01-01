@@ -16,6 +16,11 @@ named in the query, not from a session that happens to be scoped, because this
 runs inside a lead's own transaction and a mistake here hands one customer's
 enquiry to another customer's staff.
 
+**It deals only to people who can act.** The rotation reads the same list the
+conversation assignment reads: admins and members, minus anyone the workspace has
+switched off. Dealing to a viewer would hand a lead to somebody who cannot write
+to it, and the rotation would look like it worked.
+
 The setting is per workspace and defaults to on: a workspace that wants leads to
 stay with whoever entered them turns it off, and then this returns nothing and the
 caller keeps its own owner.
@@ -26,6 +31,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app import models
+from app.services.assignment import assignable_members
 
 
 def next_owner(db: Session, tenant_id: int) -> Optional[int]:
@@ -42,13 +48,7 @@ def next_owner(db: Session, tenant_id: int) -> Optional[int]:
     if tenant is None or not tenant.round_robin_leads:
         return None
 
-    people = [
-        user_id
-        for (user_id,) in db.query(models.User.id)
-        .filter(models.User.tenant_id == tenant_id)
-        .order_by(models.User.id)
-        .all()
-    ]
+    people = [person.id for person in assignable_members(db, tenant_id)]
     if not people:
         return None
 

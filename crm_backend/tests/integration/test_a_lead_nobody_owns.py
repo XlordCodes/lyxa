@@ -1,0 +1,205 @@
+# tests/integration/test_a_lead_nobody_owns.py
+"""
+Who owns a lead that nobody typed in.
+
+The bug this replaces: the public capture form wrote a lead by hand and never
+asked the rotation, so every enquiry from a form arrived unowned while the
+workspace's setting said leads were being spread. The rule now lives in one
+function every creation path calls, and these tests are about the three paths
+that have nobody behind them, plus the state they can leave behind.
+
+Unowned is a real state, not a gap: it is what a form leaves with auto-assign
+off, and what any lead becomes when its owner leaves the workspace. So it is
+also filterable, and the last test here is that filter.
+"""
+
+import uuid
+
+import pytest
+
+from app import models
+from app.services import lead_capture
+
+pytestmark = pytest.mark.asyncio
+
+LEADS = "/v1/api/leads/"
+
+
+async def _workspace(seed, name, people=3, round_robin=True, roles=None):
+    from app.authentication import hashing
+    from app.core.roles import seed_workspace_roles
+
+    tenant = models.Tenant(name=f"{name} {uuid.uuid4().hex[:4]}", round_robin_leads=round_robin)
+    seed.add(tenant)
+    seed.commit()
+    seed.refresh(tenant)
+    seeded_roles = seed_workspace_roles(seed, tenant.id)
+    role_names = list(roles or [])
+    users = []
+    for index in range(people):
+        role_name = role_names[index] if index < len(role_names) else "member"
+        user = models.User(
+            email=f"own_{uuid.uuid4().hex[:8]}@example.com",
+            hashed_password=hashing.hash_password("a-passphrase-the-test-knows"),
+            name=f"{name} Person {index}",
+            tenant_id=tenant.id,
+            role_id=seeded_roles[role_name].id,
+        )
+        seed.add(user)
+        seed.commit()
+        seed.refresh(user)
+        users.append(user)
+    return tenant, users
+
+
+def _form_token(seed, tenant, user):
+    form = lead_capture.ensure_form(seed, tenant.id, user.id)
+    # A form is off until the workspace turns it on, and a submission to a form
+    # that is off is answered cheerfully and stored nowhere - so a test about
+    # who owns a form lead has to turn the form on first.
+    form.enabled = True
+    seed.commit()
+    return form.token
+
+
+async def test_a_form_submission_is_rotated_when_auto_assign_is_on(app_role_client):
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Form On", people=2)
+    token = _form_token(seed, tenant, people[0])
+
+    res = await client.post(f"/v1/api/capture/{token}", json={"name": "Form Enquiry", "phone": "+919800000001"})
+    assert res.status_code == 200, res.text
+
+    seed.expire_all()
+    lead = (
+        seed.query(models.Lead)
+        .filter(models.Lead.tenant_id == tenant.id, models.Lead.name == "Form Enquiry")
+        .one()
+    )
+    assert lead.owner_id in {person.id for person in people}, lead.owner_id
+
+
+async def test_a_form_submission_is_left_unowned_when_auto_assign_is_off(app_role_client):
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Form Off", people=2, round_robin=False)
+    token = _form_token(seed, tenant, people[0])
+
+    res = await client.post(f"/v1/api/capture/{token}", json={"name": "Unowned Enquiry", "phone": "+919800000002"})
+    assert res.status_code == 200, res.text
+
+    seed.expire_all()
+    lead = (
+        seed.query(models.Lead)
+        .filter(models.Lead.tenant_id == tenant.id, models.Lead.name == "Unowned Enquiry")
+        .one()
+    )
+    assert lead.owner_id is None
+
+
+async def test_an_import_rotates_row_by_row(app_role_client, headers_for):
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Import On", people=3)
+
+    res = await client.post(
+        "/v1/api/leads/bulk-import",
+        headers=headers_for(people[0]),
+        json={
+            "leads": [
+                {"name": f"Imported {index}", "phone": f"+9198{uuid.uuid4().int % 10**8:08d}"}
+                for index in range(3)
+            ],
+            "consent_basis": "customer_provided",
+        },
+    )
+    assert res.status_code == 201, res.text
+
+    seed.expire_all()
+    owners = [
+        lead.owner_id
+        for lead in seed.query(models.Lead)
+        .filter(models.Lead.tenant_id == tenant.id)
+        .order_by(models.Lead.id)
+        .all()
+    ]
+    assert len(set(owners)) == 3, owners
+    assert owners != [people[0].id] * 3, "every row went to the importer"
+
+
+async def test_an_import_is_left_unowned_when_auto_assign_is_off(app_role_client, headers_for):
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Import Off", people=2, round_robin=False)
+
+    res = await client.post(
+        "/v1/api/leads/bulk-import",
+        headers=headers_for(people[0]),
+        json={
+            "leads": [{"name": "Imported Alone", "phone": "+919800000003"}],
+            "consent_basis": "customer_provided",
+        },
+    )
+    assert res.status_code == 201, res.text
+
+    seed.expire_all()
+    lead = seed.query(models.Lead).filter(models.Lead.tenant_id == tenant.id).one()
+    assert lead.owner_id is None
+
+
+async def test_a_lead_a_person_types_stays_theirs_when_auto_assign_is_off(
+    app_role_client, headers_for
+):
+    client, seed = app_role_client
+    _tenant, people = await _workspace(seed, "Typed", people=2, round_robin=False)
+
+    res = await client.post(
+        LEADS,
+        headers=headers_for(people[1]),
+        json={"name": "Typed By Hand", "phone": "+919800000004"},
+    )
+
+    assert res.status_code == 201, res.text
+    assert res.json()["owner_id"] == people[1].id
+
+
+async def test_the_list_can_ask_for_the_leads_nobody_owns(app_role_client, headers_for):
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Filter", people=2, round_robin=False)
+
+    owned = await client.post(
+        LEADS, headers=headers_for(people[0]), json={"name": "Has Owner", "phone": "+919800000005"}
+    )
+    assert owned.status_code == 201, owned.text
+
+    token = _form_token(seed, tenant, people[0])
+    submitted = await client.post(
+        f"/v1/api/capture/{token}", json={"name": "No Owner", "phone": "+919800000006"}
+    )
+    assert submitted.status_code == 200, submitted.text
+
+    res = await client.get(f"{LEADS}?unowned=true", headers=headers_for(people[0]))
+    assert res.status_code == 200, res.text
+    names = [row["name"] for row in res.json()]
+    assert names == ["No Owner"], names
+
+    everything = await client.get(LEADS, headers=headers_for(people[0]))
+    all_names = [row["name"] for row in everything.json()]
+    assert "Has Owner" in all_names and "No Owner" in all_names
+
+
+async def test_the_rotation_never_deals_to_a_viewer(app_role_client):
+    """A viewer can read a lead and change nothing, so one is not handed a lead."""
+    client, seed = app_role_client
+    # The viewer is first by id on purpose: a rotation that deals by id alone
+    # would pick them, so this test fails if the role filter goes missing.
+    tenant, people = await _workspace(seed, "Viewer Skip", people=2, roles=["viewer", "admin"])
+    token = _form_token(seed, tenant, people[0])
+
+    res = await client.post(f"/v1/api/capture/{token}", json={"name": "Not For Viewers", "phone": "+919800000007"})
+    assert res.status_code == 200, res.text
+
+    seed.expire_all()
+    lead = (
+        seed.query(models.Lead)
+        .filter(models.Lead.tenant_id == tenant.id, models.Lead.name == "Not For Viewers")
+        .one()
+    )
+    assert lead.owner_id == people[1].id

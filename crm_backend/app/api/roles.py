@@ -144,3 +144,4 @@ def assign_role_to_user(
         )
         
     return updated_user.role
+

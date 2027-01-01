@@ -351,8 +351,15 @@ async def submit(
         lead = existing
         db.flush()
     else:
+        # Nobody is behind a form submission, so the owner comes from the same
+        # one place every other creation path asks. With auto-assign on that is
+        # the next person in the rotation; off, the lead is left unowned on
+        # purpose and the leads list shows it in the unowned filter.
+        from app.services.lead_ownership import owner_for_new_lead
+
         lead = Lead(
             tenant_id=form.tenant_id,
+            owner_id=owner_for_new_lead(db, form.tenant_id, creator_id=None),
             name=clean_name,
             phone=canonical or (phone_value or None),
             email=email_value or None,

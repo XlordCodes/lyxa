@@ -18,11 +18,15 @@ export function useLeads(
     createdAfter?: string,
     // Added last so every existing caller keeps working: the search box on the
     // Leads screen asks the server, the same way contacts does.
-    search?: string
+    search?: string,
+    // A lead nobody owns is a real state, not a gap: a form submission in a
+    // workspace that has the rotation off arrives unowned, and somebody has to
+    // be able to find those and hand them out.
+    unowned?: boolean
 ) {
     const skip = (page - 1) * pageSize;
     return useQuery({
-        queryKey: ['leads', page, pageSize, statuses, ownerId, createdAfter, search],
+        queryKey: ['leads', page, pageSize, statuses, ownerId, createdAfter, search, unowned],
         queryFn: async (): Promise<PagedLeads> => {
             const params = new URLSearchParams({ skip: skip.toString(), limit: pageSize.toString() });
             if (statuses && statuses.length > 0) {
@@ -36,6 +40,9 @@ export function useLeads(
             }
             if (search) {
                 params.append('q', search);
+            }
+            if (unowned) {
+                params.append('unowned', 'true');
             }
             const response = await api.get<LeadOut[]>(`/leads/?${params.toString()}`);
             const items = response.data || [];

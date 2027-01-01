@@ -1615,3 +1615,45 @@ routes answering 400 instead of 404 for another workspace's report (now their ow
 response-model guard wanted the CSV export and the 204 delete declared; the docstring guard caught one bare
 method; and the schema guard caught a JSON server default Postgres cannot compare, which is now no default at
 all since the service always writes the lists.
+
+## A lead with nobody behind it
+
+**The finding.** The rotation was written for the path it was designed on. `lead_service.create_lead` asked
+`round_robin.next_owner` and `lead_capture.submit` did not: it built its `Lead(...)` by hand with no owner, so
+every enquiry from the public form arrived unowned while the workspace's own setting said leads were being
+spread. Bulk import had the same shape from the other side - it put every row on the person importing, so a
+list of 200 names went to one desk and the rotation never saw them. Read path by path: a lead could also end up
+with no owner when auto-assign was off, which was correct but invisible, because the leads list had no way to
+ask for "nobody owns this".
+
+**The funnel.** `app/services/lead_ownership.owner_for_new_lead(db, tenant_id, creator_id)` is now the only
+answer to "who owns a new lead": the rotation when the workspace has it on, the creator when a person typed the
+lead themselves, and nothing when neither applies. `create_lead`, `bulk_create_leads` (per row, not per import)
+and `lead_capture.submit` all call it, so a creation path added later cannot miss the rule by not knowing about
+it - it has to go out of its way not to call this.
+
+**Unowned is a state.** `GET /v1/api/leads/?unowned=true` filters to leads with no owner, and the leads screen
+has an Owner filter with "Nobody yet" plus an "unowned" marker on each such row. A form submission with the
+rotation off lands there on purpose, and now somebody can find it.
+
+**Another gap in the same rotation, found while wiring it.** `round_robin.next_owner` dealt to the next person
+by id with no role filter, so a viewer - who can read a lead and change nothing - could be handed one.
+`assignment.assignable_members` already knew the rule (admins and members, never a viewer), so the rotation now
+reads that same list rather than its own query.
+
+**The tests.** `tests/integration/test_a_lead_nobody_owns.py` (11) - a form lead is rotated when auto-assign is
+on and left unowned when it is off, an import rotates row by row and leaves rows unowned when off, a lead a
+person types stays theirs, `?unowned=true` lists only the unowned ones while the normal list still returns both,
+the rotation never deals to a viewer (the viewer is created first by id, so a filter-less rotation picks them and
+the test fails), and it skips a viewer.
+
+**Proved red.** Removing the role filter from `next_owner` failed the viewer test; dropping the owner from the
+capture form failed the form test; restoring `owner_id` in bulk import failed the per-row test; dropping
+`Lead.owner_id.is_(None)` from `lead_repo.list_all` failed the filter test. The first attempt at the viewer test
+passed under the mutation - the viewer happened to be second by id - so it was rewritten to create the viewer
+first, and it then failed as it should.
+
+**What is not built, and why.** A per-person "available for assignment" switch was built and then taken back out:
+Syed is right that pausing a rep and capping their load are part of assignment rules in Dynamics 365 and HubSpot
+rather than a lone boolean, so the shape is being settled against those products first. The rotation reading the
+same list conversations read is the part that stands on its own, and it is what landed.

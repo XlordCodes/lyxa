@@ -3099,7 +3099,8 @@ CREATE TABLE public.users (
     email_verified_at timestamp with time zone,
     mfa_secret_encrypted text,
     mfa_enabled_at timestamp with time zone,
-    mfa_last_step bigint
+    mfa_last_step bigint,
+    available_for_assignment boolean DEFAULT true NOT NULL
 );
 
 ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;

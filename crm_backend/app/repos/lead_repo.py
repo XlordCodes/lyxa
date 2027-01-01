@@ -59,7 +59,8 @@ class LeadRepo:
         statuses: Optional[List[str]] = None,
         owner_id: Optional[int] = None,
         created_after: Optional[datetime] = None,
-        q: Optional[str] = None
+        q: Optional[str] = None,
+        unowned: bool = False,
     ) -> List[Lead]:
         """
         Lists leads for a tenant, ordered by newest first.
@@ -71,6 +72,11 @@ class LeadRepo:
             query = query.filter(Lead.status.in_(statuses))
         if owner_id is not None:
             query = query.filter(Lead.owner_id == owner_id)
+        if unowned:
+            # A lead nobody owns is a state, not a gap: it is what a form
+            # submission leaves when auto-assign is off, and what any lead
+            # becomes when its owner leaves the workspace.
+            query = query.filter(Lead.owner_id.is_(None))
         if created_after:
             query = query.filter(Lead.created_at >= created_after)
 
@@ -89,6 +95,7 @@ class LeadRepo:
         owner_id: Optional[int] = None,
         created_after: Optional[datetime] = None,
         q: Optional[str] = None,
+        unowned: bool = False,
     ) -> int:
         """Counts leads with the same filters as ``list_all``."""
         query = self.db.query(func.count(Lead.id)).filter(Lead.tenant_id == tenant_id)
@@ -98,6 +105,8 @@ class LeadRepo:
             query = query.filter(Lead.status.in_(statuses))
         if owner_id is not None:
             query = query.filter(Lead.owner_id == owner_id)
+        if unowned:
+            query = query.filter(Lead.owner_id.is_(None))
         if created_after:
             query = query.filter(Lead.created_at >= created_after)
 
