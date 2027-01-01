@@ -41,10 +41,10 @@ describe('the round robin switch', () => {
 
     renderCard()
 
-    const row = await screen.findByText(/give new leads to the next person/i)
+    const row = await screen.findByText(/assign new leads round robin/i)
     expect(row).toBeTruthy()
     const button = (await screen.findAllByRole('button', { name: /turn it off/i })).find((b) =>
-      b.closest('div')?.textContent?.includes('Give new leads'),
+      b.closest('div')?.textContent?.includes('Assign new leads round robin'),
     )
     expect(button).toBeTruthy()
     fireEvent.click(button as HTMLElement)

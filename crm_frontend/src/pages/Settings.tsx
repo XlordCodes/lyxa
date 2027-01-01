@@ -136,6 +136,7 @@ export default function Settings() {
   const updateUserRoleMutation = useUpdateUserRole()
   const updateTenantCredentialsMutation = useUpdateTenantCredentials()
   const { data: tenant } = useTenant(user?.tenant_id || null)
+  const updateTenantFallback = useUpdateTenant()
 
   const [activeTab, setActiveTab] = useState('profile')
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false)
@@ -580,6 +581,53 @@ export default function Settings() {
                     </ul>
                   </div>
                 ) : null}
+                {/* Who takes a lead when nobody in the rotation can. Named here
+                    rather than in the capture card because it is a person, and
+                    the people are on this tab. */}
+                <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">Fallback owner</p>
+                    <p className="text-micro text-ink-3">
+                      Takes a lead when nobody in the round robin is available.
+                    </p>
+                  </div>
+                  <Select
+                    value={String(tenant?.lead_assignment_fallback_user_id ?? 'default')}
+                    onValueChange={(value) => {
+                      if (!user?.tenant_id) return
+                      updateTenantFallback.mutate(
+                        {
+                          tenantId: user.tenant_id,
+                          lead_assignment_fallback_user_id: value === 'default' ? null : Number(value),
+                        },
+                        {
+                          onSuccess: () => toast.success('Fallback owner saved'),
+                          onError: (error) => toast.error(errorMessage(error) || 'Could not save it'),
+                        },
+                      )
+                    }}
+                    disabled={updateTenantFallback.isPending}
+                  >
+                    <SelectTrigger className="h-8 w-[220px] text-xs">
+                      <span className="truncate">
+                        {tenant?.lead_assignment_fallback_user_id
+                          ? tenantUsers?.find((row) => row.id === tenant.lead_assignment_fallback_user_id)?.name ||
+                            'A teammate'
+                          : 'The owner'}
+                      </span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">The owner</SelectItem>
+                      {(tenantUsers || [])
+                        .filter((row) => (row.role_name || '').toLowerCase() !== 'viewer')
+                        .map((row) => (
+                          <SelectItem key={row.id} value={String(row.id)}>
+                            {row.name || row.email}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <ListState
                   status={teamStatus}
                   noun="team members"

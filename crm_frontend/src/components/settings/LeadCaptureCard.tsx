@@ -238,7 +238,7 @@ export function LeadCaptureCard() {
 
                             <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-sunken/40 p-3">
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium">Give new leads to the next person</p>
+                                    <p className="text-sm font-medium">Assign new leads round robin</p>
                                     <p className="text-micro text-ink-3">
                                         Each new lead goes to the next person in turn, so enquiries spread out.
                                     </p>

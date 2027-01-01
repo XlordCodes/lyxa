@@ -9,6 +9,8 @@ interface TenantUpdateInput {
   message_retention_days?: number | null
   activity_retention_days?: number | null
   ai_context_ttl_hours?: number | null
+  round_robin_leads?: boolean
+  lead_assignment_fallback_user_id?: number | null
   // The workspace's own tax identity: what an issued invoice prints.
   legal_name?: string
   gstin?: string
