@@ -30,7 +30,7 @@ from datetime import datetime
 
 # Import Models, Schemas, and Events
 from app.schemas.crm import LeadCreate
-from app.services.lead_ownership import owner_for_new_lead
+from app.services.lead_ownership import owner_for_new_lead, record_assignment
 from app.models.crm import Lead, Deal
 from app.models.auth import User
 from app.events.crm_events import DealCreated
@@ -135,10 +135,15 @@ class LeadService:
         # proved real and in this workspace. The order matters: rotating first
         # would quietly replace an owner the caller named - including an invalid
         # one - and turn a refusal into a successful write to somebody else.
+        requested_owner = owner_id
         owner_id = owner_for_new_lead(self.db, tenant_id, creator_id=owner_id) or owner_id
 
         # All validations passed - create the lead
         lead = self.lead_repo.create(tenant_id, owner_id, data)
+
+        # Why this lead is theirs, on the lead itself: a person who never chose
+        # it should be able to read who decided rather than ask around.
+        record_assignment(self.db, lead, automatic=owner_id != requested_owner)
 
         # Phase 11: Record audit trail for lead creation
         self.audit_service.log_event(
@@ -253,6 +258,8 @@ class LeadService:
         # state this work removes.
         if new_leads:
             self.db.flush()
+            for created in new_leads:
+                record_assignment(self.db, created, automatic=True)
             from app.models.lead_provenance import LeadProvenance
 
             for lead, source in zip(new_leads, created_from):

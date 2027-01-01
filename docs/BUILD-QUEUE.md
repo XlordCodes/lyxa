@@ -1681,5 +1681,7 @@ The endpoints are in: `PATCH /v1/api/roles/users/{id}/assignment` (status is the
 an admin's, and a viewer cannot be set Available), and the workspace's fallback owner through the existing
 `PATCH /v1/api/tenants/{id}` with the person required to be in this workspace and not a viewer. The product has no
 owner column, so "defaulted to the workspace owner" is implemented as the workspace's first admin, chosen by id,
-and named that way in the code. Still to build: the settings screen and the member list to hang the switch, the
-pool and the status on, and the assignment activity line.
+and named that way in the code. The assignment line is written too: one note on the lead naming the person and
+saying it was the round robin, so "why is this mine" has an answer on the record.
+
+Still to build: the settings screen and the member list to hang the switch, the pool and the status on.

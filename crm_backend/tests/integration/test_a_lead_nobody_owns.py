@@ -329,3 +329,27 @@ async def test_the_fallback_owner_must_be_in_this_workspace(app_role_client, hea
     )
 
     assert res.status_code == 404, res.text
+
+
+async def test_the_lead_says_who_assigned_it(app_role_client):
+    """A person who never chose a lead should read who decided, on the lead."""
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Why Mine", people=2)
+    token = _form_token(seed, tenant, people[0])
+
+    res = await client.post(f"/v1/api/capture/{token}", json={"name": "Why Mine", "phone": "+919800000060"})
+    assert res.status_code == 200, res.text
+
+    seed.expire_all()
+    lead = (
+        seed.query(models.Lead)
+        .filter(models.Lead.tenant_id == tenant.id, models.Lead.name == "Why Mine")
+        .one()
+    )
+    line = (
+        seed.query(models.Activity)
+        .filter(models.Activity.lead_id == lead.id)
+        .one()
+    )
+    assert "round robin" in line.body
+    assert people[0].name in line.body

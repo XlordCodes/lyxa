@@ -355,7 +355,7 @@ async def submit(
         # one place every other creation path asks. With auto-assign on that is
         # the next person in the rotation; off, the lead is left unowned on
         # purpose and the leads list shows it in the unowned filter.
-        from app.services.lead_ownership import owner_for_new_lead
+        from app.services.lead_ownership import owner_for_new_lead, record_assignment
 
         lead = Lead(
             tenant_id=form.tenant_id,
@@ -367,6 +367,7 @@ async def submit(
         )
         db.add(lead)
         db.flush()
+        record_assignment(db, lead, automatic=True)
 
     text = (message or "").strip()[:2000]
     if text:
