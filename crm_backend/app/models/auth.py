@@ -12,7 +12,20 @@ Security Note:
 - Roles are scoped to Tenants to allow custom permission sets per organization.
 """
 
-from sqlalchemy import func, BigInteger, Column, Index, Integer, String, Text, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.database import Base
@@ -79,6 +92,15 @@ class User(Base):
     
     # RBAC & Multi-Tenancy
     role_id = Column(Integer, ForeignKey("roles.id"), nullable=True)
+
+    #: Whether the round robin covers this person. An admin's decision, made once:
+    #: somebody who never carries leads is left out and stops being dealt any.
+    in_lead_pool = Column(Boolean, nullable=False, server_default=text("true"), default=True)
+
+    #: Whether they can take one right now: "available" or "away". A temporary
+    #: state the person sets themselves (an admin can set it for them), so being
+    #: on leave does not mean an admin has to edit the rule twice a year.
+    assignment_status = Column(String(16), nullable=False, server_default="available", default="available")
     # Every account belongs to exactly one workspace: it is the boundary every
     # query and every RLS policy is scoped by.
     tenant_id = Column(Integer, index=True, nullable=False)

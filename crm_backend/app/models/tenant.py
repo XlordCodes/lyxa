@@ -64,6 +64,11 @@ class Tenant(Base):
     #: rather than a position: a position means somebody else the moment the team
     #: changes, and this has to keep rotating honestly as people join and leave.
     round_robin_last_user_id = Column(Integer, nullable=True)
+    #: Who takes a lead when the rotation cannot pick one - nobody in the pool is
+    #: Available. Defaulted to the workspace owner when it is first needed, and
+    #: skipped if they are Away too: a lead parked on somebody who cannot act on
+    #: it is worse than a lead that says nobody has it.
+    lead_assignment_fallback_user_id = Column(Integer, nullable=True)
 
     #: When this workspace was suspended, and why. Null means it is open.
     #:

@@ -3020,6 +3020,7 @@ CREATE TABLE public.tenants (
     suspended_reason character varying(200),
     round_robin_leads boolean DEFAULT true NOT NULL,
     round_robin_last_user_id integer,
+    lead_assignment_fallback_user_id integer,
     CONSTRAINT ck_tenants_activity_retention_positive CHECK (((activity_retention_days IS NULL) OR (activity_retention_days >= 1))),
     CONSTRAINT ck_tenants_ai_context_ttl_positive CHECK (((ai_context_ttl_hours >= 1) AND (ai_context_ttl_hours <= 8760))),
     CONSTRAINT ck_tenants_message_retention_positive CHECK (((message_retention_days IS NULL) OR (message_retention_days >= 1)))
@@ -3100,7 +3101,8 @@ CREATE TABLE public.users (
     mfa_secret_encrypted text,
     mfa_enabled_at timestamp with time zone,
     mfa_last_step bigint,
-    available_for_assignment boolean DEFAULT true NOT NULL
+    in_lead_pool boolean DEFAULT true NOT NULL,
+    assignment_status character varying(16) DEFAULT 'available'::character varying NOT NULL
 );
 
 ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;

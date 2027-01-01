@@ -25,7 +25,7 @@ pytestmark = pytest.mark.asyncio
 LEADS = "/v1/api/leads/"
 
 
-async def _workspace(seed, name, people=3, round_robin=True, roles=None):
+async def _workspace(seed, name, people=3, round_robin=True, roles=None, away=(), out_of_pool=(), fallback=None):
     from app.authentication import hashing
     from app.core.roles import seed_workspace_roles
 
@@ -44,6 +44,8 @@ async def _workspace(seed, name, people=3, round_robin=True, roles=None):
             name=f"{name} Person {index}",
             tenant_id=tenant.id,
             role_id=seeded_roles[role_name].id,
+            in_lead_pool=index not in out_of_pool,
+            assignment_status="away" if index in away else "available",
         )
         seed.add(user)
         seed.commit()
@@ -203,3 +205,82 @@ async def test_the_rotation_never_deals_to_a_viewer(app_role_client):
         .one()
     )
     assert lead.owner_id == people[1].id
+
+
+async def test_somebody_left_out_of_the_pool_is_not_dealt_leads(app_role_client):
+    """The pool is an admin's decision made once: out means out of the turn."""
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Pool", people=2, out_of_pool=(0,))
+    token = _form_token(seed, tenant, people[0])
+
+    for index in range(2):
+        res = await client.post(
+            f"/v1/api/capture/{token}",
+            json={"name": f"Out Of Pool {index}", "phone": f"+91980000002{index}"},
+        )
+        assert res.status_code == 200, res.text
+
+    seed.expire_all()
+    owners = {
+        lead.owner_id
+        for lead in seed.query(models.Lead).filter(models.Lead.tenant_id == tenant.id).all()
+    }
+    assert owners == {people[1].id}, owners
+
+
+async def test_somebody_who_is_away_is_skipped(app_role_client):
+    """Away is the person's own temporary state, and the rotation honours it."""
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Away", people=2, away=(0,))
+    token = _form_token(seed, tenant, people[0])
+
+    res = await client.post(f"/v1/api/capture/{token}", json={"name": "While Away", "phone": "+919800000030"})
+    assert res.status_code == 200, res.text
+
+    seed.expire_all()
+    lead = (
+        seed.query(models.Lead)
+        .filter(models.Lead.tenant_id == tenant.id, models.Lead.name == "While Away")
+        .one()
+    )
+    assert lead.owner_id == people[1].id
+
+
+async def test_the_fallback_owner_takes_it_when_nobody_is_available(app_role_client):
+    """Nobody in the pool can act, so the workspace's named fallback gets it."""
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Fallback", people=3, away=(0, 1), out_of_pool=(0, 1))
+    tenant.lead_assignment_fallback_user_id = people[2].id
+    seed.commit()
+    token = _form_token(seed, tenant, people[2])
+
+    res = await client.post(f"/v1/api/capture/{token}", json={"name": "To The Fallback", "phone": "+919800000040"})
+    assert res.status_code == 200, res.text
+
+    seed.expire_all()
+    lead = (
+        seed.query(models.Lead)
+        .filter(models.Lead.tenant_id == tenant.id, models.Lead.name == "To The Fallback")
+        .one()
+    )
+    assert lead.owner_id == people[2].id
+
+
+async def test_a_lead_is_left_unowned_when_the_fallback_is_away_too(app_role_client):
+    """Nobody can act on it, so it says nobody has it instead of pretending."""
+    client, seed = app_role_client
+    tenant, people = await _workspace(seed, "Fallback Away", people=2, away=(0, 1), out_of_pool=(0,))
+    tenant.lead_assignment_fallback_user_id = people[1].id
+    seed.commit()
+    token = _form_token(seed, tenant, people[0])
+
+    res = await client.post(f"/v1/api/capture/{token}", json={"name": "Nobody Can", "phone": "+919800000050"})
+    assert res.status_code == 200, res.text
+
+    seed.expire_all()
+    lead = (
+        seed.query(models.Lead)
+        .filter(models.Lead.tenant_id == tenant.id, models.Lead.name == "Nobody Can")
+        .one()
+    )
+    assert lead.owner_id is None

@@ -1653,7 +1653,29 @@ capture form failed the form test; restoring `owner_id` in bulk import failed th
 passed under the mutation - the viewer happened to be second by id - so it was rewritten to create the viewer
 first, and it then failed as it should.
 
-**What is not built, and why.** A per-person "available for assignment" switch was built and then taken back out:
-Syed is right that pausing a rep and capping their load are part of assignment rules in Dynamics 365 and HubSpot
-rather than a lone boolean, so the shape is being settled against those products first. The rotation reading the
-same list conversations read is the part that stands on its own, and it is what landed.
+**The shape, settled against what established products do.** Syed is right that a lone per-person boolean is not
+the feature: Dynamics 365 has assignment rules with modes, and HubSpot has ownership rules with availability and
+capacity. The shape being built is the smallest honest slice of that, in the order the product names it:
+
+1. "Round robin" is the name; the workspace switch reads "Assign new leads round robin" (the column is
+   `tenants.round_robin_leads`, unchanged).
+2. The pool is who the rule covers: every active member by default, with a checkbox to leave somebody out
+   (`users.in_lead_pool`, migration `0108`).
+3. Available and Away per person (`users.assignment_status`), the person's own temporary state that an admin can
+   also set. Round robin skips anyone Away. Pool membership and Away are two different questions and stay two
+   columns.
+4. One fallback owner (`tenants.lead_assignment_fallback_user_id`), defaulted to the workspace owner. If they are
+   Away too the lead is left unassigned and the unassigned count is visible, rather than parked on somebody who
+   cannot act on it.
+5. Creation only: never on edit, and never a lead that already has an owner.
+6. One activity line per assignment naming who and when.
+
+**Deliberately out** until a customer asks: condition-based rules and priority lists, load balancing and capacity
+caps, shift timing and online presence, weighted distribution, queues as a target, and expiry timers.
+
+**Built so far.** The rotation itself honours the pool, Away and the fallback, with four tests for it
+(`test_somebody_left_out_of_the_pool_is_not_dealt_leads`, `test_somebody_who_is_away_is_skipped`,
+`test_the_fallback_owner_takes_it_when_nobody_is_available`,
+`test_a_lead_is_left_unowned_when_the_fallback_is_away_too`), each proved red by removing the filter it covers.
+Still to build: the settings endpoints and screen for the switch, the pool and the fallback; the member endpoint
+for Available/Away; and the assignment activity line.

@@ -16,10 +16,16 @@ named in the query, not from a session that happens to be scoped, because this
 runs inside a lead's own transaction and a mistake here hands one customer's
 enquiry to another customer's staff.
 
-**It deals only to people who can act.** The rotation reads the same list the
-conversation assignment reads: admins and members, minus anyone the workspace has
-switched off. Dealing to a viewer would hand a lead to somebody who cannot write
-to it, and the rotation would look like it worked.
+**It deals only to people who can act, and only to those here this week.** The
+rotation reads the same list the conversation assignment reads - admins and
+members, never a viewer - and then keeps the people the workspace put in the pool
+and who are Available right now. Two separate questions: the pool is an admin's
+decision made once, and Away is a temporary state the person sets themselves.
+
+**When nobody can take it.** A lead goes to the workspace's fallback owner, and
+if that person is Away too the lead is left unassigned on purpose. A lead parked
+on somebody who cannot act on it is worse than one that says nobody has it, and
+the leads list has a filter for exactly that.
 
 The setting is per workspace and defaults to on: a workspace that wants leads to
 stay with whoever entered them turns it off, and then this returns nothing and the
@@ -32,6 +38,11 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.services.assignment import assignable_members
+
+#: The two words a person's assignment status can be. Away is temporary and the
+#: person sets it themselves; it is not the same question as pool membership.
+AVAILABLE = "available"
+AWAY = "away"
 
 
 def next_owner(db: Session, tenant_id: int) -> Optional[int]:
@@ -48,9 +59,17 @@ def next_owner(db: Session, tenant_id: int) -> Optional[int]:
     if tenant is None or not tenant.round_robin_leads:
         return None
 
-    people = [person.id for person in assignable_members(db, tenant_id)]
+    people = [
+        person.id
+        for person in assignable_members(db, tenant_id)
+        if person.in_lead_pool and person.assignment_status == AVAILABLE
+    ]
+
     if not people:
-        return None
+        # Nobody in the pool can take it. The workspace names one person to fall
+        # back to; if they are away as well, the lead is left for a person to
+        # hand out rather than parked on somebody who cannot act on it.
+        return _fallback_owner(db, tenant_id, tenant)
 
     last = tenant.round_robin_last_user_id
     chosen = people[0] if last is None else next(
@@ -59,3 +78,24 @@ def next_owner(db: Session, tenant_id: int) -> Optional[int]:
     tenant.round_robin_last_user_id = chosen
     db.flush()
     return chosen
+
+
+def _fallback_owner(db: Session, tenant_id: int, tenant) -> Optional[int]:
+    """
+    The workspace's fallback owner, or None when they cannot take it either.
+
+    The fallback is a person the workspace named, not a member of the rotation,
+    so it is read by id and only its availability is checked: being left out of
+    the pool means "do not deal them leads in turn", not "never give them one".
+    """
+    fallback_id = tenant.lead_assignment_fallback_user_id
+    if not fallback_id:
+        return None
+    person = (
+        db.query(models.User)
+        .filter(models.User.id == fallback_id, models.User.tenant_id == tenant_id)
+        .first()
+    )
+    if person is None or person.assignment_status != AVAILABLE:
+        return None
+    return person.id
