@@ -11,3 +11,13 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 )
+
+// The service worker is registered in production only: in development it would
+// serve yesterday's shell over today's code and make every change look like it
+// did not apply. Failing to register is not an error worth showing anybody - the
+// app works exactly as it did before PWAs, just without the cached shell.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  })
+}

@@ -1,5 +1,36 @@
 # Build queue
 
+## The installable app - branch `the-installable-app`
+
+Syed's ceiling for mobile, built as he described it: installable with an icon, opens without the
+browser's bars, and keeps the shell so a poor connection is not a blank page. No offline queueing, no
+sync, no native app.
+
+**A manifest** (`public/manifest.webmanifest`): name, short name, `display: standalone`, start at `/`,
+a theme colour matching the product's accent, and three icons - 192, 512, and a maskable 512 so a phone
+that crops to a circle does not cut the mark. The icons are drawn from the accent colour rather than
+borrowed, so nothing here depends on a brand asset that does not exist yet.
+
+**A service worker** (`public/sw.js`) with two rules and one refusal. A page load goes to the network
+first and falls back to the cached shell, so a person always sees current data when they can. A static
+asset is cache-first and added as it is fetched, so a second visit does not need the network for the same
+file. And the API is never answered from the cache: an invoice list from yesterday is worse than an
+error that says the connection is gone, and nothing a person writes is cached or replayed. The cache
+name carries a version, so a deploy drops last month's shell instead of serving it.
+
+**Registered in production only** (`src/main.tsx`): in development a worker would serve yesterday's
+shell over today's code and make every change look like it did not apply.
+
+**Proved served, not merely present**, in `src/pwa.test.ts`: the test serves the same directory the build
+copies to the web root and fetches the manifest and the worker the way a browser does, checks the content
+types, that every icon the manifest names answers 200, that the page links the manifest and names a theme
+colour, and that the entry point registers the worker only in production. Proved red twice: removing the
+manifest link from the page fails it, and letting the API be cached fails it.
+
+**Confirmed in the build**: `npm run build` emits `dist/manifest.webmanifest`, `dist/sw.js` and
+`dist/icons/`, so what is served is what the tests asked for.
+
+
 ## Leads go round the people - branch `leads-go-round-the-people`
 
 Syed's answer on teams was narrower than the word suggests, and this builds exactly what he asked for:
