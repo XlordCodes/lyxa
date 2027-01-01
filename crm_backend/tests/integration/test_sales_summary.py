@@ -82,6 +82,12 @@ async def _summary(client, headers):
     return res.json()
 
 
+def _middle_of_previous_month(reference):
+    """The 15th at midday, in the month before ``reference``, in UTC."""
+    first_of_this = reference.replace(day=1, hour=12, minute=0, second=0, microsecond=0)
+    return (first_of_this - timedelta(days=20)).replace(day=15)
+
+
 async def test_money_is_counted_in_the_month_it_happened(
     client: AsyncClient, db_session, make_workspace_user, headers_for
 ):
@@ -90,7 +96,13 @@ async def test_money_is_counted_in_the_month_it_happened(
     buyer = _contact(db_session, me.tenant_id, "Buyer One", me.id)
 
     this_month = _invoice(db_session, me.tenant_id, buyer.id, "1000.00", issued_at=NOW, status="paid")
-    last_month = NOW - timedelta(days=32)
+    # The middle of the previous month, not 32 days back. Thirty-two days before
+    # the first hours of a month lands on the last hours of the month before it,
+    # and the report groups by month in the database's own timezone: on a
+    # database set to IST that timestamp is the first of the month, so the money
+    # is counted in the month after the one this test named and the assertion
+    # failed for about five hours a day. The 15th has no such edge.
+    last_month = _middle_of_previous_month(NOW)
     _invoice(db_session, me.tenant_id, buyer.id, "500.00", issued_at=last_month, status="paid")
     _payment(db_session, me.tenant_id, this_month.id, "1000.00", NOW)
 

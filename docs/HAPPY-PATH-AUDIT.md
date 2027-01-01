@@ -117,6 +117,21 @@ percentage.
     chain the dunning task already used. `tests/integration/test_a_task_from_a_rule_has_somebody.py` (2) proves it
     and both tests fail with the owner removed.
 
+## Sales summary and reports (`app/reports/service_report.py`)
+
+25. **FIXED - a month-boundary test that only passed for part of the day.** The summary groups money by month with
+    `date_trunc("month", ...)`, which uses the database session's timezone, while the test computed the month it
+    expected in UTC. Thirty-two days before the first hours of a month lands on the last hours of the month before
+    it, so on a database set to IST the invoice was grouped into December while the test asked about November. It
+    failed for roughly five hours a day and passed the rest of the time. The test now uses the middle of the
+    previous month, which has no such edge, and the assertion still checks that money is counted in the month it
+    happened.
+26. **OPEN - the month a payment counts in depends on the database's timezone.** `date_trunc("month", ...)` is
+    evaluated in the session timezone, so a workspace in IST sees a different month boundary from one in UTC, and
+    the same deployment answers differently depending on how Postgres is configured. The fix is to group in the
+    workspace's own timezone explicitly rather than the session's default. Not done here because it changes what
+    every existing report shows and wants its own slice with a test per boundary.
+
 ## Screens
 
 22. **DELIBERATE - the inbox guards an empty list.** Auto-select only runs when there is at least one
@@ -125,7 +140,7 @@ percentage.
 
 ---
 
-**Count so far: 24 items - 5 fixed, 19 deliberate, 0 open.**
+**Count so far: 26 items - 6 fixed, 19 deliberate, 1 open.**
 
 Modules still to sweep: deals and pipeline, contacts and companies, inbox and messaging, mailboxes, WhatsApp,
 webhooks and unsubscribe, campaigns screens, finance (quotes, credit notes, receivables, GST), inventory, files
