@@ -58,6 +58,10 @@ class TenantUpdate(BaseModel):
         None,
         description="The display name recipients see on this workspace's email",
     )
+    round_robin_leads: Optional[bool] = Field(
+        None,
+        description="Whether a new lead goes to the next person in the workspace",
+    )
     currency: Optional[str] = Field(
         None,
         description="ISO 4217 code, three letters, for amounts with no code of their own",
@@ -193,6 +197,9 @@ class TenantOut(TenantBase):
     currency: str = Field("USD", description="Workspace currency, ISO 4217 letters")
     page_revisit_alerts: bool = Field(
         True, description="Whether a customer coming back to the shop's own site rings a bell"
+    )
+    round_robin_leads: bool = Field(
+        True, description="Whether a new lead goes to the next person in the workspace"
     )
     message_retention_days: Optional[int] = Field(
         None,

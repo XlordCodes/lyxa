@@ -79,6 +79,15 @@ class LeadService:
         Raises:
             HTTPException: 400 if validation fails
         """
+        # Who the lead belongs to. The workspace's rotation decides when it is
+        # on, which is the default: an enquiry should reach a person who has not
+        # just had one. Off, or with nobody to pick, it stays with the creator.
+        from app.services import round_robin
+
+        assigned = round_robin.next_owner(self.db, tenant_id)
+        if assigned is not None:
+            owner_id = assigned
+
         # =====================================================================
         # SECURITY VALIDATION 1: Duplicate Email Check
         # =====================================================================

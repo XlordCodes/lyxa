@@ -166,6 +166,13 @@ CONVERTED = {
         "to be absent from the same answer - so the file measures one workspace's "
         "rows, not an empty database"
     ),
+    "test_leads_go_round_the_people.py": (
+        "the rotation is served as the app role and must hand the first lead to "
+        "the workspace's own first person before it wraps back to them, and the "
+        "last case requires every owner chosen to belong to the workspace that "
+        "asked - so the file measures the rotation and the boundary, not an empty "
+        "database"
+    ),
     "test_the_console_lists_workspaces.py": (
         "the list is served as the app role and must carry the owner's own "
         "workspace, with its plan and its seat count, before it carries the "

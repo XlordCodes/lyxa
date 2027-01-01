@@ -1,5 +1,36 @@
 # Build queue
 
+## Leads go round the people - branch `leads-go-round-the-people`
+
+Syed's answer on teams was narrower than the word suggests, and this builds exactly what he asked for:
+the distribution, not a team object. A new lead is given to the next person in the workspace instead of
+to whoever created it; a workspace setting switches that off; reassigning afterwards already worked and
+is untouched. There is no team, no second owner on a record, and nothing that groups people.
+
+**Last-picked, not a position.** `tenants.round_robin_leads` (on by default) and
+`tenants.round_robin_last_user_id` (migration `0107`). The next person is the first with a higher id than
+the one picked last, wrapping to the first. A position would mean somebody else the moment a person joins
+or leaves; a person id keeps the rotation honest through both.
+
+**Serialised on purpose.** `next_owner` locks the workspace row before choosing, so two leads arriving at
+the same moment cannot read the same "last picked" and both go to one person - which is the single
+failure a round robin exists to prevent. The people are read with the workspace named in the query.
+
+**Where it lives:** `app/services/round_robin.py`, called from `LeadService.create_lead` so every path
+that creates a lead gets the rotation, not just the route. Off, or with nobody to pick, the lead stays
+with its creator. The setting is on `PATCH /v1/api/tenants/{id}` (admin only) and comes back in the
+workspace payload, so Settings can show it.
+
+**Proved red:** with the setting ignored, the "switched off" test fails; with the rotation replaced by
+"always the first person", the rotation test fails. A third mutation - dropping the workspace filter from
+the people query - does *not* fail, and that is worth recording rather than hiding: row level security
+already confines that query to the calling workspace, so the filter is defence in depth and the test
+proves the boundary end to end rather than proving that one line.
+
+**Still to do in this item:** the Settings screen's toggle. The backend and the payload are in; the screen
+that offers it is the next run's work, in this same slice.
+
+
 ## The rest of the list, decided - branch `the-rest-of-the-list`
 
 Syed's decisions on 31 Dec, recorded here so nothing gets re-proposed from memory. Five of the six are

@@ -55,6 +55,16 @@ class Tenant(Base):
     #: the starter plan, which is what they were effectively getting anyway.
     plan = Column(String(20), nullable=False, server_default="starter")
 
+    #: Whether a new lead goes to the next person in the workspace rather than to
+    #: whoever created it. On by default: an enquiry from a form or a forwarded
+    #: email should not land on one desk and stay there. A workspace that wants
+    #: leads to stay with their creator turns it off in Settings.
+    round_robin_leads = Column(Boolean, nullable=False, server_default=text("true"))
+    #: The person picked last, so the next choice is the one after them. A person
+    #: rather than a position: a position means somebody else the moment the team
+    #: changes, and this has to keep rotating honestly as people join and leave.
+    round_robin_last_user_id = Column(Integer, nullable=True)
+
     #: When this workspace was suspended, and why. Null means it is open.
     #:
     #: Suspension is the console's action, not a workspace's own setting: it is
