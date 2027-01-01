@@ -156,6 +156,7 @@ Do not edit by hand: a new route makes this file stale and the test fails.
 | PATCH | `/v1/api/modules/{module}` | admin |
 | PATCH | `/v1/api/price-book/{item_id}` | admin, member |
 | PATCH | `/v1/api/quotes/{quote_id}/status` | admin, member |
+| PATCH | `/v1/api/roles/users/{user_id}/assignment` | admin, member |
 | PATCH | `/v1/api/saved-replies/{saved_reply_id}` | admin, member |
 | PATCH | `/v1/api/saved-views/{view_id}` | admin, member |
 | PATCH | `/v1/api/stages/{stage_id}` | admin |

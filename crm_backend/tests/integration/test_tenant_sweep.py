@@ -398,6 +398,10 @@ BODY_FOR = {
     ("PUT", "/v1/api/leads/{lead_id}"): {"name": "Sweep Write"},
     ("POST", "/v1/api/inventory/products/{product_id}/adjust"): {"qty": 1, "reason": "sweep"},
     ("POST", "/v1/api/roles/users/{user_id}/assign"): {"role_name": "member"},
+    # Available or Away, which is the one field the request model accepts, so a
+    # caller from another workspace reaches the handler and is answered the same
+    # way an id that does not exist is.
+    ("PATCH", "/v1/api/roles/users/{user_id}/assignment"): {"status": "away"},
     # One id the caller's workspace does not own: the route is reached, and the
     # delete matches nothing, so the sweep stays a read.
     ("POST", "/v1/api/leads/bulk-delete"): {"lead_ids": [1]},
