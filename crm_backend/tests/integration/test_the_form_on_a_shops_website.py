@@ -162,9 +162,15 @@ async def test_a_good_submission_becomes_a_lead_with_where_it_came_from(
 
     from app.models.activity import Activity
 
+    # The lead also carries the assignment line, so this asks for the note the
+    # person wrote rather than for the only note on the lead.
     note = (
         db_session.query(Activity)
-        .filter(Activity.lead_id == lead.id, Activity.channel == "note")
+        .filter(
+            Activity.lead_id == lead.id,
+            Activity.channel == "note",
+            Activity.body.contains("Salem"),
+        )
         .one()
     )
     assert "Salem" in note.body

@@ -95,7 +95,11 @@ async def test_a_shops_own_field_names_land_the_same_lead(
         .filter(Activity.tenant_id == user.tenant_id, Activity.lead_id == leads[0].id)
         .all()
     )
-    assert [n.body for n in notes] == ["Do you have the 40-inch loom in stock?"]
+    # The lead now also carries a line saying who it was assigned to, which is
+    # not part of what the person wrote; the enquiry notes are the rest.
+    assert [n.body for n in notes if not n.body.startswith("Assigned to")] == [
+        "Do you have the 40-inch loom in stock?"
+    ]
 
 
 async def test_the_webhook_door_takes_a_json_object_of_any_shape(
@@ -171,7 +175,10 @@ async def test_the_same_person_from_two_doors_is_one_lead_and_the_first_door_is_
         .order_by(Activity.id.asc())
         .all()
     )
-    assert [n.body for n in notes] == ["First enquiry", "Second enquiry"], (
+    assert [n.body for n in notes if not n.body.startswith("Assigned to")] == [
+        "First enquiry",
+        "Second enquiry",
+    ], (
         "the second enquiry still lands on the person's timeline"
     )
 

@@ -18,7 +18,7 @@ from app.models.auth import User
 # Import Domain Components
 from app.schemas.role import AssignmentOut, AssignmentUpdate, RoleCreate, RoleOut, UserRoleAssign
 from app.services.rbac_service import RBACService
-from app.core.permissions import require_admin  # Ensures only admins can access
+from app.core.permissions import require_admin, require_member  # Ensures only admins can access
 from app.core.reauth import CONFIRM_HEADER, require_password
 from app.core.errors import Refusal
 from app.core.roles import ALL_ROLES, ROLE_ADMIN, ROLE_DESCRIPTIONS, takes_work
@@ -153,7 +153,7 @@ def set_assignment(
     user_id: int,
     payload: AssignmentUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_member()),
 ):
     """
     Where one person stands with the round robin.

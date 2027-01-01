@@ -1647,6 +1647,13 @@ person types stays theirs, `?unowned=true` lists only the unowned ones while the
 the rotation never deals to a viewer (the viewer is created first by id, so a filter-less rotation picks them and
 the test fails), and it skips a viewer.
 
+**What the gate caught, and what it changed.** Three faults, all real: the assignment route depended on bare
+authentication rather than a role (now `require_member()`, since a viewer cannot be set Available anyway); the
+action-inventory report was stale; and two existing capture tests asserted the exact list of notes on a lead, which
+now carries the assignment line too. Those two were adjusted to ask for the enquiry notes rather than for the only
+note, which is the recorded, deliberate adjustment rather than a test invented to satisfy a counter - the assertion
+still names the exact sentence the person wrote.
+
 **Proved red.** Removing the role filter from `next_owner` failed the viewer test; dropping the owner from the
 capture form failed the form test; restoring `owner_id` in bulk import failed the per-row test; dropping
 `Lead.owner_id.is_(None)` from `lead_repo.list_all` failed the filter test. The first attempt at the viewer test
