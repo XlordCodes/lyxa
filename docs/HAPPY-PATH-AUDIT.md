@@ -108,6 +108,15 @@ percentage.
 21. **DELIBERATE - null means keep forever.** Both retention settings are read by the sweep and filtered on
     `isnot(None)`, so a workspace that never set them keeps everything.
 
+## Automations (`app/services/automations.py`)
+
+24. **FIXED - a task a rule creates had no owner.** `_create_task` built its `Task` without one, while every other
+    way of writing a task down gives it an owner and the Task model says in its own comment that "a task nobody
+    owns is a task nobody does, and the sweep would have nobody to notify". The task now goes to the person who
+    owns the record the rule fired on, then to whoever wrote the rule, then to the workspace's first person - the
+    chain the dunning task already used. `tests/integration/test_a_task_from_a_rule_has_somebody.py` (2) proves it
+    and both tests fail with the owner removed.
+
 ## Screens
 
 22. **DELIBERATE - the inbox guards an empty list.** Auto-select only runs when there is at least one
@@ -116,7 +125,7 @@ percentage.
 
 ---
 
-**Count so far: 23 items - 4 fixed, 19 deliberate, 0 open.**
+**Count so far: 24 items - 5 fixed, 19 deliberate, 0 open.**
 
 Modules still to sweep: deals and pipeline, contacts and companies, inbox and messaging, mailboxes, WhatsApp,
 webhooks and unsubscribe, campaigns screens, finance (quotes, credit notes, receivables, GST), inventory, files

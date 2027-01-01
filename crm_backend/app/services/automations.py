@@ -442,11 +442,36 @@ class AutomationService:
         return counts
 
     def _create_task(self, rule: Automation, subject) -> str:
-        """Create the task the rule asks for, and return the line the run records."""
+        """
+        Create the task the rule asks for, and return the line the run records.
+
+        A task nobody owns is a task nobody does: it never appears in anybody's
+        list, and the reminder sweep has nobody to tell. So the task is given to
+        the person who owns the record the rule fired on, then to whoever wrote
+        the rule, then to the workspace's first person - the same chain the
+        dunning task uses, for the same reason.
+        """
+        from app.models.auth import User
         from app.models.task import Task
+
+        owner_id = (
+            getattr(subject, "owner_id", None)
+            or getattr(subject, "seller_id", None)
+            or rule.created_by
+        )
+        if owner_id is None:
+            row = (
+                self.db.query(User.id)
+                .filter(User.tenant_id == rule.tenant_id)
+                .order_by(User.id)
+                .first()
+            )
+            owner_id = row[0] if row else None
 
         task = Task(
             tenant_id=rule.tenant_id,
+            owner_id=owner_id,
+            created_by=rule.created_by,
             title=(rule.task_title or rule.name)[:200],
             status="open",
             contact_id=self._contact_id(subject),
@@ -455,4 +480,16 @@ class AutomationService:
         )
         self.db.add(task)
         self.db.flush()
-        return f"Created the task {task.title}."
+        return f"Created the task {task.title} for {_who(self.db, owner_id)}."
+
+
+def _who(db, user_id) -> str:
+    """A person's name for a line somebody reads, or "nobody" when there is none."""
+    if user_id is None:
+        return "nobody"
+    from app.models.auth import User
+
+    person = db.query(User).filter(User.id == user_id).first()
+    if person is None:
+        return "somebody who has since left"
+    return person.name or person.email
