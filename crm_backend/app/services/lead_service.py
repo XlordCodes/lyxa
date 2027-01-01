@@ -79,15 +79,6 @@ class LeadService:
         Raises:
             HTTPException: 400 if validation fails
         """
-        # Who the lead belongs to. The workspace's rotation decides when it is
-        # on, which is the default: an enquiry should reach a person who has not
-        # just had one. Off, or with nobody to pick, it stays with the creator.
-        from app.services import round_robin
-
-        assigned = round_robin.next_owner(self.db, tenant_id)
-        if assigned is not None:
-            owner_id = assigned
-
         # =====================================================================
         # SECURITY VALIDATION 1: Duplicate Email Check
         # =====================================================================
@@ -138,6 +129,16 @@ class LeadService:
         # A contact that is not in this workspace is the caller's mistake, and
         # the answer names it rather than blaming the database.
         self._assert_contact_in_workspace(tenant_id, getattr(data, "contact_id", None))
+
+        # Who the lead belongs to, asked only after the requested owner has been
+        # proved real and in this workspace. The order matters: rotating first
+        # would quietly replace an owner the caller named - including an invalid
+        # one - and turn a refusal into a successful write to somebody else.
+        from app.services import round_robin
+
+        assigned = round_robin.next_owner(self.db, tenant_id)
+        if assigned is not None:
+            owner_id = assigned
 
         # All validations passed - create the lead
         lead = self.lead_repo.create(tenant_id, owner_id, data)

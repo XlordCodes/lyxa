@@ -21,6 +21,11 @@ that creates a lead gets the rotation, not just the route. Off, or with nobody t
 with its creator. The setting is on `PATCH /v1/api/tenants/{id}` (admin only) and comes back in the
 workspace payload, so Settings can show it.
 
+**The order of the two decisions.** The requested owner is proved real and in the workspace first, and
+the rotation is asked only after that. The gate caught this: rotating first quietly replaced an owner the
+caller had named, including an invalid one, and turned a refusal into a successful write to somebody else
+- two existing tests (`test_invalid_owner_assignment`, `test_cross_tenant_owner_assignment`) said so.
+
 **Proved red:** with the setting ignored, the "switched off" test fails; with the rotation replaced by
 "always the first person", the rotation test fails. A third mutation - dropping the workspace filter from
 the people query - does *not* fail, and that is worth recording rather than hiding: row level security
