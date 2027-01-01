@@ -106,6 +106,11 @@ class User(UserBase):
     #: with a resend until it has.
     email_verified: bool = True
 
+    #: Where this person stands with the round robin: whether the rule covers
+    #: them, and whether they can take one right now.
+    in_lead_pool: bool = True
+    assignment_status: str = "available"
+
     # Modern Pydantic V2 configuration for ORM compatibility
     model_config = ConfigDict(
         from_attributes=True,

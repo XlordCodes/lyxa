@@ -14,6 +14,10 @@ export interface User {
     workspace_currency?: string | null;
     /** False until the address is confirmed; the shell shows a banner. */
     email_verified?: boolean;
+    /** Whether the round robin covers this person. An admin decides. */
+    in_lead_pool?: boolean;
+    /** "available" or "away": whether they can take a lead right now. */
+    assignment_status?: string;
 }
 
 /** What the password step came back with: a session, or a request for the second factor. */

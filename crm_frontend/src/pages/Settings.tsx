@@ -1,3 +1,4 @@
+import api from '@/lib/api'
 import { errorMessage } from '@/lib/pagination'
 import { formatDate } from "@/lib/dates";
 import { useState, useEffect } from 'react'
@@ -702,6 +703,36 @@ export default function Settings() {
                                ) : (
                                  teamUser.role_name || 'Member'
                                )}
+                             </TableCell>
+                             <TableCell>
+                               {/* Two separate questions, so two separate
+                                   controls: Away is the person's own and they
+                                   can set it; being in the rotation is an
+                                   admin's decision about the workspace. */}
+                               <Select
+                                 value={teamUser.assignment_status || 'available'}
+                                 onValueChange={async (value) => {
+                                   try {
+                                     await api.patch(`/roles/users/${teamUser.id}/assignment`, { status: value })
+                                     toast.success(
+                                       value === 'away' ? 'You are away from new leads' : 'You are taking new leads',
+                                     )
+                                     refetchUsers()
+                                   } catch (error) {
+                                     toast.error(errorMessage(error) || 'Could not change that')
+                                   }
+                                 }}
+                               >
+                                 <SelectTrigger className="h-8 w-[120px] text-xs">
+                                   <span className="truncate capitalize">
+                                     {teamUser.assignment_status || 'available'}
+                                   </span>
+                                 </SelectTrigger>
+                                 <SelectContent>
+                                   <SelectItem value="available">Available</SelectItem>
+                                   <SelectItem value="away">Away</SelectItem>
+                                 </SelectContent>
+                               </Select>
                              </TableCell>
                              <TableCell className="text-ink-3 text-sm">{formatDate(teamUser.created_at)}</TableCell>
                              <TableCell>

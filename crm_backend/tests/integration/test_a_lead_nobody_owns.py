@@ -353,3 +353,18 @@ async def test_the_lead_says_who_assigned_it(app_role_client):
     )
     assert "round robin" in line.body
     assert people[0].name in line.body
+
+
+async def test_the_team_list_says_who_is_away_and_who_is_in_the_rotation(app_role_client, headers_for):
+    """An admin can see both states on the member list, not guess at them."""
+    client, seed = app_role_client
+    _tenant, people = await _workspace(seed, "Team List", people=2, away=(1,), out_of_pool=(1,), roles=["admin", "member"])
+
+    res = await client.get("/v1/api/auth/tenant/users", headers=headers_for(people[0]))
+
+    assert res.status_code == 200, res.text
+    rows = {row["id"]: row for row in res.json()}
+    assert rows[people[0].id]["assignment_status"] == "available"
+    assert rows[people[0].id]["in_lead_pool"] is True
+    assert rows[people[1].id]["assignment_status"] == "away"
+    assert rows[people[1].id]["in_lead_pool"] is False

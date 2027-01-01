@@ -521,18 +521,18 @@ file could not follow.
 | src/pages/ResetPassword.tsx | submit | submit | POST /v1/api/auth/password-reset/confirm | acts |
 | src/pages/ResetPassword.tsx | Input at line 86 | inline | — | local-ui |
 | src/pages/ResetPassword.tsx | Input at line 104 | inline | — | local-ui |
-| src/pages/Settings.tsx | form at line 365 | — | PUT /v1/api/auth/users/me | acts |
-| src/pages/Settings.tsx | form at line 413 | — | PUT /v1/api/auth/users/password | acts |
-| src/pages/Settings.tsx | Button at line 485 | inline | — | local-ui |
+| src/pages/Settings.tsx | form at line 367 | — | PUT /v1/api/auth/users/me | acts |
+| src/pages/Settings.tsx | form at line 415 | — | PUT /v1/api/auth/users/password | acts |
+| src/pages/Settings.tsx | Button at line 487 | inline | — | local-ui |
 | src/pages/Settings.tsx | Done | inline | — | local-ui |
-| src/pages/Settings.tsx | form at line 500 | — | POST /v1/api/auth/users/invite | acts |
+| src/pages/Settings.tsx | form at line 502 | — | POST /v1/api/auth/users/invite | acts |
 | src/pages/Settings.tsx | Withdraw | inline | DELETE /v1/api/auth/users/invites/{invite_id} | acts |
-| src/pages/Settings.tsx | Button at line 661 | inline | — | local-ui |
+| src/pages/Settings.tsx | Button at line 740 | inline | — | local-ui |
 | src/pages/Settings.tsx | Remove | inline | — | local-ui |
 | src/pages/Settings.tsx | Cancel | inline | — | local-ui |
 | src/pages/Settings.tsx | Remove User | inline | DELETE /v1/api/auth/users/{user_id} | acts |
-| src/pages/Settings.tsx | form at line 800 | — | PATCH /v1/api/tenants/{tenant_id} | acts |
-| src/pages/Settings.tsx | form at line 927 | — | PATCH /v1/api/tenants/{tenant_id}/credentials | acts |
+| src/pages/Settings.tsx | form at line 879 | — | PATCH /v1/api/tenants/{tenant_id} | acts |
+| src/pages/Settings.tsx | form at line 1006 | — | PATCH /v1/api/tenants/{tenant_id}/credentials | acts |
 | src/pages/Tasks.tsx | button at line 77 | inline | — | local-ui |
 | src/pages/Tasks.tsx | button at line 116 | inline | POST /v1/api/tasks/{task_id}/cancel<br>POST /v1/api/tasks/{task_id}/complete | acts |
 | src/pages/Tasks.tsx | Cancel | inline | POST /v1/api/tasks/{task_id}/cancel<br>POST /v1/api/tasks/{task_id}/complete | acts |

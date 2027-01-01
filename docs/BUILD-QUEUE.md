@@ -1684,4 +1684,9 @@ owner column, so "defaulted to the workspace owner" is implemented as the worksp
 and named that way in the code. The assignment line is written too: one note on the lead naming the person and
 saying it was the round robin, so "why is this mine" has an answer on the record.
 
-Still to build: the settings screen and the member list to hang the switch, the pool and the status on.
+On screen: the capture card's switch is named "Assign new leads round robin", the Team tab names the fallback
+owner, and each member row carries an Available/Away control they can set for themselves (an admin can set it for
+anyone). The team list exposes both states so an admin can see who is away rather than guess.
+
+Still to build: the pool checkbox on the member row (the endpoint exists, the control does not), and the settings
+screen says nothing about what the rotation does when nobody is available beyond the fallback line.
