@@ -1697,3 +1697,23 @@ anyone). The team list exposes both states so an admin can see who is away rathe
 
 The pool checkbox is on the member row too, for admins: "In rotation", which is the decision made once, next to the
 Available/Away control that the person sets for themselves.
+
+## A viewer sees the buttons
+
+**The finding, measured.** Thirteen screens call a write mutation and carry no role guard at all: Campaigns,
+Companies, CustomFields, Deals, Duplicates, InboxPage, Inventory, Mailboxes, PlatformConsole, PlatformSupport,
+PriceBook, Tasks and Templates. Finance, Contacts and Settings do guard, and Leads does not. A viewer signing in
+sees Convert, Create, Launch, Adjust stock and Delete, presses one, and gets a 403 from a server that was right.
+
+**A second fault in the guard itself.** `RoleGuard` compared with `allowedRoles.includes(user.role_name)`, and
+`knownRole` compared the same way. The API compares role names case-insensitively, so a name that arrived as
+"Admin" hid the screen from the administrator it was meant for, and a role this build does not know was treated
+as nobody rather than as the reader the API would accept.
+
+**Fixed in this commit.** `knownRole` lowercases before comparing, `RoleGuard` goes through `roleAllows`, and
+`src/hooks/useCanWrite.ts` is the one answer a screen can ask for "may this person write at all". Four tests in
+`src/role-guard.test.tsx`, and the case-insensitive one failed before the fix.
+
+**Still to do, and deliberately not done in one pass.** Wrapping the write controls on the thirteen screens above.
+Doing it as one sweep is a large diff across screens with no test each; it goes screen by screen, each with a test
+that a viewer sees no write control and a member sees one, so a screen that forgets cannot hide behind the rest.

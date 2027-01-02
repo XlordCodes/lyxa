@@ -41,7 +41,12 @@ export const EVERYONE: Role[] = ['admin', 'member', 'viewer']
  */
 export function knownRole(name: string | null | undefined): Role | null {
   if (!name) return null
-  return (ROLES as readonly string[]).includes(name) ? (name as Role) : null
+  // Lowercased first: the API compares role names case-insensitively, so a
+  // screen that compares them exactly disagrees with the server about who may
+  // do what, and a name that arrives as "Admin" hid the screen from the
+  // administrator it was meant for.
+  const lowered = name.trim().toLowerCase()
+  return (ROLES as readonly string[]).includes(lowered) ? (lowered as Role) : null
 }
 
 /** Whether a person with this role may see something that requires `roles`. */
