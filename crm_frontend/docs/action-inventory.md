@@ -274,15 +274,15 @@ file could not follow.
 | src/pages/Campaigns.tsx | Build your first campaign | inline | — | local-ui |
 | src/pages/Campaigns.tsx | tr at line 569 | inline | — | local-ui |
 | src/pages/Campaigns.tsx | Button at line 676 | inline | POST /v1/api/campaigns/{campaign_id}/resend-held | acts |
-| src/pages/Companies.tsx | Input at line 70 | inline | — | local-ui |
-| src/pages/Companies.tsx | button at line 90 | inline | — | local-ui |
+| src/pages/Companies.tsx | Input at line 71 | inline | — | local-ui |
+| src/pages/Companies.tsx | button at line 91 | inline | — | local-ui |
 | src/pages/Companies.tsx | New company | inline | — | local-ui |
-| src/pages/Companies.tsx | form at line 154 | inline | POST /v1/api/companies | acts |
-| src/pages/Companies.tsx | Input at line 165 | inline | — | local-ui |
-| src/pages/Companies.tsx | Input at line 171 | inline | — | local-ui |
+| src/pages/Companies.tsx | form at line 159 | inline | POST /v1/api/companies | acts |
+| src/pages/Companies.tsx | Input at line 170 | inline | — | local-ui |
+| src/pages/Companies.tsx | Input at line 176 | inline | — | local-ui |
 | src/pages/Companies.tsx | Cancel | inline | — | local-ui |
 | src/pages/Companies.tsx | Remove | inline | DELETE /v1/api/companies/{company_id}/contacts/{contact_id} | acts |
-| src/pages/Companies.tsx | select at line 244 | inline | — | local-ui |
+| src/pages/Companies.tsx | select at line 253 | inline | — | local-ui |
 | src/pages/Companies.tsx | Attach | inline | POST /v1/api/companies/{company_id}/contacts | acts |
 | src/pages/Contacts.tsx | Input at line 152 | inline | — | local-ui |
 | src/pages/Contacts.tsx | Input at line 162 | inline | — | local-ui |
@@ -426,17 +426,17 @@ file could not follow.
 | src/pages/InboxPage.tsx | Reply to this contact | inline | — | local-ui |
 | src/pages/InboxPage.tsx | Send message | handleSendMessage | POST /v1/api/whatsapp/send-text | acts |
 | src/pages/Inventory.tsx | handleSubmit | handleSubmit | POST /v1/api/inventory/products | acts |
-| src/pages/Inventory.tsx | Input at line 144 | inline | — | local-ui |
-| src/pages/Inventory.tsx | Input at line 148 | inline | — | local-ui |
-| src/pages/Inventory.tsx | Input at line 152 | inline | — | local-ui |
+| src/pages/Inventory.tsx | Input at line 149 | inline | — | local-ui |
+| src/pages/Inventory.tsx | Input at line 153 | inline | — | local-ui |
 | src/pages/Inventory.tsx | Input at line 157 | inline | — | local-ui |
-| src/pages/Inventory.tsx | Input at line 161 | inline | — | local-ui |
+| src/pages/Inventory.tsx | Input at line 162 | inline | — | local-ui |
+| src/pages/Inventory.tsx | Input at line 166 | inline | — | local-ui |
 | src/pages/Inventory.tsx | Add your first product | inline | — | local-ui |
 | src/pages/Inventory.tsx | Adjust | inline | — | local-ui |
-| src/pages/Inventory.tsx | form at line 279 | inline | POST /v1/api/inventory/products/{product_id}/adjust | acts |
-| src/pages/Inventory.tsx | Input at line 288 | inline | — | local-ui |
-| src/pages/Inventory.tsx | Input at line 300 | inline | — | local-ui |
-| src/pages/Inventory.tsx | Input at line 311 | inline | — | local-ui |
+| src/pages/Inventory.tsx | form at line 288 | inline | POST /v1/api/inventory/products/{product_id}/adjust | acts |
+| src/pages/Inventory.tsx | Input at line 297 | inline | — | local-ui |
+| src/pages/Inventory.tsx | Input at line 309 | inline | — | local-ui |
+| src/pages/Inventory.tsx | Input at line 320 | inline | — | local-ui |
 | src/pages/Inventory.tsx | Cancel | closeAdjust | — | local-ui |
 | src/pages/Leads.tsx | Input at line 183 | inline | — | local-ui |
 | src/pages/Leads.tsx | Input at line 192 | inline | — | local-ui |
@@ -534,8 +534,8 @@ file could not follow.
 | src/pages/Settings.tsx | Remove User | inline | DELETE /v1/api/auth/users/{user_id} | acts |
 | src/pages/Settings.tsx | form at line 921 | — | PATCH /v1/api/tenants/{tenant_id} | acts |
 | src/pages/Settings.tsx | form at line 1064 | — | PATCH /v1/api/tenants/{tenant_id}/credentials | acts |
-| src/pages/Tasks.tsx | button at line 77 | inline | — | local-ui |
-| src/pages/Tasks.tsx | button at line 116 | inline | POST /v1/api/tasks/{task_id}/cancel<br>POST /v1/api/tasks/{task_id}/complete | acts |
+| src/pages/Tasks.tsx | button at line 82 | inline | — | local-ui |
+| src/pages/Tasks.tsx | button at line 121 | inline | POST /v1/api/tasks/{task_id}/cancel<br>POST /v1/api/tasks/{task_id}/complete | acts |
 | src/pages/Tasks.tsx | Cancel | inline | POST /v1/api/tasks/{task_id}/cancel<br>POST /v1/api/tasks/{task_id}/complete | acts |
 | src/pages/Templates.tsx | Button at line 137 | inline | POST /v1/api/whatsapp/templates/sync | acts |
 | src/pages/Templates.tsx | handleSubmit | handleSubmit | POST /v1/api/whatsapp/templates | acts |

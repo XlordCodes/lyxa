@@ -1714,6 +1714,11 @@ as nobody rather than as the reader the API would accept.
 `src/hooks/useCanWrite.ts` is the one answer a screen can ask for "may this person write at all". Four tests in
 `src/role-guard.test.tsx`, and the case-insensitive one failed before the fix.
 
-**Still to do, and deliberately not done in one pass.** Wrapping the write controls on the thirteen screens above.
-Doing it as one sweep is a large diff across screens with no test each; it goes screen by screen, each with a test
-that a viewer sees no write control and a member sees one, so a screen that forgets cannot hide behind the rest.
+**Done, batch one.** Tasks (mark done, reschedule, cancel), Inventory (New product, Adjust stock) and Companies
+(New company, Remove a person) ask `useCanWrite()` before offering a control. Four tests in
+`src/a-viewer-sees-no-write-control.test.tsx`, each rendering the screen twice - as a viewer and as a member - so a
+guard that hid the control from everybody fails rather than passes. Removing the guard from Tasks fails the viewer
+case, which is the red proof.
+
+**Still to do, in batches of three or four, each with the same two-way test:** Campaigns, CustomFields, Deals,
+Duplicates, InboxPage, Mailboxes, PlatformConsole, PlatformSupport, PriceBook, Templates, and Leads.

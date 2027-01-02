@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { ListState } from '@/components/ui/list-state'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { useCompanies, useCompany, useCreateCompany, useLinkContact, useUnlinkContact } from '@/hooks/useCompanies'
+import { useCanWrite } from '@/hooks/useCanWrite'
 import { useContacts } from '@/hooks/useContacts'
 
 /**
@@ -118,6 +119,7 @@ export function Companies() {
 
 function NewCompany() {
   const create = useCreateCompany()
+  const canWrite = useCanWrite()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [domain, setDomain] = useState('')
@@ -143,6 +145,9 @@ function NewCompany() {
   }
 
   if (!open) {
+    // A viewer reads the list and changes nothing, so the control that starts a
+    // new company is not offered to them.
+    if (!canWrite) return null
     return (
       <Button type="button" size="sm" onClick={() => setOpen(true)}>
         New company
@@ -199,6 +204,8 @@ function CompanyDetailSheet({ companyId }: { companyId: number }) {
   const unlink = useUnlinkContact(companyId)
   const [contactId, setContactId] = useState('')
   const contacts = useContacts(1, 50, '')
+  // The people list is a read; removing somebody from it is a write.
+  const canWrite = useCanWrite()
 
   const company = detail.data
 
@@ -223,14 +230,16 @@ function CompanyDetailSheet({ companyId }: { companyId: number }) {
             <li key={person.contact_id} className="flex flex-wrap items-baseline gap-x-2 py-2">
               <span className="text-body text-ink">{person.name}</span>
               {person.title ? <span className="text-micro text-ink-3">{person.title}</span> : null}
-              <button
-                type="button"
-                className="ml-auto text-micro text-ink-3 underline hover:text-ink"
-                aria-label={`Remove ${person.name} from this company`}
-                onClick={() => unlink.mutate(person.contact_id)}
-              >
-                Remove
-              </button>
+              {canWrite ? (
+                <button
+                  type="button"
+                  className="ml-auto text-micro text-ink-3 underline hover:text-ink"
+                  aria-label={`Remove ${person.name} from this company`}
+                  onClick={() => unlink.mutate(person.contact_id)}
+                >
+                  Remove
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>

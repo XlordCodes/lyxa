@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useProducts } from "@/hooks/useProducts"
+import { useCanWrite } from "@/hooks/useCanWrite"
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
 import { ListState } from "@/components/ui/list-state"
 import { Pagination } from "@/components/ui/pagination"
@@ -44,6 +45,8 @@ export function Inventory() {
     // needs: a non-zero quantity, a reason, and an optional reference such as a
     // purchase order. A negative quantity takes stock out.
     const [adjusting, setAdjusting] = useState<{ id: number; name: string; stock: number } | null>(null)
+    // Adding a product and moving stock are writes; a viewer is offered neither.
+    const canWrite = useCanWrite()
     const [adjustQty, setAdjustQty] = useState("")
     const [adjustReason, setAdjustReason] = useState("")
     const [adjustReference, setAdjustReference] = useState("")
@@ -125,12 +128,14 @@ export function Inventory() {
                     <p className="text-ink-3 text-[13px] font-medium tracking-tight">Manage your product catalog and stock levels.</p>
                 </div>
                 <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+                    {canWrite ? (
                     <SheetTrigger asChild>
                         <Button className="bg-ink hover:bg-ink/90 text-white rounded-md shadow-e1 h-9 px-4 text-[13px] font-medium tracking-tight">
                             <PackagePlus className="w-4 h-4" />
                             New Product
                         </Button>
                     </SheetTrigger>
+                    ) : null}
                     <SheetContent className="p-6 overflow-y-auto sm:max-w-md">
                         <SheetHeader>
                             <SheetTitle className="text-ink font-semibold tracking-tight">New Product</SheetTitle>
@@ -182,9 +187,11 @@ export function Inventory() {
                     emptyTitle="No products yet"
                     emptyBody="Products you stock appear here, with their price, SKU and stock level."
                     emptyAction={
-                        <Button variant="outline" size="sm" onClick={() => setIsSheetOpen(true)}>
-                            Add your first product
-                        </Button>
+                        canWrite ? (
+                            <Button variant="outline" size="sm" onClick={() => setIsSheetOpen(true)}>
+                                Add your first product
+                            </Button>
+                        ) : null
                     }
                 >
                 {/* The five columns need about 560px and the card is 344 at 640, so the
@@ -226,6 +233,7 @@ export function Inventory() {
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 text-right">
+                                            {canWrite ? (
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
@@ -242,6 +250,7 @@ export function Inventory() {
                                                 <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                                                 Adjust
                                             </Button>
+                                            ) : null}
                                         </td>
                                     </tr>
                                 )

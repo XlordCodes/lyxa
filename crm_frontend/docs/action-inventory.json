@@ -3386,9 +3386,9 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 70,
+      "line": 71,
       "tag": "Input",
-      "label": "Input at line 70",
+      "label": "Input at line 71",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3397,9 +3397,9 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 90,
+      "line": 91,
       "tag": "button",
-      "label": "button at line 90",
+      "label": "button at line 91",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3408,7 +3408,7 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 147,
+      "line": 152,
       "tag": "Button",
       "label": "New company",
       "handler": "inline",
@@ -3419,9 +3419,9 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 154,
+      "line": 159,
       "tag": "form",
-      "label": "form at line 154",
+      "label": "form at line 159",
       "handler": "inline",
       "endpoints": [
         {
@@ -3435,9 +3435,9 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 165,
+      "line": 170,
       "tag": "Input",
-      "label": "Input at line 165",
+      "label": "Input at line 170",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3446,9 +3446,9 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 171,
+      "line": 176,
       "tag": "Input",
-      "label": "Input at line 171",
+      "label": "Input at line 176",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3457,7 +3457,7 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 185,
+      "line": 190,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -3468,7 +3468,7 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 226,
+      "line": 234,
       "tag": "button",
       "label": "Remove",
       "handler": "inline",
@@ -3484,9 +3484,9 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 244,
+      "line": 253,
       "tag": "select",
-      "label": "select at line 244",
+      "label": "select at line 253",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3495,7 +3495,7 @@
     },
     {
       "file": "src/pages/Companies.tsx",
-      "line": 257,
+      "line": 266,
       "tag": "Button",
       "label": "Attach",
       "handler": "inline",
@@ -5238,7 +5238,7 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 141,
+      "line": 146,
       "tag": "form",
       "label": "handleSubmit",
       "handler": "handleSubmit",
@@ -5254,9 +5254,9 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 144,
+      "line": 149,
       "tag": "Input",
-      "label": "Input at line 144",
+      "label": "Input at line 149",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5265,20 +5265,9 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 148,
+      "line": 153,
       "tag": "Input",
-      "label": "Input at line 148",
-      "handler": "inline",
-      "endpoints": [],
-      "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
-      "calls": []
-    },
-    {
-      "file": "src/pages/Inventory.tsx",
-      "line": 152,
-      "tag": "Input",
-      "label": "Input at line 152",
+      "label": "Input at line 153",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5298,9 +5287,9 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 161,
+      "line": 162,
       "tag": "Input",
-      "label": "Input at line 161",
+      "label": "Input at line 162",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5309,7 +5298,18 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 185,
+      "line": 166,
+      "tag": "Input",
+      "label": "Input at line 166",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Inventory.tsx",
+      "line": 191,
       "tag": "Button",
       "label": "Add your first product",
       "handler": "inline",
@@ -5320,7 +5320,7 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 229,
+      "line": 237,
       "tag": "Button",
       "label": "Adjust",
       "handler": "inline",
@@ -5331,9 +5331,9 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 279,
+      "line": 288,
       "tag": "form",
-      "label": "form at line 279",
+      "label": "form at line 288",
       "handler": "inline",
       "endpoints": [
         {
@@ -5347,9 +5347,9 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 288,
+      "line": 297,
       "tag": "Input",
-      "label": "Input at line 288",
+      "label": "Input at line 297",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5358,9 +5358,9 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 300,
+      "line": 309,
       "tag": "Input",
-      "label": "Input at line 300",
+      "label": "Input at line 309",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5369,9 +5369,9 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 311,
+      "line": 320,
       "tag": "Input",
-      "label": "Input at line 311",
+      "label": "Input at line 320",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5380,7 +5380,7 @@
     },
     {
       "file": "src/pages/Inventory.tsx",
-      "line": 329,
+      "line": 338,
       "tag": "Button",
       "label": "Cancel",
       "handler": "closeAdjust",
@@ -6626,9 +6626,9 @@
     },
     {
       "file": "src/pages/Tasks.tsx",
-      "line": 77,
+      "line": 82,
       "tag": "button",
-      "label": "button at line 77",
+      "label": "button at line 82",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -6637,9 +6637,9 @@
     },
     {
       "file": "src/pages/Tasks.tsx",
-      "line": 116,
+      "line": 121,
       "tag": "button",
-      "label": "button at line 116",
+      "label": "button at line 121",
       "handler": "inline",
       "endpoints": [
         {
@@ -6658,7 +6658,7 @@
     },
     {
       "file": "src/pages/Tasks.tsx",
-      "line": 160,
+      "line": 165,
       "tag": "button",
       "label": "Cancel",
       "handler": "inline",

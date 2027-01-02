@@ -16,6 +16,7 @@ import { ListState } from '@/components/ui/list-state'
 import { errorMessage } from '@/lib/pagination'
 import { useCloseTask, useTasks, type Task, type TaskStatus } from '@/hooks/useTasks'
 import { TaskReschedule } from '@/components/tasks/TaskReschedule'
+import { useCanWrite } from '@/hooks/useCanWrite'
 
 type Group = { label: string; tasks: Task[] }
 
@@ -61,6 +62,10 @@ export function Tasks() {
     status === 'all' ? {} : { status },
   )
   const closeTask = useCloseTask()
+  // A viewer reads the list and changes nothing, so the three controls that
+  // change a task are not offered to them. The server refuses them anyway; this
+  // stops the screen from offering what the server will not do.
+  const canWrite = useCanWrite()
 
   const listState = isLoading ? 'loading' : isError ? 'error' : tasks.length === 0 ? 'empty' : 'ready'
   const groups = groupTasks(tasks)
@@ -112,7 +117,7 @@ export function Tasks() {
                     const link = recordLink(task)
                     return (
                       <li key={task.id} className="flex flex-wrap items-start gap-2">
-                        {task.status === 'open' ? (
+                        {task.status === 'open' && canWrite ? (
                           <button
                             type="button"
                             aria-label={`Mark done: ${task.title}`}
@@ -153,10 +158,10 @@ export function Tasks() {
                             ) : null}
                           </p>
                         </div>
-                        {task.status === 'open' ? (
+                        {task.status === 'open' && canWrite ? (
                           <TaskReschedule task={task} />
                         ) : null}
-                        {task.status === 'open' ? (
+                        {task.status === 'open' && canWrite ? (
                           <button
                             type="button"
                             aria-label={`Cancel task: ${task.title}`}
