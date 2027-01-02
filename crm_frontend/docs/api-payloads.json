@@ -1923,7 +1923,7 @@
     },
     {
       "file": "src/hooks/useUpdateTenant.ts",
-      "line": 37,
+      "line": 38,
       "method": "PATCH",
       "path": "/tenants/{tenantId}",
       "kind": "non-literal",
@@ -2178,7 +2178,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 720,
+      "line": 735,
       "method": "PATCH",
       "path": "/roles/users/{teamUserid}/assignment",
       "kind": "literal",
@@ -2188,7 +2188,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 748,
+      "line": 763,
       "method": "PATCH",
       "path": "/roles/users/{teamUserid}/assignment",
       "kind": "literal",
