@@ -223,7 +223,51 @@ percentage.
 41. **DELIBERATE - an invoice with no due date is aged from its issue date**, and from its creation when even that
     is missing, so nothing in receivables is silently excluded.
 
+## Inbox and messaging
+
+42. **DELIBERATE - a conversation cannot be handed to somebody who cannot answer.** Assigning checks the target
+    is in this workspace (another workspace's id answers as not found) and refuses a viewer with a sentence.
+43. **DELIBERATE - a conversation whose contact was deleted keeps its messages.** The contact foreign key is
+    `SET NULL`, so the thread still opens on the customer's number instead of disappearing with the record.
+
+## Evidence (`app/api/evidence.py`)
+
+44. **DELIBERATE - a lead that is not in this workspace is a 404 with a sentence**, and a visit nobody has been
+    identified from is not a person and does not appear in the list of who opened a page.
+
+## Analytics (`app/api/analytics.py`, `reports/service_report.py`)
+
+45. **DELIBERATE - no figure divides by an empty set.** The dashboard's counts read `scalar() or 0`, the sentiment
+    mix and the response-time report return empty lists rather than raising, and the screens that turn them into a
+    percentage guard a zero denominator (`Campaigns` progress, `DealsKPI` average deal size).
+
+## Tags (`app/services/tags.py`)
+
+46. **DELIBERATE - deleting a label removes it from every record carrying it**, and detaching checks the record
+    first so a stranger's id is not confirmed by a 204.
+
 ## Screens
+
+47. **DELIBERATE - every list screen has an empty, loading and error state** through the shared `ListState`, which
+    is why an empty workspace shows a sentence rather than a blank table.
+
+## What this audit covered, and what it did not
+
+Covered: every backend module that creates, assigns, sends, bills or reports, read route by route and service by
+service against the three questions, plus the list screens. Where a module was right, the reason is written down
+above so the next person does not have to re-derive it.
+
+Not covered, and named so nobody assumes otherwise:
+
+- **The frontend beyond list states.** Permission-dependent controls, keyboard and screen-reader behaviour, and
+  what a viewer sees on each screen were not swept.
+- **Concurrency and load.** Two people acting at once was checked only where the code already had a lock or a
+  retry (inventory, round robin, invoice serials); it was not tested systematically.
+- **External providers.** Nothing was exercised against Meta, Resend, a payment provider or a mailbox provider.
+  The refusals for a missing credential were read, not run.
+- **Migration safety on a large table.** The timezone backfill sets a constant on every row, which is cheap, but
+  no migration in this audit was timed against production-sized data.
+
 
 22. **DELIBERATE - the inbox guards an empty list.** Auto-select only runs when there is at least one
     conversation, and a notification's thread id is checked against the list the person can actually see.
@@ -231,7 +275,7 @@ percentage.
 
 ---
 
-**Count so far: 41 items - 7 fixed, 34 deliberate, 0 open.**
+**Count so far: 47 items - 7 fixed, 40 deliberate, 0 open.**
 
-Modules still to sweep: inbox and messaging beyond the empty-list guard, evidence, reports and analytics beyond the
-sales summary, tags, and the remaining screens.
+Every module that creates, assigns, sends, bills or reports has now been read. The sections above say what the
+audit covered and, more importantly, what it did not.
