@@ -8,6 +8,7 @@ import {
     useFieldDefinitions,
 } from '@/hooks/useCustomFields';
 import { errorMessage } from '@/lib/pagination';
+import { useCanWrite } from '@/hooks/useCanWrite';
 import { ListState } from '@/components/ui/list-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -35,6 +36,7 @@ export default function CustomFields() {
     const fields = useFieldDefinitions(entity);
     const create = useCreateField();
     const remove = useDeleteField();
+    const canWrite = useCanWrite();
 
     const [label, setLabel] = useState('');
     const [key, setKey] = useState('');
@@ -102,6 +104,7 @@ export default function CustomFields() {
                 ))}
             </div>
 
+            {canWrite ? (
             <Card className="mb-6 border-line bg-panel py-0 shadow-e1">
                 <CardContent className="grid gap-3 p-4 sm:grid-cols-5 sm:items-end">
                     <div className="sm:col-span-2">
@@ -172,6 +175,7 @@ export default function CustomFields() {
                     )}
                 </CardContent>
             </Card>
+            ) : null}
 
             {status !== 'ready' ? (
                 <ListState
@@ -181,7 +185,11 @@ export default function CustomFields() {
                     onRetry={() => fields.refetch()}
                     retrying={fields.isFetching}
                     emptyTitle="No fields defined"
-                    emptyBody="Add one and it becomes a key a value can be saved under."
+                    emptyBody={
+                        canWrite
+                            ? 'Add one and it becomes a key a value can be saved under.'
+                            : 'An admin or member can add one.'
+                    }
                 />
             ) : (
                 <ul className="flex flex-col gap-2">
@@ -201,16 +209,18 @@ export default function CustomFields() {
                                                 : ''}
                                         </p>
                                     </div>
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="h-7"
-                                        disabled={remove.isPending}
-                                        onClick={() => onRemove(field.id)}
-                                        aria-label={`Remove the ${field.label} field`}
-                                    >
-                                        Remove
-                                    </Button>
+                                    {canWrite ? (
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            className="h-7"
+                                            disabled={remove.isPending}
+                                            onClick={() => onRemove(field.id)}
+                                            aria-label={`Remove the ${field.label} field`}
+                                        >
+                                            Remove
+                                        </Button>
+                                    ) : null}
                                 </CardContent>
                             </Card>
                         </li>

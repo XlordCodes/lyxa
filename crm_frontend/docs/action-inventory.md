@@ -261,19 +261,19 @@ file could not follow.
 | src/pages/AcceptInvite.tsx | Input at line 99 | inline | — | local-ui |
 | src/pages/AcceptInvite.tsx | Input at line 117 | inline | — | local-ui |
 | src/pages/Audit.tsx | Show {…} more | inline | — | local-ui |
-| src/pages/Campaigns.tsx | form at line 234 | inline | POST /v1/api/segments<br>POST /v1/api/campaigns | acts |
-| src/pages/Campaigns.tsx | Input at line 243 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 297 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | textarea at line 301 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 331 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 379 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | form at line 238 | inline | POST /v1/api/segments<br>POST /v1/api/campaigns | acts |
+| src/pages/Campaigns.tsx | Input at line 247 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 301 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | textarea at line 305 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 335 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 383 | inline | — | local-ui |
 | src/pages/Campaigns.tsx | Remove rule | inline | — | local-ui |
 | src/pages/Campaigns.tsx | Add rule | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Input at line 420 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Input at line 424 | inline | — | local-ui |
 | src/pages/Campaigns.tsx | runPreview | runPreview | POST /v1/api/segments/preview | acts |
 | src/pages/Campaigns.tsx | Build your first campaign | inline | — | local-ui |
-| src/pages/Campaigns.tsx | tr at line 569 | inline | — | local-ui |
-| src/pages/Campaigns.tsx | Button at line 676 | inline | POST /v1/api/campaigns/{campaign_id}/resend-held | acts |
+| src/pages/Campaigns.tsx | tr at line 575 | inline | — | local-ui |
+| src/pages/Campaigns.tsx | Button at line 683 | inline | POST /v1/api/campaigns/{campaign_id}/resend-held | acts |
 | src/pages/Companies.tsx | Input at line 71 | inline | — | local-ui |
 | src/pages/Companies.tsx | button at line 91 | inline | — | local-ui |
 | src/pages/Companies.tsx | New company | inline | — | local-ui |
@@ -291,10 +291,10 @@ file could not follow.
 | src/pages/Contacts.tsx | Back to first page | inline | — | local-ui |
 | src/pages/Contacts.tsx | Add your first contact | inline | — | local-ui |
 | src/pages/CustomFields.tsx | {…} s | inline | — | local-ui |
-| src/pages/CustomFields.tsx | Input at line 111 | inline | — | local-ui |
-| src/pages/CustomFields.tsx | Input at line 123 | inline | — | local-ui |
+| src/pages/CustomFields.tsx | Input at line 114 | inline | — | local-ui |
+| src/pages/CustomFields.tsx | Input at line 126 | inline | — | local-ui |
 | src/pages/CustomFields.tsx | Add field | onAdd | POST /v1/api/custom-fields | acts |
-| src/pages/CustomFields.tsx | Input at line 164 | inline | — | local-ui |
+| src/pages/CustomFields.tsx | Input at line 167 | inline | — | local-ui |
 | src/pages/CustomFields.tsx | Remove | inline | DELETE /v1/api/custom-fields/{definition_id} | acts |
 | src/pages/Deals.tsx | New deal | inline | — | local-ui |
 | src/pages/Deals.tsx | button at line 319 | inline | — | local-ui |
@@ -326,7 +326,7 @@ file could not follow.
 | src/pages/Deals.tsx | Chance of winning | inline | — | local-ui |
 | src/pages/Deals.tsx | Cancel | onClose | — | local-ui |
 | src/pages/Deals.tsx | Open the deal | inline | — | passed-in |
-| src/pages/Duplicates.tsx | button at line 96 | inline | — | local-ui |
+| src/pages/Duplicates.tsx | button at line 100 | inline | — | local-ui |
 | src/pages/Duplicates.tsx | Keep both for now | inline | — | local-ui |
 | src/pages/Duplicates.tsx | onConfirm | onConfirm | — | local |
 | src/pages/Duplicates.tsx | Keep this one | onKeep | — | local-ui |

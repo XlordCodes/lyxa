@@ -31,6 +31,7 @@ import {
 } from '@/hooks/useCampaigns';
 import { useWhatsAppTemplates } from '@/hooks/useWhatsAppTemplates';
 import { useSendAllowance } from '@/hooks/useSendAllowance';
+import { useCanWrite } from '@/hooks/useCanWrite';
 import { ListState } from '@/components/ui/list-state';
 import { StatusPill, type StatusTone } from '@/components/ui/status-pill';
 import { Button } from '@/components/ui/button';
@@ -107,6 +108,7 @@ export function Campaigns() {
   const allowance = useSendAllowance();
   const createSegment = useCreateSegment();
   const preview = usePreviewSegment();
+  const canWrite = useCanWrite();
 
   const [isOpen, setIsOpen] = useState(false);
   const [detailId, setDetailId] = useState<number | null>(null);
@@ -217,12 +219,14 @@ export function Campaigns() {
           </p>
         </div>
         <Sheet open={isOpen} onOpenChange={(open) => { setIsOpen(open); if (!open) reset(); }}>
-          <SheetTrigger asChild>
-            <Button className="h-9 rounded-md bg-ink px-4 text-[13px] font-medium tracking-tight text-white shadow-e1 hover:bg-ink/90">
-              <Plus className="size-4" />
-              New campaign
-            </Button>
-          </SheetTrigger>
+          {canWrite ? (
+            <SheetTrigger asChild>
+              <Button className="h-9 rounded-md bg-ink px-4 text-[13px] font-medium tracking-tight text-white shadow-e1 hover:bg-ink/90">
+                <Plus className="size-4" />
+                New campaign
+              </Button>
+            </SheetTrigger>
+          ) : null}
           <SheetContent className="overflow-y-auto p-6 sm:max-w-xl">
             <SheetHeader>
               <SheetTitle className="font-semibold tracking-tight text-ink">New campaign</SheetTitle>
@@ -542,9 +546,11 @@ export function Campaigns() {
           emptyTitle="No campaigns yet"
           emptyBody="A campaign is one message to a group of customers: an offer, a restock notice, a reminder."
           emptyAction={
-            <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
-              Build your first campaign
-            </Button>
+            canWrite ? (
+              <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
+                Build your first campaign
+              </Button>
+            ) : undefined
           }
         >
           <table className="w-full border-collapse text-left">
@@ -623,6 +629,7 @@ export function Campaigns() {
 export function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
   const total = totalOf(campaign.counts);
   const resend = useResendHeld();
+  const canWrite = useCanWrite();
   const held = countOf(campaign.counts, 'held');
   // A campaign a worker has, or is about to have. The server refuses a second
   // attempt on one of these, so the screen does not offer it.
@@ -672,7 +679,7 @@ export function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
             <p className="mt-1 text-[12px] text-ink-3">
               They can go out once this campaign has finished.
             </p>
-          ) : (
+          ) : canWrite ? (
             <Button
               className="mt-2"
               size="sm"
@@ -681,6 +688,10 @@ export function CampaignReport({ campaign }: { campaign: CampaignDetail }) {
             >
               {resend.isPending ? 'Sending…' : 'Send them again'}
             </Button>
+          ) : (
+            <p className="mt-1 text-[12px] text-ink-3">
+              An admin or member can send them again.
+            </p>
           )}
           {resend.isError ? (
             <p className="mt-2 text-[12px] text-risk">{campaignErrorMessage(resend.error)}</p>

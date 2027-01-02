@@ -3223,9 +3223,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 234,
+      "line": 238,
       "tag": "form",
-      "label": "form at line 234",
+      "label": "form at line 238",
       "handler": "inline",
       "endpoints": [
         {
@@ -3244,20 +3244,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 243,
+      "line": 247,
       "tag": "Input",
-      "label": "Input at line 243",
-      "handler": "inline",
-      "endpoints": [],
-      "verdict": "local-ui",
-      "reason": "changes only what is on the screen",
-      "calls": []
-    },
-    {
-      "file": "src/pages/Campaigns.tsx",
-      "line": 297,
-      "tag": "Input",
-      "label": "Input at line 297",
+      "label": "Input at line 247",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3267,8 +3256,19 @@
     {
       "file": "src/pages/Campaigns.tsx",
       "line": 301,
+      "tag": "Input",
+      "label": "Input at line 301",
+      "handler": "inline",
+      "endpoints": [],
+      "verdict": "local-ui",
+      "reason": "changes only what is on the screen",
+      "calls": []
+    },
+    {
+      "file": "src/pages/Campaigns.tsx",
+      "line": 305,
       "tag": "textarea",
-      "label": "textarea at line 301",
+      "label": "textarea at line 305",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3277,9 +3277,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 331,
+      "line": 335,
       "tag": "Input",
-      "label": "Input at line 331",
+      "label": "Input at line 335",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3288,9 +3288,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 379,
+      "line": 383,
       "tag": "Input",
-      "label": "Input at line 379",
+      "label": "Input at line 383",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3299,7 +3299,7 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 389,
+      "line": 393,
       "tag": "Button",
       "label": "Remove rule",
       "handler": "inline",
@@ -3310,7 +3310,7 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 402,
+      "line": 406,
       "tag": "Button",
       "label": "Add rule",
       "handler": "inline",
@@ -3321,9 +3321,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 420,
+      "line": 424,
       "tag": "Input",
-      "label": "Input at line 420",
+      "label": "Input at line 424",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3332,7 +3332,7 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 439,
+      "line": 443,
       "tag": "Button",
       "label": "runPreview",
       "handler": "runPreview",
@@ -3348,7 +3348,7 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 545,
+      "line": 550,
       "tag": "Button",
       "label": "Build your first campaign",
       "handler": "inline",
@@ -3359,9 +3359,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 569,
+      "line": 575,
       "tag": "tr",
-      "label": "tr at line 569",
+      "label": "tr at line 575",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3370,9 +3370,9 @@
     },
     {
       "file": "src/pages/Campaigns.tsx",
-      "line": 676,
+      "line": 683,
       "tag": "Button",
-      "label": "Button at line 676",
+      "label": "Button at line 683",
       "handler": "inline",
       "endpoints": [
         {
@@ -3582,7 +3582,7 @@
     },
     {
       "file": "src/pages/CustomFields.tsx",
-      "line": 91,
+      "line": 93,
       "tag": "button",
       "label": "{…} s",
       "handler": "inline",
@@ -3593,9 +3593,9 @@
     },
     {
       "file": "src/pages/CustomFields.tsx",
-      "line": 111,
+      "line": 114,
       "tag": "Input",
-      "label": "Input at line 111",
+      "label": "Input at line 114",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3604,9 +3604,9 @@
     },
     {
       "file": "src/pages/CustomFields.tsx",
-      "line": 123,
+      "line": 126,
       "tag": "Input",
-      "label": "Input at line 123",
+      "label": "Input at line 126",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3615,7 +3615,7 @@
     },
     {
       "file": "src/pages/CustomFields.tsx",
-      "line": 151,
+      "line": 154,
       "tag": "Button",
       "label": "Add field",
       "handler": "onAdd",
@@ -3631,9 +3631,9 @@
     },
     {
       "file": "src/pages/CustomFields.tsx",
-      "line": 164,
+      "line": 167,
       "tag": "Input",
-      "label": "Input at line 164",
+      "label": "Input at line 167",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -3642,7 +3642,7 @@
     },
     {
       "file": "src/pages/CustomFields.tsx",
-      "line": 204,
+      "line": 213,
       "tag": "Button",
       "label": "Remove",
       "handler": "inline",
@@ -4025,9 +4025,9 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 96,
+      "line": 100,
       "tag": "button",
-      "label": "button at line 96",
+      "label": "button at line 100",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4036,7 +4036,7 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 168,
+      "line": 174,
       "tag": "Button",
       "label": "Keep both for now",
       "handler": "inline",
@@ -4047,7 +4047,7 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 171,
+      "line": 177,
       "tag": "Button",
       "label": "onConfirm",
       "handler": "onConfirm",
@@ -4060,7 +4060,7 @@
     },
     {
       "file": "src/pages/Duplicates.tsx",
-      "line": 198,
+      "line": 207,
       "tag": "Button",
       "label": "Keep this one",
       "handler": "onKeep",

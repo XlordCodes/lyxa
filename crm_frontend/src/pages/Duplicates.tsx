@@ -8,6 +8,7 @@ import {
     useMergeRecords,
 } from '@/hooks/useDuplicates';
 import { errorMessage } from '@/lib/pagination';
+import { useCanWrite } from '@/hooks/useCanWrite';
 import { ListState } from '@/components/ui/list-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -46,6 +47,7 @@ export default function Duplicates() {
     const companies = useDuplicateCompanies();
     const query = tab === 'contacts' ? contacts : companies;
     const merge = useMergeRecords(tab);
+    const canWrite = useCanWrite();
     const [asked, setAsked] = useState<{ keep: DuplicatePair['keep']; other: DuplicatePair['keep'] } | null>(
         null,
     );
@@ -88,7 +90,9 @@ export default function Duplicates() {
         <div className="px-8 pt-8 animate-in fade-in duration-500">
             <h1 className="mb-2 text-2xl font-bold tracking-tight text-ink">Possible duplicates</h1>
             <p className="mb-6 text-[13px] font-medium text-ink-3">
-                Pick the one to keep and the other is folded into it
+                {canWrite
+                    ? 'Pick the one to keep and the other is folded into it'
+                    : 'An admin or member picks the one to keep, and the other is folded into it'}
             </p>
 
             <div className="mb-6 flex items-center gap-1 rounded-md border border-line bg-panel p-0.5 w-fit">
@@ -132,12 +136,14 @@ export default function Duplicates() {
                                             other={pair.other}
                                             onKeep={() => onMerge(pair.keep, pair.other)}
                                             pending={merge.isPending}
+                                            canWrite={canWrite}
                                         />
                                         <Side
                                             record={pair.other}
                                             other={pair.keep}
                                             onKeep={() => onMerge(pair.other, pair.keep)}
                                             pending={merge.isPending}
+                                            canWrite={canWrite}
                                         />
                                     </div>
                                 </CardContent>
@@ -183,11 +189,13 @@ function Side({
     other,
     onKeep,
     pending,
+    canWrite,
 }: {
     record: DuplicatePair['keep'];
     other: DuplicatePair['keep'];
     onKeep: () => void;
     pending: boolean;
+    canWrite: boolean;
 }) {
     return (
         <div className="rounded-md border border-line bg-canvas p-3">
@@ -195,16 +203,18 @@ function Side({
             <p className="mt-0.5 text-micro text-ink-3">
                 {[record.phone, record.email, record.domain].filter(Boolean).join(' · ') || 'No number or address'}
             </p>
-            <Button
-                size="sm"
-                variant="outline"
-                className="mt-2 h-7"
-                disabled={pending}
-                onClick={onKeep}
-                aria-label={`Keep ${record.name} and merge ${other.name} into it`}
-            >
-                Keep this one
-            </Button>
+            {canWrite ? (
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2 h-7"
+                    disabled={pending}
+                    onClick={onKeep}
+                    aria-label={`Keep ${record.name} and merge ${other.name} into it`}
+                >
+                    Keep this one
+                </Button>
+            ) : null}
         </div>
     );
 }

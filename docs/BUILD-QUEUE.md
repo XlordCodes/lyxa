@@ -1720,5 +1720,16 @@ as nobody rather than as the reader the API would accept.
 guard that hid the control from everybody fails rather than passes. Removing the guard from Tasks fails the viewer
 case, which is the red proof.
 
-**Still to do, in batches of three or four, each with the same two-way test:** Campaigns, CustomFields, Deals,
-Duplicates, InboxPage, Mailboxes, PlatformConsole, PlatformSupport, PriceBook, Templates, and Leads.
+**Done, batch two.** Campaigns (New campaign, the empty state's own Build-your-first-campaign button, and Send
+them again on a campaign that had messages held back), CustomFields (the add-a-field form and Remove) and Duplicates
+(Keep this one, which is the merge). Where hiding the control would leave a sentence claiming the person can do it,
+the sentence changes too: a viewer reads "An admin or member can send them again", "An admin or member can add one",
+and "An admin or member picks the one to keep". Ten more tests in the same file, so it now renders seven screens and
+one campaign detail twice each. Five mutations, one per control, and each one fails the viewer case: unguarding the
+CustomFields Remove button, passing `canWrite={true}` to both Duplicates sides, unguarding the Campaigns header
+trigger, unguarding the empty-state button, and unguarding Send them again. The fourth of those initially passed -
+the mock returned one campaign, so the empty state never rendered - which is why the list is now switchable and a
+test renders the screen with no campaigns at all.
+
+**Still to do, in batches of three or four, each with the same two-way test:** Deals, InboxPage, Mailboxes,
+PlatformConsole, PlatformSupport, PriceBook, Templates, and Leads.
