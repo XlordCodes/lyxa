@@ -51,6 +51,13 @@ import { WRITERS } from '@/lib/roles';
 import { PipelineStagesCard } from '@/components/settings/PipelineStagesCard';
 
 const workspaceSchema = z.object({
+  // An IANA name, which is what every report groups its months by. Not an
+  // offset: a place that moves its clocks twice a year has two offsets.
+  timezone: z
+    .string()
+    .trim()
+    .min(1, 'Say which zone the reports are grouped by')
+    .max(64),
   currency: z
     .string()
     .trim()
@@ -180,7 +187,13 @@ export default function Settings() {
 
   const workspaceForm = useForm<z.infer<typeof workspaceSchema>>({
     resolver: zodResolver(workspaceSchema),
-    defaultValues: { currency: '', message_retention_days: '', activity_retention_days: '', ai_context_ttl_hours: '24' }
+    defaultValues: {
+      timezone: 'Asia/Kolkata',
+      currency: '',
+      message_retention_days: '',
+      activity_retention_days: '',
+      ai_context_ttl_hours: '24',
+    }
   })
 
   // Show the workspace's stored currency, and follow it if it changes
@@ -188,6 +201,7 @@ export default function Settings() {
   useEffect(() => {
     if (tenant?.currency) {
       workspaceForm.reset({
+        timezone: asText(tenant.timezone, 'Asia/Kolkata'),
         currency: tenant.currency,
         // The tenant response is untyped, so these three are `any`. asText says
         // what the form field needs without pretending to know more.
@@ -196,13 +210,14 @@ export default function Settings() {
         ai_context_ttl_hours: asText(tenant.ai_context_ttl_hours, '24'),
       })
     }
-  }, [tenant?.currency, tenant?.message_retention_days, tenant?.activity_retention_days, tenant?.ai_context_ttl_hours, workspaceForm])
+  }, [tenant?.currency, tenant?.timezone, tenant?.message_retention_days, tenant?.activity_retention_days, tenant?.ai_context_ttl_hours, workspaceForm])
 
   const onSubmitWorkspace = async (values: z.infer<typeof workspaceSchema>) => {
     if (!user?.tenant_id) return
     try {
       await updateTenantMutation.mutateAsync({
         tenantId: user.tenant_id,
+        timezone: values.timezone,
         currency: values.currency,
         message_retention_days:
           values.message_retention_days === '' ? null : Number(values.message_retention_days),
@@ -905,6 +920,22 @@ export default function Settings() {
                </CardHeader>
                <form onSubmit={workspaceForm.handleSubmit(onSubmitWorkspace)}>
                  <CardContent className="space-y-4">
+                   <div className="space-y-2">
+                     <Label htmlFor="workspace_timezone">Reports are grouped by</Label>
+                     <Input
+                       id="workspace_timezone"
+                       placeholder="Asia/Kolkata"
+                       maxLength={64}
+                       className="w-64"
+                       {...workspaceForm.register('timezone')}
+                     />
+                     <p className="text-xs text-ink-3">
+                       The zone a month ends in, such as Asia/Kolkata
+                     </p>
+                     {workspaceForm.formState.errors.timezone ? (
+                       <p className="text-sm text-red-500">{workspaceForm.formState.errors.timezone.message}</p>
+                     ) : null}
+                   </div>
                    <div className="space-y-2">
                      <Label htmlFor="workspace_currency">Currency</Label>
                      <Input

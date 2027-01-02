@@ -126,11 +126,34 @@ percentage.
     failed for roughly five hours a day and passed the rest of the time. The test now uses the middle of the
     previous month, which has no such edge, and the assertion still checks that money is counted in the month it
     happened.
-26. **OPEN - the month a payment counts in depends on the database's timezone.** `date_trunc("month", ...)` is
-    evaluated in the session timezone, so a workspace in IST sees a different month boundary from one in UTC, and
-    the same deployment answers differently depending on how Postgres is configured. The fix is to group in the
-    workspace's own timezone explicitly rather than the session's default. Not done here because it changes what
-    every existing report shows and wants its own slice with a test per boundary.
+26. **FIXED - the month a payment counts in depended on the database's timezone.** `date_trunc("month", ...)` was
+    evaluated in the session timezone, so the same deployment reported the same invoice in December or January
+    depending on how Postgres was configured, and a shop had no way to know which it would get.
+
+    **What established products do.** Stripe's financial reports now generate in the account's time zone by
+    default, with UTC selectable per session, and Stripe's own help page warns that mixing a UTC period with a
+    local-timezone period loses transactions at the boundary
+    (https://support.stripe.com/questions/time-zone-customization-changes-to-reports). HubSpot has an account-level
+    time zone that localises analytics date and time information
+    (https://knowledge.hubspot.com/account-management/change-your-language-and-region-settings). Xero produces
+    reports from the organisation's financial settings (https://central.xero.com). Salesforce carries a default
+    time zone on the organisation and on each user (https://help.salesforce.com/articleView?id=000386323).
+
+    **The shape built.** `tenants.timezone`, an IANA name, defaulting to Asia/Kolkata on the same reasoning as
+    `tenants.currency` defaulting to INR: a signup may name its own and this is what it gets otherwise. A UTC
+    default would have put every workspace this product launches with five and a half hours out at every month
+    boundary, silently. Existing workspaces are backfilled to Asia/Kolkata (migration `0109`), an admin can change
+    it in Settings, and every report period is grouped with `date_trunc('month', ts AT TIME ZONE workspace_zone)`
+    rather than in whatever the session happens to be.
+
+    **What changes for existing workspaces.** Any invoice or payment in the first five and a half hours of a UTC
+    month now counts in the next local month, which is the month the shop's own books are kept in. That is the
+    point of the change, and it is recorded here so it is not a surprise on a report.
+
+    **Tests.** `tests/integration/test_a_month_starts_where_the_workspace_is.py` (5): 23:30 UTC on 31 December is
+    January in Kolkata and still December in a UTC workspace; 23:30 UTC on 30 June is July in London, which is on
+    BST then; 02:00 UTC on 1 March is still February in New York; and a misspelt zone is refused by name. Two of
+    the boundary tests fail when the grouping goes back to the session's timezone.
 
 ## Screens
 
@@ -140,7 +163,7 @@ percentage.
 
 ---
 
-**Count so far: 26 items - 6 fixed, 19 deliberate, 1 open.**
+**Count so far: 26 items - 7 fixed, 19 deliberate, 0 open.**
 
 Modules still to sweep: deals and pipeline, contacts and companies, inbox and messaging, mailboxes, WhatsApp,
 webhooks and unsubscribe, campaigns screens, finance (quotes, credit notes, receivables, GST), inventory, files

@@ -59,6 +59,19 @@ class Tenant(Base):
     #: whoever created it. On by default: an enquiry from a form or a forwarded
     #: email should not land on one desk and stay there. A workspace that wants
     #: leads to stay with their creator turns it off in Settings.
+    #: The clock this workspace's reports are grouped by: an IANA zone name, not
+    #: an offset, because an offset cannot answer "when did this month start"
+    #: for a place that moves its clocks twice a year.
+    #:
+    #: Asia/Kolkata by default, on the same reasoning as the currency below: a
+    #: signup may name its own, and this is what it gets otherwise. Every
+    #: workspace this product launches with is an Indian shop, and a UTC default
+    #: would put each of them five and a half hours out at every month boundary
+    #: without ever saying so. A signup that names a country or a locale should
+    #: have its zone derived from that here; today the signup path names neither,
+    #: so this column is the only source.
+    timezone = Column(String(64), nullable=False, default="Asia/Kolkata", server_default="Asia/Kolkata")
+
     round_robin_leads = Column(Boolean, nullable=False, server_default=text("true"))
     #: The person picked last, so the next choice is the one after them. A person
     #: rather than a position: a position means somebody else the moment the team

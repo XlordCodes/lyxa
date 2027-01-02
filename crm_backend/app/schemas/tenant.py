@@ -62,6 +62,11 @@ class TenantUpdate(BaseModel):
         None,
         description="Whether a new lead goes to the next person in the workspace",
     )
+    timezone: Optional[str] = Field(
+        None,
+        max_length=64,
+        description="IANA zone name this workspace's reports are grouped by, such as Asia/Kolkata",
+    )
     lead_assignment_fallback_user_id: Optional[int] = Field(
         None,
         description=(
@@ -207,6 +212,9 @@ class TenantOut(TenantBase):
     )
     round_robin_leads: bool = Field(
         True, description="Whether a new lead goes to the next person in the workspace"
+    )
+    timezone: str = Field(
+        "Asia/Kolkata", description="IANA zone name this workspace's reports are grouped by"
     )
     lead_assignment_fallback_user_id: Optional[int] = Field(
         None,

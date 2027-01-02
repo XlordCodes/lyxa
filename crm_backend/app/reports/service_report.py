@@ -11,7 +11,7 @@ a caller cannot accidentally read platform-wide numbers.
 """
 
 import logging
-from typing import Dict, List, Any
+from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func, text
 
@@ -129,6 +129,29 @@ def _month_key(value) -> str:
     return f"{value.year:04d}-{value.month:02d}"
 
 
+#: What a workspace gets when its row somehow carries no zone. The column is not
+#: nullable, so this is a belt for a row written before the column existed.
+DEFAULT_ZONE = "Asia/Kolkata"
+
+
+def workspace_zone(name: Optional[str]):
+    """
+    The workspace's clock, as a zone object.
+
+    An IANA name rather than an offset: an offset cannot say when a month started
+    for a place that moves its clocks twice a year. A name this build does not
+    know falls back to the default rather than raising, because a report that
+    refuses to run is worse than one grouped by the wrong clock, and the name is
+    validated where it is set.
+    """
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    try:
+        return ZoneInfo((name or DEFAULT_ZONE).strip() or DEFAULT_ZONE)
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo(DEFAULT_ZONE)
+
+
 def _month_start(reference, months_back: int):
     """The first day of the month ``months_back`` before ``reference``'s month."""
     year, month = reference.year, reference.month - months_back
@@ -169,20 +192,29 @@ class SalesSummaryService:
         workspace = self.db.query(Tenant).filter(Tenant.id == tenant_id).first()
         currency = ((workspace.currency if workspace else None) or "USD").upper()
 
+        # The workspace's own clock decides where a month starts. Grouping by the
+        # database session's zone instead made the same invoice count in December
+        # on one deployment and January on another, which is a report a shop
+        # cannot reconcile against its own books.
+        zone_name = (workspace.timezone if workspace else None) or DEFAULT_ZONE
+        zone = workspace_zone(zone_name)
+
         now = datetime.now(timezone.utc)
-        window_start = _month_start(now, 11)
+        local_now = now.astimezone(zone)
+        window_start = _month_start(local_now, 11)
+        month_of = lambda column: func.date_trunc("month", func.timezone(zone_name, column))
 
         # A workspace that never set a currency on an invoice meant its own.
         invoice_currency = func.coalesce(func.upper(Invoice.currency), currency)
         in_workspace_currency = invoice_currency == currency
 
-        months = [_month_start(now, back) for back in range(11, -1, -1)]
+        months = [_month_start(local_now, back) for back in range(11, -1, -1)]
         invoiced = {_month_key(m): 0 for m in months}
         collected = {_month_key(m): 0 for m in months}
 
         invoiced_rows = (
             self.db.query(
-                func.date_trunc("month", func.coalesce(Invoice.issued_at, Invoice.created_at)),
+                month_of(func.coalesce(Invoice.issued_at, Invoice.created_at)),
                 func.sum(Invoice.total_amount),
             )
             .filter(
@@ -191,16 +223,14 @@ class SalesSummaryService:
                 in_workspace_currency,
                 func.coalesce(Invoice.issued_at, Invoice.created_at) >= window_start,
             )
-            .group_by(
-                func.date_trunc("month", func.coalesce(Invoice.issued_at, Invoice.created_at))
-            )
+            .group_by(month_of(func.coalesce(Invoice.issued_at, Invoice.created_at)))
             .all()
         )
         for month, total in invoiced_rows:
             invoiced[_month_key(month)] = _cents(total)
 
         collected_rows = (
-            self.db.query(func.date_trunc("month", Payment.payment_date), func.sum(Payment.amount))
+            self.db.query(month_of(Payment.payment_date), func.sum(Payment.amount))
             .join(Invoice, Payment.invoice_id == Invoice.id)
             .filter(
                 Payment.tenant_id == tenant_id,
@@ -208,7 +238,7 @@ class SalesSummaryService:
                 in_workspace_currency,
                 Payment.payment_date >= window_start,
             )
-            .group_by(func.date_trunc("month", Payment.payment_date))
+            .group_by(month_of(Payment.payment_date))
             .all()
         )
         for month, total in collected_rows:

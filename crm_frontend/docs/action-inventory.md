@@ -521,19 +521,19 @@ file could not follow.
 | src/pages/ResetPassword.tsx | submit | submit | POST /v1/api/auth/password-reset/confirm | acts |
 | src/pages/ResetPassword.tsx | Input at line 86 | inline | — | local-ui |
 | src/pages/ResetPassword.tsx | Input at line 104 | inline | — | local-ui |
-| src/pages/Settings.tsx | form at line 372 | — | PUT /v1/api/auth/users/me | acts |
-| src/pages/Settings.tsx | form at line 420 | — | PUT /v1/api/auth/users/password | acts |
-| src/pages/Settings.tsx | Button at line 492 | inline | — | local-ui |
+| src/pages/Settings.tsx | form at line 387 | — | PUT /v1/api/auth/users/me | acts |
+| src/pages/Settings.tsx | form at line 435 | — | PUT /v1/api/auth/users/password | acts |
+| src/pages/Settings.tsx | Button at line 507 | inline | — | local-ui |
 | src/pages/Settings.tsx | Done | inline | — | local-ui |
-| src/pages/Settings.tsx | form at line 507 | — | POST /v1/api/auth/users/invite | acts |
+| src/pages/Settings.tsx | form at line 522 | — | POST /v1/api/auth/users/invite | acts |
 | src/pages/Settings.tsx | Withdraw | inline | DELETE /v1/api/auth/users/invites/{invite_id} | acts |
-| src/pages/Settings.tsx | input at line 742 | inline | PATCH /v1/api/roles/users/{user_id}/assignment | acts |
-| src/pages/Settings.tsx | Button at line 767 | inline | — | local-ui |
+| src/pages/Settings.tsx | input at line 757 | inline | PATCH /v1/api/roles/users/{user_id}/assignment | acts |
+| src/pages/Settings.tsx | Button at line 782 | inline | — | local-ui |
 | src/pages/Settings.tsx | Remove | inline | — | local-ui |
 | src/pages/Settings.tsx | Cancel | inline | — | local-ui |
 | src/pages/Settings.tsx | Remove User | inline | DELETE /v1/api/auth/users/{user_id} | acts |
-| src/pages/Settings.tsx | form at line 906 | — | PATCH /v1/api/tenants/{tenant_id} | acts |
-| src/pages/Settings.tsx | form at line 1033 | — | PATCH /v1/api/tenants/{tenant_id}/credentials | acts |
+| src/pages/Settings.tsx | form at line 921 | — | PATCH /v1/api/tenants/{tenant_id} | acts |
+| src/pages/Settings.tsx | form at line 1064 | — | PATCH /v1/api/tenants/{tenant_id}/credentials | acts |
 | src/pages/Tasks.tsx | button at line 77 | inline | — | local-ui |
 | src/pages/Tasks.tsx | button at line 116 | inline | POST /v1/api/tasks/{task_id}/cancel<br>POST /v1/api/tasks/{task_id}/complete | acts |
 | src/pages/Tasks.tsx | Cancel | inline | POST /v1/api/tasks/{task_id}/cancel<br>POST /v1/api/tasks/{task_id}/complete | acts |

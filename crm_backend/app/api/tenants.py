@@ -51,6 +51,22 @@ def update_tenant_credentials(
     # Update only the provided fields
     update_data = payload.model_dump(exclude_unset=True)
 
+    # A time zone is a name this build knows how to read, or it is a refusal that
+    # says so: a typo would otherwise be stored and quietly group every report by
+    # the default zone while the settings screen showed what somebody typed.
+    if "timezone" in update_data:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        wanted = (update_data.get("timezone") or "").strip()
+        try:
+            ZoneInfo(wanted)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise Refusal(
+                f"'{wanted}' is not a time zone this build knows. Use an IANA name "
+                "such as Asia/Kolkata or Europe/London."
+            )
+        update_data["timezone"] = wanted
+
     # The fallback owner is a person in THIS workspace, and somebody who can act
     # on a lead: naming a viewer, or an id from another workspace, would leave a
     # lead parked with nobody able to pick it up.
@@ -112,6 +128,22 @@ def update_tenant(
         )
 
     update_data = payload.model_dump(exclude_unset=True)
+
+    # A time zone is a name this build knows how to read, or it is a refusal that
+    # says so: a typo would otherwise be stored and quietly group every report by
+    # the default zone while the settings screen showed what somebody typed.
+    if "timezone" in update_data:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        wanted = (update_data.get("timezone") or "").strip()
+        try:
+            ZoneInfo(wanted)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise Refusal(
+                f"'{wanted}' is not a time zone this build knows. Use an IANA name "
+                "such as Asia/Kolkata or Europe/London."
+            )
+        update_data["timezone"] = wanted
 
     # The fallback owner is a person in THIS workspace, and somebody who can act
     # on a lead: naming a viewer, or an id from another workspace, would leave a

@@ -6443,9 +6443,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 372,
+      "line": 387,
       "tag": "form",
-      "label": "form at line 372",
+      "label": "form at line 387",
       "handler": null,
       "endpoints": [
         {
@@ -6459,9 +6459,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 420,
+      "line": 435,
       "tag": "form",
-      "label": "form at line 420",
+      "label": "form at line 435",
       "handler": null,
       "endpoints": [
         {
@@ -6475,9 +6475,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 492,
+      "line": 507,
       "tag": "Button",
-      "label": "Button at line 492",
+      "label": "Button at line 507",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -6486,7 +6486,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 498,
+      "line": 513,
       "tag": "Button",
       "label": "Done",
       "handler": "inline",
@@ -6497,9 +6497,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 507,
+      "line": 522,
       "tag": "form",
-      "label": "form at line 507",
+      "label": "form at line 522",
       "handler": null,
       "endpoints": [
         {
@@ -6513,7 +6513,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 570,
+      "line": 585,
       "tag": "Button",
       "label": "Withdraw",
       "handler": "inline",
@@ -6529,9 +6529,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 742,
+      "line": 757,
       "tag": "input",
-      "label": "input at line 742",
+      "label": "input at line 757",
       "handler": "inline",
       "endpoints": [
         {
@@ -6545,9 +6545,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 767,
+      "line": 782,
       "tag": "Button",
-      "label": "Button at line 767",
+      "label": "Button at line 782",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -6556,7 +6556,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 822,
+      "line": 837,
       "tag": "Button",
       "label": "Remove",
       "handler": "inline",
@@ -6567,7 +6567,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 857,
+      "line": 872,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -6578,7 +6578,7 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 863,
+      "line": 878,
       "tag": "Button",
       "label": "Remove User",
       "handler": "inline",
@@ -6594,9 +6594,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 906,
+      "line": 921,
       "tag": "form",
-      "label": "form at line 906",
+      "label": "form at line 921",
       "handler": null,
       "endpoints": [
         {
@@ -6610,9 +6610,9 @@
     },
     {
       "file": "src/pages/Settings.tsx",
-      "line": 1033,
+      "line": 1064,
       "tag": "form",
-      "label": "form at line 1033",
+      "label": "form at line 1064",
       "handler": null,
       "endpoints": [
         {
