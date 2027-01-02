@@ -155,6 +155,74 @@ percentage.
     BST then; 02:00 UTC on 1 March is still February in New York; and a misspelt zone is refused by name. Two of
     the boundary tests fail when the grouping goes back to the session's timezone.
 
+## Companies (`app/services/company_service.py`)
+
+27. **DELIBERATE - a merged firm is not offered and a duplicate domain is refused by name.** The list filters
+    `deleted_at IS NULL`, because a firm folded into another is not one a person can act on, and creating a second
+    record on the same domain is refused with the existing company's name.
+
+## Deals (`app/services/deal_service.py`, `deal_stages.py`)
+
+28. **DELIBERATE - a workspace with no stages is a sentence, not a null.** "This workspace has no stages yet, so a
+    deal has nowhere to go", and a deal created without a stage lands in the default one.
+
+## Custom fields and saved views
+
+29. **DELIBERATE - both are closed vocabularies.** A custom field's type comes from a list the validator has a
+    branch for, and a type nobody taught it to check is refused rather than stored; a wrong value is refused with
+    the field's own label. A saved view can only hold filters the screen can send, and the screen and the API read
+    the same table for what is allowed.
+
+## Files and exports
+
+30. **DELIBERATE - a file whose bytes have gone says so.** Another workspace's id and a row whose bytes are
+    missing are two different sentences, because they need two different answers.
+31. **DELIBERATE - a filter that arrives in the wrong shape is read correctly.** An export filter sent as a bare
+    string where the service expects a list is wrapped into a one-item list rather than read one character at a
+    time - which is the exact "a list where an object was expected" case, already handled.
+
+## Inventory (`app/services/inventory_service.py`)
+
+32. **DELIBERATE - a stock move retries a lock rather than failing.** `retry_on_db_lock` wraps the atomic adjust, so
+    two people taking stock at the same moment does not lose one of the moves.
+
+## Mailboxes, unsubscribe, WhatsApp templates
+
+33. **DELIBERATE - an OAuth state that is unknown, another workspace's, expired or spent is refused the same way**,
+    and a rotated refresh token replaces the old one instead of being kept alongside it.
+34. **DELIBERATE - an unknown unsubscribe token answers 404 with a sentence**, on the page and on the one-click
+    POST alike.
+35. **DELIBERATE - only a draft or rejected WhatsApp template can be submitted**, and the status comes back from
+    the provider rather than being assumed.
+
+## GST (`app/services/gst.py`)
+
+36. **DELIBERATE - a GSTIN is checked by length, state prefix and check digit**, and each refusal names what is
+    wrong with it rather than saying "invalid".
+
+## Platform console (`app/services/platform_console.py`)
+
+37. **DELIBERATE - every look is written down.** The owner, the workspace and the action are recorded in the same
+    transaction as the read, so a console action that failed leaves no access record claiming it happened and a
+    successful one cannot be denied.
+
+## People who leave (`authentication/router.py`, `models/chat.py`, `models/task.py`)
+
+38. **DELIBERATE - work keeps its row and loses its owner.** Conversations, tasks, leads and deals carry
+    `ondelete="SET NULL"` on their owner, so a person leaving turns their work into unassigned work rather than
+    deleting it or leaving a name that no longer exists. The inbox then says "Unassigned", the leads list says
+    unowned and can filter for it, and the audit trail keeps the person's email.
+
+## Quotes, credit notes, receivables
+
+39. **DELIBERATE - a quote converts once and an expired one says so.** A second conversion is refused by the
+    service, not by a check on the screen.
+40. **DELIBERATE - a credit larger than what is owed is refused with the amount that is left.** A draft invoice is
+    refused by name ("edit the draft instead of crediting it") and a voided one says there is nothing left to
+    credit.
+41. **DELIBERATE - an invoice with no due date is aged from its issue date**, and from its creation when even that
+    is missing, so nothing in receivables is silently excluded.
+
 ## Screens
 
 22. **DELIBERATE - the inbox guards an empty list.** Auto-select only runs when there is at least one
@@ -163,9 +231,7 @@ percentage.
 
 ---
 
-**Count so far: 26 items - 7 fixed, 19 deliberate, 0 open.**
+**Count so far: 41 items - 7 fixed, 34 deliberate, 0 open.**
 
-Modules still to sweep: deals and pipeline, contacts and companies, inbox and messaging, mailboxes, WhatsApp,
-webhooks and unsubscribe, campaigns screens, finance (quotes, credit notes, receivables, GST), inventory, files
-and exports, evidence, reports and analytics, custom fields, saved views, tags, tasks and automations, the
-platform console, and the remaining screens.
+Modules still to sweep: inbox and messaging beyond the empty-list guard, evidence, reports and analytics beyond the
+sales summary, tags, and the remaining screens.
