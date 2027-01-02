@@ -297,27 +297,27 @@ file could not follow.
 | src/pages/CustomFields.tsx | Input at line 167 | inline | — | local-ui |
 | src/pages/CustomFields.tsx | Remove | inline | DELETE /v1/api/custom-fields/{definition_id} | acts |
 | src/pages/Deals.tsx | New deal | inline | — | local-ui |
-| src/pages/Deals.tsx | button at line 319 | inline | — | local-ui |
+| src/pages/Deals.tsx | button at line 323 | inline | — | local-ui |
 | src/pages/Deals.tsx | Board | inline | — | local-ui |
 | src/pages/Deals.tsx | List | inline | — | local-ui |
 | src/pages/Deals.tsx | Reopen | inline | POST /v1/api/deals/{deal_id}/reopen | acts |
-| src/pages/Deals.tsx | StageSelect at line 500 | inline | PATCH /v1/api/deals/{deal_id} | acts |
-| src/pages/Deals.tsx | button at line 524 | inline | — | local-ui |
+| src/pages/Deals.tsx | StageSelect at line 507 | inline | PATCH /v1/api/deals/{deal_id} | acts |
 | src/pages/Deals.tsx | button at line 532 | inline | — | local-ui |
 | src/pages/Deals.tsx | button at line 540 | inline | — | local-ui |
-| src/pages/Deals.tsx | button at line 572 | inline | — | local-ui |
-| src/pages/Deals.tsx | button at line 580 | inline | — | local-ui |
-| src/pages/Deals.tsx | button at line 588 | inline | — | local-ui |
+| src/pages/Deals.tsx | button at line 549 | inline | — | local-ui |
+| src/pages/Deals.tsx | button at line 582 | inline | — | local-ui |
+| src/pages/Deals.tsx | button at line 590 | inline | — | local-ui |
+| src/pages/Deals.tsx | button at line 599 | inline | — | local-ui |
 | src/pages/Deals.tsx | Reopen | inline | POST /v1/api/deals/{deal_id}/reopen | acts |
-| src/pages/Deals.tsx | StageSelect at line 613 | inline | PATCH /v1/api/deals/{deal_id} | acts |
+| src/pages/Deals.tsx | StageSelect at line 627 | inline | PATCH /v1/api/deals/{deal_id} | acts |
 | src/pages/Deals.tsx | Close | inline | — | local-ui |
 | src/pages/Deals.tsx | Close | inline | — | local-ui |
-| src/pages/Deals.tsx | NewDealDialog at line 667 | inline | POST /v1/api/deals/ | acts |
+| src/pages/Deals.tsx | NewDealDialog at line 682 | inline | POST /v1/api/deals/ | acts |
 | src/pages/Deals.tsx | Why was it lost? | inline | — | local-ui |
 | src/pages/Deals.tsx | Keep it open | inline | — | local-ui |
-| src/pages/Deals.tsx | Button at line 709 | inline | POST /v1/api/deals/{deal_id}/close | acts |
+| src/pages/Deals.tsx | Button at line 724 | inline | POST /v1/api/deals/{deal_id}/close | acts |
 | src/pages/Deals.tsx | Cancel | inline | — | local-ui |
-| src/pages/Deals.tsx | Button at line 746 | inline | DELETE /v1/api/deals/{deal_id} | acts |
+| src/pages/Deals.tsx | Button at line 761 | inline | DELETE /v1/api/deals/{deal_id} | acts |
 | src/pages/Deals.tsx | Reopen | onReopen | — | local-ui |
 | src/pages/Deals.tsx | Customer | inline | — | local-ui |
 | src/pages/Deals.tsx | Lead | inline | — | local-ui |

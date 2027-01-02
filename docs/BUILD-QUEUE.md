@@ -1731,5 +1731,30 @@ trigger, unguarding the empty-state button, and unguarding Send them again. The 
 the mock returned one campaign, so the empty state never rendered - which is why the list is now switchable and a
 test renders the screen with no campaigns at all.
 
-**Still to do, in batches of three or four, each with the same two-way test:** Deals, InboxPage, Mailboxes,
-PlatformConsole, PlatformSupport, PriceBook, Templates, and Leads.
+**Done, batch three.** Deals and Mailboxes.
+
+Deals was the biggest surface left and it needed more than a hidden button. A viewer gets no New deal, no Delete
+(the table row and the stacked card), no Reopen (the board card, the table row, and the list row), and the stage is
+a word rather than a dropdown whose every pick the server would refuse. The drag is off too: `isDragDisabled` on
+every card, because a card a viewer can pick up and drop into Won is a gesture that ends in a 403.
+
+Mailboxes: Connect Outlook, Sync now and Disconnect, with the empty state saying "An admin or member can connect
+one" instead of telling a viewer to connect one.
+
+**A finding this batch did not fix, and will not hide.** Deals opens two dialogs that write through shared
+components: `DealNotesAndFiles` (a note, a file), `RecordTasks` (a task) and `RecordTags` (a tag). Those components
+are used from contacts and leads too, and none of them knows about roles. Hiding the Deals entry points would take
+away read access a viewer is allowed, so the entry points stay and the guard belongs inside the shared component,
+once, for every screen that uses it. That is the next slice: `RecordTasks`, `DealNotesAndFiles`, `RecordTags`,
+`RecordNotes` and anything else under `src/components/` that posts. Recorded here rather than half-fixed in one
+caller.
+
+**Eight mutations, one per control, each failing the viewer case:** drag enabled for everyone, New deal unguarded,
+the stage dropdown shown to everyone, the table Delete unguarded, the table Reopen unguarded, the card Reopen
+unguarded, Connect Outlook unguarded, and the mailbox row's Sync/Disconnect unguarded. Two of them passed on the
+first attempt and were not called covered: the stage dropdown passed because the word and the dropdown both render
+the stage name as text (so the test now asserts on the combobox role), and the table Reopen passed because the test
+only looked at the board (so it now switches to the list and checks there too).
+
+**Still to do, in batches of three or four, each with the same two-way test:** InboxPage, PlatformConsole,
+PlatformSupport, PriceBook, Templates, Leads, and the shared components above.

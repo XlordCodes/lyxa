@@ -179,11 +179,123 @@ vi.mock('@/hooks/useDuplicates', () => ({
   useMergeRecords: () => ({ mutate: () => {}, isPending: false }),
 }))
 
+const dealsData = {
+  items: [
+        {
+          id: 41,
+          lead_id: null,
+          contact_id: 3,
+          contact_name: 'Anita Rao',
+          lead_name: null,
+          value_cents: 2500000,
+          currency: 'INR',
+          seller_id: null,
+          tenant_id: 7,
+          created_at: '2026-12-30T10:00:00+05:30',
+          stage_id: 2,
+          stage: { id: 2, name: 'Negotiation', position: 2, probability: 50, is_won: false, is_closed: false },
+          probability: 50,
+          expected_close_date: null,
+          lost_reason: null,
+        },
+        {
+          id: 42,
+          lead_id: null,
+          contact_id: 4,
+          contact_name: 'Vikram Shah',
+          lead_name: null,
+          value_cents: 900000,
+          currency: 'INR',
+          seller_id: null,
+          tenant_id: 7,
+          created_at: '2026-12-28T10:00:00+05:30',
+          stage_id: 3,
+          probability: 100,
+          expected_close_date: null,
+          lost_reason: null,
+        },
+  ],
+  total: 2,
+}
+
+const stageRows = [
+  { id: 1, name: 'New', position: 1, probability: 10, is_won: false, is_closed: false },
+  { id: 2, name: 'Negotiation', position: 2, probability: 50, is_won: false, is_closed: false },
+  { id: 3, name: 'Won', position: 3, probability: 100, is_won: true, is_closed: true },
+]
+
+vi.mock('@/hooks/useDeals', () => ({
+  useDeals: () => ({
+    data: dealsData,
+    isLoading: false,
+    isError: false,
+    error: null,
+    isFetching: false,
+    refetch: () => {},
+  }),
+}))
+
+vi.mock('@/hooks/useDealStages', () => ({
+  useDealStages: () => ({ data: stageRows }),
+}))
+
+const emptyList = { items: [], total: 0 }
+
+vi.mock('@/hooks/useContacts', () => ({
+  useContacts: () => ({ data: emptyList, isLoading: false, isError: false }),
+}))
+
+vi.mock('@/hooks/useLeads', () => ({
+  useLeads: () => ({ data: emptyList, isLoading: false, isError: false }),
+}))
+
+vi.mock('@/components/finance/SalesTargetCard', () => ({
+  SalesTargetCard: () => null,
+}))
+
+vi.mock('@/components/tasks/RecordTasks', () => ({
+  RecordTasks: () => null,
+}))
+
+vi.mock('@/components/deals/DealNotesAndFiles', () => ({
+  DealNotesAndFiles: () => null,
+}))
+
+vi.mock('@/components/tags/RecordTags', () => ({
+  RecordTags: () => null,
+}))
+
+const mailboxRows = [
+  {
+    id: 9,
+    address: 'orders@shop.example',
+    status: 'ok',
+    last_error: null,
+    created_at: '2026-12-01T09:00:00+05:30',
+  },
+]
+
+vi.mock('@/hooks/useMailboxes', () => ({
+  useMailboxes: () => ({
+    data: mailboxRows,
+    isLoading: false,
+    isError: false,
+    error: null,
+    isFetching: false,
+    refetch: () => {},
+  }),
+  useStartSignIn: () => ({ mutate: () => {}, isPending: false }),
+  useSyncMailbox: () => ({ mutate: () => {}, isPending: false }),
+  useDisconnectMailbox: () => ({ mutate: () => {}, isPending: false }),
+}))
+
 import { Tasks } from '@/pages/Tasks'
 import { Inventory } from '@/pages/Inventory'
 import { Campaigns } from '@/pages/Campaigns'
 import CustomFields from '@/pages/CustomFields'
 import Duplicates from '@/pages/Duplicates'
+import Deals from '@/pages/Deals'
+import Mailboxes from '@/pages/Mailboxes'
 
 function renderPage(node: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -309,5 +421,80 @@ describe('a campaign that had messages held back', () => {
     open()
     expect(screen.queryByText(/^Send them again$/)).toBeNull()
     expect(screen.queryByText(/An admin or member can send them again/i)).not.toBeNull()
+  })
+})
+
+describe('the deals board', () => {
+  // The board and the list are two renderings of the same deals and the controls
+  // differ between them, so each case looks at both: the board for New deal and
+  // the drag, the list for Delete.
+  const toList = () => fireEvent.click(screen.getByText('List'))
+
+  it('offers a member the controls that create and remove a deal', () => {
+    auth.role = 'member'
+    renderPage(<Deals />)
+    expect(screen.queryByText(/New deal/i)).not.toBeNull()
+    toList()
+    // The table and the stacked list are both in the DOM, one hidden by CSS.
+    expect(screen.queryAllByLabelText(/Delete deal 41/i).length).toBeGreaterThan(0)
+  })
+
+  it('offers a viewer none of it, and gives it the stage as a word', () => {
+    auth.role = 'viewer'
+    renderPage(<Deals />)
+    expect(screen.queryByText(/New deal/i)).toBeNull()
+    toList()
+    expect(screen.queryAllByLabelText(/Delete deal 41/i).length).toBe(0)
+    // The stage is a word, not a dropdown whose every pick would be refused.
+    expect(screen.queryAllByText(/^Negotiation$/).length).toBeGreaterThan(0)
+    expect(screen.queryAllByRole('combobox').length).toBe(0)
+  })
+
+  it('offers a member Reopen on a deal in a closed stage, and a viewer nothing', () => {
+    // Reopen appears on the board card and in the list, so both are checked.
+    auth.role = 'member'
+    const member = renderPage(<Deals />)
+    expect(screen.queryAllByText(/^Reopen$/).length).toBeGreaterThan(0)
+    toList()
+    expect(screen.queryAllByText(/^Reopen$/).length).toBeGreaterThan(0)
+    member.unmount()
+
+    auth.role = 'viewer'
+    renderPage(<Deals />)
+    expect(screen.queryAllByText(/^Reopen$/).length).toBe(0)
+    toList()
+    expect(screen.queryAllByText(/^Reopen$/).length).toBe(0)
+  })
+
+  it('does not let a viewer drag a card to another stage', () => {
+    auth.role = 'member'
+    const member = renderPage(<Deals />)
+    const handlesForMember = member.container.querySelectorAll('[data-rfd-drag-handle-draggable-id]').length
+    member.unmount()
+
+    auth.role = 'viewer'
+    const viewer = renderPage(<Deals />)
+    const handlesForViewer = viewer.container.querySelectorAll('[data-rfd-drag-handle-draggable-id]').length
+
+    expect(handlesForMember).toBeGreaterThan(0)
+    expect(handlesForViewer).toBe(0)
+  })
+})
+
+describe('the mailboxes screen', () => {
+  it('offers a member the controls that connect and read a mailbox', () => {
+    auth.role = 'member'
+    renderPage(<Mailboxes />)
+    expect(screen.queryByLabelText(/Connect an Outlook mailbox/i)).not.toBeNull()
+    expect(screen.queryByLabelText(/Read orders@shop.example now/i)).not.toBeNull()
+    expect(screen.queryByLabelText(/Disconnect orders@shop.example/i)).not.toBeNull()
+  })
+
+  it('offers a viewer none of them', () => {
+    auth.role = 'viewer'
+    renderPage(<Mailboxes />)
+    expect(screen.queryByLabelText(/Connect an Outlook mailbox/i)).toBeNull()
+    expect(screen.queryByLabelText(/Read orders@shop.example now/i)).toBeNull()
+    expect(screen.queryByLabelText(/Disconnect orders@shop.example/i)).toBeNull()
   })
 })

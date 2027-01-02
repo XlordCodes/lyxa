@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import api from '@/lib/api';
 import { DealOut, DealStageRow } from '@/types/crm';
 import { useDeals } from '@/hooks/useDeals';
+import { useCanWrite } from '@/hooks/useCanWrite';
 import { useDealStages } from '@/hooks/useDealStages';
 import { useWorkspaceCurrency } from '@/hooks/useWorkspaceCurrency';
 import { formatMoneyFromCents } from '@/lib/money';
@@ -82,6 +83,7 @@ function dealCustomer(deal: {
 export default function Deals() {
     const [view, setView] = useState<'board' | 'list'>('board');
     const { data, isLoading, isError, error, refetch, isFetching } = useDeals(1, 200);
+    const canWrite = useCanWrite();
     // A fresh array every render would make the effect below fire forever, so the
     // list is memoised on the response it came from.
     const deals = useMemo(() => data?.items ?? [], [data]);
@@ -312,9 +314,11 @@ export default function Deals() {
                     {/* The route existed and no screen called it, so a repeat
                         order from an existing customer had nowhere to go: a
                         deal could only appear by converting a lead. */}
+                    {canWrite ? (
                     <Button size="sm" className="h-8" onClick={() => setNewDealOpen(true)}>
                         New deal
                     </Button>
+                    ) : null}
                     {view === 'board' && (
                         <button
                             type="button"
@@ -400,7 +404,7 @@ export default function Deals() {
                                                 </div>
                                             ) : (
                                                 byStage[String(col.id)].map((deal, index) => (
-                                                    <Draggable key={deal.id} draggableId={String(deal.id)} index={index}>
+                                                    <Draggable key={deal.id} draggableId={String(deal.id)} index={index} isDragDisabled={!canWrite}>
                                                         {(dragProvided, dragSnapshot) => (
                                                             <div
                                                                 ref={dragProvided.innerRef}
@@ -413,6 +417,7 @@ export default function Deals() {
                                                                     closed={deal.stage_id != null && closedIds.has(deal.stage_id)}
                                                                     isDragging={dragSnapshot.isDragging}
                                                                     onReopen={() => reopenDeal.mutate(deal.id)}
+                                                                    canWrite={canWrite}
                                                                     reopening={reopenDeal.isPending}
                                                                 />
                                                             </div>
@@ -487,6 +492,7 @@ export default function Deals() {
                                                 <span className="text-[11px] font-semibold uppercase text-ink-2">
                                                     {deal.stage}
                                                 </span>
+                                                {canWrite ? (
                                                 <button
                                                     type="button"
                                                     onClick={() => reopenDeal.mutate(deal.id)}
@@ -495,12 +501,14 @@ export default function Deals() {
                                                 >
                                                     Reopen
                                                 </button>
+                                                ) : null}
                                             </div>
                                         ) : (
                                             <StageSelect
                                                 value={deal.stage_id ?? null}
                                                 stages={stages}
                                                 onChange={(stage) => onStageChange(deal, stage)}
+                                                canWrite={canWrite}
                                             />
                                         )}
                                     </td>
@@ -537,6 +545,7 @@ export default function Deals() {
                                         >
                                             <ListChecks className="size-3.5" strokeWidth={1.5} />
                                         </button>
+                                        {canWrite ? (
                                         <button
                                             type="button"
                                             aria-label={`Delete deal ${deal.id}`}
@@ -546,6 +555,7 @@ export default function Deals() {
                                         >
                                             <Trash2 className="size-3.5" strokeWidth={1.5} />
                                         </button>
+                                        ) : null}
                                     </td>
                                 </tr>
                             ))}
@@ -585,6 +595,7 @@ export default function Deals() {
                                 >
                                     <ListChecks className="size-3.5" strokeWidth={1.5} />
                                 </button>
+                                {canWrite ? (
                                 <button
                                     type="button"
                                     aria-label={`Delete deal ${deal.id}`}
@@ -594,12 +605,14 @@ export default function Deals() {
                                 >
                                     <Trash2 className="size-3.5" strokeWidth={1.5} />
                                 </button>
+                                ) : null}
                             </div>
                         </div>
                         <div className="mt-2 flex items-center justify-between gap-2">
                             {deal.stage_id != null && closedIds.has(deal.stage_id) ? (
                                 <div className="flex items-center gap-2">
                                     <span className="text-[11px] font-semibold uppercase text-ink-2">{deal.stage}</span>
+                                    {canWrite ? (
                                     <button
                                         type="button"
                                         onClick={() => reopenDeal.mutate(deal.id)}
@@ -608,12 +621,14 @@ export default function Deals() {
                                     >
                                         Reopen
                                     </button>
+                                    ) : null}
                                 </div>
                             ) : (
                                 <StageSelect
                                     value={deal.stage_id ?? null}
                                     stages={stages}
                                     onChange={(stage) => onStageChange(deal, stage)}
+                                    canWrite={canWrite}
                                 />
                             )}
                             <span className="whitespace-nowrap text-body font-medium text-ink">
@@ -772,6 +787,7 @@ function DealCard({
     isDragging,
     onReopen,
     reopening,
+    canWrite,
 }: {
     deal: DealOut;
     currency: string;
@@ -780,6 +796,7 @@ function DealCard({
     isDragging: boolean;
     onReopen: () => void;
     reopening: boolean;
+    canWrite: boolean;
 }) {
     return (
         <Card className={`gap-0 border-line bg-panel py-0 ${isDragging ? 'shadow-e2' : 'shadow-e1'}`}>
@@ -796,7 +813,7 @@ function DealCard({
                     </span>
                     <span className="text-micro font-normal text-ink-4">#{deal.id}</span>
                 </div>
-                {closed ? (
+                {closed && canWrite ? (
                     // Dragging a closed card is refused, so the card offers the
                     // action that works instead of a gesture that cannot.
                     <button
@@ -821,11 +838,23 @@ function StageSelect({
     value,
     stages,
     onChange,
+    canWrite,
 }: {
     value: number | null;
     stages: DealStageRow[];
     onChange: (stage: DealStageRow) => void;
+    canWrite: boolean;
 }) {
+    // A dropdown whose every pick is refused is a control that lies. A viewer
+    // reads the stage it is in and is offered nothing to change it with.
+    if (!canWrite) {
+        const current = stages.find((stage) => stage.id === value);
+        return (
+            <span className="text-[11px] font-semibold uppercase text-ink-2">
+                {current?.name ?? 'No stage'}
+            </span>
+        );
+    }
     return (
         <Select
             value={value == null ? undefined : String(value)}

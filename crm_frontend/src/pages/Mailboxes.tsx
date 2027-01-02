@@ -8,6 +8,7 @@ import {
     useSyncMailbox,
 } from '@/hooks/useMailboxes';
 import { errorMessage } from '@/lib/pagination';
+import { useCanWrite } from '@/hooks/useCanWrite';
 import { ListState } from '@/components/ui/list-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -24,6 +25,7 @@ export default function Mailboxes() {
     const start = useStartSignIn();
     const sync = useSyncMailbox();
     const disconnect = useDisconnectMailbox();
+    const canWrite = useCanWrite();
 
     const rows = (mailboxes.data ?? []) as Mailbox[];
     const status = mailboxes.isLoading
@@ -57,14 +59,16 @@ export default function Mailboxes() {
                 Connect the mailbox whose mail should reach a contact's timeline
             </p>
 
-            <Button
-                className="mb-6 h-8"
-                disabled={start.isPending}
-                onClick={() => start.mutate()}
-                aria-label="Connect an Outlook mailbox"
-            >
-                Connect Outlook
-            </Button>
+            {canWrite ? (
+                <Button
+                    className="mb-6 h-8"
+                    disabled={start.isPending}
+                    onClick={() => start.mutate()}
+                    aria-label="Connect an Outlook mailbox"
+                >
+                    Connect Outlook
+                </Button>
+            ) : null}
 
             {status !== 'ready' ? (
                 <ListState
@@ -74,7 +78,11 @@ export default function Mailboxes() {
                     onRetry={() => mailboxes.refetch()}
                     retrying={mailboxes.isFetching}
                     emptyTitle="No mailbox connected"
-                    emptyBody="Connect one and its mail lands on the contacts it came from."
+                    emptyBody={
+                        canWrite
+                            ? 'Connect one and its mail lands on the contacts it came from.'
+                            : 'An admin or member can connect one.'
+                    }
                 />
             ) : (
                 <ul className="flex flex-col gap-3">
@@ -91,6 +99,8 @@ export default function Mailboxes() {
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2">
+                                        {canWrite ? (
+                                        <>
                                         <Button
                                             size="sm"
                                             variant="outline"
@@ -111,6 +121,8 @@ export default function Mailboxes() {
                                         >
                                             Disconnect
                                         </Button>
+                                        </>
+                                        ) : null}
                                     </div>
                                 </CardContent>
                             </Card>
