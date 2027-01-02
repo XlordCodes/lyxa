@@ -398,21 +398,21 @@ file could not follow.
 | src/pages/Import.tsx | select at line 215 | inline | — | local-ui |
 | src/pages/Import.tsx | Preview | inline | POST /v1/api/imports/preview | acts |
 | src/pages/Import.tsx | Import {…} | inline | POST /v1/api/imports/commit | acts |
-| src/pages/InboxPage.tsx | button at line 367 | inline | — | local-ui |
-| src/pages/InboxPage.tsx | button at line 390 | inline | — | local-ui |
-| src/pages/InboxPage.tsx | button at line 419 | inline | — | local-ui |
-| src/pages/InboxPage.tsx | button at line 441 | inline | — | local-ui |
-| src/pages/InboxPage.tsx | button at line 489 | inline | POST /v1/api/ai/replies/{convo_id} | acts |
+| src/pages/InboxPage.tsx | button at line 372 | inline | — | local-ui |
+| src/pages/InboxPage.tsx | button at line 395 | inline | — | local-ui |
+| src/pages/InboxPage.tsx | button at line 424 | inline | — | local-ui |
+| src/pages/InboxPage.tsx | button at line 446 | inline | — | local-ui |
+| src/pages/InboxPage.tsx | button at line 494 | inline | POST /v1/api/ai/replies/{convo_id} | acts |
 | src/pages/InboxPage.tsx | Dismiss | inline | POST /v1/api/inbox/followups/dismiss | acts |
 | src/pages/InboxPage.tsx | Send an invoice into this chat | inline | — | local |
-| src/pages/InboxPage.tsx | select at line 625 | inline | POST /v1/api/inbox/conversations/{cid}/assign | acts |
+| src/pages/InboxPage.tsx | select at line 630 | inline | POST /v1/api/inbox/conversations/{cid}/assign | acts |
 | src/pages/InboxPage.tsx | Tasks | inline | — | local-ui |
-| src/pages/InboxPage.tsx | Button at line 660 | inline | GET /v1/api/vector/summarize/{cid} | acts |
+| src/pages/InboxPage.tsx | Button at line 666 | inline | GET /v1/api/vector/summarize/{cid} | acts |
 | src/pages/InboxPage.tsx | Close | inline | — | local-ui |
-| src/pages/InboxPage.tsx | input at line 715 | inline | — | local-ui |
-| src/pages/InboxPage.tsx | Button at line 721 | inline | POST /v1/api/finance/invoices/{invoice_id}/send-document | acts |
+| src/pages/InboxPage.tsx | input at line 722 | inline | — | local-ui |
+| src/pages/InboxPage.tsx | Button at line 728 | inline | POST /v1/api/finance/invoices/{invoice_id}/send-document | acts |
 | src/pages/InboxPage.tsx | Cancel | inline | — | local-ui |
-| src/pages/InboxPage.tsx | Button at line 797 | inline | — | local-ui |
+| src/pages/InboxPage.tsx | Button at line 804 | inline | — | local-ui |
 | src/pages/InboxPage.tsx | Send again | inline | — | local-ui |
 | src/pages/InboxPage.tsx | Detect mood | inline | POST /v1/api/ai/sentiment/{message_id} | acts |
 | src/pages/InboxPage.tsx | Use this suggested reply as a draft | inline | — | local-ui |

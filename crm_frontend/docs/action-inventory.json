@@ -4894,9 +4894,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 367,
+      "line": 372,
       "tag": "button",
-      "label": "button at line 367",
+      "label": "button at line 372",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4905,9 +4905,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 390,
+      "line": 395,
       "tag": "button",
-      "label": "button at line 390",
+      "label": "button at line 395",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4916,9 +4916,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 419,
+      "line": 424,
       "tag": "button",
-      "label": "button at line 419",
+      "label": "button at line 424",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4927,9 +4927,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 441,
+      "line": 446,
       "tag": "button",
-      "label": "button at line 441",
+      "label": "button at line 446",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -4938,9 +4938,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 489,
+      "line": 494,
       "tag": "button",
-      "label": "button at line 489",
+      "label": "button at line 494",
       "handler": "inline",
       "endpoints": [
         {
@@ -4954,7 +4954,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 528,
+      "line": 533,
       "tag": "button",
       "label": "Dismiss",
       "handler": "inline",
@@ -4970,7 +4970,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 594,
+      "line": 599,
       "tag": "select",
       "label": "Send an invoice into this chat",
       "handler": "inline",
@@ -4983,9 +4983,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 625,
+      "line": 630,
       "tag": "select",
-      "label": "select at line 625",
+      "label": "select at line 630",
       "handler": "inline",
       "endpoints": [
         {
@@ -4999,7 +4999,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 651,
+      "line": 656,
       "tag": "Button",
       "label": "Tasks",
       "handler": "inline",
@@ -5010,9 +5010,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 660,
+      "line": 666,
       "tag": "Button",
-      "label": "Button at line 660",
+      "label": "Button at line 666",
       "handler": "inline",
       "endpoints": [
         {
@@ -5026,7 +5026,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 691,
+      "line": 698,
       "tag": "Button",
       "label": "Close",
       "handler": "inline",
@@ -5037,9 +5037,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 715,
+      "line": 722,
       "tag": "input",
-      "label": "input at line 715",
+      "label": "input at line 722",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5048,9 +5048,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 721,
+      "line": 728,
       "tag": "Button",
-      "label": "Button at line 721",
+      "label": "Button at line 728",
       "handler": "inline",
       "endpoints": [
         {
@@ -5064,7 +5064,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 741,
+      "line": 748,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -5075,9 +5075,9 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 797,
+      "line": 804,
       "tag": "Button",
-      "label": "Button at line 797",
+      "label": "Button at line 804",
       "handler": "inline",
       "endpoints": [],
       "verdict": "local-ui",
@@ -5086,7 +5086,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 846,
+      "line": 853,
       "tag": "button",
       "label": "Send again",
       "handler": "inline",
@@ -5097,7 +5097,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 873,
+      "line": 880,
       "tag": "button",
       "label": "Detect mood",
       "handler": "inline",
@@ -5113,7 +5113,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 907,
+      "line": 914,
       "tag": "button",
       "label": "Use this suggested reply as a draft",
       "handler": "inline",
@@ -5124,7 +5124,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 940,
+      "line": 948,
       "tag": "Button",
       "label": "handleGenerateSuggestions",
       "handler": "handleGenerateSuggestions",
@@ -5140,7 +5140,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 952,
+      "line": 961,
       "tag": "select",
       "label": "Insert a saved reply",
       "handler": "inline",
@@ -5151,7 +5151,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 973,
+      "line": 982,
       "tag": "input",
       "label": "Name this saved reply",
       "handler": "inline",
@@ -5162,7 +5162,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 980,
+      "line": 989,
       "tag": "Button",
       "label": "Save",
       "handler": "inline",
@@ -5178,7 +5178,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 999,
+      "line": 1008,
       "tag": "Button",
       "label": "Cancel",
       "handler": "inline",
@@ -5189,7 +5189,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 1005,
+      "line": 1015,
       "tag": "Button",
       "label": "Save as reply",
       "handler": "inline",
@@ -5200,7 +5200,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 1013,
+      "line": 1024,
       "tag": "Button",
       "label": "Template",
       "handler": "inline",
@@ -5211,7 +5211,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 1024,
+      "line": 1036,
       "tag": "input",
       "label": "Reply to this contact",
       "handler": "inline",
@@ -5222,7 +5222,7 @@
     },
     {
       "file": "src/pages/InboxPage.tsx",
-      "line": 1039,
+      "line": 1054,
       "tag": "Button",
       "label": "Send message",
       "handler": "handleSendMessage",

@@ -289,6 +289,87 @@ vi.mock('@/hooks/useMailboxes', () => ({
   useDisconnectMailbox: () => ({ mutate: () => {}, isPending: false }),
 }))
 
+const inboxConvos = [
+  {
+    id: 77,
+    customer_number: '+919000000077',
+    last_message_at: '2026-12-30T10:00:00+05:30',
+    assigned_user_id: null,
+    assigned_user_name: null,
+    contact_id: 3,
+    contact_name: 'Anita Rao',
+  },
+]
+
+const inboxMessages = [
+  {
+    id: 501,
+    direction: 'inbound',
+    body: 'Do you have the tumbler in steel?',
+    created_at: '2026-12-30T10:00:00+05:30',
+    sentiment: null,
+    media: [],
+  },
+]
+
+vi.mock('@/hooks/useAssignment', () => ({
+  useAssignedConversations: () => ({ data: inboxConvos, isLoading: false, isError: false, refetch: () => {} }),
+  useAssignConversation: () => ({ mutate: () => {}, isPending: false }),
+  useAssignees: () => ({ data: [] }),
+}))
+
+vi.mock('@/hooks/useMessages', () => ({
+  useMessages: () => ({
+    messages: inboxMessages,
+    isLoading: false,
+    isError: false,
+    error: null,
+    isFetching: false,
+    refetch: () => {},
+    hasNextPage: false,
+    fetchNextPage: () => {},
+    isFetchingNextPage: false,
+    whatsappState: 'on',
+  }),
+}))
+
+vi.mock('@/hooks/useWhatsAppStatus', () => ({
+  useWhatsAppStatus: () => ({ data: { configured: true }, isError: false }),
+}))
+
+vi.mock('@/hooks/useCommunications', () => ({
+  useSendWhatsApp: () => ({ mutate: () => {}, isPending: false }),
+}))
+
+vi.mock('@/hooks/useSendInvoice', () => ({
+  defaultCaption: () => '',
+  useSendInvoice: () => ({ mutate: () => {}, isPending: false }),
+  useThreadInvoices: () => ({ data: [] }),
+}))
+
+vi.mock('@/hooks/useSavedReplies', () => ({
+  useSavedReplies: () => ({ data: [] }),
+  useSaveReply: () => ({ mutate: () => {}, isPending: false }),
+}))
+
+vi.mock('@/hooks/useFollowupQueue', () => ({
+  FOLLOWUP_LABELS: {},
+  useDismissFollowup: () => ({ mutate: () => {}, isPending: false }),
+  useFollowupQueue: () => ({ data: { lists: {} } }),
+}))
+
+vi.mock('@/hooks/useAISuggestions', () => ({
+  useAISuggestions: () => ({ mutate: () => {}, isPending: false, reset: () => {} }),
+}))
+
+vi.mock('@/hooks/useAiSummary', () => ({
+  useAiSummary: () => ({ mutate: () => {}, isPending: false }),
+}))
+
+vi.mock('@/hooks/useSentiment', () => ({
+  useSentiment: () => ({ mutate: () => {}, isPending: false }),
+}))
+
 import { Tasks } from '@/pages/Tasks'
 import { Inventory } from '@/pages/Inventory'
 import { Campaigns } from '@/pages/Campaigns'
@@ -296,6 +377,7 @@ import CustomFields from '@/pages/CustomFields'
 import Duplicates from '@/pages/Duplicates'
 import Deals from '@/pages/Deals'
 import Mailboxes from '@/pages/Mailboxes'
+import { InboxPage } from '@/pages/InboxPage'
 
 function renderPage(node: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -496,5 +578,31 @@ describe('the mailboxes screen', () => {
     expect(screen.queryByLabelText(/Connect an Outlook mailbox/i)).toBeNull()
     expect(screen.queryByLabelText(/Read orders@shop.example now/i)).toBeNull()
     expect(screen.queryByLabelText(/Disconnect orders@shop.example/i)).toBeNull()
+  })
+})
+
+describe('a conversation in the inbox', () => {
+  it('offers a member the controls that reply and the paid calls', () => {
+    auth.role = 'member'
+    renderPage(<InboxPage />)
+    expect(screen.queryByLabelText(/^Send message$/)).not.toBeNull()
+    expect(screen.queryByLabelText(/Send a template into this chat/i)).not.toBeNull()
+    expect(screen.queryByText(/Suggest replies/i)).not.toBeNull()
+    expect(screen.queryByText(/Summarise/i)).not.toBeNull()
+    expect((screen.getByLabelText(/^Owner$/i) as HTMLSelectElement).disabled).toBe(false)
+  })
+
+  it('offers a viewer none of them, and says why the box is shut', () => {
+    auth.role = 'viewer'
+    renderPage(<InboxPage />)
+    expect(screen.queryByLabelText(/^Send message$/)).toBeNull()
+    expect(screen.queryByLabelText(/Send a template into this chat/i)).toBeNull()
+    expect(screen.queryByText(/Suggest replies/i)).toBeNull()
+    expect(screen.queryByText(/Summarise/i)).toBeNull()
+    const box = screen.getByLabelText(/Reply to this contact/i) as HTMLInputElement
+    expect(box.disabled).toBe(true)
+    expect(box.placeholder).toMatch(/An admin or member can reply in this thread/i)
+    // The thread can still be read and its owner seen; a viewer cannot move it.
+    expect((screen.getByLabelText(/^Owner$/i) as HTMLSelectElement).disabled).toBe(true)
   })
 })

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useCanWrite } from "@/hooks/useCanWrite"
 import { Link, useSearchParams } from "react-router-dom"
 import { useAssignedConversations, useAssignConversation, useAssignees, type AssignFilter } from "@/hooks/useAssignment"
 import { defaultCaption, useSendInvoice, useThreadInvoices, type SendableInvoice } from "@/hooks/useSendInvoice"
@@ -163,6 +164,10 @@ export function InboxPage() {
     // in, the box stays closed rather than taking a reply it may not be able to
     // deliver; an empty box with a reason beats a message that vanishes.
     const canSend = whatsapp.data?.configured === true
+    // Reading a thread is a viewer's job; changing it, or spending a paid call on
+    // it, is a member's. The API refuses these anyway, so a viewer shown one is
+    // being offered a 403.
+    const canWrite = useCanWrite()
     
     // Message input state
     const [messageInput, setMessageInput] = useState("")
@@ -524,7 +529,7 @@ export function InboxPage() {
                                             <p className="line-clamp-2 text-micro text-ink-3">{followup.reason}</p>
                                         )}
                                     </button>
-                                    {followup && (
+                                    {followup && canWrite && (
                                         <button
                                             className="shrink-0 py-2.5 pr-3.5 text-micro text-ink-3 underline disabled:opacity-50"
                                             aria-label={`Dismiss ${convo.customer_number || 'this thread'} for a week`}
@@ -590,7 +595,7 @@ export function InboxPage() {
                                 )}
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
-                            {threadInvoices.length > 0 && (
+                            {threadInvoices.length > 0 && canWrite && (
                                 <select
                                     aria-label="Send an invoice into this chat"
                                     title={
@@ -625,7 +630,7 @@ export function InboxPage() {
                                 <select
                                     id="thread-owner"
                                     value={activeConvo.assigned_user_id ?? ''}
-                                    disabled={assignConversation.isPending}
+                                    disabled={assignConversation.isPending || !canWrite}
                                     onChange={(event) => {
                                         const raw = event.target.value
                                         assignConversation.mutate(
@@ -657,6 +662,7 @@ export function InboxPage() {
                                 <CheckSquare className="mr-1 size-3" aria-hidden="true" />
                                 Tasks
                             </Button>
+                            {canWrite ? (
                             <Button
                                 onClick={() => {
                                     setSummaryError(null)
@@ -671,6 +677,7 @@ export function InboxPage() {
                             >
                                 {summarize.isPending ? "Summarising" : "Summarise"}
                             </Button>
+                            ) : null}
                             </div>
                         </div>
 
@@ -869,7 +876,7 @@ export function InboxPage() {
                                                 )}
 
                                                 {/* Hover action for missing sentiment */}
-                                                {isCustomer && !msg.sentiment && (
+                                                {isCustomer && !msg.sentiment && canWrite && (
                                                     <button
                                                         onClick={() => sentimentMut.mutate({ messageId: msg.id, convoId: selectedConvoId! })}
                                                         disabled={sentimentMut.isPending}
@@ -937,6 +944,7 @@ export function InboxPage() {
                             )}
 
                             <div className="flex items-center gap-2">
+                                {canWrite ? (
                                 <Button 
                                     onClick={handleGenerateSuggestions}
                                     disabled={aiSuggestions.isPending || isLoadingMessages || messages.length === 0}
@@ -947,6 +955,7 @@ export function InboxPage() {
                                     ) : null}
                                     <span>Suggest replies</span>
                                 </Button>
+                                ) : null}
                                 
                                 {savedReplies.length > 0 && (
                                     <select
@@ -1001,6 +1010,7 @@ export function InboxPage() {
                                         </Button>
                                     </div>
                                 ) : (
+                                    canWrite &&
                                     messageInput.trim() && (
                                         <Button size="sm" variant="secondary" onClick={() => setSavingReply(true)}>
                                             Save as reply
@@ -1010,6 +1020,7 @@ export function InboxPage() {
                                 {/* A template is the only thing WhatsApp delivers outside
                                     the 24-hour window, so the control sits with the reply
                                     box rather than in a settings screen. */}
+                                {canWrite ? (
                                 <Button
                                     size="sm"
                                     variant="secondary"
@@ -1019,6 +1030,7 @@ export function InboxPage() {
                                 >
                                     Template
                                 </Button>
+                                ) : null}
 
                                 <div className="relative flex-1">
                                     <input 
@@ -1027,15 +1039,18 @@ export function InboxPage() {
                                         value={messageInput}
                                         onChange={(e) => setMessageInput(e.target.value)}
                                         onKeyDown={handleKeyDown}
-                                        disabled={!canSend || sendMessage.isPending}
+                                        disabled={!canSend || sendMessage.isPending || !canWrite}
                                         placeholder={
-                                            whatsappState === 'not_on'
-                                                ? 'This number is not on WhatsApp'
-                                                : canSend ? "Type a message" : "Replies are off for this workspace"
+                                            !canWrite
+                                                ? 'An admin or member can reply in this thread'
+                                                : whatsappState === 'not_on'
+                                                  ? 'This number is not on WhatsApp'
+                                                  : canSend ? "Type a message" : "Replies are off for this workspace"
                                         }
                                         aria-label="Reply to this contact"
                                         className="h-8 w-full rounded-sm border border-line-strong bg-panel px-2.5 pr-10 text-body text-ink placeholder:text-ink-3 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3"
                                     />
+                                    {canWrite ? (
                                     <Button 
                                         size="icon" 
                                         aria-label="Send message"
@@ -1050,6 +1065,7 @@ export function InboxPage() {
                                             <SendHorizontal className="size-4" strokeWidth={1.5} />
                                         )}
                                     </Button>
+                                    ) : null}
                                 </div>
                             </div>
                         </div>

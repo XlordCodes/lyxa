@@ -1756,5 +1756,20 @@ first attempt and were not called covered: the stage dropdown passed because the
 the stage name as text (so the test now asserts on the combobox role), and the table Reopen passed because the test
 only looked at the board (so it now switches to the list and checks there too).
 
-**Still to do, in batches of three or four, each with the same two-way test:** InboxPage, PlatformConsole,
-PlatformSupport, PriceBook, Templates, Leads, and the shared components above.
+**Done, batch four: InboxPage**, which is a batch on its own because it carries the most controls of any screen.
+A viewer gets no Send message, no Send a template, no Suggest replies, no Summarise, no Detect mood on a message, no
+Dismiss on a follow-up row, no Send-an-invoice select, no Save as reply, and the Owner select is disabled. The reply
+box itself stays, disabled, reading "An admin or member can reply in this thread", because a thread a viewer can
+read with no explanation of why it cannot be answered is the same lie in a quieter form.
+
+Two of those are paid calls rather than writes - Suggest replies and Summarise spend on the AI service - and that is
+the reason they are behind the guard too, not just the 403.
+
+**Six mutations, each failing the viewer case:** send unguarded, template unguarded, suggest unguarded, summarise
+unguarded, the Owner select ungated, and the composer's placeholder reverted. The dismiss, invoice-select,
+detect-mood and save-as-reply guards are written and reviewed but have no test yet: each needs a fixture this screen
+does not otherwise use (a follow-up row, a sendable invoice, a message with no sentiment, typed text in the box).
+Recorded here rather than counted as covered.
+
+**Still to do, in batches of three or four, each with the same two-way test:** PlatformConsole, PlatformSupport,
+PriceBook, Templates, Leads, the shared components above, and the four untested InboxPage controls.
